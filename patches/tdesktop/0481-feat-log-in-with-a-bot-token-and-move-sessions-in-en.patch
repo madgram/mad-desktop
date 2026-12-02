@@ -12,10 +12,10 @@ Subject: [PATCH] feat: log in with a bot token and move sessions in encrypted
  .../SourceFiles/settings/settings_tele.cpp    |  37 ++
  Telegram/SourceFiles/tele/tele_options.cpp    |  11 +
  Telegram/SourceFiles/tele/tele_options.h      |   2 +
- .../tele/tele_session_transfer.cpp            | 572 ++++++++++++++++++
+ .../tele/tele_session_transfer.cpp            | 586 ++++++++++++++++++
  .../SourceFiles/tele/tele_session_transfer.h  |  25 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
- 10 files changed, 677 insertions(+), 1 deletion(-)
+ 10 files changed, 691 insertions(+), 1 deletion(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_session_transfer.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_session_transfer.h
 
@@ -33,10 +33,10 @@ index c85c5394d5c57ac1fb4c4c43865de038464c1942..d4c1d56fecc2f40c4a325db470f82f81
      tele/tele_mad_links.cpp
      tele/tele_mad_link_parser.cpp
 diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
-index 1cb26ad82e8758621fe0854f44ce53808bc410c5..fd750f76d93b063f635ff3773df8ecd7310ed830 100644
+index f8570cab50117f60eb2b54ee98e1c6d44643a98c..09210f0c120309ecd850d684206a1deb130bcc31 100644
 --- a/Telegram/Resources/langs/mad_ru.json
 +++ b/Telegram/Resources/langs/mad_ru.json
-@@ -2734,5 +2734,24 @@
+@@ -2735,5 +2735,24 @@
    "Copy previous names": "Копировать прошлые имена",
    "Names only you see for groups and channels": "Имена групп и каналов, видные только вам",
    "Your own names for groups and channels in their menu": "Свои имена для групп и каналов в их меню",
@@ -221,10 +221,10 @@ index 6bfaf63727f47be2a33e3288fff7dc78777ea9eb..24dc1876da56025e8f395715aa10f2f9
  [[nodiscard]] QString AgentProvider();
 diff --git a/Telegram/SourceFiles/tele/tele_session_transfer.cpp b/Telegram/SourceFiles/tele/tele_session_transfer.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..168b08fdbf590de0281e61ac5e9aee01796728f0
+index 0000000000000000000000000000000000000000..7b1f8d65db8f6ea54cc2fa6b0b4b051da4d0e1dd
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_session_transfer.cpp
-@@ -0,0 +1,572 @@
+@@ -0,0 +1,586 @@
 +#include "tele/tele_session_transfer.h"
 +
 +#include "base/random.h"
@@ -433,10 +433,22 @@ index 0000000000000000000000000000000000000000..168b08fdbf590de0281e61ac5e9aee01
 +	return result;
 +}
 +
++[[nodiscard]] qint64 EncodeUserPeerId(quint64 userId) {
++	return qint64(((userId >> 32) << 35) | (userId & 0xFFFFFFFFULL));
++}
++
++[[nodiscard]] quint64 DecodeUserPeerId(qint64 value) {
++	const auto data = quint64(value);
++	if (value <= 0 || (data >> 59) || ((data >> 32) & 0x7)) {
++		return 0;
++	}
++	return ((data >> 35) << 32) | (data & 0xFFFFFFFFULL);
++}
++
 +[[nodiscard]] QByteArray SerializeJson(const SessionData &data) {
 +	const auto backup = QJsonObject{
 +		{ u"masterDatacenterId"_q, data.dcId },
-+		{ u"peerId"_q, qint64(data.userId) },
++		{ u"peerId"_q, EncodeUserPeerId(data.userId) },
 +		{ u"masterDatacenterKey"_q, QString::fromLatin1(data.key.toBase64()) },
 +		{ u"masterDatacenterKeyId"_q, qint64(KeyId(data.key)) },
 +		{ u"additionalDatacenterKeys"_q, QJsonArray() },
@@ -452,7 +464,7 @@ index 0000000000000000000000000000000000000000..168b08fdbf590de0281e61ac5e9aee01
 +	const auto backup = object.value(u"backupData"_q).toObject();
 +	auto result = SessionData{
 +		.dcId = backup.value(u"masterDatacenterId"_q).toInt(),
-+		.userId = quint64(
++		.userId = DecodeUserPeerId(
 +			backup.value(u"peerId"_q).toVariant().toLongLong()),
 +		.key = QByteArray::fromBase64(
 +			backup.value(u"masterDatacenterKey"_q).toString().toLatin1()),
@@ -520,7 +532,7 @@ index 0000000000000000000000000000000000000000..168b08fdbf590de0281e61ac5e9aee01
 +}
 +
 +void ShowText(const QString &text) {
-+	Ui::show(Ui::MakeInformBox(text));
++	Ui::show(Ui::MakeInformBox(text), Ui::LayerOption::KeepOther);
 +}
 +
 +void ImportSession(const SessionData &data) {
@@ -776,8 +788,10 @@ index 0000000000000000000000000000000000000000..168b08fdbf590de0281e61ac5e9aee01
 +	const auto session = Ui::CreateChild<Ui::LinkButton>(
 +		step.get(),
 +		Tr(u"Import a session file"_q));
++	const auto guarded = Fn<void(const MTPauth_Authorization&)>(
++		crl::guard(step.get(), finish));
 +	bot->setClickedCallback([=] {
-+		Ui::show(Box(BotTokenBox, account, finish));
++		Ui::show(Box(BotTokenBox, account, guarded));
 +	});
 +	session->setClickedCallback([=] {
 +		StartSessionImport(step);

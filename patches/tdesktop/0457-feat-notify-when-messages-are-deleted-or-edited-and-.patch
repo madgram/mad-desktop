@@ -6,19 +6,19 @@ Subject: [PATCH] feat: notify when messages are deleted or edited and when
 
 ---
  Telegram/CMakeLists.txt                       |   2 +
- Telegram/Resources/langs/mad_ru.json          |  18 +-
+ Telegram/Resources/langs/mad_ru.json          |  19 +-
  Telegram/SourceFiles/main/main_session.cpp    |   2 +
  .../SourceFiles/settings/settings_tele.cpp    |  14 ++
- .../SourceFiles/tele/tele_archive_notify.cpp  | 204 ++++++++++++++++++
+ .../SourceFiles/tele/tele_archive_notify.cpp  | 206 ++++++++++++++++++
  .../SourceFiles/tele/tele_archive_notify.h    |  11 +
  .../SourceFiles/tele/tele_edit_history.cpp    |   7 +
  Telegram/SourceFiles/tele/tele_edit_history.h |   2 +
- Telegram/SourceFiles/tele/tele_kept_chats.cpp |  12 ++
+ Telegram/SourceFiles/tele/tele_kept_chats.cpp |  12 +
  Telegram/SourceFiles/tele/tele_kept_chats.h   |   1 +
  Telegram/SourceFiles/tele/tele_options.cpp    |  32 +++
  Telegram/SourceFiles/tele/tele_options.h      |   6 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   3 +
- 13 files changed, 313 insertions(+), 1 deletion(-)
+ 13 files changed, 316 insertions(+), 1 deletion(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_archive_notify.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_archive_notify.h
 
@@ -36,10 +36,10 @@ index fc2c3c3404f6202015ee56aee02b4e25cfc1ed29..c1a83afe97619ca39ad621d1d7d6695b
      tele/tele_app_name.h
      tele/tele_audio_voice.cpp
 diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
-index 6151b920d9a6fc4a35ab1abbf0151bb95272a474..6eb33ba6915d88662c1cab552ab865a457301b14 100644
+index 6151b920d9a6fc4a35ab1abbf0151bb95272a474..624db33641aceeeed433dc9693d99a0b8e6ca2b9 100644
 --- a/Telegram/Resources/langs/mad_ru.json
 +++ b/Telegram/Resources/langs/mad_ru.json
-@@ -2554,5 +2554,21 @@
+@@ -2554,5 +2554,22 @@
      "%1 правка",
      "%1 правки",
      "%1 правок"
@@ -53,6 +53,7 @@ index 6151b920d9a6fc4a35ab1abbf0151bb95272a474..6eb33ba6915d88662c1cab552ab865a4
 +  "When you're removed from a group": "Когда вас удалили из группы",
 +  "Deleted: %1": "Удалено: %1",
 +  "Edited: %1": "Изменено: %1",
++  "Edited a message": "Сообщение изменено",
 +  "Deleted %1 messages": [
 +    "Удалено %1 сообщение",
 +    "Удалено %1 сообщения",
@@ -109,10 +110,10 @@ index 3b1c7e763c8b824bc0bc825a8911d8f2b0fee923..22bb5035673b1aaee352c995d5e6dc72
  		builder,
 diff --git a/Telegram/SourceFiles/tele/tele_archive_notify.cpp b/Telegram/SourceFiles/tele/tele_archive_notify.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..d6526509ad73332ebbccf4d2d10a4c2678e6d307
+index 0000000000000000000000000000000000000000..4dbb16a6865712685638ea482b6f82e7a5be53be
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_archive_notify.cpp
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,206 @@
 +#include "tele/tele_archive_notify.h"
 +
 +#include "core/application.h"
@@ -167,7 +168,8 @@ index 0000000000000000000000000000000000000000..d6526509ad73332ebbccf4d2d10a4c26
 +bool Show(
 +		not_null<PeerData*> peer,
 +		const QString &title,
-+		const QString &text) {
++		const QString &text,
++		const QString &hidden) {
 +	if (Core::Quitting()) {
 +		return false;
 +	}
@@ -188,10 +190,11 @@ index 0000000000000000000000000000000000000000..d6526509ad73332ebbccf4d2d10a4c26
 +	if (options.hideNameAndPhoto) {
 +		return false;
 +	}
++	const auto message = options.hideMessageText ? hidden : text;
 +	if (manager.type() == ManagerType::Default) {
 +		static_cast<DefaultManager&>(manager).showCustomNotification(
 +			session->data().history(peer),
-+			text);
++			message);
 +		return true;
 +	}
 +	const auto native = (manager.type() == ManagerType::Native)
@@ -206,7 +209,7 @@ index 0000000000000000000000000000000000000000..d6526509ad73332ebbccf4d2d10a4c26
 +		.peer = peer,
 +		.itemId = kNotificationId,
 +		.title = native->addTargetAccountName(title, session),
-+		.message = text,
++		.message = message,
 +		.options = options,
 +	}, userpicView);
 +	return true;
@@ -231,15 +234,16 @@ index 0000000000000000000000000000000000000000..d6526509ad73332ebbccf4d2d10a4c26
 +	}
 +	for (const auto &[history, list] : byHistory) {
 +		const auto first = list.front();
++		const auto count = TrCount(
++			int64(list.size()),
++			u"Deleted 1 message"_q,
++			u"Deleted %1 messages"_q);
 +		const auto text = (list.size() == 1)
 +			? WithAuthor(
 +				first,
 +				Tr(u"Deleted: %1"_q).arg(Preview(first)))
-+			: TrCount(
-+				int64(list.size()),
-+				u"Deleted 1 message"_q,
-+				u"Deleted %1 messages"_q);
-+		Show(history->peer, history->peer->name(), text);
++			: count;
++		Show(history->peer, history->peer->name(), text, count);
 +	}
 +}
 +
@@ -251,16 +255,15 @@ index 0000000000000000000000000000000000000000..d6526509ad73332ebbccf4d2d10a4c26
 +	Show(
 +		peer,
 +		peer->name(),
-+		WithAuthor(item, Tr(u"Edited: %1"_q).arg(Preview(item))));
++		WithAuthor(item, Tr(u"Edited: %1"_q).arg(Preview(item))),
++		Tr(u"Edited a message"_q));
 +}
 +
 +void NotifyRemoved(not_null<PeerData*> peer) {
-+	Show(
-+		peer,
-+		peer->name(),
-+		peer->isBroadcast()
-+			? Tr(u"You are no longer a subscriber"_q)
-+			: Tr(u"You were removed from the group"_q));
++	const auto text = peer->isBroadcast()
++		? Tr(u"You are no longer a subscriber"_q)
++		: Tr(u"You were removed from the group"_q);
++	Show(peer, peer->name(), text, text);
 +}
 +
 +} // namespace

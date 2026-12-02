@@ -12,9 +12,9 @@ Subject: [PATCH] feat: connect through telegram web's websocket servers when
  Telegram/SourceFiles/tele/tele_options.cpp    |  45 ++
  Telegram/SourceFiles/tele/tele_options.h      |   8 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   3 +
- Telegram/SourceFiles/tele/tele_ws_proxy.cpp   | 596 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_ws_proxy.cpp   | 600 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_ws_proxy.h     |   7 +
- 9 files changed, 686 insertions(+), 1 deletion(-)
+ 9 files changed, 690 insertions(+), 1 deletion(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_ws_proxy.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_ws_proxy.h
 
@@ -32,10 +32,10 @@ index ea55a89d2d6bb6d567ab2c5ffc6189b39961b29b..133f2b062c9d181d5dc52f35534a1fbd
      tele/tele_mad_links.cpp
      tele/tele_mad_link_parser.cpp
 diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
-index a673b3ea34ddbbb5610105ae78495c368a007eae..3c65c6b0b3351d1a65d42712bdd7259ee7e4dbcd 100644
+index 691cbd92124092c83d9ba8e9e7ca5e13a986ba15..3746fa8488092f6c5af71a4a4978d6e84c9bcced 100644
 --- a/Telegram/Resources/langs/mad_ru.json
 +++ b/Telegram/Resources/langs/mad_ru.json
-@@ -2755,5 +2755,12 @@
+@@ -2756,5 +2756,12 @@
    "Log in with a bot token": "Войти по токену бота",
    "Import a session file": "Импортировать файл сессии",
    "Bold text in chat list previews": "Жирный текст в превью списка чатов",
@@ -207,10 +207,10 @@ index 9d0c3fe21e232c341eca9c0ddccab2de4b325c03..83975944e13a13bf107fb9be0b505b62
  		Toggle(kOptionAgentSend),
 diff --git a/Telegram/SourceFiles/tele/tele_ws_proxy.cpp b/Telegram/SourceFiles/tele/tele_ws_proxy.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..a1728c75caa4776ffb2062f32a0d8312161531a7
+index 0000000000000000000000000000000000000000..d1163e5f8ce9918b6ed1f5a190e3643c488abe6a
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_ws_proxy.cpp
-@@ -0,0 +1,596 @@
+@@ -0,0 +1,600 @@
 +#include "tele/tele_ws_proxy.h"
 +
 +#include "base/random.h"
@@ -235,6 +235,7 @@ index 0000000000000000000000000000000000000000..a1728c75caa4776ffb2062f32a0d8312
 +#include <QtCore/QtEndian>
 +#include <QtCore/QPointer>
 +#include <QtNetwork/QHostAddress>
++#include <QtNetwork/QNetworkProxy>
 +#include <QtNetwork/QSslSocket>
 +#include <QtNetwork/QTcpServer>
 +#include <QtNetwork/QTcpSocket>
@@ -437,6 +438,7 @@ index 0000000000000000000000000000000000000000..a1728c75caa4776ffb2062f32a0d8312
 +void Connection::startWebSocket(const Target &target) {
 +	_host = HostFor(target);
 +	const auto socket = new QSslSocket(this);
++	socket->setProxy(QNetworkProxy::NoProxy);
 +	_remote = socket;
 +	connect(socket, &QSslSocket::encrypted, this, [=] { remoteConnected(); });
 +	connect(socket, &QTcpSocket::readyRead, this, [=] { remoteRead(); });
@@ -452,6 +454,7 @@ index 0000000000000000000000000000000000000000..a1728c75caa4776ffb2062f32a0d8312
 +
 +void Connection::startDirect(const QString &host, quint16 port) {
 +	const auto socket = new QTcpSocket(this);
++	socket->setProxy(QNetworkProxy::NoProxy);
 +	_remote = socket;
 +	connect(socket, &QTcpSocket::connected, this, [=] {
 +		_stage = Stage::Direct;
@@ -765,6 +768,7 @@ index 0000000000000000000000000000000000000000..a1728c75caa4776ffb2062f32a0d8312
 +	if (state.suggested
 +		|| WsProxy()
 +		|| !WsProxySuggest()
++		|| !Core::App().domain().started()
 +		|| Core::App().passcodeLocked()
 +		|| Core::App().settings().proxy().isEnabled()) {
 +		state.stuckSince = 0;
