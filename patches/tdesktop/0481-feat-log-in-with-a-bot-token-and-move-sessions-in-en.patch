@@ -1,0 +1,842 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:33:20 +0300
+Subject: [PATCH] feat: log in with a bot token and move sessions in encrypted
+ .mad files
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  21 +-
+ Telegram/SourceFiles/intro/intro_start.cpp    |   5 +
+ Telegram/SourceFiles/main/main_domain.cpp     |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |  37 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  11 +
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../tele/tele_session_transfer.cpp            | 572 ++++++++++++++++++
+ .../SourceFiles/tele/tele_session_transfer.h  |  25 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ 10 files changed, 677 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_session_transfer.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_session_transfer.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index c85c5394d5c57ac1fb4c4c43865de038464c1942..d4c1d56fecc2f40c4a325db470f82f81ba26d291 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3463,6 +3463,8 @@ PRIVATE
+     tele/tele_name_history.h
+     tele/tele_local_chat_names.cpp
+     tele/tele_local_chat_names.h
++    tele/tele_session_transfer.cpp
++    tele/tele_session_transfer.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 1cb26ad82e8758621fe0854f44ce53808bc410c5..fd750f76d93b063f635ff3773df8ecd7310ed830 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2734,5 +2734,24 @@
+   "Copy previous names": "Копировать прошлые имена",
+   "Names only you see for groups and channels": "Имена групп и каналов, видные только вам",
+   "Your own names for groups and channels in their menu": "Свои имена для групп и каналов в их меню",
+-  "Not for chats where you can edit the info.": "Кроме чатов, где вы можете менять информацию."
++  "Not for chats where you can edit the info.": "Кроме чатов, где вы можете менять информацию.",
++  "Bot token and session file on the login screen": "Токен бота и файл сессии на экране входа",
++  "Export this session": "Экспорт этой сессии",
++  "Add an account from a session file": "Добавить аккаунт из файла сессии",
++  "There is no room for one more account.": "Больше аккаунтов добавить нельзя.",
++  "Couldn't add the account.": "Не удалось добавить аккаунт.",
++  "Import a session": "Импорт сессии",
++  "File password": "Пароль файла",
++  "Wrong password or a damaged file.": "Неверный пароль или файл повреждён.",
++  "The file signs in to your account without a code. Keep it safe and set a password of at least 12 characters.": "Файл входит в ваш аккаунт без кода. Храните его надёжно и задайте пароль не короче 12 символов.",
++  "Repeat the password": "Повторите пароль",
++  "Couldn't read this session.": "Не удалось прочитать эту сессию.",
++  "Session exported.": "Сессия экспортирована.",
++  "Log in as a bot": "Вход как бот",
++  "Bots can't load the chat list, chats appear as messages arrive.": "Боты не загружают список чатов, чаты появляются по мере прихода сообщений.",
++  "Bot token": "Токен бота",
++  "Couldn't open the file.": "Не удалось открыть файл.",
++  "This is not a mad session file.": "Это не файл сессии mad.",
++  "Log in with a bot token": "Войти по токену бота",
++  "Import a session file": "Импортировать файл сессии"
+ }
+diff --git a/Telegram/SourceFiles/intro/intro_start.cpp b/Telegram/SourceFiles/intro/intro_start.cpp
+index 5006dd2bf99cd7bac06bb9b37d124ea88934adb8..8b7d14b8f0e3f1fdd797e966412e1ed2afc70196 100644
+--- a/Telegram/SourceFiles/intro/intro_start.cpp
++++ b/Telegram/SourceFiles/intro/intro_start.cpp
+@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_account.h"
+ #include "main/main_app_config.h"
+ #include "tele/tele_lowercase.h"
++#include "tele/tele_session_transfer.h"
+ #include "ui/widgets/buttons.h"
+ #include "ui/widgets/labels.h"
+ 
+@@ -28,6 +29,10 @@ StartWidget::StartWidget(
+ 	setTitleText(rpl::single(u"mad"_q));
+ 	setDescriptionText(rpl::single(
+ 		Tele::Tr(u"Welcome to mad, a Telegram Desktop fork.\nIt's fast and secure."_q)));
++	Tele::SetupIntroLogin(this, account, [=](
++			const MTPauth_Authorization &auth) {
++		finish(auth);
++	});
+ 	show();
+ }
+ 
+diff --git a/Telegram/SourceFiles/main/main_domain.cpp b/Telegram/SourceFiles/main/main_domain.cpp
+index fb96d5b846544ae49d13271767cfd60286a6f252..cdb242e01553491a4d4375e411bdb2e297a9428a 100644
+--- a/Telegram/SourceFiles/main/main_domain.cpp
++++ b/Telegram/SourceFiles/main/main_domain.cpp
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "storage/storage_domain.h"
+ #include "tele/tele_counters.h"
++#include "tele/tele_session_transfer.h"
+ #include "wallet/wallet_unlock.h"
+ #include "wallet/wallet_vault.h"
+ #include "window/notifications_manager.h"
+@@ -361,6 +362,7 @@ not_null<Main::Account*> Domain::add(MTP::Environment environment) {
+ 	});
+ 	const auto account = _accounts.back().account.get();
+ 	account->setMtpMainDcId(mainDcId);
++	Tele::ApplySessionImport(account);
+ 	_local->startAdded(account, std::move(config));
+ 	watchSession(account);
+ 	_accountsChanges.fire({});
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 81c0b9a46aa089e7717a5e12db7552d2ca137ceb..0fa5fc5b9a1089bcd2444ad52b0e39d437b18514 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -69,6 +69,7 @@
+ #include "tele/tele_folders.h"
+ #include "tele/tele_kept_chats_box.h"
+ #include "tele/tele_panic_code.h"
++#include "tele/tele_session_transfer.h"
+ #include "tele/tele_muted_senders.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_profile_preview.h"
+@@ -5668,9 +5669,45 @@ void FillMadServer(SectionBuilder &builder) {
+ 	AddGroupDivider(builder);
+ }
+ 
++void AddSessionTransfer(SectionBuilder &builder) {
++	const auto controller = builder.controller();
++	const auto exportId = u"tele-session-export"_q;
++	const auto exportButton = AddButton(builder, {
++		.id = exportId,
++		.title = rpl::single(::Tele::Tr(u"Export this session"_q)),
++		.st = &st::settingsButtonNoIcon,
++		.onClick = [=] {
++			::Tele::ShowSessionExportBox(controller);
++		},
++		.keywords = { u"session"_q, u"transfer"_q, u"backup"_q, u"mad"_q },
++	});
++	if (exportButton) {
++		SetupLink(exportButton, exportId);
++	}
++	const auto importId = u"tele-session-import"_q;
++	const auto importButton = AddButton(builder, {
++		.id = importId,
++		.title = rpl::single(
++			::Tele::Tr(u"Add an account from a session file"_q)),
++		.st = &st::settingsButtonNoIcon,
++		.onClick = [=] {
++			::Tele::StartSessionImport(nullptr);
++		},
++		.keywords = { u"session"_q, u"import"_q, u"login"_q, u"mad"_q },
++	});
++	if (importButton) {
++		SetupLink(importButton, importId);
++	}
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionIntroExtraLogin,
++		{ u"bot"_q, u"token"_q, u"session"_q, u"login"_q });
++}
++
+ void FillMadBackup(SectionBuilder &builder) {
+ 	AddGroupTitle(builder, u"Backup"_q);
+ 	AddBackup(builder);
++	AddSessionTransfer(builder);
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionBigExport,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 48c8df6e18ecd438382eae751ee1ea1d53c5cdea..6fe99aa0acad83ab85d9f0d80fd3ee96365dd3f5 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -14,6 +14,7 @@ const char kOptionReadAllMenu[] = "tele-read-all-menu";
+ const char kOptionMadBadges[] = "tele-mad-badges";
+ const char kOptionLinkedAccounts[] = "tele-linked-accounts";
+ const char kOptionLinkedActivity[] = "tele-linked-activity";
++const char kOptionIntroExtraLogin[] = "tele-intro-extra-login";
+ const char kOptionSpotifyClientId[] = "tele-spotify-client-id";
+ const char kOptionAgentMenu[] = "tele-agent-menu";
+ const char kOptionAgentProvider[] = "tele-agent-provider";
+@@ -931,6 +932,12 @@ base::options::toggle LinkedAccountsOption({
+ 	.defaultValue = true,
+ });
+ 
++base::options::toggle IntroExtraLoginOption({
++	.id = kOptionIntroExtraLogin,
++	.name = "Bot token and session file on the login screen",
++	.defaultValue = true,
++});
++
+ base::options::toggle LinkedActivityOption({
+ 	.id = kOptionLinkedActivity,
+ 	.name = "What people listen to and play",
+@@ -3481,6 +3488,10 @@ rpl::producer<bool> LinkedAccountsValue() {
+ 	});
+ }
+ 
++bool IntroExtraLogin() {
++	return IntroExtraLoginOption.value();
++}
++
+ bool ShowLinkedActivity() {
+ 	return LinkedActivityOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 6bfaf63727f47be2a33e3288fff7dc78777ea9eb..24dc1876da56025e8f395715aa10f2f9dd3295cd 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -11,6 +11,7 @@ extern const char kOptionReadAllMenu[];
+ extern const char kOptionMadBadges[];
+ extern const char kOptionLinkedAccounts[];
+ extern const char kOptionLinkedActivity[];
++extern const char kOptionIntroExtraLogin[];
+ extern const char kOptionSpotifyClientId[];
+ extern const char kOptionAgentMenu[];
+ extern const char kOptionAgentProvider[];
+@@ -507,6 +508,7 @@ void SetHiddenFoldersList(const QString &value);
+ [[nodiscard]] bool ViewerAnimations();
+ [[nodiscard]] rpl::producer<bool> LinkedAccountsValue();
+ [[nodiscard]] bool ShowLinkedActivity();
++[[nodiscard]] bool IntroExtraLogin();
+ [[nodiscard]] QString SpotifyClientId();
+ void SetSpotifyClientId(const QString &value);
+ [[nodiscard]] QString AgentProvider();
+diff --git a/Telegram/SourceFiles/tele/tele_session_transfer.cpp b/Telegram/SourceFiles/tele/tele_session_transfer.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..168b08fdbf590de0281e61ac5e9aee01796728f0
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_session_transfer.cpp
+@@ -0,0 +1,572 @@
++#include "tele/tele_session_transfer.h"
++
++#include "base/random.h"
++#include "boxes/abstract_box.h"
++#include "core/application.h"
++#include "core/file_utilities.h"
++#include "lang/lang_keys.h"
++#include "main/main_account.h"
++#include "main/main_domain.h"
++#include "main/main_session.h"
++#include "mtproto/mtproto_config.h"
++#include "mtproto/sender.h"
++#include "tele/tele_card_widgets.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/boxes/confirm_box.h"
++#include "ui/layers/generic_box.h"
++#include "ui/rp_widget.h"
++#include "ui/toast/toast.h"
++#include "ui/widgets/buttons.h"
++#include "ui/widgets/fields/input_field.h"
++#include "ui/widgets/fields/password_input.h"
++#include "ui/widgets/labels.h"
++#include "window/window_session_controller.h"
++#include "styles/style_layers.h"
++#include "styles/style_widgets.h"
++
++#include <QtCore/QCryptographicHash>
++#include <QtCore/QDataStream>
++#include <QtCore/QFile>
++#include <QtCore/QJsonArray>
++#include <QtCore/QJsonDocument>
++#include <QtCore/QJsonObject>
++#include <QtCore/QRegularExpression>
++
++#include <openssl/crypto.h>
++#include <openssl/evp.h>
++
++namespace Tele {
++namespace {
++
++constexpr auto kSaltSize = 16;
++constexpr auto kNonceSize = 12;
++constexpr auto kTagSize = 16;
++constexpr auto kKeySize = 32;
++constexpr auto kAuthKeySize = 256;
++constexpr auto kIterations = 600'000;
++constexpr auto kMaxFileSize = 16 * 1024;
++constexpr auto kMinPassword = 12;
++
++struct SessionData {
++	int dcId = 0;
++	quint64 userId = 0;
++	QByteArray key;
++	bool test = false;
++};
++
++[[nodiscard]] QByteArray Header() {
++	return QByteArray("MADSESSION\x01", 11);
++}
++
++[[nodiscard]] QByteArray &Pending() {
++	static auto result = QByteArray();
++	return result;
++}
++
++[[nodiscard]] bool ValidPassword(const QString &password) {
++	return (password.trimmed().size() >= kMinPassword)
++		&& (password.toUtf8().size() <= 1024);
++}
++
++[[nodiscard]] QByteArray DeriveKey(
++		const QString &password,
++		const QByteArray &salt) {
++	auto bytes = password.normalized(QString::NormalizationForm_C).toUtf8();
++	auto result = QByteArray(kKeySize, Qt::Uninitialized);
++	const auto ok = PKCS5_PBKDF2_HMAC(
++		bytes.constData(),
++		bytes.size(),
++		reinterpret_cast<const unsigned char*>(salt.constData()),
++		salt.size(),
++		kIterations,
++		EVP_sha256(),
++		kKeySize,
++		reinterpret_cast<unsigned char*>(result.data()));
++	OPENSSL_cleanse(bytes.data(), bytes.size());
++	return (ok == 1) ? result : QByteArray();
++}
++
++[[nodiscard]] QByteArray Seal(
++		const QByteArray &plain,
++		const QString &password) {
++	auto salt = QByteArray(kSaltSize, 0);
++	auto nonce = QByteArray(kNonceSize, 0);
++	base::RandomFill(salt.data(), salt.size());
++	base::RandomFill(nonce.data(), nonce.size());
++	auto key = DeriveKey(password, salt);
++	const auto cleanse = gsl::finally([&] {
++		OPENSSL_cleanse(key.data(), key.size());
++	});
++	if (key.isEmpty()) {
++		return {};
++	}
++	const auto prefix = Header() + salt;
++	const auto context = EVP_CIPHER_CTX_new();
++	if (!context) {
++		return {};
++	}
++	const auto guard = gsl::finally([&] { EVP_CIPHER_CTX_free(context); });
++	auto cipher = QByteArray(plain.size() + kTagSize, Qt::Uninitialized);
++	auto tag = QByteArray(kTagSize, Qt::Uninitialized);
++	auto length = 0;
++	auto total = 0;
++	const auto bytes = [](const QByteArray &value) {
++		return reinterpret_cast<const unsigned char*>(value.constData());
++	};
++	const auto out = reinterpret_cast<unsigned char*>(cipher.data());
++	if (EVP_EncryptInit_ex(context, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1
++		|| EVP_CIPHER_CTX_ctrl(context, EVP_CTRL_GCM_SET_IVLEN, kNonceSize, nullptr) != 1
++		|| EVP_EncryptInit_ex(context, nullptr, nullptr, bytes(key), bytes(nonce)) != 1
++		|| EVP_EncryptUpdate(context, nullptr, &length, bytes(prefix), prefix.size()) != 1
++		|| EVP_EncryptUpdate(context, out, &length, bytes(plain), plain.size()) != 1) {
++		return {};
++	}
++	total = length;
++	if (EVP_EncryptFinal_ex(context, out + total, &length) != 1) {
++		return {};
++	}
++	total += length;
++	if (EVP_CIPHER_CTX_ctrl(
++			context,
++			EVP_CTRL_GCM_GET_TAG,
++			kTagSize,
++			tag.data()) != 1) {
++		return {};
++	}
++	cipher.resize(total);
++	return prefix + nonce + cipher + tag;
++}
++
++[[nodiscard]] std::optional<QByteArray> Open(
++		const QByteArray &file,
++		const QString &password) {
++	const auto header = Header();
++	const auto fixed = header.size() + kSaltSize + kNonceSize + kTagSize;
++	if (file.size() <= fixed
++		|| file.size() > kMaxFileSize
++		|| !file.startsWith(header)) {
++		return std::nullopt;
++	}
++	const auto salt = file.mid(header.size(), kSaltSize);
++	const auto prefix = file.left(header.size() + kSaltSize);
++	const auto rest = file.mid(prefix.size());
++	const auto nonce = rest.left(kNonceSize);
++	auto tag = rest.right(kTagSize);
++	const auto cipher = rest.mid(kNonceSize, rest.size() - kNonceSize - kTagSize);
++	auto key = DeriveKey(password, salt);
++	const auto cleanse = gsl::finally([&] {
++		OPENSSL_cleanse(key.data(), key.size());
++	});
++	if (key.isEmpty()) {
++		return std::nullopt;
++	}
++	const auto context = EVP_CIPHER_CTX_new();
++	if (!context) {
++		return std::nullopt;
++	}
++	const auto guard = gsl::finally([&] { EVP_CIPHER_CTX_free(context); });
++	const auto bytes = [](const QByteArray &value) {
++		return reinterpret_cast<const unsigned char*>(value.constData());
++	};
++	auto plain = QByteArray(cipher.size() + kTagSize, Qt::Uninitialized);
++	const auto out = reinterpret_cast<unsigned char*>(plain.data());
++	auto length = 0;
++	auto total = 0;
++	if (EVP_DecryptInit_ex(context, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1
++		|| EVP_CIPHER_CTX_ctrl(context, EVP_CTRL_GCM_SET_IVLEN, kNonceSize, nullptr) != 1
++		|| EVP_DecryptInit_ex(context, nullptr, nullptr, bytes(key), bytes(nonce)) != 1
++		|| EVP_DecryptUpdate(context, nullptr, &length, bytes(prefix), prefix.size()) != 1
++		|| EVP_DecryptUpdate(context, out, &length, bytes(cipher), cipher.size()) != 1) {
++		return std::nullopt;
++	}
++	total = length;
++	if (EVP_CIPHER_CTX_ctrl(
++			context,
++			EVP_CTRL_GCM_SET_TAG,
++			kTagSize,
++			tag.data()) != 1
++		|| EVP_DecryptFinal_ex(context, out + total, &length) <= 0) {
++		OPENSSL_cleanse(plain.data(), plain.size());
++		return std::nullopt;
++	}
++	total += length;
++	plain.resize(total);
++	return plain;
++}
++
++[[nodiscard]] quint64 KeyId(const QByteArray &key) {
++	const auto digest = QCryptographicHash::hash(
++		key,
++		QCryptographicHash::Sha1);
++	auto result = quint64();
++	for (auto i = 0; i != 8; ++i) {
++		result |= quint64(uchar(digest[12 + i])) << (8 * i);
++	}
++	return result;
++}
++
++[[nodiscard]] QByteArray SerializeJson(const SessionData &data) {
++	const auto backup = QJsonObject{
++		{ u"masterDatacenterId"_q, data.dcId },
++		{ u"peerId"_q, qint64(data.userId) },
++		{ u"masterDatacenterKey"_q, QString::fromLatin1(data.key.toBase64()) },
++		{ u"masterDatacenterKeyId"_q, qint64(KeyId(data.key)) },
++		{ u"additionalDatacenterKeys"_q, QJsonArray() },
++	};
++	return QJsonDocument(QJsonObject{
++		{ u"backupData"_q, backup },
++		{ u"testingEnvironment"_q, data.test },
++	}).toJson(QJsonDocument::Compact);
++}
++
++[[nodiscard]] std::optional<SessionData> ParseJson(const QByteArray &json) {
++	const auto object = QJsonDocument::fromJson(json).object();
++	const auto backup = object.value(u"backupData"_q).toObject();
++	auto result = SessionData{
++		.dcId = backup.value(u"masterDatacenterId"_q).toInt(),
++		.userId = quint64(
++			backup.value(u"peerId"_q).toVariant().toLongLong()),
++		.key = QByteArray::fromBase64(
++			backup.value(u"masterDatacenterKey"_q).toString().toLatin1()),
++		.test = object.value(u"testingEnvironment"_q).toBool(),
++	};
++	if (result.dcId < 1
++		|| result.dcId > 10
++		|| !result.userId
++		|| (result.userId >> 52)
++		|| result.key.size() != kAuthKeySize) {
++		return std::nullopt;
++	}
++	return result;
++}
++
++[[nodiscard]] std::optional<SessionData> CurrentSession(
++		not_null<Main::Account*> account) {
++	if (!account->sessionExists()) {
++		return std::nullopt;
++	}
++	const auto serialized = account->serializeMtpAuthorization();
++	auto stream = QDataStream(serialized);
++	stream.setVersion(QDataStream::Qt_5_1);
++	auto tag = quint64();
++	auto userId = quint64();
++	auto mainDcId = qint32();
++	auto count = qint32();
++	stream >> tag >> userId >> mainDcId >> count;
++	if (stream.status() != QDataStream::Ok || tag != ~quint64(0)) {
++		return std::nullopt;
++	}
++	for (auto i = 0; i < count; ++i) {
++		auto dcId = qint32();
++		auto key = QByteArray(kAuthKeySize, Qt::Uninitialized);
++		stream >> dcId;
++		if (stream.readRawData(key.data(), kAuthKeySize) != kAuthKeySize
++			|| stream.status() != QDataStream::Ok) {
++			return std::nullopt;
++		} else if (dcId == mainDcId) {
++			return SessionData{
++				.dcId = mainDcId,
++				.userId = userId,
++				.key = key,
++				.test = (account->mtp().environment()
++					== MTP::Environment::Test),
++			};
++		}
++	}
++	return std::nullopt;
++}
++
++[[nodiscard]] QByteArray SerializeAuthorization(const SessionData &data) {
++	auto result = QByteArray();
++	auto stream = QDataStream(&result, QIODevice::WriteOnly);
++	stream.setVersion(QDataStream::Qt_5_1);
++	stream
++		<< quint64(~quint64(0))
++		<< quint64(data.userId)
++		<< qint32(data.dcId)
++		<< qint32(1)
++		<< qint32(data.dcId);
++	stream.writeRawData(data.key.constData(), data.key.size());
++	stream << qint32(0);
++	return result;
++}
++
++void ShowText(const QString &text) {
++	Ui::show(Ui::MakeInformBox(text));
++}
++
++void ImportSession(const SessionData &data) {
++	const auto environment = data.test
++		? MTP::Environment::Test
++		: MTP::Environment::Production;
++	auto &domain = Core::App().domain();
++	for (const auto &[index, account] : domain.accounts()) {
++		const auto session = account->maybeSession();
++		if (session
++			&& account->mtp().environment() == environment
++			&& session->userId().bare == data.userId) {
++			domain.activate(account.get());
++			return;
++		}
++	}
++	if (int(domain.accounts().size()) >= domain.maxAccounts()) {
++		ShowText(Tr(u"There is no room for one more account."_q));
++		return;
++	}
++	Pending() = SerializeAuthorization(data);
++	domain.addActivated(environment);
++	if (!Pending().isEmpty()) {
++		OPENSSL_cleanse(Pending().data(), Pending().size());
++		Pending().clear();
++		ShowText(Tr(u"Couldn't add the account."_q));
++	}
++}
++
++void PasswordBox(
++		not_null<Ui::GenericBox*> box,
++		QByteArray file) {
++	box->setTitle(rpl::single(Tr(u"Import a session"_q)));
++	const auto field = box->addRow(object_ptr<Ui::PasswordInput>(
++		box,
++		st::defaultInputField,
++		rpl::single(Tr(u"File password"_q))));
++	const auto busy = box->lifetime().make_state<bool>(false);
++	const auto weak = base::make_weak(box);
++	const auto submit = [=] {
++		if (*busy) {
++			return;
++		}
++		const auto password = field->getLastText();
++		if (!ValidPassword(password)) {
++			field->showError();
++			return;
++		}
++		*busy = true;
++		crl::async([=] {
++			auto plain = Open(file, password);
++			auto data = plain ? ParseJson(*plain) : std::nullopt;
++			if (plain) {
++				OPENSSL_cleanse(plain->data(), plain->size());
++			}
++			crl::on_main([=] {
++				const auto strong = weak.get();
++				if (strong) {
++					*busy = false;
++				}
++				if (!data) {
++					if (strong) {
++						field->showError();
++						field->selectAll();
++					}
++					ShowText(Tr(u"Wrong password or a damaged file."_q));
++					return;
++				}
++				if (strong) {
++					strong->closeBox();
++				}
++				ImportSession(*data);
++			});
++		});
++	};
++	field->submits() | rpl::on_next(submit, field->lifetime());
++	box->setFocusCallback([=] {
++		field->setFocusFast();
++	});
++	box->addButton(tr::lng_continue(), submit);
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++}
++
++void ExportBox(
++		not_null<Ui::GenericBox*> box,
++		not_null<Main::Account*> account) {
++	box->setTitle(rpl::single(Tr(u"Export this session"_q)));
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Tr(u"The file signs in to your account without a code. Keep it "
++			"safe and set a password of at least 12 characters."_q),
++		st::boxLabel));
++	const auto addField = [&](const QString &placeholder) {
++		return box->addRow(object_ptr<Ui::PasswordInput>(
++			box,
++			st::defaultInputField,
++			rpl::single(placeholder)));
++	};
++	const auto password = addField(Tr(u"File password"_q));
++	const auto repeat = addField(Tr(u"Repeat the password"_q));
++	const auto weak = base::make_weak(account);
++	const auto submit = [=] {
++		const auto value = password->getLastText();
++		if (!ValidPassword(value)) {
++			password->showError();
++			return;
++		} else if (repeat->getLastText() != value) {
++			repeat->showError();
++			return;
++		}
++		const auto strong = weak.get();
++		const auto data = strong ? CurrentSession(strong) : std::nullopt;
++		if (!data) {
++			ShowText(Tr(u"Couldn't read this session."_q));
++			return;
++		}
++		box->closeBox();
++		FileDialog::GetWritePath(
++			Core::App().getFileDialogParent(),
++			Tr(u"Export this session"_q),
++			u"mad session (*.mad)"_q,
++			filedialogDefaultName(u"session"_q, u".mad"_q),
++			[=](const QString &path) {
++				if (path.isEmpty()) {
++					return;
++				}
++				auto json = SerializeJson(*data);
++				const auto sealed = Seal(json, value);
++				OPENSSL_cleanse(json.data(), json.size());
++				auto file = QFile(path);
++				const auto ok = !sealed.isEmpty()
++					&& file.open(QIODevice::WriteOnly)
++					&& (file.write(sealed) == sealed.size());
++				ShowText(ok
++					? Tr(u"Session exported."_q)
++					: Tr(u"Couldn't save the file."_q));
++			});
++	};
++	for (const auto field : { password, repeat }) {
++		field->submits() | rpl::on_next(submit, field->lifetime());
++	}
++	box->setFocusCallback([=] {
++		password->setFocusFast();
++	});
++	box->addButton(tr::lng_settings_save(), submit);
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++}
++
++void BotTokenBox(
++		not_null<Ui::GenericBox*> box,
++		not_null<Main::Account*> account,
++		Fn<void(const MTPauth_Authorization&)> finish) {
++	box->setTitle(rpl::single(Tr(u"Log in as a bot"_q)));
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Tr(u"Bots can't load the chat list, chats appear as messages "
++			"arrive."_q),
++		st::boxLabel));
++	const auto field = box->addRow(object_ptr<Ui::InputField>(
++		box,
++		st::defaultInputField,
++		rpl::single(Tr(u"Bot token"_q))));
++	const auto sender = box->lifetime().make_state<MTP::Sender>(
++		&account->mtp());
++	const auto requestId = box->lifetime().make_state<mtpRequestId>(0);
++	const auto submit = [=] {
++		static const auto valid = QRegularExpression(
++			u"^\\d{5,12}:[A-Za-z0-9_-]{30,}$"_q);
++		const auto token = field->getLastText().trimmed();
++		if (!valid.match(token).hasMatch()) {
++			field->showError();
++			return;
++		} else if (*requestId) {
++			return;
++		}
++		*requestId = sender->request(MTPauth_ImportBotAuthorization(
++			MTP_int(0),
++			MTP_int(ApiId),
++			MTP_string(ApiHash),
++			MTP_string(token)
++		)).done([=](const MTPauth_Authorization &result) {
++			*requestId = 0;
++			box->closeBox();
++			finish(result);
++		}).fail([=](const MTP::Error &error) {
++			*requestId = 0;
++			field->showError();
++			ShowText(error.type());
++		}).send();
++	};
++	field->submits() | rpl::on_next(submit, field->lifetime());
++	box->setFocusCallback([=] {
++		field->setFocusFast();
++	});
++	box->addButton(tr::lng_continue(), submit);
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++}
++
++} // namespace
++
++void ShowSessionExportBox(not_null<Window::SessionController*> controller) {
++	controller->show(Box(ExportBox, &controller->session().account()));
++}
++
++void StartSessionImport(QWidget *parent) {
++	FileDialog::GetOpenPath(
++		parent ? parent : Core::App().getFileDialogParent(),
++		Tr(u"Import a session"_q),
++		u"mad session (*.mad)"_q,
++		[=](const FileDialog::OpenResult &result) {
++			if (result.paths.isEmpty()) {
++				return;
++			}
++			auto file = QFile(result.paths.front());
++			if (!file.open(QIODevice::ReadOnly)) {
++				ShowText(Tr(u"Couldn't open the file."_q));
++				return;
++			}
++			const auto bytes = file.read(kMaxFileSize + 1);
++			if (bytes.size() > kMaxFileSize || !bytes.startsWith(Header())) {
++				ShowText(Tr(u"This is not a mad session file."_q));
++				return;
++			}
++			Ui::show(Box(PasswordBox, bytes));
++		});
++}
++
++void ApplySessionImport(not_null<Main::Account*> account) {
++	if (Pending().isEmpty()) {
++		return;
++	}
++	auto serialized = base::take(Pending());
++	account->setMtpAuthorization(serialized);
++	OPENSSL_cleanse(serialized.data(), serialized.size());
++}
++
++void SetupIntroLogin(
++		not_null<Ui::RpWidget*> step,
++		not_null<Main::Account*> account,
++		Fn<void(const MTPauth_Authorization&)> finish) {
++	if (!IntroExtraLogin()) {
++		return;
++	}
++	const auto bot = Ui::CreateChild<Ui::LinkButton>(
++		step.get(),
++		Tr(u"Log in with a bot token"_q));
++	const auto session = Ui::CreateChild<Ui::LinkButton>(
++		step.get(),
++		Tr(u"Import a session file"_q));
++	bot->setClickedCallback([=] {
++		Ui::show(Box(BotTokenBox, account, finish));
++	});
++	session->setClickedCallback([=] {
++		StartSessionImport(step);
++	});
++	step->sizeValue() | rpl::on_next([=](QSize size) {
++		const auto skip = CardScaled(8);
++		const auto bottom = size.height() - CardScaled(72);
++		session->moveToLeft(
++			(size.width() - session->width()) / 2,
++			bottom - session->height());
++		bot->moveToLeft(
++			(size.width() - bot->width()) / 2,
++			bottom - session->height() - skip - bot->height());
++	}, step->lifetime());
++	bot->show();
++	session->show();
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_session_transfer.h b/Telegram/SourceFiles/tele/tele_session_transfer.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..72135a37a8813100c5e2103a1487a181c425f2d4
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_session_transfer.h
+@@ -0,0 +1,25 @@
++#pragma once
++
++namespace Main {
++class Account;
++} // namespace Main
++
++namespace Ui {
++class RpWidget;
++} // namespace Ui
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++void ShowSessionExportBox(not_null<Window::SessionController*> controller);
++void StartSessionImport(QWidget *parent);
++void ApplySessionImport(not_null<Main::Account*> account);
++void SetupIntroLogin(
++	not_null<Ui::RpWidget*> step,
++	not_null<Main::Account*> account,
++	Fn<void(const MTPauth_Authorization&)> finish);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index f3a84d4fce98decda8bdea7f93e47d6b4c396a63..14f8a6826289b8142dce66e6ca5a73b6ecd5f552 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -334,6 +334,7 @@ struct Spec {
+ 		Toggle(kOptionViewerAnimations),
+ 		Toggle(kOptionLinkedAccounts),
+ 		Toggle(kOptionLinkedActivity),
++		Toggle(kOptionIntroExtraLogin),
+ 		Toggle(kOptionAgentMenu),
+ 		Toggle(kOptionAgentReadChats),
+ 		Toggle(kOptionAgentSend),
