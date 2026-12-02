@@ -1,0 +1,407 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:12:30 +0300
+Subject: [PATCH] feat: choose chats that don't keep deleted messages
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   4 +-
+ .../SourceFiles/settings/settings_tele.cpp    |  46 +++++++
+ Telegram/SourceFiles/tele/tele_deleted.cpp    |   5 +-
+ .../SourceFiles/tele/tele_deleted_chats.cpp   | 117 ++++++++++++++++++
+ .../SourceFiles/tele/tele_deleted_chats.h     |  26 ++++
+ .../SourceFiles/tele/tele_deleted_section.cpp |   2 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  25 ++++
+ Telegram/SourceFiles/tele/tele_options.h      |   4 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   2 +
+ 10 files changed, 231 insertions(+), 2 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_deleted_chats.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_deleted_chats.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 93af8d6b9d75ac56d2aa3aba9ab6e3313057da30..440ee43c8c3270f8a4e41b753bf38168044ef522 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3078,6 +3078,8 @@ PRIVATE
+     tele/tele_delete_fail.h
+     tele/tele_deleted.cpp
+     tele/tele_deleted.h
++    tele/tele_deleted_chats.cpp
++    tele/tele_deleted_chats.h
+     tele/tele_deleted_reply.cpp
+     tele/tele_deleted_reply.h
+     tele/tele_deleted_section.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 3ef0b1177685b488e1e41efe72a5a87c366729c6..7a2bc100a7e8769f211a7795d6847683207744d9 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2531,5 +2531,7 @@
+   "Send a prepared message?": "Отправить готовое сообщение?",
+   "View-once voice and video messages": "Одноразовые голосовые и кружки",
+   "In private chats every voice and round video message disappears after one play.": "В личных чатах каждое голосовое и каждый кружок исчезают после одного прослушивания.",
+-  "Online dot on userpics in groups": "Точка «в сети» на аватарках в группах"
++  "Online dot on userpics in groups": "Точка «в сети» на аватарках в группах",
++  "Chats that don't keep deleted messages": "Чаты, где удалённые не хранятся",
++  "Keep deleted messages here": "Хранить удалённые здесь"
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 0e4bf9160ba24333df9c6a30d189d01a6d2ec8f0..979030750ef28a878cde47ca52b68320d73aba87 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -65,6 +65,7 @@
+ #include "tele/tele_mtp_inspector.h"
+ #include "tele/tele_mtp_log.h"
+ #include "tele/tele_new_settings.h"
++#include "tele/tele_deleted_chats.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_profile_preview.h"
+ #include "tele/tele_reaction_editor.h"
+@@ -1828,6 +1829,50 @@ void ShowOnlineNotifyBox(not_null<Window::SessionController*> window) {
+ 		});
+ }
+ 
++void ShowDeletedExcludedBox(not_null<Window::SessionController*> window) {
++	const auto session = &window->session();
++	auto selected = std::vector<not_null<PeerData*>>();
++	for (const auto &id : ::Tele::DeletedExcludedPeers()) {
++		if (const auto peer = session->data().peerLoaded(id)) {
++			selected.push_back(peer);
++		}
++	}
++	ShowPickPeersBox(
++		window,
++		::Tele::Tr(u"Chats that don't keep deleted messages"_q),
++		std::move(selected),
++		[](not_null<PeerData*> peer) {
++			return !peer->isSelf();
++		},
++		[=](std::vector<not_null<PeerData*>> peers) {
++			::Tele::SetDeletedExcluded(session, peers);
++		});
++}
++
++void AddDeletedExcluded(SectionBuilder &builder) {
++	const auto controller = builder.controller();
++	const auto id = u"tele-deleted-excluded"_q;
++	const auto name = ::Tele::Tr(u"Chats that don't keep deleted messages"_q);
++	WithParent(builder, id, name, ::Tele::kOptionKeepDeleted, [&] {
++		const auto button = AddButton(builder, {
++			.id = id,
++			.title = rpl::single(name),
++			.st = &st::settingsButtonNoIcon,
++			.label = ::Tele::DeletedExcludedCountValue(
++			) | rpl::map([](int count) {
++				return count ? QString::number(count) : u"none"_q;
++			}),
++			.onClick = [=] {
++				ShowDeletedExcludedBox(controller);
++			},
++			.keywords = { u"exclude"_q, u"except"_q, u"chats"_q },
++		});
++		if (button) {
++			SetupLink(button, id);
++		}
++	});
++}
++
+ void AddOnlineNotify(SectionBuilder &builder) {
+ 	AddOptionToggle(
+ 		builder,
+@@ -3290,6 +3335,7 @@ void FillMessages(SectionBuilder &builder) {
+ 				::Tele::kOptionKeepDeletedChats,
+ 				{ u"chat"_q, u"topic"_q, u"removed"_q, u"banned"_q },
+ 				::Tele::kOptionKeepDeleted);
++			AddDeletedExcluded(builder);
+ 			AddOptionToggle(
+ 				builder,
+ 				::Tele::kOptionRecoverForwarded,
+diff --git a/Telegram/SourceFiles/tele/tele_deleted.cpp b/Telegram/SourceFiles/tele/tele_deleted.cpp
+index 40bbce1bce5c2258a9d3e16c03f6425c7b85c45c..a6638e7e338bc9038b837907ea052a58a5f3c621 100644
+--- a/Telegram/SourceFiles/tele/tele_deleted.cpp
++++ b/Telegram/SourceFiles/tele/tele_deleted.cpp
+@@ -17,6 +17,7 @@
+ #include "ui/painter.h"
+ #include "main/main_session.h"
+ #include "window/notifications_manager.h"
++#include "tele/tele_deleted_chats.h"
+ #include "tele/tele_drafts_section.h"
+ #include "tele/tele_kept_chats.h"
+ #include "tele/tele_kept_store.h"
+@@ -251,7 +252,9 @@ void Forget(
+ 
+ [[nodiscard]] bool WantedIn(not_null<History*> history) {
+ 	const auto peer = history->peer;
+-	if (peer->isSelf()) {
++	if (DeletedExcluded(peer)) {
++		return false;
++	} else if (peer->isSelf()) {
+ 		return KeepDeletedSaved();
+ 	}
+ 	const auto user = peer->asUser();
+diff --git a/Telegram/SourceFiles/tele/tele_deleted_chats.cpp b/Telegram/SourceFiles/tele/tele_deleted_chats.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..0509da59454e2f8fdd5f30d7e5b514fa51117356
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_deleted_chats.cpp
+@@ -0,0 +1,117 @@
++#include "tele/tele_deleted_chats.h"
++
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "main/main_session.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_menu_apply.h"
++#include "tele/tele_options.h"
++#include "ui/widgets/menu/menu_add_action_callback.h"
++#include "ui/widgets/menu/menu_toggle.h"
++#include "ui/widgets/popup_menu.h"
++#include "styles/style_menu_icons.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] base::flat_set<PeerId> Parse(const QString &value) {
++	auto result = base::flat_set<PeerId>();
++	for (const auto &part : value.split(QChar(','), Qt::SkipEmptyParts)) {
++		auto ok = false;
++		const auto id = part.trimmed().toULongLong(&ok);
++		if (ok && id) {
++			result.emplace(PeerId(BareId(id)));
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] QString Serialize(const base::flat_set<PeerId> &ids) {
++	auto list = QStringList();
++	list.reserve(int(ids.size()));
++	for (const auto &id : ids) {
++		list.push_back(QString::number(id.value));
++	}
++	return list.join(QChar(','));
++}
++
++[[nodiscard]] const base::flat_set<PeerId> &Current() {
++	static auto cached = QString();
++	static auto parsed = base::flat_set<PeerId>();
++	const auto value = DeletedExcludedList();
++	if (value != cached) {
++		cached = value;
++		parsed = Parse(value);
++	}
++	return parsed;
++}
++
++void SetExcluded(not_null<PeerData*> peer, bool excluded) {
++	auto ids = Current();
++	if (excluded) {
++		ids.emplace(peer->id);
++	} else {
++		ids.remove(peer->id);
++	}
++	SetDeletedExcludedList(Serialize(ids));
++}
++
++} // namespace
++
++bool DeletedExcluded(not_null<PeerData*> peer) {
++	return Current().contains(peer->id);
++}
++
++std::vector<PeerId> DeletedExcludedPeers() {
++	const auto &ids = Current();
++	return { begin(ids), end(ids) };
++}
++
++void SetDeletedExcluded(
++		not_null<Main::Session*> session,
++		const std::vector<not_null<PeerData*>> &peers) {
++	auto ids = base::flat_set<PeerId>();
++	for (const auto &id : Current()) {
++		if (!session->data().peerLoaded(id)) {
++			ids.emplace(id);
++		}
++	}
++	for (const auto &peer : peers) {
++		ids.emplace(peer->id);
++	}
++	SetDeletedExcludedList(Serialize(ids));
++}
++
++rpl::producer<int> DeletedExcludedCountValue() {
++	return DeletedExcludedListValue() | rpl::map([](const QString &value) {
++		return int(Parse(value).size());
++	});
++}
++
++void AddDeletedExcludeAction(
++		not_null<PeerData*> peer,
++		const Ui::Menu::MenuCallback &addAction) {
++	if (!KeepDeletedMessages()) {
++		return;
++	}
++	const auto kept = !DeletedExcluded(peer);
++	addAction({ .make = [=](not_null<Ui::PopupMenu*> menu) {
++		auto result = base::make_unique_q<Ui::Menu::Toggle>(
++			menu->menu(),
++			menu->st().menu,
++			Tr(u"Keep deleted messages here"_q),
++			[=] { SetExcluded(peer, kept); },
++			&st::menuIconDelete,
++			&st::menuIconDelete);
++		result->action()->setCheckable(true);
++		result->action()->setChecked(kept);
++		FitMenuToggle(result.get());
++		return base::unique_qptr<Ui::Menu::ItemBase>(std::move(result));
++	} });
++}
++
++QString NormalizeDeletedExcluded(const QString &value) {
++	return Serialize(Parse(value));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_deleted_chats.h b/Telegram/SourceFiles/tele/tele_deleted_chats.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..497572fadc077bfb5a58007bc2cd4265d916699e
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_deleted_chats.h
+@@ -0,0 +1,26 @@
++#pragma once
++
++class PeerData;
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Ui::Menu {
++struct MenuCallback;
++} // namespace Ui::Menu
++
++namespace Tele {
++
++[[nodiscard]] bool DeletedExcluded(not_null<PeerData*> peer);
++[[nodiscard]] std::vector<PeerId> DeletedExcludedPeers();
++void SetDeletedExcluded(
++	not_null<Main::Session*> session,
++	const std::vector<not_null<PeerData*>> &peers);
++[[nodiscard]] rpl::producer<int> DeletedExcludedCountValue();
++void AddDeletedExcludeAction(
++	not_null<PeerData*> peer,
++	const Ui::Menu::MenuCallback &addAction);
++[[nodiscard]] QString NormalizeDeletedExcluded(const QString &value);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_deleted_section.cpp b/Telegram/SourceFiles/tele/tele_deleted_section.cpp
+index 42455293b758444f489d4b20778c96bb63b4e002..227e88ff925de63b5e9952d2b5a180cc38f55b61 100644
+--- a/Telegram/SourceFiles/tele/tele_deleted_section.cpp
++++ b/Telegram/SourceFiles/tele/tele_deleted_section.cpp
+@@ -8,6 +8,7 @@
+ #include "history/view/history_view_top_bar_widget.h"
+ #include "main/main_session.h"
+ #include "tele/tele_deleted.h"
++#include "tele/tele_deleted_chats.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -763,6 +764,7 @@ void AddDeletedActions(
+ 	if (!history || !KeepDeletedMessages()) {
+ 		return;
+ 	}
++	AddDeletedExcludeAction(history->peer, addAction);
+ 	const auto count = ListedDeletedCount(history);
+ 	if (!count) {
+ 		return;
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 7d8ca7f20e6738a5aa9f4dc96473581398914177..984624e5c5067c13146c03140fef937716abebe1 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -176,6 +176,7 @@ const char kOptionDeletedIcon[] = "tele-deleted-icon";
+ const char kOptionDeletedOutOfLists[] = "tele-deleted-out-of-lists";
+ const char kOptionDeletedReply[] = "tele-deleted-reply";
+ const char kOptionDeletedQuoteName[] = "tele-deleted-quote-name";
++const char kOptionDeletedExcluded[] = "tele-deleted-excluded";
+ const char kOptionSavedHistoryPeriod[] = "tele-saved-history-period";
+ const char kOptionRevealSpoilers[] = "tele-reveal-spoilers";
+ const char kOptionWavMusic[] = "tele-wav-music";
+@@ -469,6 +470,12 @@ base::options::option<QString> GhostChatsOption({
+ 	.description = "Also set in a chat's menu.",
+ });
+ 
++base::options::option<QString> DeletedExcludedOption({
++	.id = kOptionDeletedExcluded,
++	.name = "Chats that don't keep deleted messages",
++	.description = "Also set in a chat's menu.",
++});
++
+ base::options::toggle ButtonPayloadsOption({
+ 	.id = kOptionButtonPayloads,
+ 	.name = "Show bot button payloads",
+@@ -2601,6 +2608,24 @@ void SetGhostChats(const QString &value) {
+ 	GhostChatsOption.set(value);
+ }
+ 
++QString DeletedExcludedList() {
++	return DeletedExcludedOption.value();
++}
++
++void SetDeletedExcludedList(const QString &value) {
++	DeletedExcludedOption.set(value);
++}
++
++rpl::producer<QString> DeletedExcludedListValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		DeletedExcludedOption.changes()
++	) | rpl::map([] {
++		return DeletedExcludedOption.value();
++	});
++}
++
+ rpl::producer<QString> GhostChatsValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 81f68b441934dec5c616a66b501ad1b1f7bef4c2..6d6b469939c8094d2802086c0f916b6b19f7154c 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -170,6 +170,7 @@ extern const char kOptionDeletedIcon[];
+ extern const char kOptionDeletedOutOfLists[];
+ extern const char kOptionDeletedReply[];
+ extern const char kOptionDeletedQuoteName[];
++extern const char kOptionDeletedExcluded[];
+ extern const char kOptionSavedHistoryPeriod[];
+ extern const char kOptionRevealSpoilers[];
+ extern const char kOptionWavMusic[];
+@@ -356,6 +357,9 @@ void SetGhost(bool enabled);
+ [[nodiscard]] bool GhostSchedulePending();
+ [[nodiscard]] rpl::producer<bool> GhostSchedulePendingChanges();
+ void SetGhostChats(const QString &value);
++[[nodiscard]] QString DeletedExcludedList();
++void SetDeletedExcludedList(const QString &value);
++[[nodiscard]] rpl::producer<QString> DeletedExcludedListValue();
+ [[nodiscard]] rpl::producer<QString> GhostChatsValue();
+ [[nodiscard]] bool ButtonPayloads();
+ [[nodiscard]] bool CopyButtonData();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index c7dfaf33359c58bb1a996cb4712968ce62eb5a4e..1f3064ce92d8dec9ac4d0d8fade240dc94ad231e 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -15,6 +15,7 @@
+ #include "tele/tele_invisible.h"
+ #include "tele/tele_link_rewrites.h"
+ #include "tele/tele_local_drafts.h"
++#include "tele/tele_deleted_chats.h"
+ #include "tele/tele_local_names.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_menu_layout.h"
+@@ -447,6 +448,7 @@ struct Spec {
+ 		People(kOptionSnippets, Kind::Lines, NormalizeSnippets),
+ 		People(kOptionUsernameAliases, Kind::List, NormalizeUsernameAliases),
+ 		People(kOptionLocalNames, Kind::List, NormalizeLocalNames),
++		People(kOptionDeletedExcluded, Kind::List, NormalizeDeletedExcluded),
+ 		People(kOptionChatBackgrounds, Kind::Backgrounds),
+ 		Device(kOptionAppIcon, Kind::AppIcon),
+ 		Device(kOptionTrayIcon, Kind::TrayIcon),
