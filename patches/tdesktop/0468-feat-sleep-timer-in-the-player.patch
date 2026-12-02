@@ -1,0 +1,295 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:56:43 +0300
+Subject: [PATCH] feat: sleep timer in the player
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  13 +-
+ .../media/player/media_player_widget.cpp      |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  11 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ .../SourceFiles/tele/tele_sleep_timer.cpp     | 115 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_sleep_timer.h  |  11 ++
+ 9 files changed, 160 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_sleep_timer.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_sleep_timer.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 9e1cfd568275efe21e3ff3b5ccdd33027294515b..d5c43e1b73d606597883eb393cbca5e7842ea493 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3439,6 +3439,8 @@ PRIVATE
+     tele/tele_gestures.h
+     tele/tele_paid_clutter.cpp
+     tele/tele_paid_clutter.h
++    tele/tele_sleep_timer.cpp
++    tele/tele_sleep_timer.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 98faa8d207bf9337c58eda62d530e950b42a95f8..5306b3a2bbf86dcce4a6286e3e58aa59cc8f46de 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2637,5 +2637,16 @@
+   "Emoji and stickers": "Эмодзи и стикеры",
+   "Bot commands": "Команды бота",
+   "Bot menu": "Меню бота",
+-  "Auto-delete timer": "Таймер автоудаления"
++  "Auto-delete timer": "Таймер автоудаления",
++  "Sleep timer in the player": "Таймер сна в плеере",
++  "Right-click the play button in the player bar to pause later.": "Правый клик по кнопке воспроизведения в плеере ставит паузу позже.",
++  "Turn off the timer (after this track)": "Выключить таймер (после этого трека)",
++  "Turn off the timer (%1 left)": "Выключить таймер (осталось %1)",
++  "Pause in 1 minute": "Пауза через 1 минуту",
++  "Pause in %1 minutes": [
++    "Пауза через %1 минуту",
++    "Пауза через %1 минуты",
++    "Пауза через %1 минут"
++  ],
++  "Pause after this track": "Пауза после этого трека"
+ }
+diff --git a/Telegram/SourceFiles/media/player/media_player_widget.cpp b/Telegram/SourceFiles/media/player/media_player_widget.cpp
+index d935097543324b4560efe22aed6c4e1935f6db4d..c2b5ec9f0c7cd1c5fc5d02754ae24c4b0ce7fec7 100644
+--- a/Telegram/SourceFiles/media/player/media_player_widget.cpp
++++ b/Telegram/SourceFiles/media/player/media_player_widget.cpp
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/view/media_view_playback_progress.h"
+ #include "platform/platform_specific.h"
+ #include "storage/storage_account.h"
++#include "tele/tele_sleep_timer.h"
+ #include "tele/tele_volumes.h"
+ #include "ui/effects/ripple_animation.h"
+ #include "ui/text/format_song_document_name.h"
+@@ -128,6 +129,7 @@ Widget::Widget(
+ 	_playPause->setClickedCallback([=] {
+ 		instance()->playPauseCancelClicked(_type);
+ 	});
++	Tele::SetupSleepTimer(_playPause.data());
+ 
+ 	updateVolumeToggleIcon();
+ 	_volumeToggle->setClickedCallback([=] {
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 8bb33aea627fdc8491b2a1c67cbb020f588df18c..d7202dd52b4d62d2492213bf6e48e088fe110e18 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3048,6 +3048,10 @@ void FillInterface(SectionBuilder &builder) {
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Playback"_q);
+ 	AddPlaybackVolumes(builder);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionSleepTimer,
++		{ u"sleep"_q, u"timer"_q, u"music"_q, u"player"_q, u"pause"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Chat list"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideAllChats);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 7fc4cee97d68e3a2dda5065b437648a5d6111f34..b6e91fc75dc6c8e5980dc73d9af22e508d535b2e 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -187,6 +187,7 @@ const char kOptionSavedHistoryPeriod[] = "tele-saved-history-period";
+ const char kOptionSavedHistorySpace[] = "tele-saved-history-space";
+ const char kOptionRevealSpoilers[] = "tele-reveal-spoilers";
+ const char kOptionWavMusic[] = "tele-wav-music";
++const char kOptionSleepTimer[] = "tele-sleep-timer";
+ const char kOptionRevealSpoilersPrivate[] = "tele-reveal-spoilers-private";
+ const char kOptionRevealSpoilersGroups[] = "tele-reveal-spoilers-groups";
+ const char kOptionRevealSpoilersChannels[] = "tele-reveal-spoilers-channels";
+@@ -1515,6 +1516,12 @@ base::options::toggle WavMusicOption({
+ 	.defaultValue = true,
+ });
+ 
++base::options::toggle SleepTimerOption({
++	.id = kOptionSleepTimer,
++	.name = "Sleep timer in the player",
++	.description = "Right-click the play button in the player bar to pause later.",
++});
++
+ base::options::toggle RevealSpoilersPrivateOption({
+ 	.id = kOptionRevealSpoilersPrivate,
+ 	.name = "In private chats",
+@@ -4059,6 +4066,10 @@ bool WavMusic() {
+ 	return WavMusicOption.value();
+ }
+ 
++bool SleepTimer() {
++	return SleepTimerOption.value();
++}
++
+ bool RevealSpoilersPrivate() {
+ 	return RevealSpoilersPrivateOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index c0a4f466b4db2676bd7dd59c53377455475571bf..2ad08709ee11aa8dccad37827bdd0f13dffbeaf6 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -182,6 +182,7 @@ extern const char kOptionSavedHistoryPeriod[];
+ extern const char kOptionSavedHistorySpace[];
+ extern const char kOptionRevealSpoilers[];
+ extern const char kOptionWavMusic[];
++extern const char kOptionSleepTimer[];
+ extern const char kOptionRevealSpoilersPrivate[];
+ extern const char kOptionRevealSpoilersGroups[];
+ extern const char kOptionRevealSpoilersChannels[];
+@@ -615,6 +616,7 @@ void SetSavedHistorySpace(const QString &value);
+ [[nodiscard]] int64 SavedHistorySpaceBytes();
+ [[nodiscard]] bool RevealSpoilers();
+ [[nodiscard]] bool WavMusic();
++[[nodiscard]] bool SleepTimer();
+ [[nodiscard]] bool RevealSpoilersPrivate();
+ [[nodiscard]] bool RevealSpoilersGroups();
+ [[nodiscard]] bool RevealSpoilersChannels();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index de816ea98e6fb17affb424120e640ceda64d6599..62cdd7ef4d905f69d93800b39fcc5a08ef398877 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -253,6 +253,7 @@ struct Spec {
+ 		Toggle(kOptionDeletedOutOfLists),
+ 		Toggle(kOptionRevealSpoilers),
+ 		Toggle(kOptionWavMusic),
++		Toggle(kOptionSleepTimer),
+ 		Toggle(kOptionRevealSpoilersPrivate),
+ 		Toggle(kOptionRevealSpoilersGroups),
+ 		Toggle(kOptionRevealSpoilersChannels),
+diff --git a/Telegram/SourceFiles/tele/tele_sleep_timer.cpp b/Telegram/SourceFiles/tele/tele_sleep_timer.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d154f472e51b1bf5ecbaf55ba231edb66dff90c8
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_sleep_timer.cpp
+@@ -0,0 +1,115 @@
++#include "tele/tele_sleep_timer.h"
++
++#include "base/call_delayed.h"
++#include "base/event_filter.h"
++#include "base/unique_qptr.h"
++#include "media/player/media_player_instance.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/rp_widget.h"
++#include "ui/text/format_values.h"
++#include "ui/widgets/popup_menu.h"
++
++#include <QtGui/QCursor>
++
++namespace Tele {
++namespace {
++
++constexpr auto kMinutes = std::array{ 5, 10, 15, 30, 45, 60, 90 };
++
++struct State {
++	int generation = 0;
++	crl::time endsAt = 0;
++	bool afterTrack = false;
++};
++
++[[nodiscard]] State &Get() {
++	static auto result = State();
++	return result;
++}
++
++void PauseAll() {
++	const auto player = Media::Player::instance();
++	player->pause(AudioMsgId::Type::Song);
++	player->pause(AudioMsgId::Type::Voice);
++}
++
++void Cancel() {
++	auto &state = Get();
++	++state.generation;
++	state.endsAt = 0;
++	state.afterTrack = false;
++}
++
++void Start(int minutes) {
++	Cancel();
++	auto &state = Get();
++	const auto delay = crl::time(minutes) * 60 * 1000;
++	const auto generation = state.generation;
++	state.endsAt = crl::now() + delay;
++	base::call_delayed(delay, [=] {
++		if (Get().generation == generation) {
++			Cancel();
++			PauseAll();
++		}
++	});
++}
++
++void StartAfterTrack() {
++	Cancel();
++	Get().afterTrack = true;
++}
++
++[[nodiscard]] QString ActiveText() {
++	const auto &state = Get();
++	if (state.afterTrack) {
++		return Tr(u"Turn off the timer (after this track)"_q);
++	}
++	const auto left = std::max(state.endsAt - crl::now(), crl::time(0));
++	return Tr(u"Turn off the timer (%1 left)"_q).arg(
++		Ui::FormatDurationText((left + 999) / 1000));
++}
++
++void FillMenu(not_null<Ui::PopupMenu*> menu) {
++	const auto &state = Get();
++	if (state.afterTrack || state.endsAt) {
++		menu->addAction(ActiveText(), [] { Cancel(); });
++		menu->addSeparator();
++	}
++	for (const auto minutes : kMinutes) {
++		menu->addAction(TrCount(
++			minutes,
++			u"Pause in 1 minute"_q,
++			u"Pause in %1 minutes"_q), [=] { Start(minutes); });
++	}
++	menu->addAction(Tr(u"Pause after this track"_q), [] {
++		StartAfterTrack();
++	});
++}
++
++} // namespace
++
++void SetupSleepTimer(not_null<Ui::RpWidget*> button) {
++	const auto menu = button->lifetime().make_state<
++		base::unique_qptr<Ui::PopupMenu>>();
++	base::install_event_filter(button, [=](not_null<QEvent*> e) {
++		if (e->type() != QEvent::ContextMenu || !SleepTimer()) {
++			return base::EventFilterResult::Continue;
++		}
++		*menu = base::make_unique_q<Ui::PopupMenu>(button.get());
++		FillMenu(menu->get());
++		(*menu)->popup(QCursor::pos());
++		return base::EventFilterResult::Cancel;
++	});
++	Media::Player::instance()->tracksFinished(
++	) | rpl::filter([](AudioMsgId::Type type) {
++		return (type == AudioMsgId::Type::Song) && Get().afterTrack;
++	}) | rpl::on_next([] {
++		Cancel();
++		crl::on_main([] {
++			PauseAll();
++		});
++	}, button->lifetime());
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_sleep_timer.h b/Telegram/SourceFiles/tele/tele_sleep_timer.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..60e457b3991c6336ada59d2675745c7e37f0c469
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_sleep_timer.h
+@@ -0,0 +1,11 @@
++#pragma once
++
++namespace Ui {
++class RpWidget;
++} // namespace Ui
++
++namespace Tele {
++
++void SetupSleepTimer(not_null<Ui::RpWidget*> button);
++
++} // namespace Tele
