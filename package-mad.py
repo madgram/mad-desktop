@@ -95,6 +95,7 @@ def main():
     files = {
         "mad.exe": build / "mad.exe",
         "modules/x64/d3d/d3dcompiler_47.dll": build / "modules/x64/d3d/d3dcompiler_47.dll",
+        "modules/x64/TelegramWidgetHelper.exe": build / "modules/x64/TelegramWidgetHelper.exe",
         "LICENSE": ROOT.parent / "tdesktop/LICENSE",
         "LEGAL": ROOT.parent / "tdesktop/LEGAL",
     }

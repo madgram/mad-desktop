@@ -547,7 +547,8 @@ jobs:
           test -x "$app/Contents/MacOS/mad"
           lipo -archs "$app/Contents/MacOS/mad"
           strip "$app/Contents/MacOS/mad"
-          find "$app/Contents/Helpers" -type f -perm -u+x -print0 2>/dev/null \
+          codesign --verify --strict "$app/Contents/Helpers/TelegramWidgetHelper"
+          find "$app/Contents/Helpers" -type f -perm -u+x ! -name TelegramWidgetHelper -print0 2>/dev/null \
             | xargs -0 -I{} codesign --force --sign - --timestamp=none "{}"
           codesign --force --sign - --timestamp=none --entitlements "$RUNNER_TEMP/Telegram.entitlements" "$app"
           codesign --verify --strict --deep --verbose=2 "$app"
