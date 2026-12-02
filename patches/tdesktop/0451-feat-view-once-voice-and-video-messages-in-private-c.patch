@@ -1,0 +1,204 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 03:59:16 +0300
+Subject: [PATCH] feat: view-once voice and video messages in private chats
+
+---
+ Telegram/CMakeLists.txt                       |  2 ++
+ Telegram/Resources/langs/mad_ru.json          |  4 ++-
+ Telegram/SourceFiles/apiwrap.cpp              |  6 ++--
+ .../SourceFiles/settings/settings_tele.cpp    |  4 +++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 12 ++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  2 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ Telegram/SourceFiles/tele/tele_voice_once.cpp | 28 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_voice_once.h   | 11 ++++++++
+ 9 files changed, 67 insertions(+), 3 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_voice_once.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_voice_once.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index b6266a987643ea8ee673ec14023e2e781fddf5d6..eb2c877727857a2ccf0b09b0103f12d3d5cc247b 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3459,6 +3459,8 @@ PRIVATE
+     tele/tele_view_tl_window.h
+     tele/tele_voice_fade.cpp
+     tele/tele_voice_fade.h
++    tele/tele_voice_once.cpp
++    tele/tele_voice_once.h
+     tele/tele_voice_quality.cpp
+     tele/tele_voice_quality.h
+     tele/tele_wallet_address.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index a5f331ce72cb1893bcb4c40ed08082504634697f..9d7fc061cd9e034e37e32085211b7573b9cb5222 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2528,5 +2528,7 @@
+   "Ask before share links": "Спрашивать перед ссылками «поделиться»",
+   "Links like t.me/share that fill in a message for you to send.": "Ссылки вроде t.me/share, которые подставляют сообщение для отправки.",
+   "The link fills in a message with someone else's text and link for you to send. Such links spread spam and get accounts banned.": "Ссылка подставляет в сообщение чужой текст и ссылку для отправки. Через такие ссылки рассылают спам, а аккаунты за это блокируют.",
+-  "Send a prepared message?": "Отправить готовое сообщение?"
++  "Send a prepared message?": "Отправить готовое сообщение?",
++  "View-once voice and video messages": "Одноразовые голосовые и кружки",
++  "In private chats every voice and round video message disappears after one play.": "В личных чатах каждое голосовое и каждый кружок исчезают после одного прослушивания."
+ }
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index a9860a3276090dad586091e21c4c4fc445c86e11..0aa44f9440a6237bdd32bcdb64d54f3b707f32a2 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -117,6 +117,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_recent_emoji.h"
+ #include "tele/tele_secret_media.h"
+ #include "tele/tele_username_aliases.h"
++#include "tele/tele_voice_once.h"
+ #include "tgw/tgw_storage.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/boxes/emoji_stake_box.h"
+@@ -4390,8 +4391,9 @@ void ApiWrap::sendVoiceMessage(
+ 		std::shared_ptr<Media::Encode::VideoSource> videoSource,
+ 		const SendAction &action) {
+ 	auto caption = TextWithTags();
+-	const auto to = FileLoadTaskOptions(Tele::WithGhostSchedule(
+-		Tele::QuoteDeletedVoice(action, caption, video)));
++	const auto to = FileLoadTaskOptions(Tele::WithVoiceViewOnce(
++		Tele::WithGhostSchedule(
++			Tele::QuoteDeletedVoice(action, caption, video))));
+ 	_fileLoader->addTask(
+ 		std::make_unique<FileLoadTask>(FileLoadTask::VoiceArgs{
+ 			.session = &session(),
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 4c790a1968ff12c54b6f0058d449f1cc0bf2dff0..e28e63fb5d79d12965dbec103e41aa4bb1b6bacc 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3576,6 +3576,10 @@ void FillSending(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionVoiceQuality,
+ 		{ u"bitrate"_q, u"record"_q, u"audio"_q, u"opus"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionVoiceViewOnce,
++		{ u"ttl"_q, u"once"_q, u"voice"_q, u"round"_q, u"disappearing"_q });
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionCalcmula,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 557e42c4df7669a5232ce677a96e534460aaa606..44dbb2757f9a65ae2cc412e319acca76682856c5 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -261,6 +261,7 @@ const char kOptionSilenceChats[] = "tele-silence-chats";
+ const char kOptionMuteFolders[] = "tele-mute-folders";
+ const char kOptionVoiceNoFade[] = "tele-voice-no-fade";
+ const char kOptionVoiceQuality[] = "tele-voice-quality";
++const char kOptionVoiceViewOnce[] = "tele-voice-view-once";
+ const char kOptionConfirmSend[] = "tele-confirm-send";
+ const char kOptionConfirmStickers[] = "tele-confirm-stickers";
+ const char kOptionConfirmGifs[] = "tele-confirm-gifs";
+@@ -1970,6 +1971,13 @@ base::options::toggle VoiceQualityOption({
+ 	.description = "128 kbps instead of 32, so voice messages are 4 times bigger.",
+ });
+ 
++base::options::toggle VoiceViewOnceOption({
++	.id = kOptionVoiceViewOnce,
++	.name = "View-once voice and video messages",
++	.description = "In private chats every voice and round video message "
++		"disappears after one play.",
++});
++
+ base::options::toggle ConfirmSendOption({
+ 	.id = kOptionConfirmSend,
+ 	.name = "Confirm before sending",
+@@ -4287,6 +4295,10 @@ bool VoiceQuality() {
+ 	return VoiceQualityOption.value();
+ }
+ 
++bool VoiceViewOnce() {
++	return VoiceViewOnceOption.value();
++}
++
+ bool ConfirmStickers() {
+ 	return ConfirmSendOption.value() && ConfirmStickersOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index e667898dd8ebe076507a233ddd3f21b8f8216969..1c8edeb6cc2b9831e4869cbb3c99fa29eb113889 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -255,6 +255,7 @@ extern const char kOptionSilenceChats[];
+ extern const char kOptionMuteFolders[];
+ extern const char kOptionVoiceNoFade[];
+ extern const char kOptionVoiceQuality[];
++extern const char kOptionVoiceViewOnce[];
+ extern const char kOptionConfirmSend[];
+ extern const char kOptionConfirmStickers[];
+ extern const char kOptionConfirmGifs[];
+@@ -688,6 +689,7 @@ void SetCompanionPlacement(const QString &value);
+ [[nodiscard]] rpl::producer<> MuteFoldersChanges();
+ [[nodiscard]] bool VoiceNoFade();
+ [[nodiscard]] bool VoiceQuality();
++[[nodiscard]] bool VoiceViewOnce();
+ [[nodiscard]] bool ConfirmStickers();
+ [[nodiscard]] bool ConfirmGifs();
+ [[nodiscard]] bool ConfirmVoice();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index e3cfb694702462cb2d3ff5d53baf1fb700345461..df8194898f8492fd582c1c8a5460410a326c482a 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -342,6 +342,7 @@ struct Spec {
+ 		Toggle(kOptionMuteFolders),
+ 		Toggle(kOptionVoiceNoFade),
+ 		Toggle(kOptionVoiceQuality),
++		Toggle(kOptionVoiceViewOnce),
+ 		Toggle(kOptionConfirmSend),
+ 		Toggle(kOptionConfirmStickers),
+ 		Toggle(kOptionConfirmGifs),
+diff --git a/Telegram/SourceFiles/tele/tele_voice_once.cpp b/Telegram/SourceFiles/tele/tele_voice_once.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..8650e1f6aac87ed1effa844489c484e71358e989
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_voice_once.cpp
+@@ -0,0 +1,28 @@
++#include "tele/tele_voice_once.h"
++
++#include "api/api_common.h"
++#include "data/data_user.h"
++#include "history/history.h"
++#include "tele/tele_options.h"
++
++#include <limits>
++
++namespace Tele {
++
++Api::SendAction WithVoiceViewOnce(Api::SendAction action) {
++	if (!VoiceViewOnce()
++		|| action.options.ttlSeconds
++		|| action.options.scheduled
++		|| action.options.shortcutId
++		|| action.replaceMediaOf) {
++		return action;
++	}
++	const auto user = action.history->peer->asUser();
++	if (!user || user->isSelf() || user->isBot() || user->isServiceUser()) {
++		return action;
++	}
++	action.options.ttlSeconds = std::numeric_limits<int>::max();
++	return action;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_voice_once.h b/Telegram/SourceFiles/tele/tele_voice_once.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..8bb2771c56d584ede07c8ededfbea67cf05c0531
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_voice_once.h
+@@ -0,0 +1,11 @@
++#pragma once
++
++namespace Api {
++struct SendAction;
++} // namespace Api
++
++namespace Tele {
++
++[[nodiscard]] Api::SendAction WithVoiceViewOnce(Api::SendAction action);
++
++} // namespace Tele
