@@ -1,0 +1,815 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:21:45 +0300
+Subject: [PATCH] feat: see what people listen to and play under their linked
+ accounts
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  11 +-
+ .../SourceFiles/settings/settings_tele.cpp    |   5 +
+ .../SourceFiles/tele/tele_linked_accounts.cpp |   4 +
+ .../tele/tele_linked_accounts_box.cpp         |  30 +++
+ .../tele/tele_linked_accounts_data.cpp        |  64 ++++++
+ .../tele/tele_linked_accounts_data.h          |  33 ++++
+ .../tele/tele_linked_accounts_service.cpp     | 136 ++++++++++++-
+ .../tele/tele_linked_accounts_service.h       |  22 +++
+ .../SourceFiles/tele/tele_linked_activity.cpp | 187 ++++++++++++++++++
+ .../SourceFiles/tele/tele_linked_activity.h   |  16 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  13 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ 14 files changed, 522 insertions(+), 4 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_linked_activity.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_linked_activity.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 67431529a5a4b4d2992ca3b0f6077c419d888fe5..f5b00472c03fdc1b04f1ebdb3bd168691ed94c5d 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3457,6 +3457,8 @@ PRIVATE
+     tele/tele_chat_locks.h
+     tele/tele_person_privacy.cpp
+     tele/tele_person_privacy.h
++    tele/tele_linked_activity.cpp
++    tele/tele_linked_activity.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index e03818734bca5d2e694ae1359ddbfb093f2984a0..9430239af672270255c3ab670980bcdde2a7442d 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2718,5 +2718,14 @@
+   "Privacy for %1": "Приватность для %1",
+   "What %1 sees of your profile. Click a line to allow or hide it only for them.": "Что %1 видит в вашем профиле. Нажмите на строку, чтобы открыть или скрыть её только для него.",
+   "Groups in your exceptions aren't counted.": "Группы в ваших исключениях не учитываются.",
+-  "Privacy for this person": "Приватность для этого человека"
++  "Privacy for this person": "Приватность для этого человека",
++  "What people listen to and play": "Что люди слушают и во что играют",
++  "A card under their accounts, refreshed while the profile is open.": "Карточка под их аккаунтами, обновляется, пока профиль открыт.",
++  "Listening on %1": "Слушает в %1",
++  "Playing on %1": "Играет в %1",
++  "%1 h %2 min": "%1 ч %2 мин",
++  "%1 min": "%1 мин",
++  "Activity": "Активность",
++  "Show what I'm listening to or playing": "Показывать, что я слушаю или во что играю",
++  "Don't show": "Не показывать"
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 4cbaca07fcbdf39a962a9092ca719b0b8c9d9740..d96f8e93834a7e1dfe6d93999f68544e61933d5e 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -5020,6 +5020,11 @@ void FillMadAccounts(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionLinkedAccounts,
+ 		{ u"steam"_q, u"spotify"_q, u"discord"_q, u"аккаунты"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionLinkedActivity,
++		{ u"activity"_q, u"music"_q, u"game"_q, u"spotify"_q, u"steam"_q },
++		::Tele::kOptionLinkedAccounts);
+ 	AddGroupDivider(builder);
+ 	if (Picked) {
+ 		return;
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts.cpp b/Telegram/SourceFiles/tele/tele_linked_accounts.cpp
+index 34e07f567a7df2c06c3028cd77bc6b6735fbc810..6c4bf681dce4b45976b0fef8e52b1034bf94353b 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts.cpp
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts.cpp
+@@ -9,6 +9,7 @@
+ #include "tele/tele_card_widgets.h"
+ #include "tele/tele_linked_accounts_service.h"
+ #include "tele/tele_linked_accounts_ui.h"
++#include "tele/tele_linked_activity.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+ #include "ui/basic_click_handlers.h"
+@@ -563,6 +564,9 @@ void FillBlock(
+ 			object_ptr<AccountsStrip>(container, profile.accounts),
+ 			margins);
+ 	}
++	if (profile.hasActivity) {
++		AddLinkedActivity(container, user, margins);
++	}
+ 	container->resizeToWidth(container->width());
+ }
+ 
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_box.cpp b/Telegram/SourceFiles/tele/tele_linked_accounts_box.cpp
+index 998ecdfb0b362b838af171e5fd3b9df86f1b8475..28ae71dd188cdeae2b68abaafe31ac770a243e99 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_box.cpp
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_box.cpp
+@@ -60,6 +60,7 @@ struct State {
+ 	rpl::variable<bool> canBack = false;
+ 	Ui::VerticalLayout *footer = nullptr;
+ 	rpl::variable<bool> visibleDraft = true;
++	rpl::variable<bool> activityDraft = false;
+ 	rpl::variable<QString> labelDraft;
+ 	rpl::variable<QString> iconDraft;
+ 	bool rebuildScheduled = false;
+@@ -724,6 +725,7 @@ void FillAccount(Context context, not_null<Ui::VerticalLayout*> content) {
+ 	const auto platform = LinkedPlatformName(account.platform);
+ 	state->title = Tr(u"Account visibility"_q);
+ 	state->visibleDraft = account.visible;
++	state->activityDraft = account.activity;
+ 	state->labelDraft = account.label;
+ 	state->iconDraft = account.icon;
+ 	const auto domain = (account.platform == u"domain"_q);
+@@ -818,6 +820,30 @@ void FillAccount(Context context, not_null<Ui::VerticalLayout*> content) {
+ 				platform));
+ 	}, caption->lifetime());
+ 
++	if (account.activitySupported) {
++		AddSkip(content, 20);
++		AddLabel(
++			content,
++			Tr(u"Activity"_q),
++			CardTitleStyle(),
++			Side());
++		AddSkip(content, 10);
++		AddRadioRow(
++			content,
++			Tr(u"Show what I'm listening to or playing"_q),
++			QString(),
++			state->activityDraft.value(),
++			true,
++			[=] { state->activityDraft = true; });
++		AddRadioRow(
++			content,
++			Tr(u"Don't show"_q),
++			QString(),
++			state->activityDraft.value() | rpl::map(!rpl::mappers::_1),
++			false,
++			[=] { state->activityDraft = false; });
++	}
++
+ 	if (LinkedAccountHasLabelChoice(account)) {
+ 		AddSkip(content, 20);
+ 		AddLabel(
+@@ -1053,6 +1079,10 @@ void FillAccount(Context context, not_null<Ui::VerticalLayout*> content) {
+ 		if (visible != account.visible) {
+ 			service->setVisible(id, visible, report);
+ 		}
++		const auto activity = state->activityDraft.current();
++		if (account.activitySupported && activity != account.activity) {
++			service->setActivity(id, activity, report);
++		}
+ 		if (label != account.label && LinkedAccountHasLabelChoice(account)) {
+ 			service->setLabel(id, label, report);
+ 		}
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_data.cpp b/Telegram/SourceFiles/tele/tele_linked_accounts_data.cpp
+index b21b0d6fa006ba3703dddff29e686f3616ab3837..680933273487c4c1a41bbd1b184da638d63f7798 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_data.cpp
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_data.cpp
+@@ -79,6 +79,10 @@ constexpr auto kMaxIconUrl = 512;
+ 		.hiddenByAdmin = Flag(
+ 			object.value(QStringLiteral("hiddenByAdmin")),
+ 			false),
++		.activitySupported = Flag(
++			object.value(QStringLiteral("activitySupported")),
++			false),
++		.activity = Flag(object.value(QStringLiteral("activity")), false),
+ 	};
+ 	if (account.id.isEmpty() || account.platform.isEmpty()) {
+ 		return std::nullopt;
+@@ -136,6 +140,66 @@ LinkedProfile ParseLinkedProfile(const QByteArray &json) {
+ 		[](const LinkedAccount &a, const LinkedAccount &b) {
+ 			return a.position < b.position;
+ 		});
++	result.hasActivity = Flag(object.value(QStringLiteral("hasActivity")), false)
++		|| std::any_of(
++			begin(result.accounts),
++			end(result.accounts),
++			[](const LinkedAccount &account) { return account.activity; });
++	return result;
++}
++
++LinkedActivity ParseLinkedActivity(const QByteArray &json, qint64 now) {
++	auto result = LinkedActivity();
++	const auto document = QJsonDocument::fromJson(json);
++	if (!document.isObject()) {
++		return result;
++	}
++	const auto object = document.object();
++	const auto safe = [](const QJsonObject &item, const char *key) {
++		const auto value = item.value(QLatin1String(key));
++		const auto url = value.isString()
++			? value.toString().trimmed()
++			: QString();
++		return IsLinkedIconUrl(url) ? url : QString();
++	};
++	const auto number = [](const QJsonObject &item, const char *key) {
++		const auto value = item.value(QLatin1String(key));
++		return value.isDouble() ? qint64(value.toDouble()) : qint64(0);
++	};
++	const auto music = object.value(QStringLiteral("music")).toObject();
++	if (!Text(music, "platform").isEmpty() && !Text(music, "title").isEmpty()) {
++		auto parsed = LinkedActivity::Music{
++			.platform = Text(music, "platform"),
++			.title = Text(music, "title"),
++			.artist = Text(music, "artist"),
++			.artwork = safe(music, "artwork"),
++			.url = safe(music, "url"),
++			.receivedAt = now,
++		};
++		const auto duration = number(music, "duration");
++		if (duration > 0) {
++			parsed.duration = duration;
++			parsed.progress = std::clamp(
++				number(music, "progress"),
++				qint64(0),
++				duration);
++		}
++		result.music = std::move(parsed);
++	}
++	const auto game = object.value(QStringLiteral("game")).toObject();
++	if (!Text(game, "platform").isEmpty() && !Text(game, "name").isEmpty()) {
++		result.game = LinkedActivity::Game{
++			.platform = Text(game, "platform"),
++			.name = Text(game, "name"),
++			.artwork = safe(game, "artwork"),
++			.url = safe(game, "url"),
++			.startedAt = number(game, "startedAt"),
++		};
++	}
++	const auto ttl = object.value(QStringLiteral("ttl"));
++	if (ttl.isDouble()) {
++		result.interval = std::max(qint64(ttl.toDouble() * 1000), qint64(5000));
++	}
+ 	return result;
+ }
+ 
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_data.h b/Telegram/SourceFiles/tele/tele_linked_accounts_data.h
+index 8a6a011a86d3be2db2540b8b3e4a0e9d9d7ac12d..caa37b5026d2a6b6f834648cbfa59589324eee48 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_data.h
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_data.h
+@@ -23,11 +23,41 @@ struct LinkedAccount {
+ 	bool verified = false;
+ 	bool visible = true;
+ 	bool hiddenByAdmin = false;
++	bool activitySupported = false;
++	bool activity = false;
+ };
+ 
+ struct LinkedProfile {
+ 	QString design;
+ 	std::vector<LinkedAccount> accounts;
++	bool hasActivity = false;
++};
++
++struct LinkedActivity {
++	struct Music {
++		QString platform;
++		QString title;
++		QString artist;
++		QString artwork;
++		QString url;
++		qint64 progress = 0;
++		qint64 duration = 0;
++		qint64 receivedAt = 0;
++	};
++	struct Game {
++		QString platform;
++		QString name;
++		QString artwork;
++		QString url;
++		qint64 startedAt = 0;
++	};
++	std::optional<Music> music;
++	std::optional<Game> game;
++	qint64 interval = 30000;
++
++	[[nodiscard]] bool empty() const {
++		return !music && !game;
++	}
+ };
+ 
+ struct LinkedPlatform {
+@@ -49,6 +79,9 @@ struct LinkedDomainClaim {
+ 
+ [[nodiscard]] QString InitDataFromWebViewUrl(const QString &url);
+ [[nodiscard]] LinkedProfile ParseLinkedProfile(const QByteArray &json);
++[[nodiscard]] LinkedActivity ParseLinkedActivity(
++	const QByteArray &json,
++	qint64 now);
+ [[nodiscard]] std::vector<LinkedAccount> ParseLinkedAccounts(
+ 	const QByteArray &json);
+ [[nodiscard]] std::optional<LinkedAccount> ParseLinkedAccount(
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_service.cpp b/Telegram/SourceFiles/tele/tele_linked_accounts_service.cpp
+index d0ba4f19fba1dbbb313611671467c0c142dd7fee..2dae79a17c6ca3e0dccd525832e5a98e54a57f18 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_service.cpp
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_service.cpp
+@@ -49,7 +49,10 @@ constexpr auto kBot = "maddtgbot";
+ }
+ 
+ [[nodiscard]] LinkedProfile PublicProfile(const LinkedProfile &profile) {
+-	auto result = LinkedProfile{ .design = profile.design };
++	auto result = LinkedProfile{
++		.design = profile.design,
++		.hasActivity = profile.hasActivity,
++	};
+ 	for (const auto &account : profile.accounts) {
+ 		if (account.visible && !account.hiddenByAdmin) {
+ 			result.accounts.push_back(account);
+@@ -73,13 +76,17 @@ constexpr auto kBot = "maddtgbot";
+ 		&& (a.favicon == b.favicon)
+ 		&& (a.verified == b.verified)
+ 		&& (a.visible == b.visible)
+-		&& (a.hiddenByAdmin == b.hiddenByAdmin);
++		&& (a.hiddenByAdmin == b.hiddenByAdmin)
++		&& (a.activitySupported == b.activitySupported)
++		&& (a.activity == b.activity);
+ }
+ 
+ [[nodiscard]] bool SameProfile(
+ 		const LinkedProfile &a,
+ 		const LinkedProfile &b) {
+-	if (a.design != b.design || a.accounts.size() != b.accounts.size()) {
++	if (a.design != b.design
++		|| a.hasActivity != b.hasActivity
++		|| a.accounts.size() != b.accounts.size()) {
+ 		return false;
+ 	}
+ 	for (auto i = 0; i != int(a.accounts.size()); ++i) {
+@@ -447,6 +454,129 @@ void LinkedAccountsService::setVisible(
+ 		std::move(done));
+ }
+ 
++void LinkedAccountsService::setActivity(
++		const QString &id,
++		bool activity,
++		Fn<void(QString)> done) {
++	auto changed = _mine;
++	for (auto &account : changed.accounts) {
++		if (account.id == id) {
++			account.activity = activity;
++		}
++	}
++	update(
++		id,
++		Json(QJsonObject{ { u"activity"_q, activity } }),
++		std::move(changed),
++		std::move(done));
++}
++
++const LinkedActivity &LinkedAccountsService::activity(UserId id) {
++	static const auto empty = LinkedActivity();
++	const auto &profile = this->profile(id);
++	if (!profile.hasActivity || !available()) {
++		return empty;
++	}
++	auto &cached = _activities[id];
++	if (!cached.loading
++		&& (!cached.loaded
++			|| crl::now() - cached.loaded >= cached.activity.interval)) {
++		fetchActivity(id);
++	}
++	return cached.activity;
++}
++
++rpl::producer<UserId> LinkedAccountsService::activityUpdates() const {
++	return _activityUpdates.events();
++}
++
++QImage LinkedAccountsService::artwork(const QString &url) {
++	const auto i = _artworks.find(url);
++	if (i != end(_artworks)) {
++		return i->second;
++	}
++	fetchArtwork(url);
++	return QImage();
++}
++
++rpl::producer<> LinkedAccountsService::artworkUpdates() const {
++	return _artworkUpdates.events();
++}
++
++void LinkedAccountsService::fetchActivity(UserId id) {
++	_activities[id].loading = true;
++	const auto weak = base::make_weak(this);
++	const auto path = u"/api/v1/activity/%1"_q.arg(id.bare);
++	authorized(u"GET"_q, path, QByteArray(), [=](
++			int status,
++			QByteArray bytes) {
++		if (!weak) {
++			return;
++		}
++		auto &cached = _activities[id];
++		cached.loading = false;
++		cached.loaded = crl::now();
++		auto activity = (status == 200)
++			? ParseLinkedActivity(bytes, crl::now())
++			: LinkedActivity();
++		if (status != 200 && status != 404) {
++			activity.music = cached.activity.music;
++			activity.game = cached.activity.game;
++			activity.interval = std::max(
++				cached.activity.interval,
++				qint64(30000));
++		}
++		const auto changed = (activity.empty() != cached.activity.empty())
++			|| (activity.music.has_value() != cached.activity.music.has_value())
++			|| (activity.game.has_value() != cached.activity.game.has_value())
++			|| (activity.music
++				&& (activity.music->title != cached.activity.music->title
++					|| activity.music->artist
++						!= cached.activity.music->artist))
++			|| (activity.game
++				&& activity.game->name != cached.activity.game->name);
++		cached.activity = std::move(activity);
++		if (changed) {
++			_activityUpdates.fire_copy(id);
++		}
++	});
++}
++
++void LinkedAccountsService::fetchArtwork(const QString &url) {
++	if (!available()
++		|| !IsLinkedIconUrl(url)
++		|| _artworksLoading.contains(url)) {
++		return;
++	}
++	_artworksLoading.emplace(url);
++	auto request = QNetworkRequest(QUrl(url));
++	request.setAttribute(
++		QNetworkRequest::RedirectPolicyAttribute,
++		QNetworkRequest::NoLessSafeRedirectPolicy);
++	request.setTransferTimeout(20000);
++	const auto reply = _network.get(request);
++	QObject::connect(reply, &QNetworkReply::finished, this, [=] {
++		const auto bytes = reply->read(2 * 1024 * 1024);
++		reply->deleteLater();
++		_artworksLoading.remove(url);
++		auto image = QImage::fromData(bytes);
++		if (image.isNull()) {
++			image = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
++			image.fill(Qt::transparent);
++		} else {
++			image = image.scaled(
++				QSize(256, 256),
++				Qt::KeepAspectRatioByExpanding,
++				Qt::SmoothTransformation);
++		}
++		if (_artworks.size() > 64) {
++			_artworks.clear();
++		}
++		_artworks[url] = std::move(image);
++		_artworkUpdates.fire({});
++	});
++}
++
+ void LinkedAccountsService::setLabel(
+ 		const QString &id,
+ 		const QString &label,
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_service.h b/Telegram/SourceFiles/tele/tele_linked_accounts_service.h
+index 7c4810b9bf95e6526d2144562d603d94cecf1475..662ef3198bfed83173df186f32a881debacd6151 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_service.h
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_service.h
+@@ -5,6 +5,7 @@
+ #include "tele/tele_linked_accounts_data.h"
+ 
+ #include <QtCore/QObject>
++#include <QtGui/QImage>
+ #include <QtNetwork/QNetworkAccessManager>
+ 
+ class UserData;
+@@ -29,6 +30,11 @@ public:
+ 	[[nodiscard]] const LinkedProfile &profile(UserId id);
+ 	[[nodiscard]] rpl::producer<UserId> profileUpdates() const;
+ 
++	[[nodiscard]] const LinkedActivity &activity(UserId id);
++	[[nodiscard]] rpl::producer<UserId> activityUpdates() const;
++	[[nodiscard]] QImage artwork(const QString &url);
++	[[nodiscard]] rpl::producer<> artworkUpdates() const;
++
+ 	void loadMine();
+ 	[[nodiscard]] const LinkedProfile &mine() const;
+ 	[[nodiscard]] bool mineLoaded() const;
+@@ -39,6 +45,10 @@ public:
+ 
+ 	void remove(const QString &id, Fn<void(QString)> done);
+ 	void setVisible(const QString &id, bool visible, Fn<void(QString)> done);
++	void setActivity(
++		const QString &id,
++		bool activity,
++		Fn<void(QString)> done);
+ 	void setLabel(
+ 		const QString &id,
+ 		const QString &label,
+@@ -68,6 +78,11 @@ private:
+ 		crl::time loaded = 0;
+ 		bool loading = false;
+ 	};
++	struct CachedActivity {
++		LinkedActivity activity;
++		crl::time loaded = 0;
++		bool loading = false;
++	};
+ 
+ 	void withToken(Fn<void(QString)> done);
+ 	void authorize();
+@@ -84,6 +99,8 @@ private:
+ 		const QByteArray &body,
+ 		Done done);
+ 	void fetchProfile(UserId id);
++	void fetchActivity(UserId id);
++	void fetchArtwork(const QString &url);
+ 	void fetchPlatforms();
+ 	void applyMine(LinkedProfile profile);
+ 	void publishOwn();
+@@ -101,6 +118,11 @@ private:
+ 	std::vector<Fn<void(QString)>> _tokenWaiters;
+ 	base::flat_map<UserId, Cached> _profiles;
+ 	rpl::event_stream<UserId> _profileUpdates;
++	base::flat_map<UserId, CachedActivity> _activities;
++	rpl::event_stream<UserId> _activityUpdates;
++	base::flat_map<QString, QImage> _artworks;
++	base::flat_set<QString> _artworksLoading;
++	rpl::event_stream<> _artworkUpdates;
+ 	LinkedProfile _mine;
+ 	bool _mineLoaded = false;
+ 	std::vector<LinkedPlatform> _platforms;
+diff --git a/Telegram/SourceFiles/tele/tele_linked_activity.cpp b/Telegram/SourceFiles/tele/tele_linked_activity.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d11b490fa038df2d65e4651050390af2b349ae71
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_linked_activity.cpp
+@@ -0,0 +1,187 @@
++#include "tele/tele_linked_activity.h"
++
++#include "base/timer.h"
++#include "base/unixtime.h"
++#include "data/data_user.h"
++#include "main/main_session.h"
++#include "tele/tele_card_widgets.h"
++#include "tele/tele_linked_accounts_service.h"
++#include "tele/tele_linked_accounts_ui.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/painter.h"
++#include "ui/widgets/buttons.h"
++#include "ui/wrap/slide_wrap.h"
++#include "ui/wrap/vertical_layout.h"
++#include "styles/style_basic.h"
++#include "styles/style_widgets.h"
++
++#include <QtGui/QDesktopServices>
++#include <QtGui/QPainterPath>
++
++namespace Tele {
++namespace {
++
++constexpr auto kPollEach = crl::time(5000);
++constexpr auto kHeight = 64;
++constexpr auto kArtwork = 48;
++constexpr auto kRadius = 10;
++
++[[nodiscard]] QString FormatTime(qint64 ms) {
++	const auto total = std::max(int(ms / 1000), 0);
++	const auto hours = total / 3600;
++	const auto minutes = (total % 3600) / 60;
++	const auto seconds = total % 60;
++	return hours
++		? u"%1:%2:%3"_q.arg(hours)
++			.arg(minutes, 2, 10, QChar('0'))
++			.arg(seconds, 2, 10, QChar('0'))
++		: u"%1:%2"_q.arg(minutes).arg(seconds, 2, 10, QChar('0'));
++}
++
++[[nodiscard]] QString MusicLine(const LinkedActivity::Music &music) {
++	return music.artist.isEmpty()
++		? music.title
++		: (music.title + u" — "_q + music.artist);
++}
++
++[[nodiscard]] QString MusicStatus(const LinkedActivity::Music &music) {
++	auto result = Tr(u"Listening on %1"_q).arg(
++		LinkedPlatformName(music.platform));
++	if (music.duration > 0) {
++		const auto position = std::min(
++			music.duration,
++			music.progress + std::max(
++				qint64(crl::now()) - music.receivedAt,
++				qint64(0)));
++		result += u" · "_q
++			+ FormatTime(position)
++			+ u" / "_q
++			+ FormatTime(music.duration);
++	}
++	return result;
++}
++
++[[nodiscard]] QString GameStatus(const LinkedActivity::Game &game) {
++	auto result = Tr(u"Playing on %1"_q).arg(
++		LinkedPlatformName(game.platform));
++	if (game.startedAt > 0) {
++		const auto minutes = std::max(
++			(qint64(base::unixtime::now()) - game.startedAt) / 60,
++			qint64(0));
++		result += u" · "_q + (minutes >= 60
++			? Tr(u"%1 h %2 min"_q).arg(minutes / 60).arg(minutes % 60)
++			: Tr(u"%1 min"_q).arg(minutes));
++	}
++	return result;
++}
++
++} // namespace
++
++void AddLinkedActivity(
++		not_null<Ui::VerticalLayout*> container,
++		not_null<UserData*> user,
++		const QMargins &margins) {
++	if (!ShowLinkedActivity()) {
++		return;
++	}
++	const auto service = &LinkedAccountsService::For(&user->session());
++	const auto id = peerToUser(user->id);
++	const auto wrap = container->add(
++		object_ptr<Ui::SlideWrap<Ui::AbstractButton>>(
++			container,
++			object_ptr<Ui::AbstractButton>(container)),
++		margins);
++	const auto card = wrap->entity();
++	card->resize(card->width(), CardScaled(kHeight));
++	const auto refresh = [=] {
++		const auto &activity = service->activity(id);
++		wrap->toggle(!activity.empty(), anim::type::instant);
++		card->update();
++	};
++	const auto timer = card->lifetime().make_state<base::Timer>(refresh);
++	timer->callEach(kPollEach);
++	rpl::merge(
++		service->activityUpdates(
++		) | rpl::filter(rpl::mappers::_1 == id) | rpl::to_empty,
++		service->artworkUpdates()
++	) | rpl::on_next(refresh, card->lifetime());
++	card->setClickedCallback([=] {
++		const auto &activity = service->activity(id);
++		const auto url = activity.music
++			? activity.music->url
++			: activity.game
++			? activity.game->url
++			: QString();
++		if (!url.isEmpty()) {
++			QDesktopServices::openUrl(QUrl(url));
++		}
++	});
++	card->paintRequest() | rpl::on_next([=] {
++		auto p = QPainter(card);
++		auto hq = PainterHighQualityEnabler(p);
++		const auto &activity = service->activity(id);
++		const auto radius = CardScaled(kRadius) * 1.;
++		const auto rect = card->rect();
++		p.setPen(Qt::NoPen);
++		p.setBrush(st::windowBgOver);
++		p.drawRoundedRect(rect, radius, radius);
++		const auto size = CardScaled(kArtwork);
++		const auto skip = (rect.height() - size) / 2;
++		const auto artworkRect = QRect(skip, skip, size, size);
++		const auto url = activity.music
++			? activity.music->artwork
++			: activity.game
++			? activity.game->artwork
++			: QString();
++		const auto platform = activity.music
++			? activity.music->platform
++			: activity.game
++			? activity.game->platform
++			: QString();
++		auto artwork = url.isEmpty() ? QImage() : service->artwork(url);
++		if (!artwork.isNull()) {
++			auto path = QPainterPath();
++			path.addRoundedRect(artworkRect, radius * 0.6, radius * 0.6);
++			p.save();
++			p.setClipPath(path);
++			p.drawImage(artworkRect, artwork);
++			p.restore();
++		} else if (!platform.isEmpty()) {
++			p.drawImage(artworkRect, LinkedPlatformIcon(platform, size));
++		}
++		const auto left = artworkRect.right() + CardScaled(12);
++		const auto available = std::max(rect.width() - left - skip, 0);
++		const auto titleFont = CardFont(14, true);
++		const auto statusFont = CardFont(13, false);
++		const auto title = activity.music
++			? MusicLine(*activity.music)
++			: activity.game
++			? activity.game->name
++			: QString();
++		const auto status = activity.music
++			? MusicStatus(*activity.music)
++			: activity.game
++			? GameStatus(*activity.game)
++			: QString();
++		const auto top = (rect.height()
++			- titleFont->height
++			- statusFont->height
++			- CardScaled(2)) / 2;
++		p.setFont(titleFont);
++		p.setPen(st::windowBoldFg);
++		p.drawText(
++			left,
++			top + titleFont->ascent,
++			titleFont->elided(title, available));
++		p.setFont(statusFont);
++		p.setPen(st::windowSubTextFg);
++		p.drawText(
++			left,
++			top + titleFont->height + CardScaled(2) + statusFont->ascent,
++			statusFont->elided(status, available));
++	}, card->lifetime());
++	refresh();
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_linked_activity.h b/Telegram/SourceFiles/tele/tele_linked_activity.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b1037b12ad10bab3b34cd89fa5972c6345152a5
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_linked_activity.h
+@@ -0,0 +1,16 @@
++#pragma once
++
++class UserData;
++
++namespace Ui {
++class VerticalLayout;
++} // namespace Ui
++
++namespace Tele {
++
++void AddLinkedActivity(
++	not_null<Ui::VerticalLayout*> container,
++	not_null<UserData*> user,
++	const QMargins &margins);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 0e149bacd8e6ff09bbba1c41b8f8f4460dcff707..719e84738e51141b43fc5c2ca3bf96c5dc193926 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -13,6 +13,7 @@ const char kOptionReadAllMenu[] = "tele-read-all-menu";
+ 
+ const char kOptionMadBadges[] = "tele-mad-badges";
+ const char kOptionLinkedAccounts[] = "tele-linked-accounts";
++const char kOptionLinkedActivity[] = "tele-linked-activity";
+ const char kOptionSpotifyClientId[] = "tele-spotify-client-id";
+ const char kOptionAgentMenu[] = "tele-agent-menu";
+ const char kOptionAgentProvider[] = "tele-agent-provider";
+@@ -927,6 +928,14 @@ base::options::toggle LinkedAccountsOption({
+ 	.defaultValue = true,
+ });
+ 
++base::options::toggle LinkedActivityOption({
++	.id = kOptionLinkedActivity,
++	.name = "What people listen to and play",
++	.description = "A card under their accounts, refreshed while the "
++		"profile is open.",
++	.defaultValue = true,
++});
++
+ base::options::option<QString> SpotifyClientIdOption({
+ 	.id = kOptionSpotifyClientId,
+ 	.name = "Spotify Client ID",
+@@ -3450,6 +3459,10 @@ rpl::producer<bool> LinkedAccountsValue() {
+ 	});
+ }
+ 
++bool ShowLinkedActivity() {
++	return LinkedActivityOption.value();
++}
++
+ QString SpotifyClientId() {
+ 	return SpotifyClientIdOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index aba68dff94e58d78cacec56cdacde57b7d19d9f4..535f57f2d9839e6d1996b8e2ea5bb700f266389f 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -10,6 +10,7 @@ extern const char kOptionReadAllMenu[];
+ 
+ extern const char kOptionMadBadges[];
+ extern const char kOptionLinkedAccounts[];
++extern const char kOptionLinkedActivity[];
+ extern const char kOptionSpotifyClientId[];
+ extern const char kOptionAgentMenu[];
+ extern const char kOptionAgentProvider[];
+@@ -502,6 +503,7 @@ void SetHiddenFoldersList(const QString &value);
+ [[nodiscard]] bool ChatCrossfade();
+ [[nodiscard]] bool ViewerAnimations();
+ [[nodiscard]] rpl::producer<bool> LinkedAccountsValue();
++[[nodiscard]] bool ShowLinkedActivity();
+ [[nodiscard]] QString SpotifyClientId();
+ void SetSpotifyClientId(const QString &value);
+ [[nodiscard]] QString AgentProvider();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 4678a00a162ec2cfabefb3330dc37f42a31c3b8f..c33cd0f8cc7d58c675367b9a998286dafed3ecf4 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -331,6 +331,7 @@ struct Spec {
+ 		Toggle(kOptionChatCrossfade),
+ 		Toggle(kOptionViewerAnimations),
+ 		Toggle(kOptionLinkedAccounts),
++		Toggle(kOptionLinkedActivity),
+ 		Toggle(kOptionAgentMenu),
+ 		Toggle(kOptionAgentReadChats),
+ 		Toggle(kOptionAgentSend),
