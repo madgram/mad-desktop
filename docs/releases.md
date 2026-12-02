@@ -2,7 +2,7 @@
 
 every tele patch, grouped by the release that brought it, newest first. [features](features.md) has the same rows grouped by settings page. release notes and the in-app what's new are made from these rows, so their format is strict: see [the patch row](development.md#the-patch-row).
 
-all 489 patches, newest release first.
+all 492 patches, newest release first.
 
 ### [mad dev](mad.md)
 
@@ -152,6 +152,9 @@ all 489 patches, newest release first.
 | [475](../patches/tdesktop/0475-feat-local-password-for-the-archive-settings-calls-s.patch) | the local password can also guard the archive, settings, the calls list, secret chats, deleting and clearing chats and deleted messages, and ask again after a minute, 5 seconds or every time | settings → mad → privacy → local password |
 | [476](../patches/tdesktop/0476-feat-lock-chats-with-the-local-password-and-hide-the.patch) | lock chats from their menu: a locked chat asks for the local password when opened, and its notifications hide the name and show only the kind of message | settings → mad → privacy → local password, off |
 | [477](../patches/tdesktop/0477-feat-see-and-change-what-one-person-sees-of-your-pro.patch) | a person's menu shows what they see of your profile and lets you allow or hide each part only for them | settings → mad → privacy, off |
+| [478](../patches/tdesktop/0478-feat-see-what-people-listen-to-and-play-under-their-.patch) | a card under linked accounts shows what the person listens to on Spotify or Last.fm or plays on Steam, with the cover and progress, and your own accounts choose whether to share it | settings → mad → accounts |
+| [479](../patches/tdesktop/0479-feat-remember-previous-names-and-usernames-also-of-d.patch) | previous names and usernames people had, including deleted accounts, are kept encrypted on this computer and shown in their profile | settings → mad → profiles, off |
+| [480](../patches/tdesktop/0480-feat-names-only-you-see-for-groups-and-channels.patch) | names only you see for groups and channels you can't edit, set from their menu, with the real name in the profile | settings → mad → profiles, off |
 | [1013](../patches/Telegram/ThirdParty/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/0001-fix-bound-eval-closure-scope-indexes.patch) | an extra bounds check rejects invalid scope indexes during direct eval instead of reading beyond the engine's variable table | always on |
 | [1008](../patches/Telegram/lib_ui/0008-feat-recognize-mad-links-in-message-text.patch) | recognizes mad:// links in message text | with 349 |
 | [1009](../patches/Telegram/lib_rpl/0001-fix-topic-tabs-no-longer-crash-after-you-move-them.patch) | topic and direct message tabs no longer crash after you move them to the top, bottom or side and then scroll them. the cause was in the library that passes events around, so anything else that lost updates the same way is fixed too | always on |
