@@ -1,0 +1,528 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:20:57 +0300
+Subject: [PATCH] feat: export a chat with its deleted messages and edits
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  11 +-
+ .../SourceFiles/tele/tele_deleted_section.cpp |   4 +
+ .../SourceFiles/tele/tele_export_deleted.cpp  | 431 ++++++++++++++++++
+ .../SourceFiles/tele/tele_export_deleted.h    |  15 +
+ 5 files changed, 462 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_export_deleted.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_export_deleted.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index c1a83afe97619ca39ad621d1d7d6695b726dd115..d812ab0273c38eece0e07505498d2b7cc06f7849 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3100,6 +3100,8 @@ PRIVATE
+     tele/tele_exact_views.h
+     tele/tele_export.cpp
+     tele/tele_export.h
++    tele/tele_export_deleted.cpp
++    tele/tele_export_deleted.h
+     tele/tele_edit_history_section.cpp
+     tele/tele_edit_history_section.h
+     tele/tele_failed_sends.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 6eb33ba6915d88662c1cab552ab865a457301b14..b4c4bcf8e7534a4b099d2488d417e6fce1eb50cd 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2570,5 +2570,14 @@
+   ],
+   "You are no longer a subscriber": "Вы больше не подписаны на канал",
+   "You were removed from the group": "Вас удалили из группы",
+-  "1 edit": "1 правка"
++  "1 edit": "1 правка",
++  "Export with deleted messages": "Экспорт с удалёнными",
++  "Plain text": "Обычный текст",
++  "Loads the whole chat, then adds deleted messages and edits kept on this computer.": "Загружает весь чат и добавляет удалённые сообщения и правки, сохранённые на этом компьютере.",
++  "Loaded %1 of %2 (%3%)": "Загружено %1 из %2 (%3%)",
++  "Exported to %1": "Сохранено в %1",
++  "Export failed: %1": "Не удалось экспортировать: %1",
++  "Can't write the file.": "Не удалось записать файл.",
++  "deleted": "удалено",
++  "before %1:": "до %1:"
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_deleted_section.cpp b/Telegram/SourceFiles/tele/tele_deleted_section.cpp
+index 227e88ff925de63b5e9952d2b5a180cc38f55b61..423d7bcc6bf7f8040a21b1a093aedd1827bb50a3 100644
+--- a/Telegram/SourceFiles/tele/tele_deleted_section.cpp
++++ b/Telegram/SourceFiles/tele/tele_deleted_section.cpp
+@@ -9,6 +9,7 @@
+ #include "main/main_session.h"
+ #include "tele/tele_deleted.h"
+ #include "tele/tele_deleted_chats.h"
++#include "tele/tele_export_deleted.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -765,6 +766,9 @@ void AddDeletedActions(
+ 		return;
+ 	}
+ 	AddDeletedExcludeAction(history->peer, addAction);
++	addAction(Tr(u"Export with deleted messages"_q), [=] {
++		ShowExportWithDeletedBox(controller, history);
++	}, &st::menuIconExport);
+ 	const auto count = ListedDeletedCount(history);
+ 	if (!count) {
+ 		return;
+diff --git a/Telegram/SourceFiles/tele/tele_export_deleted.cpp b/Telegram/SourceFiles/tele/tele_export_deleted.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e7588845a21c0e733172384749787447153f211
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_export_deleted.cpp
+@@ -0,0 +1,431 @@
++#include "tele/tele_export_deleted.h"
++
++#include "apiwrap.h"
++#include "base/unixtime.h"
++#include "core/file_utilities.h"
++#include "data/data_media_types.h"
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "data/data_types.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "main/main_session.h"
++#include "mtproto/sender.h"
++#include "tele/tele_deleted.h"
++#include "tele/tele_edit_history.h"
++#include "tele/tele_lowercase.h"
++#include "ui/layers/generic_box.h"
++#include "ui/widgets/checkbox.h"
++#include "ui/widgets/labels.h"
++#include "window/window_session_controller.h"
++#include "styles/style_boxes.h"
++#include "styles/style_layers.h"
++#include "styles/style_widgets.h"
++
++#include <QtCore/QFile>
++#include <QtCore/QJsonArray>
++#include <QtCore/QJsonDocument>
++#include <QtCore/QJsonObject>
++
++namespace Tele {
++namespace {
++
++constexpr auto kPerPage = 100;
++
++enum class Format {
++	Html,
++	Json,
++	Text,
++};
++
++struct Edit {
++	TimeId date = 0;
++	QString text;
++};
++
++struct Entry {
++	MsgId id = 0;
++	TimeId date = 0;
++	QString from;
++	QString text;
++	QString media;
++	bool deleted = false;
++	bool service = false;
++	std::vector<Edit> edits;
++};
++
++[[nodiscard]] QString DateText(TimeId date) {
++	return base::unixtime::parse(date).toString(u"yyyy-MM-dd HH:mm:ss"_q);
++}
++
++[[nodiscard]] Entry MakeEntry(not_null<HistoryItem*> item, bool deleted) {
++	const auto media = item->media();
++	auto result = Entry{
++		.id = item->id,
++		.date = item->date(),
++		.from = item->from()->name(),
++		.text = item->isService()
++			? item->notificationText().text
++			: item->originalText().text,
++		.media = media ? media->notificationText().text : QString(),
++		.deleted = deleted,
++		.service = item->isService(),
++	};
++	for (const auto &version : EditVersions(item)) {
++		if (!version.current) {
++			result.edits.push_back({
++				.date = version.date,
++				.text = version.item->originalText().text,
++			});
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] QString Marks(const Entry &entry) {
++	auto marks = QStringList();
++	if (entry.deleted) {
++		marks.push_back(Tr(u"deleted"_q));
++	}
++	if (!entry.edits.empty()) {
++		marks.push_back(Tr(u"edited"_q));
++	}
++	return marks.join(u", "_q);
++}
++
++[[nodiscard]] QByteArray WriteText(
++		const QString &title,
++		const std::vector<Entry> &entries) {
++	auto lines = QStringList{ title, QString() };
++	for (const auto &entry : entries) {
++		auto line = u"["_q + DateText(entry.date) + u"] "_q;
++		if (!entry.service) {
++			line += entry.from + u": "_q;
++		}
++		if (!entry.media.isEmpty()) {
++			line += u"<"_q + entry.media + u"> "_q;
++		}
++		line += entry.text;
++		const auto marks = Marks(entry);
++		if (!marks.isEmpty()) {
++			line += u" ("_q + marks + u")"_q;
++		}
++		lines.push_back(line);
++		for (const auto &edit : entry.edits) {
++			lines.push_back(u"    "_q
++				+ Tr(u"before %1:"_q).arg(DateText(edit.date))
++				+ u" "_q
++				+ edit.text);
++		}
++	}
++	return lines.join(u"\n"_q).toUtf8() + '\n';
++}
++
++[[nodiscard]] QByteArray WriteJson(
++		const QString &title,
++		const std::vector<Entry> &entries) {
++	auto messages = QJsonArray();
++	for (const auto &entry : entries) {
++		auto edits = QJsonArray();
++		for (const auto &edit : entry.edits) {
++			edits.push_back(QJsonObject{
++				{ u"until"_q, DateText(edit.date) },
++				{ u"text"_q, edit.text },
++			});
++		}
++		auto object = QJsonObject{
++			{ u"id"_q, qint64(entry.id.bare) },
++			{ u"date"_q, DateText(entry.date) },
++			{ u"from"_q, entry.from },
++			{ u"text"_q, entry.text },
++			{ u"deleted"_q, entry.deleted },
++			{ u"service"_q, entry.service },
++		};
++		if (!entry.media.isEmpty()) {
++			object.insert(u"media"_q, entry.media);
++		}
++		if (!edits.isEmpty()) {
++			object.insert(u"edits"_q, edits);
++		}
++		messages.push_back(object);
++	}
++	return QJsonDocument(QJsonObject{
++		{ u"chat"_q, title },
++		{ u"messages"_q, messages },
++	}).toJson(QJsonDocument::Indented);
++}
++
++[[nodiscard]] QByteArray WriteHtml(
++		const QString &title,
++		const std::vector<Entry> &entries) {
++	auto html = QString();
++	html += u"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"_q;
++	html += u"<title>"_q + title.toHtmlEscaped() + u"</title><style>"_q;
++	html += u"body{font-family:sans-serif;max-width:760px;margin:24px auto;"_q
++		u"padding:0 12px;background:#f4f4f5;color:#111}"_q
++		u".m{background:#fff;border-radius:10px;padding:8px 12px;"_q
++		u"margin:6px 0}.d{opacity:.55;border-left:3px solid #e53935}"_q
++		u".s{text-align:center;color:#666;background:none}"_q
++		u".h{color:#888;font-size:12px}.f{font-weight:bold}"_q
++		u".e{color:#666;font-size:13px;border-top:1px solid #eee;"_q
++		u"margin-top:4px;padding-top:4px}"_q;
++	html += u"</style></head><body><h2>"_q
++		+ title.toHtmlEscaped()
++		+ u"</h2>"_q;
++	for (const auto &entry : entries) {
++		const auto classes = entry.service
++			? u"m s"_q
++			: entry.deleted
++			? u"m d"_q
++			: u"m"_q;
++		html += u"<div class=\""_q + classes + u"\">"_q;
++		html += u"<div class=\"h\">"_q + DateText(entry.date);
++		const auto marks = Marks(entry);
++		if (!marks.isEmpty()) {
++			html += u" · "_q + marks.toHtmlEscaped();
++		}
++		html += u"</div>"_q;
++		if (!entry.service) {
++			html += u"<div class=\"f\">"_q
++				+ entry.from.toHtmlEscaped()
++				+ u"</div>"_q;
++		}
++		if (!entry.media.isEmpty()) {
++			html += u"<div class=\"h\">"_q
++				+ entry.media.toHtmlEscaped()
++				+ u"</div>"_q;
++		}
++		html += u"<div>"_q
++			+ entry.text.toHtmlEscaped().replace(u"\n"_q, u"<br>"_q)
++			+ u"</div>"_q;
++		for (const auto &edit : entry.edits) {
++			html += u"<div class=\"e\">"_q
++				+ Tr(u"before %1:"_q).arg(DateText(edit.date)).toHtmlEscaped()
++				+ u" "_q
++				+ edit.text.toHtmlEscaped().replace(u"\n"_q, u"<br>"_q)
++				+ u"</div>"_q;
++		}
++		html += u"</div>"_q;
++	}
++	html += u"</body></html>\n"_q;
++	return html.toUtf8();
++}
++
++class Exporter final : public base::has_weak_ptr {
++public:
++	Exporter(
++		not_null<History*> history,
++		Format format,
++		QString path,
++		Fn<void(int, int)> progress,
++		Fn<void(QString)> finished);
++
++	void start();
++
++private:
++	void requestNext();
++	void finish();
++
++	const not_null<History*> _history;
++	const Format _format;
++	const QString _path;
++	const Fn<void(int, int)> _progress;
++	const Fn<void(QString)> _finished;
++	MTP::Sender _api;
++	base::flat_map<MsgId, Entry> _entries;
++	MsgId _offsetId = 0;
++	int _total = 0;
++
++};
++
++Exporter::Exporter(
++	not_null<History*> history,
++	Format format,
++	QString path,
++	Fn<void(int, int)> progress,
++	Fn<void(QString)> finished)
++: _history(history)
++, _format(format)
++, _path(std::move(path))
++, _progress(std::move(progress))
++, _finished(std::move(finished))
++, _api(&history->session().mtp()) {
++}
++
++void Exporter::start() {
++	requestNext();
++}
++
++void Exporter::requestNext() {
++	_api.request(MTPmessages_GetHistory(
++		_history->peer->input(),
++		MTP_int(int(_offsetId.bare)),
++		MTP_int(0),
++		MTP_int(0),
++		MTP_int(kPerPage),
++		MTP_int(0),
++		MTP_int(0),
++		MTP_long(0)
++	)).done([=](const MTPmessages_Messages &result) {
++		auto &owner = _history->owner();
++		auto messages = QVector<MTPMessage>();
++		auto total = 0;
++		result.match([&](const MTPDmessages_messagesNotModified &) {
++		}, [&](const MTPDmessages_messages &data) {
++			owner.processUsers(data.vusers());
++			owner.processChats(data.vchats());
++			messages = data.vmessages().v;
++			total = int(_entries.size() + messages.size());
++		}, [&](const MTPDmessages_messagesSlice &data) {
++			owner.processUsers(data.vusers());
++			owner.processChats(data.vchats());
++			messages = data.vmessages().v;
++			total = data.vcount().v;
++		}, [&](const MTPDmessages_channelMessages &data) {
++			owner.processUsers(data.vusers());
++			owner.processChats(data.vchats());
++			messages = data.vmessages().v;
++			total = data.vcount().v;
++		});
++		owner.processMessages(messages, NewMessageType::Existing);
++		auto minId = MsgId();
++		for (const auto &message : messages) {
++			const auto id = IdFromMessage(message);
++			if (!id) {
++				continue;
++			} else if (!minId || id < minId) {
++				minId = id;
++			}
++			if (const auto item = owner.message(_history->peer->id, id)) {
++				_entries[id] = MakeEntry(item, false);
++			}
++		}
++		_total = std::max(total, int(_entries.size()));
++		_progress(int(_entries.size()), _total);
++		if (messages.isEmpty() || !minId || minId == _offsetId) {
++			finish();
++		} else {
++			_offsetId = minId;
++			requestNext();
++		}
++	}).fail([=](const MTP::Error &error) {
++		_finished(error.type());
++	}).send();
++}
++
++void Exporter::finish() {
++	for (const auto &item : KeptDeletedItems(_history)) {
++		_entries[item->id] = MakeEntry(item, true);
++	}
++	auto entries = std::vector<Entry>();
++	entries.reserve(_entries.size());
++	for (const auto &[id, entry] : _entries) {
++		entries.push_back(entry);
++	}
++	ranges::stable_sort(entries, ranges::less(), &Entry::date);
++	const auto title = _history->peer->name();
++	const auto bytes = (_format == Format::Html)
++		? WriteHtml(title, entries)
++		: (_format == Format::Json)
++		? WriteJson(title, entries)
++		: WriteText(title, entries);
++	auto file = QFile(_path);
++	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)
++		|| file.write(bytes) != bytes.size()) {
++		_finished(Tr(u"Can't write the file."_q));
++		return;
++	}
++	file.close();
++	_finished(QString());
++}
++
++[[nodiscard]] QString Extension(Format format) {
++	return (format == Format::Html)
++		? u"html"_q
++		: (format == Format::Json)
++		? u"json"_q
++		: u"txt"_q;
++}
++
++} // namespace
++
++void ShowExportWithDeletedBox(
++		not_null<Window::SessionController*> controller,
++		not_null<History*> history) {
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(rpl::single(Tr(u"Export with deleted messages"_q)));
++		const auto group = std::make_shared<Ui::RadioenumGroup<Format>>(
++			Format::Html);
++		const auto add = [&](Format format, const QString &label) {
++			box->addRow(object_ptr<Ui::Radioenum<Format>>(
++				box,
++				group,
++				format,
++				label,
++				st::defaultBoxCheckbox));
++		};
++		add(Format::Html, u"HTML"_q);
++		add(Format::Json, u"JSON"_q);
++		add(Format::Text, Tr(u"Plain text"_q));
++		const auto status = box->addRow(object_ptr<Ui::FlatLabel>(
++			box,
++			Tr(u"Loads the whole chat, then adds deleted messages and "
++				"edits kept on this computer."_q),
++			st::boxDividerLabel));
++		const auto exporter = box->lifetime().make_state<
++			std::unique_ptr<Exporter>>();
++		box->addButton(rpl::single(Tr(u"Export"_q)), [=] {
++			if (*exporter) {
++				return;
++			}
++			const auto format = group->current();
++			const auto extension = Extension(format);
++			auto name = history->peer->name();
++			for (const auto ch : u"\\/:*?\"<>|"_q) {
++				name.replace(ch, QChar('_'));
++			}
++			FileDialog::GetWritePath(
++				box.get(),
++				Tr(u"Export with deleted messages"_q),
++				extension.toUpper() + u" (*."_q + extension + u")"_q,
++				name + u"."_q + extension,
++				crl::guard(box, [=](QString &&path) {
++					if (path.isEmpty() || *exporter) {
++						return;
++					}
++					*exporter = std::make_unique<Exporter>(
++						history,
++						format,
++						path,
++						crl::guard(box, [=](int done, int total) {
++							const auto percent = total
++								? (done * 100 / total)
++								: 0;
++							status->setText(Tr(u"Loaded %1 of %2 (%3%)"_q)
++								.arg(done)
++								.arg(total)
++								.arg(percent));
++						}),
++						crl::guard(box, [=](QString error) {
++							crl::on_main(box, [=] {
++								exporter->reset();
++							});
++							if (error.isEmpty()) {
++								controller->showToast(
++									Tr(u"Exported to %1"_q).arg(path));
++								box->closeBox();
++							} else {
++								status->setText(
++									Tr(u"Export failed: %1"_q).arg(error));
++							}
++						}));
++					(*exporter)->start();
++				}));
++		});
++		box->addButton(rpl::single(Tr(u"Cancel"_q)), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_export_deleted.h b/Telegram/SourceFiles/tele/tele_export_deleted.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..5be9cc01ab2861b9665c293939b94a36d310cbc1
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_export_deleted.h
+@@ -0,0 +1,15 @@
++#pragma once
++
++class History;
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++void ShowExportWithDeletedBox(
++	not_null<Window::SessionController*> controller,
++	not_null<History*> history);
++
++} // namespace Tele
