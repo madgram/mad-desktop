@@ -1,0 +1,606 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:10:34 +0300
+Subject: [PATCH] feat: panic code that opens the app and logs out chosen
+ accounts
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  10 +-
+ .../SourceFiles/settings/settings_tele.cpp    |  24 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  38 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   7 +
+ Telegram/SourceFiles/tele/tele_panic_code.cpp | 355 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_panic_code.h   |  17 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   2 +
+ .../window/window_lock_widgets.cpp            |   2 +
+ 9 files changed, 456 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_panic_code.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_panic_code.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 7e7baf8604e7c7e922042ede0db0648bab913bb2..f5a0d3fb1e41574a6f1f5403e425f47421ebf88c 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3451,6 +3451,8 @@ PRIVATE
+     tele/tele_translator.h
+     tele/tele_leak_guard.cpp
+     tele/tele_leak_guard.h
++    tele/tele_panic_code.cpp
++    tele/tele_panic_code.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 25a3d0bffd9a32d063fa0ab2e3f16b72bdb28cea..4f2205080a27c34e22feb89dd590670556f9fe34 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2672,5 +2672,13 @@
+   "a card number": "номер карты",
+   "a seed phrase": "сид-фразу",
+   "This message looks like it has %1. Send it anyway?": "Похоже, в сообщении есть %1. Всё равно отправить?",
+-  "Send anyway": "Отправить"
++  "Send anyway": "Отправить",
++  "Panic code": "Код паники",
++  "Accounts logged out by the panic code": "Аккаунты, из которых выходит код паники",
++  "On": "Вкл.",
++  "Set a local passcode in Privacy and Security first.": "Сначала задайте код-пароль в разделе «Конфиденциальность».",
++  "Entering this code instead of your passcode opens mad as usual and logs out the accounts you choose.": "Если ввести этот код вместо код-пароля, mad откроется как обычно и выйдет из выбранных аккаунтов.",
++  "Current passcode": "Текущий код-пароль",
++  "Repeat panic code": "Повторите код паники",
++  "Log out these accounts": "Выйти из этих аккаунтов"
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 11084b36edeec5a69dec7f227182009dc7744720..d72ca364a9bb1453308f4dad3163360c5f6dc6ed 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -68,6 +68,7 @@
+ #include "tele/tele_deleted_chats.h"
+ #include "tele/tele_folders.h"
+ #include "tele/tele_kept_chats_box.h"
++#include "tele/tele_panic_code.h"
+ #include "tele/tele_muted_senders.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_profile_preview.h"
+@@ -4204,6 +4205,26 @@ void AddLocalPassword(SectionBuilder &builder) {
+ 	}
+ }
+ 
++void AddPanicCode(SectionBuilder &builder) {
++	const auto controller = builder.controller();
++	const auto id = u"tele-panic-code"_q;
++	const auto button = AddButton(builder, {
++		.id = id,
++		.title = rpl::single(::Tele::Tr(u"Panic code"_q)),
++		.st = &st::settingsButtonNoIcon,
++		.label = ::Tele::PanicCodeSetValue() | rpl::map([](bool set) {
++			return set ? ::Tele::Tr(u"On"_q) : ::Tele::Tr(u"Off"_q);
++		}),
++		.onClick = [=] {
++			::Tele::ShowPanicCodeBox(controller);
++		},
++		.keywords = { u"panic"_q, u"duress"_q, u"passcode"_q, u"log out"_q },
++	});
++	if (button) {
++		SetupLink(button, id);
++	}
++}
++
+ void FillPrivacy(SectionBuilder &builder) {
+ 	AddSkip(builder);
+ 	AddGroupTitle(builder, u"Ghost mode"_q);
+@@ -4306,6 +4327,9 @@ void FillPrivacy(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionStreamerModeInMenu);
+ 	AddOptionToggle(builder, ::Tele::kOptionStreamerAtStartup);
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Panic code"_q);
++	AddPanicCode(builder);
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Local password"_q);
+ 	AddLocalPassword(builder);
+ 	AddSkip(builder);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 175088f6b6a9e573b02d30b3da69c1237475d88c..c238cbeb78f354cf576f9afa0eac2124b2b95569 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -363,6 +363,8 @@ const char kOptionStickerCaptionsShow[] = "tele-sticker-captions-show";
+ const char kOptionStickerCaptionsSend[] = "tele-sticker-captions-send";
+ const char kOptionChainMentions[] = "tele-chain-mentions";
+ const char kOptionLocalPassword[] = "tele-local-password";
++const char kOptionPanicCode[] = "tele-panic-code";
++const char kOptionPanicAccounts[] = "tele-panic-accounts";
+ const char kOptionLocalPasswordTransfer[] = "tele-local-password-transfer";
+ const char kOptionLocalPasswordConvert[] = "tele-local-password-convert";
+ const char kOptionLocalPasswordSell[] = "tele-local-password-sell";
+@@ -2623,6 +2625,16 @@ base::options::toggle ChainMentionsOption({
+ 		"and opens the list for the next one.",
+ });
+ 
++base::options::option<QString> PanicCodeOption({
++	.id = kOptionPanicCode,
++	.name = "Panic code",
++});
++
++base::options::option<QString> PanicAccountsOption({
++	.id = kOptionPanicAccounts,
++	.name = "Accounts logged out by the panic code",
++});
++
+ base::options::option<QString> LocalPasswordOption({
+ 	.id = kOptionLocalPassword,
+ 	.name = "Local password",
+@@ -5372,6 +5384,32 @@ rpl::producer<> LocalPasswordHashChanges() {
+ 	return LocalPasswordOption.changes();
+ }
+ 
++QString PanicCode() {
++	return PanicCodeOption.value();
++}
++
++void SetPanicCode(const QString &value) {
++	PanicCodeOption.set(value);
++}
++
++rpl::producer<QString> PanicCodeValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		PanicCodeOption.changes()
++	) | rpl::map([] {
++		return PanicCodeOption.value();
++	});
++}
++
++QString PanicAccounts() {
++	return PanicAccountsOption.value();
++}
++
++void SetPanicAccounts(const QString &value) {
++	PanicAccountsOption.set(value);
++}
++
+ bool InvisibleNames() {
+ 	return InvisibleNamesOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 494df928c800f86b875646b62ddd9320a6eae5d7..fc3b255d13085c729ee7e34529e11a3faffbde2a 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -358,6 +358,8 @@ extern const char kOptionStickerCaptionsShow[];
+ extern const char kOptionStickerCaptionsSend[];
+ extern const char kOptionChainMentions[];
+ extern const char kOptionLocalPassword[];
++extern const char kOptionPanicCode[];
++extern const char kOptionPanicAccounts[];
+ extern const char kOptionLocalPasswordTransfer[];
+ extern const char kOptionLocalPasswordConvert[];
+ extern const char kOptionLocalPasswordSell[];
+@@ -884,6 +886,11 @@ void SetTranslateOutTo(const QString &value);
+ [[nodiscard]] QString LocalPasswordHash();
+ void SetLocalPasswordHash(const QString &value);
+ [[nodiscard]] rpl::producer<> LocalPasswordHashChanges();
++[[nodiscard]] QString PanicCode();
++void SetPanicCode(const QString &value);
++[[nodiscard]] rpl::producer<QString> PanicCodeValue();
++[[nodiscard]] QString PanicAccounts();
++void SetPanicAccounts(const QString &value);
+ [[nodiscard]] bool InvisibleNames();
+ [[nodiscard]] rpl::producer<bool> InvisibleNamesValue();
+ [[nodiscard]] QString InvisibleNamesFallback();
+diff --git a/Telegram/SourceFiles/tele/tele_panic_code.cpp b/Telegram/SourceFiles/tele/tele_panic_code.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c81bab72b64d5e96f9b28cb6674e98e4bc54d46
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_panic_code.cpp
+@@ -0,0 +1,355 @@
++#include "tele/tele_panic_code.h"
++
++#include "base/random.h"
++#include "core/application.h"
++#include "data/data_user.h"
++#include "lang/lang_keys.h"
++#include "main/main_account.h"
++#include "main/main_domain.h"
++#include "main/main_session.h"
++#include "storage/storage_domain.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/layers/generic_box.h"
++#include "ui/vertical_list.h"
++#include "ui/widgets/checkbox.h"
++#include "ui/widgets/fields/password_input.h"
++#include "ui/widgets/labels.h"
++#include "window/window_session_controller.h"
++#include "styles/style_layers.h"
++#include "styles/style_widgets.h"
++
++#include <openssl/crypto.h>
++#include <openssl/evp.h>
++
++namespace Tele {
++namespace {
++
++constexpr auto kSaltSize = 16;
++constexpr auto kIvSize = 16;
++constexpr auto kKeySize = 32;
++constexpr auto kIterations = 200'000;
++
++struct Stored {
++	QByteArray salt;
++	QByteArray iv;
++	QByteArray check;
++	QByteArray encrypted;
++};
++
++[[nodiscard]] std::optional<Stored> Parse(const QString &value) {
++	const auto parts = value.split(QChar(':'));
++	if (parts.size() != 4) {
++		return std::nullopt;
++	}
++	auto result = Stored{
++		.salt = QByteArray::fromBase64(parts[0].toLatin1()),
++		.iv = QByteArray::fromBase64(parts[1].toLatin1()),
++		.check = QByteArray::fromBase64(parts[2].toLatin1()),
++		.encrypted = QByteArray::fromBase64(parts[3].toLatin1()),
++	};
++	if (result.salt.size() != kSaltSize
++		|| result.iv.size() != kIvSize
++		|| result.check.size() != kKeySize
++		|| result.encrypted.isEmpty()) {
++		return std::nullopt;
++	}
++	return result;
++}
++
++[[nodiscard]] QString Serialize(const Stored &value) {
++	return QStringList{
++		QString::fromLatin1(value.salt.toBase64()),
++		QString::fromLatin1(value.iv.toBase64()),
++		QString::fromLatin1(value.check.toBase64()),
++		QString::fromLatin1(value.encrypted.toBase64()),
++	}.join(QChar(':'));
++}
++
++[[nodiscard]] QByteArray Derive(
++		const QByteArray &code,
++		const QByteArray &salt) {
++	auto result = QByteArray(kKeySize * 2, Qt::Uninitialized);
++	const auto ok = PKCS5_PBKDF2_HMAC(
++		code.constData(),
++		code.size(),
++		reinterpret_cast<const unsigned char*>(salt.constData()),
++		salt.size(),
++		kIterations,
++		EVP_sha512(),
++		result.size(),
++		reinterpret_cast<unsigned char*>(result.data()));
++	return (ok == 1) ? result : QByteArray();
++}
++
++[[nodiscard]] QByteArray Crypt(
++		const QByteArray &key,
++		const QByteArray &iv,
++		const QByteArray &data) {
++	const auto context = EVP_CIPHER_CTX_new();
++	if (!context) {
++		return {};
++	}
++	const auto guard = gsl::finally([&] { EVP_CIPHER_CTX_free(context); });
++	auto result = QByteArray(data.size() + kIvSize, Qt::Uninitialized);
++	const auto out = reinterpret_cast<unsigned char*>(result.data());
++	auto length = 0;
++	auto finalLength = 0;
++	if (EVP_EncryptInit_ex(
++			context,
++			EVP_aes_256_ctr(),
++			nullptr,
++			reinterpret_cast<const unsigned char*>(key.constData()),
++			reinterpret_cast<const unsigned char*>(iv.constData())) != 1
++		|| EVP_EncryptUpdate(
++			context,
++			out,
++			&length,
++			reinterpret_cast<const unsigned char*>(data.constData()),
++			data.size()) != 1
++		|| EVP_EncryptFinal_ex(context, out + length, &finalLength) != 1) {
++		return {};
++	}
++	result.resize(length + finalLength);
++	return result;
++}
++
++[[nodiscard]] std::optional<QByteArray> Unlock(const QByteArray &code) {
++	const auto stored = Parse(PanicCode());
++	if (!stored) {
++		return std::nullopt;
++	}
++	auto derived = Derive(code, stored->salt);
++	const auto cleanse = gsl::finally([&] {
++		OPENSSL_cleanse(derived.data(), derived.size());
++	});
++	if (derived.size() != kKeySize * 2
++		|| CRYPTO_memcmp(
++			derived.constData() + kKeySize,
++			stored->check.constData(),
++			kKeySize) != 0) {
++		return std::nullopt;
++	}
++	auto result = Crypt(derived.left(kKeySize), stored->iv, stored->encrypted);
++	if (result.isEmpty()) {
++		return std::nullopt;
++	}
++	return result;
++}
++
++[[nodiscard]] bool Save(const QByteArray &code, const QByteArray &passcode) {
++	auto stored = Stored{
++		.salt = QByteArray(kSaltSize, 0),
++		.iv = QByteArray(kIvSize, 0),
++	};
++	base::RandomFill(stored.salt.data(), stored.salt.size());
++	base::RandomFill(stored.iv.data(), stored.iv.size());
++	auto derived = Derive(code, stored.salt);
++	const auto cleanse = gsl::finally([&] {
++		OPENSSL_cleanse(derived.data(), derived.size());
++	});
++	if (derived.size() != kKeySize * 2) {
++		return false;
++	}
++	stored.check = derived.mid(kKeySize);
++	stored.encrypted = Crypt(derived.left(kKeySize), stored.iv, passcode);
++	if (stored.encrypted.isEmpty()) {
++		return false;
++	}
++	SetPanicCode(Serialize(stored));
++	return true;
++}
++
++[[nodiscard]] base::flat_set<uint64> AccountIds() {
++	auto result = base::flat_set<uint64>();
++	for (const auto &part : PanicAccounts().split(
++			QChar(','),
++			Qt::SkipEmptyParts)) {
++		auto ok = false;
++		const auto id = part.trimmed().toULongLong(&ok);
++		if (ok && id) {
++			result.emplace(id);
++		}
++	}
++	return result;
++}
++
++void LogOutMarkedAccounts() {
++	const auto ids = AccountIds();
++	if (ids.empty()) {
++		return;
++	}
++	for (const auto &[index, account] : Core::App().domain().accounts()) {
++		const auto raw = account.get();
++		raw->sessionValue(
++		) | rpl::filter([](Main::Session *session) {
++			return session != nullptr;
++		}) | rpl::take(1) | rpl::on_next([=](Main::Session *session) {
++			if (ids.contains(session->userId().bare)) {
++				crl::on_main(raw, [=] {
++					Core::App().logout(raw);
++				});
++			}
++		}, raw->lifetime());
++	}
++}
++
++void PanicCodeBox(
++		not_null<Ui::GenericBox*> box,
++		not_null<Window::SessionController*> controller) {
++	box->setTitle(rpl::single(Tr(u"Panic code"_q)));
++	box->setWidth(st::boxWideWidth);
++	if (!Core::App().domain().local().hasLocalPasscode()) {
++		box->addRow(object_ptr<Ui::FlatLabel>(
++			box,
++			Tr(u"Set a local passcode in Privacy and Security first."_q),
++			st::boxLabel));
++		box->addButton(tr::lng_box_ok(), [=] {
++			box->closeBox();
++		});
++		return;
++	}
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Tr(u"Entering this code instead of your passcode opens mad as "
++			"usual and logs out the accounts you choose."_q),
++		st::boxLabel));
++	Ui::AddSkip(box->verticalLayout());
++	const auto addField = [&](const QString &placeholder) {
++		return box->addRow(object_ptr<Ui::PasswordInput>(
++			box,
++			st::defaultInputField,
++			rpl::single(placeholder)));
++	};
++	const auto current = addField(Tr(u"Current passcode"_q));
++	const auto code = addField(Tr(u"Panic code"_q));
++	const auto repeat = addField(Tr(u"Repeat panic code"_q));
++	Ui::AddSkip(box->verticalLayout());
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Tr(u"Log out these accounts"_q),
++		st::boxDividerLabel));
++	const auto marked = AccountIds();
++	auto checks = std::vector<std::pair<uint64, Ui::Checkbox*>>();
++	for (const auto &[index, account] : Core::App().domain().accounts()) {
++		if (!account->sessionExists()) {
++			continue;
++		}
++		const auto session = &account->session();
++		const auto id = session->userId().bare;
++		checks.emplace_back(id, box->addRow(object_ptr<Ui::Checkbox>(
++			box,
++			session->user()->name(),
++			marked.contains(id),
++			st::defaultBoxCheckbox)));
++	}
++	const auto busy = box->lifetime().make_state<bool>(false);
++	const auto submit = [=] {
++		if (*busy) {
++			return;
++		}
++		const auto passcode = current->getLastText().toUtf8();
++		const auto panic = code->getLastText().toUtf8();
++		if (passcode.isEmpty()) {
++			current->showError();
++			return;
++		} else if (panic.isEmpty() || panic == passcode) {
++			code->showError();
++			return;
++		} else if (repeat->getLastText().toUtf8() != panic) {
++			repeat->showError();
++			return;
++		}
++		auto ids = QStringList();
++		for (const auto &[id, check] : checks) {
++			if (check->checked()) {
++				ids.push_back(QString::number(id));
++			}
++		}
++		*busy = true;
++		const auto weak = base::make_weak(box);
++		const auto started = Core::App().domain().tryPasscode(
++			passcode,
++			[=](bool correct) {
++				*busy = false;
++				const auto strong = weak.get();
++				if (!strong) {
++					return;
++				} else if (!correct) {
++					current->showError();
++					current->selectAll();
++					return;
++				} else if (!Save(panic, passcode)) {
++					code->showError();
++					return;
++				}
++				SetPanicAccounts(ids.join(QChar(',')));
++				strong->closeBox();
++			});
++		if (!started) {
++			*busy = false;
++		}
++	};
++	box->setFocusCallback([=] {
++		current->setFocusFast();
++	});
++	for (const auto field : { current, code, repeat }) {
++		field->submits() | rpl::on_next(submit, field->lifetime());
++	}
++	box->addButton(tr::lng_settings_save(), submit);
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++	if (PanicCodeSet()) {
++		box->addLeftButton(rpl::single(Tr(u"Turn off"_q)), [=] {
++			SetPanicCode(QString());
++			SetPanicAccounts(QString());
++			box->closeBox();
++		});
++	}
++}
++
++} // namespace
++
++bool PanicCodeSet() {
++	return Parse(PanicCode()).has_value();
++}
++
++rpl::producer<bool> PanicCodeSetValue() {
++	return PanicCodeValue() | rpl::map([](const QString &value) {
++		return Parse(value).has_value();
++	});
++}
++
++void ApplyPanicCode(
++		const QString &entered,
++		QByteArray &passcode,
++		Fn<void(bool correct)> &done) {
++	if (!PanicCodeSet()) {
++		return;
++	}
++	auto code = entered.toUtf8();
++	const auto cleanse = gsl::finally([&] {
++		OPENSSL_cleanse(code.data(), code.size());
++	});
++	auto real = Unlock(code);
++	if (!real) {
++		return;
++	}
++	OPENSSL_cleanse(passcode.data(), passcode.size());
++	passcode = std::move(*real);
++	done = [done = std::move(done)](bool correct) {
++		done(correct);
++		if (correct) {
++			crl::on_main([] {
++				LogOutMarkedAccounts();
++			});
++		}
++	};
++}
++
++void ShowPanicCodeBox(not_null<Window::SessionController*> controller) {
++	controller->show(Box(PanicCodeBox, controller));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_panic_code.h b/Telegram/SourceFiles/tele/tele_panic_code.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..c6d7faff3e72f0b35c3e9e881859e289bfddea36
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_panic_code.h
+@@ -0,0 +1,17 @@
++#pragma once
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++[[nodiscard]] bool PanicCodeSet();
++[[nodiscard]] rpl::producer<bool> PanicCodeSetValue();
++void ApplyPanicCode(
++	const QString &entered,
++	QByteArray &passcode,
++	Fn<void(bool correct)> &done);
++void ShowPanicCodeBox(not_null<Window::SessionController*> controller);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 52190d53c08aebd501f7c115ddbc8a11b576c27f..3ca0c71c1e985271ea9db418f61ab3772b8f6c81 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -536,6 +536,8 @@ struct Spec {
+ 		Internal(kOptionReduceMotionSaved),
+ 		Internal(kOptionTranslateOutTo),
+ 		Internal(kOptionLocalPassword),
++		Internal(kOptionPanicCode),
++		Internal(kOptionPanicAccounts),
+ 		Internal(kOptionLocalPasswordTransfer),
+ 		Internal(kOptionLocalPasswordConvert),
+ 		Internal(kOptionLocalPasswordSell),
+diff --git a/Telegram/SourceFiles/window/window_lock_widgets.cpp b/Telegram/SourceFiles/window/window_lock_widgets.cpp
+index 2ac799db9cc0e9e955afd9de9ba188c4eb45a999..dc5c112d4a3ed9edd2fbce1298d0977c67a1524f 100644
+--- a/Telegram/SourceFiles/window/window_lock_widgets.cpp
++++ b/Telegram/SourceFiles/window/window_lock_widgets.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_domain.h"
+ #include "mainwindow.h"
+ #include "storage/storage_domain.h"
++#include "tele/tele_panic_code.h"
+ #include "ui/text/text.h"
+ #include "ui/toast/toast.h"
+ #include "ui/widgets/fields/password_input.h"
+@@ -52,6 +53,7 @@ PasscodeAttempt TryPasscode(
+ 	const auto cleanse = gsl::finally([&] {
+ 		OPENSSL_cleanse(utf8.data(), utf8.size());
+ 	});
++	Tele::ApplyPanicCode(passcode, utf8, done);
+ 	auto counted = [done = std::move(done)](bool correct) {
+ 		if (!correct && Core::App().passcodeLocked()) {
+ 			cSetPasscodeBadTries(cPasscodeBadTries() + 1);
