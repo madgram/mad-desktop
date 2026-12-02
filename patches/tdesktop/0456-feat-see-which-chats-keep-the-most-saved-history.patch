@@ -1,0 +1,284 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:14:49 +0300
+Subject: [PATCH] feat: see which chats keep the most saved history
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/mad_ru.json          | 14 +++-
+ .../SourceFiles/settings/settings_tele.cpp    | 23 ++++++
+ .../SourceFiles/tele/tele_kept_chats_box.cpp  | 82 +++++++++++++++++++
+ .../SourceFiles/tele/tele_kept_chats_box.h    | 11 +++
+ Telegram/SourceFiles/tele/tele_kept_store.cpp | 34 ++++++++
+ Telegram/SourceFiles/tele/tele_kept_store.h   |  9 ++
+ 7 files changed, 174 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_kept_chats_box.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_kept_chats_box.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 440ee43c8c3270f8a4e41b753bf38168044ef522..fc2c3c3404f6202015ee56aee02b4e25cfc1ed29 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3203,6 +3203,8 @@ PRIVATE
+     tele/tele_invisible_stories.h
+     tele/tele_kept_chats.cpp
+     tele/tele_kept_chats.h
++    tele/tele_kept_chats_box.cpp
++    tele/tele_kept_chats_box.h
+     tele/tele_kept_store.cpp
+     tele/tele_kept_store.h
+     tele/tele_last_seen_seconds.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index cba32d9d95af9ff2472c58eaa95d611efe32ea6b..6151b920d9a6fc4a35ab1abbf0151bb95272a474 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2542,5 +2542,17 @@
+   "5 GB": "5 ГБ",
+   "10 GB": "10 ГБ",
+   "20 GB": "20 ГБ",
+-  "50 GB": "50 ГБ"
++  "50 GB": "50 ГБ",
++  "Where history is saved": "Где сохранена история",
++  "Nothing is saved yet.": "Пока ничего не сохранено.",
++  "%1 deleted": [
++    "%1 удалённое",
++    "%1 удалённых",
++    "%1 удалённых"
++  ],
++  "%1 edits": [
++    "%1 правка",
++    "%1 правки",
++    "%1 правок"
++  ]
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 20a81a90183fa72881adaa23a296ca7791842ae6..3b1c7e763c8b824bc0bc825a8911d8f2b0fee923 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -66,6 +66,7 @@
+ #include "tele/tele_mtp_log.h"
+ #include "tele/tele_new_settings.h"
+ #include "tele/tele_deleted_chats.h"
++#include "tele/tele_kept_chats_box.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_profile_preview.h"
+ #include "tele/tele_reaction_editor.h"
+@@ -3259,6 +3260,28 @@ void AddSavedHistory(SectionBuilder &builder) {
+ 		{ SavedHistorySwitches() });
+ 	const auto controller = builder.controller();
+ 	const auto session = builder.session();
++	const auto chatsId = u"tele-saved-history-chats"_q;
++	const auto chatsName = ::Tele::Tr(u"Where history is saved"_q);
++	WithParent(builder, chatsId, chatsName, { SavedHistorySwitches() }, [&] {
++		const auto button = AddButton(builder, {
++			.id = chatsId,
++			.title = rpl::single(chatsName),
++			.st = &st::settingsButtonNoIcon,
++			.label = ::Tele::SavedHistorySizeValue(
++				session
++			) | rpl::map([=](int64) {
++				const auto count = int(::Tele::KeptChatStats(session).size());
++				return count ? QString::number(count) : QString();
++			}),
++			.onClick = [=] {
++				::Tele::ShowKeptChatsBox(controller);
++			},
++			.keywords = { u"top"_q, u"chats"_q, u"size"_q, u"deleted"_q },
++		});
++		if (button) {
++			SetupLink(button, chatsId);
++		}
++	});
+ 	const auto id = u"tele-clear-saved-history"_q;
+ 	const auto name = ::Tele::Tr(u"Clear saved history"_q);
+ 	WithParent(builder, id, name, { SavedHistorySwitches() }, [&] {
+diff --git a/Telegram/SourceFiles/tele/tele_kept_chats_box.cpp b/Telegram/SourceFiles/tele/tele_kept_chats_box.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..14a92d1650de3586e727a79d0eb01172118951d6
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_kept_chats_box.cpp
+@@ -0,0 +1,82 @@
++#include "tele/tele_kept_chats_box.h"
++
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "history/history.h"
++#include "main/main_session.h"
++#include "settings/settings_common.h"
++#include "tele/tele_deleted_section.h"
++#include "tele/tele_kept_store.h"
++#include "tele/tele_lowercase.h"
++#include "ui/layers/generic_box.h"
++#include "ui/text/format_values.h"
++#include "ui/widgets/buttons.h"
++#include "ui/widgets/labels.h"
++#include "ui/wrap/vertical_layout.h"
++#include "window/window_session_controller.h"
++#include "styles/style_boxes.h"
++#include "styles/style_layers.h"
++#include "styles/style_settings.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] QString Details(const KeptChatStat &stat) {
++	auto parts = QStringList();
++	if (stat.deleted) {
++		parts.push_back(TrCount(
++			stat.deleted,
++			u"1 deleted"_q,
++			u"%1 deleted"_q));
++	}
++	if (stat.edited) {
++		parts.push_back(TrCount(stat.edited, u"1 edit"_q, u"%1 edits"_q));
++	}
++	parts.push_back(Ui::FormatSizeText(stat.bytes));
++	return parts.join(u", "_q);
++}
++
++} // namespace
++
++void ShowKeptChatsBox(not_null<Window::SessionController*> controller) {
++	const auto session = &controller->session();
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(rpl::single(Tr(u"Where history is saved"_q)));
++		box->setWidth(st::boxWideWidth);
++		const auto stats = KeptChatStats(session);
++		const auto container = box->verticalLayout();
++		if (stats.empty()) {
++			box->addRow(object_ptr<Ui::FlatLabel>(
++				box,
++				Tr(u"Nothing is saved yet."_q),
++				st::boxLabel));
++		}
++		for (const auto &stat : stats) {
++			const auto peer = session->data().peer(stat.peer);
++			const auto name = peer->name().isEmpty()
++				? QString::number(stat.peer.value)
++				: peer->name();
++			const auto button = Settings::AddButtonWithLabel(
++				container,
++				rpl::single(name),
++				rpl::single(Details(stat)),
++				st::settingsButtonNoIcon);
++			const auto deleted = stat.deleted;
++			button->setClickedCallback([=] {
++				const auto history = session->data().history(peer);
++				box->closeBox();
++				if (deleted) {
++					controller->showSection(
++						std::make_shared<DeletedMemento>(history));
++				} else {
++					controller->showPeerHistory(history);
++				}
++			});
++		}
++		box->addButton(rpl::single(Tr(u"Close"_q)), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_kept_chats_box.h b/Telegram/SourceFiles/tele/tele_kept_chats_box.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..65c4a4733b3ae51cb65984829bcddfa2712eba39
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_kept_chats_box.h
+@@ -0,0 +1,11 @@
++#pragma once
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++void ShowKeptChatsBox(not_null<Window::SessionController*> controller);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_kept_store.cpp b/Telegram/SourceFiles/tele/tele_kept_store.cpp
+index 9171a92da0700e65408f62023f5255b2b3305bb8..93070bdbca8bbab0491e65088485a48be8277943 100644
+--- a/Telegram/SourceFiles/tele/tele_kept_store.cpp
++++ b/Telegram/SourceFiles/tele/tele_kept_store.cpp
+@@ -891,6 +891,7 @@ public:
+ 	void forgetThread(FullMsgId id);
+ 	void forgetPeer(PeerId peer);
+ 	[[nodiscard]] std::vector<KeptThreadRecord> threads();
++	[[nodiscard]] std::vector<KeptChatStat> chatStats();
+ 
+ 	[[nodiscard]] rpl::producer<int64> sizeValue() const;
+ 	void clear();
+@@ -1675,6 +1676,34 @@ void Store::forgetPeer(PeerId peer) {
+ 	}
+ }
+ 
++std::vector<KeptChatStat> Store::chatStats() {
++	if (!ensureLoaded()) {
++		return {};
++	}
++	auto stats = base::flat_map<PeerId, KeptChatStat>();
++	const auto add = [&](const Entries &entries, bool deleted) {
++		for (const auto &[id, entry] : entries) {
++			auto &stat = stats[id.peer];
++			stat.peer = id.peer;
++			if (deleted) {
++				++stat.deleted;
++			} else {
++				++stat.edited;
++			}
++			stat.bytes += Weight(entry);
++		}
++	};
++	add(_deleted, true);
++	add(_edits, false);
++	auto result = std::vector<KeptChatStat>();
++	result.reserve(stats.size());
++	for (const auto &[peer, stat] : stats) {
++		result.push_back(stat);
++	}
++	ranges::sort(result, ranges::greater(), &KeptChatStat::bytes);
++	return result;
++}
++
+ std::vector<KeptThreadRecord> Store::threads() {
+ 	if (!KeepDeletedPersist() || !ensureLoaded()) {
+ 		return {};
+@@ -1999,6 +2028,11 @@ std::vector<KeptThreadRecord> KeptThreads(
+ 	return store ? store->threads() : std::vector<KeptThreadRecord>();
+ }
+ 
++std::vector<KeptChatStat> KeptChatStats(not_null<Main::Session*> session) {
++	const auto store = Store::Find(session);
++	return store ? store->chatStats() : std::vector<KeptChatStat>();
++}
++
+ rpl::producer<int64> SavedHistorySizeValue(
+ 		not_null<Main::Session*> session) {
+ 	const auto store = Store::Find(session);
+diff --git a/Telegram/SourceFiles/tele/tele_kept_store.h b/Telegram/SourceFiles/tele/tele_kept_store.h
+index 5daef309e0dabb53ba1dabf446758e8e510e36a0..9caa189d634cb237e6f9a9f00c2522ba81443899 100644
+--- a/Telegram/SourceFiles/tele/tele_kept_store.h
++++ b/Telegram/SourceFiles/tele/tele_kept_store.h
+@@ -35,6 +35,13 @@ struct KeptDeletedRestored {
+ 	bool withChat = false;
+ };
+ 
++struct KeptChatStat {
++	PeerId peer = 0;
++	int deleted = 0;
++	int edited = 0;
++	int64 bytes = 0;
++};
++
+ struct KeptHistoryCursor {
+ 	int kind = 1;
+ 	FullMsgId after;
+@@ -74,5 +81,7 @@ void ForgetKeptPeer(not_null<Main::Session*> session, PeerId peer);
+ [[nodiscard]] rpl::producer<int64> SavedHistorySizeValue(
+ 	not_null<Main::Session*> session);
+ void ClearSavedHistory(not_null<Main::Session*> session);
++[[nodiscard]] std::vector<KeptChatStat> KeptChatStats(
++	not_null<Main::Session*> session);
+ 
+ } // namespace Tele
