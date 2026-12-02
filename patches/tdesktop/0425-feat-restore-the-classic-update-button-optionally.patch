@@ -1,0 +1,196 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 14 Nov 2026 15:35:23 +0300
+Subject: [PATCH] feat: restore the classic update button optionally
+
+---
+ Telegram/Resources/langs/mad_ru.json          |  4 ++-
+ .../dialogs/ui/dialogs_bottom_button.cpp      |  8 +++--
+ .../SourceFiles/settings/settings_tele.cpp    | 34 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 21 ++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  3 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ 6 files changed, 68 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 47135d7c914f0bb6b0805ce2b257d40de0369862..e7a1090af46574a1f458c9ce4452177f23d4960f 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2476,5 +2476,7 @@
+   "No saved chats yet": "Пока нет сохранённых диалогов",
+   "Wait until the agent answers.": "Дождись, пока агент ответит.",
+   "Delete this chat with the agent?": "Удалить этот диалог с агентом?",
+-  "Untitled": "Без названия"
++  "Untitled": "Без названия",
++  "Classic update button": "Классическая кнопка обновления",
++  "Use the full gradient background in dark themes.": "Градиентный фон всей кнопки в тёмных темах."
+ }
+diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_bottom_button.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_bottom_button.cpp
+index 15ddf9e400e86478912276280f17a1cd73600ae5..8a13be52b21886e152f901c05d61f5fec1ad3db4 100644
+--- a/Telegram/SourceFiles/dialogs/ui/dialogs_bottom_button.cpp
++++ b/Telegram/SourceFiles/dialogs/ui/dialogs_bottom_button.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "dialogs/ui/dialogs_bottom_button.h"
+ 
++#include "tele/tele_options.h"
+ #include "ui/effects/radial_animation.h"
+ #include "ui/color_contrast.h"
+ #include "ui/painter.h"
+@@ -90,13 +91,16 @@ BottomButton::BottomButton(
+ 	resize(st::columnMinimalWidthLeft, _st.height);
+ 
+ 	if (_hasTextIcon) {
+-		rpl::single(rpl::empty_value()) | rpl::then(
++		rpl::merge(
++			Tele::ClassicUpdateButtonValue() | rpl::to_empty,
+ 			style::PaletteChanged()
+ 		) | rpl::on_next([this] {
+-			_quiet = !Ui::IsLightBackground(st::dialogsBg->c);
++			_quiet = !Tele::ClassicUpdateButton()
++				&& !Ui::IsLightBackground(st::dialogsBg->c);
+ 			_textIcon = _quiet
+ 				? style::colorizeImage(UpdateIcon(), st::groupCallLive1)
+ 				: UpdateIcon();
++			update();
+ 		}, lifetime());
+ 	}
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index d0fe93bf37aec09a777054d373e91bd193e6c50e..05edd69fda3304e413924ef37640418ec3db1d8a 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -22,6 +22,7 @@
+ #include "data/data_chat.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
++#include "dialogs/ui/dialogs_bottom_button.h"
+ #include "history/history.h"
+ #include "info/profile/info_profile_actions.h"
+ #include "lang/lang_keys.h"
+@@ -98,6 +99,7 @@
+ #include "window/window_session_controller.h"
+ #include "styles/style_chat_helpers.h"
+ #include "styles/style_dialogs.h"
++#include "styles/style_dialogs_widget.h"
+ #include "styles/style_edit_peer_members.h"
+ #include "styles/style_info.h"
+ #include "styles/style_menu_icons.h"
+@@ -1172,6 +1174,38 @@ void AddGroupDivider(SectionBuilder &builder) {
+ void AddUpdates(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionAutoUpdate);
+ 	AddOptionToggle(builder, ::Tele::kOptionShowChangelog);
++	AddOptionToggle(builder, ::Tele::kOptionClassicUpdateButton);
++	if (!Picked) {
++		builder.add([](const WidgetContext &ctx) {
++			auto preview = object_ptr<Ui::VerticalLayout>(ctx.container);
++			preview->setAttribute(Qt::WA_TransparentForMouseEvents);
++			preview->add(
++				object_ptr<Ui::FlatLabel>(
++					preview,
++					::Tele::Tr(u"Preview"_q),
++					st::settingsExperimentalAbout),
++				QMargins(0, 0, 0, st::settingsExperimentalAboutPadding.bottom()));
++			const auto button = preview->add(
++				object_ptr<Dialogs::BottomButton>(
++					preview,
++					tr::lng_update_telegram(tr::now),
++					st::dialogsUpdateButton,
++					st::dialogsInstallUpdate,
++					st::dialogsInstallUpdateOver,
++					true));
++			button->setFocusPolicy(Qt::NoFocus);
++			button->setCursor(Qt::ArrowCursor);
++			return SectionBuilder::WidgetToAdd{
++				.widget = std::move(preview),
++				.margin = QMargins(
++					st::settingsButtonNoIcon.padding.left(),
++					0,
++					st::settingsButtonNoIcon.padding.left(),
++					st::settingsExperimentalAboutPadding.bottom()),
++				.align = style::al_justify,
++			};
++		}, nullptr);
++	}
+ 	const auto controller = builder.controller();
+ 	const auto button = AddButton(builder, {
+ 		.id = u"tele-check-updates"_q,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 4f36ed58aae2d272e3d66dfac998bc3b5399fb80..1f5ce9da30b7393fa44c8dc32b4b3cb418f704f6 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -50,6 +50,7 @@ const char kOptionGhostChats[] = "tele-ghost-chats";
+ const char kOptionButtonPayloads[] = "tele-button-payloads";
+ const char kOptionCopyButtonData[] = "tele-copy-button-data";
+ const char kOptionAutoUpdate[] = "tele-auto-update";
++const char kOptionClassicUpdateButton[] = "tele-classic-update-button";
+ const char kOptionShowChangelog[] = "tele-show-changelog";
+ const char kOptionChangelogShown[] = "tele-changelog-shown";
+ const char kOptionChangelogAccounts[] = "tele-changelog-accounts";
+@@ -470,6 +471,12 @@ base::options::toggle AutoUpdateOption({
+ 	.defaultValue = true,
+ });
+ 
++base::options::toggle ClassicUpdateButtonOption({
++	.id = kOptionClassicUpdateButton,
++	.name = "Classic update button",
++	.description = "Use the full gradient background in dark themes.",
++});
++
+ base::options::toggle ShowChangelogOption({
+ 	.id = kOptionShowChangelog,
+ 	.name = "Show what's new after updates",
+@@ -2538,6 +2545,20 @@ rpl::producer<bool> AutoUpdateValue() {
+ 	});
+ }
+ 
++bool ClassicUpdateButton() {
++	return ClassicUpdateButtonOption.value();
++}
++
++rpl::producer<bool> ClassicUpdateButtonValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		ClassicUpdateButtonOption.changes()
++	) | rpl::map([] {
++		return ClassicUpdateButtonOption.value();
++	});
++}
++
+ bool ShowChangelog() {
+ 	return ShowChangelogOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 6395d6ddeebfff6c10b14ad7027e5989d5c19752..763e2d838374bf009cd6684331511f332a17c749 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -43,6 +43,7 @@ extern const char kOptionGhostChats[];
+ extern const char kOptionButtonPayloads[];
+ extern const char kOptionCopyButtonData[];
+ extern const char kOptionAutoUpdate[];
++extern const char kOptionClassicUpdateButton[];
+ extern const char kOptionShowChangelog[];
+ extern const char kOptionChangelogShown[];
+ extern const char kOptionChangelogAccounts[];
+@@ -347,6 +348,8 @@ void SetGhostChats(const QString &value);
+ [[nodiscard]] bool CopyButtonData();
+ [[nodiscard]] bool AutoUpdate();
+ [[nodiscard]] rpl::producer<bool> AutoUpdateValue();
++[[nodiscard]] bool ClassicUpdateButton();
++[[nodiscard]] rpl::producer<bool> ClassicUpdateButtonValue();
+ [[nodiscard]] bool ShowChangelog();
+ [[nodiscard]] int ChangelogShown();
+ [[nodiscard]] QString ChangelogAccounts();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 544549981e1b3813390c28906009768d63e04785..aa4f254790a83f364125229b3a4e5f1909790fcd 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -133,6 +133,7 @@ struct Spec {
+ 		Toggle(kOptionTrustedAppLinks),
+ 		Toggle(kOptionWebAppsNoFullscreen),
+ 		Toggle(kOptionAutoUpdate),
++		Toggle(kOptionClassicUpdateButton),
+ 		Toggle(kOptionShowChangelog),
+ 		Toggle(kOptionGroupQuickReplies),
+ 		Toggle(kOptionQuickRepliesByName),
