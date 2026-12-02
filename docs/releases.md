@@ -2,7 +2,7 @@
 
 every tele patch, grouped by the release that brought it, newest first. [features](features.md) has the same rows grouped by settings page. release notes and the in-app what's new are made from these rows, so their format is strict: see [the patch row](development.md#the-patch-row).
 
-all 470 patches, newest release first.
+all 479 patches, newest release first.
 
 ### [mad dev](mad.md)
 
@@ -133,6 +133,15 @@ all 470 patches, newest release first.
 | [456](../patches/tdesktop/0456-feat-see-which-chats-keep-the-most-saved-history.patch) | a list of chats with saved history, biggest first, shows how many deleted messages and edits each keeps and opens its deleted messages | settings → mad → messages → saved history |
 | [457](../patches/tdesktop/0457-feat-notify-when-messages-are-deleted-or-edited-and-.patch) | notifications when someone deletes or edits a message in a chat you don't mute and when you're removed from a group or channel | settings → mad → notifications, off |
 | [458](../patches/tdesktop/0458-feat-export-a-chat-with-its-deleted-messages-and-edi.patch) | export a chat with its kept deleted messages and edit history to html, json or text, with a progress percentage | chat menu, with keep deleted messages |
+| [459](../patches/tdesktop/0459-feat-mute-one-person-s-messages-in-groups.patch) | mute one person in groups: their messages stay visible but don't notify you, set from the message menu or in settings | settings → mad → notifications → muting |
+| [460](../patches/tdesktop/0460-feat-select-all-messages-from-one-sender.patch) | select all loaded messages of one sender in a group from the message menu | settings → mad → menus, off |
+| [461](../patches/tdesktop/0461-feat-hide-folders-only-on-this-device.patch) | hide a folder only on this computer from its menu; other devices still show it, hidden folders come back from settings | settings → mad → interface → chat list, off |
+| [462](../patches/tdesktop/0462-feat-ignore-themes-and-wallpapers-others-set-for-cha.patch) | chats keep your own background when someone sets a theme or wallpaper for them; backgrounds you set for a chat here still apply | settings → mad → chats → chat backgrounds, off |
+| [463](../patches/tdesktop/0463-feat-read-all-chats-the-archive-or-both-from-the-sid.patch) | read all from the side menu: chats without the archive, the archive or everything; in ghost mode it reads only here unless you choose to send read receipts | settings → mad → interface → side menu, off |
+| [464](../patches/tdesktop/0464-feat-hide-service-messages-by-type-and-show-joins-in.patch) | hide service messages by type (joins and leaves, pins, photo and title changes, the rest) and show joins and leaves in a row as one line that opens on click | settings → mad → messages → service messages, off |
+| [465](../patches/tdesktop/0465-feat-choose-what-double-click-and-swipe-do-on-a-mess.patch) | choose what double click does on others' and your messages and what swiping left does: copy text, translate, save to Saved Messages, forward or edit your own | settings → mad → chats → gestures |
+| [466](../patches/tdesktop/0466-feat-reveal-spoilers-in-shared-media-of-profiles-sep.patch) | spoilers in shared media of profiles can be revealed separately from chats | settings → mad → messages → spoilers, off |
+| [467](../patches/tdesktop/0467-feat-hide-star-rating-the-paid-reaction-and-extra-me.patch) | hide star rating in profiles, the paid star reaction in the reaction picker and extra buttons in the message field: attach, emoji and stickers, bot commands, bot menu, scheduled messages and the auto-delete timer | settings → mad → profiles, chats → reactions, sending → message field, off |
 | [1013](../patches/Telegram/ThirdParty/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/0001-fix-bound-eval-closure-scope-indexes.patch) | an extra bounds check rejects invalid scope indexes during direct eval instead of reading beyond the engine's variable table | always on |
 | [1008](../patches/Telegram/lib_ui/0008-feat-recognize-mad-links-in-message-text.patch) | recognizes mad:// links in message text | with 349 |
 | [1009](../patches/Telegram/lib_rpl/0001-fix-topic-tabs-no-longer-crash-after-you-move-them.patch) | topic and direct message tabs no longer crash after you move them to the top, bottom or side and then scroll them. the cause was in the library that passes events around, so anything else that lost updates the same way is fixed too | always on |
