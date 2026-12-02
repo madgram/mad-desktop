@@ -1,0 +1,525 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:17:57 +0300
+Subject: [PATCH] feat: notify when messages are deleted or edited and when
+ you're removed from a group
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  18 +-
+ Telegram/SourceFiles/main/main_session.cpp    |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |  14 ++
+ .../SourceFiles/tele/tele_archive_notify.cpp  | 204 ++++++++++++++++++
+ .../SourceFiles/tele/tele_archive_notify.h    |  11 +
+ .../SourceFiles/tele/tele_edit_history.cpp    |   7 +
+ Telegram/SourceFiles/tele/tele_edit_history.h |   2 +
+ Telegram/SourceFiles/tele/tele_kept_chats.cpp |  12 ++
+ Telegram/SourceFiles/tele/tele_kept_chats.h   |   1 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  32 +++
+ Telegram/SourceFiles/tele/tele_options.h      |   6 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   3 +
+ 13 files changed, 313 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_archive_notify.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_archive_notify.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index fc2c3c3404f6202015ee56aee02b4e25cfc1ed29..c1a83afe97619ca39ad621d1d7d6695b726dd115 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2984,6 +2984,8 @@ PRIVATE
+     tele/tele_app_links.h
+     tele/tele_app_links_box.cpp
+     tele/tele_app_links_box.h
++    tele/tele_archive_notify.cpp
++    tele/tele_archive_notify.h
+     tele/tele_app_name.cpp
+     tele/tele_app_name.h
+     tele/tele_audio_voice.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 6151b920d9a6fc4a35ab1abbf0151bb95272a474..6eb33ba6915d88662c1cab552ab865a457301b14 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2554,5 +2554,21 @@
+     "%1 правка",
+     "%1 правки",
+     "%1 правок"
+-  ]
++  ],
++  "Deleted and edited": "Удалённые и изменённые",
++  "When a message is deleted": "Когда сообщение удалили",
++  "Only messages kept as deleted.": "Только для сообщений, которые хранятся после удаления.",
++  "When a message is edited": "Когда сообщение изменили",
++  "Only messages with edit history kept.": "Только для сообщений, у которых хранится история правок.",
++  "When you're removed from a group": "Когда вас удалили из группы",
++  "Deleted: %1": "Удалено: %1",
++  "Edited: %1": "Изменено: %1",
++  "Deleted %1 messages": [
++    "Удалено %1 сообщение",
++    "Удалено %1 сообщения",
++    "Удалено %1 сообщений"
++  ],
++  "You are no longer a subscriber": "Вы больше не подписаны на канал",
++  "You were removed from the group": "Вас удалили из группы",
++  "1 edit": "1 правка"
+ }
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 75851595efabf07e6bb13d747eeed8e0ac2e9f42..6f580de6dd7bb6185aba090056412413670113d1 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -62,6 +62,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/agent/agent_auto_reply.h"
+ #include "tele/agent/agent_peer.h"
+ #include "tele/secret/secret_chats.h"
++#include "tele/tele_archive_notify.h"
+ #include "tele/tele_bookmarks.h"
+ #include "tele/tele_communities.h"
+ #include "tele/tele_gift_offers.h"
+@@ -316,6 +317,7 @@ Session::Session(
+ 	Tele::SetupBookmarks(this);
+ 	Tele::SetupNoAi(this);
+ 	Tele::SetupOnlineNotify(this);
++	Tele::SetupArchiveNotify(this);
+ 	Tele::SetupPeekLastSeen(this);
+ 	Tele::SetupObservedActivity(this);
+ 	Tele::SetupLastSeenSeconds(this);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 3b1c7e763c8b824bc0bc825a8911d8f2b0fee923..22bb5035673b1aaee352c995d5e6dc725a710c45 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3786,6 +3786,20 @@ void FillNotifications(SectionBuilder &builder) {
+ 	AddGroupTitle(builder, u"Online notifications"_q);
+ 	AddOnlineNotify(builder);
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Deleted and edited"_q);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNotifyDeleted,
++		{ u"deleted"_q, u"removed"_q, u"alert"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNotifyEdited,
++		{ u"edited"_q, u"changed"_q, u"alert"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNotifyRemoved,
++		{ u"kicked"_q, u"banned"_q, u"group"_q, u"alert"_q });
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Muting"_q);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_archive_notify.cpp b/Telegram/SourceFiles/tele/tele_archive_notify.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d6526509ad73332ebbccf4d2d10a4c2678e6d307
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_archive_notify.cpp
+@@ -0,0 +1,204 @@
++#include "tele/tele_archive_notify.h"
++
++#include "core/application.h"
++#include "core/core_settings.h"
++#include "data/data_changes.h"
++#include "data/data_chat.h"
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "data/data_thread.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "main/main_account.h"
++#include "main/main_domain.h"
++#include "main/main_session.h"
++#include "tele/tele_deleted.h"
++#include "tele/tele_edit_history.h"
++#include "tele/tele_kept_chats.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/userpic_view.h"
++#include "window/notifications_manager.h"
++#include "window/notifications_manager_default.h"
++
++namespace Tele {
++namespace {
++
++using Window::Notifications::ManagerType;
++using Window::Notifications::NativeManager;
++using DefaultManager = Window::Notifications::Default::Manager;
++
++constexpr auto kNotificationId = MsgId(SpecialMsgIdShift + 1040);
++constexpr auto kPreviewLimit = 120;
++
++[[nodiscard]] QString Preview(not_null<HistoryItem*> item) {
++	auto text = item->notificationText().text.simplified();
++	if (text.size() > kPreviewLimit) {
++		text = text.left(kPreviewLimit - 1) + QChar(0x2026);
++	}
++	return text;
++}
++
++[[nodiscard]] QString WithAuthor(
++		not_null<HistoryItem*> item,
++		const QString &text) {
++	const auto peer = item->history()->peer;
++	const auto from = item->from();
++	return (peer->isUser() || peer->isBroadcast() || from == peer)
++		? text
++		: (from->name() + u": "_q + text);
++}
++
++bool Show(
++		not_null<PeerData*> peer,
++		const QString &title,
++		const QString &text) {
++	if (Core::Quitting()) {
++		return false;
++	}
++	const auto session = &peer->session();
++	const auto &settings = Core::App().settings();
++	if (!settings.desktopNotify()
++		|| (!settings.notifyFromAll()
++			&& &session->account() != &Core::App().domain().active())) {
++		return false;
++	}
++	auto &manager = Core::App().notifications().manager();
++	if (manager.skipToast()) {
++		return false;
++	}
++	const auto options = manager.getNotificationOptions(
++		nullptr,
++		Data::ItemNotificationType::Message);
++	if (options.hideNameAndPhoto) {
++		return false;
++	}
++	if (manager.type() == ManagerType::Default) {
++		static_cast<DefaultManager&>(manager).showCustomNotification(
++			session->data().history(peer),
++			text);
++		return true;
++	}
++	const auto native = (manager.type() == ManagerType::Native)
++		? dynamic_cast<NativeManager*>(&manager)
++		: nullptr;
++	if (!native) {
++		return false;
++	}
++	peer->loadUserpic();
++	auto userpicView = peer->createUserpicView();
++	native->showCustomNotification({
++		.peer = peer,
++		.itemId = kNotificationId,
++		.title = native->addTargetAccountName(title, session),
++		.message = text,
++		.options = options,
++	}, userpicView);
++	return true;
++}
++
++[[nodiscard]] bool Wanted(not_null<HistoryItem*> item) {
++	const auto history = item->history();
++	return !item->out()
++		&& !item->isService()
++		&& !history->peer->isSelf()
++		&& !history->muted();
++}
++
++void NotifyDeleted(const std::vector<not_null<HistoryItem*>> &items) {
++	auto byHistory = base::flat_map<
++		not_null<History*>,
++		std::vector<not_null<HistoryItem*>>>();
++	for (const auto &item : items) {
++		if (Wanted(item)) {
++			byHistory[item->history()].push_back(item);
++		}
++	}
++	for (const auto &[history, list] : byHistory) {
++		const auto first = list.front();
++		const auto text = (list.size() == 1)
++			? WithAuthor(
++				first,
++				Tr(u"Deleted: %1"_q).arg(Preview(first)))
++			: TrCount(
++				int64(list.size()),
++				u"Deleted 1 message"_q,
++				u"Deleted %1 messages"_q);
++		Show(history->peer, history->peer->name(), text);
++	}
++}
++
++void NotifyEdited(not_null<HistoryItem*> item) {
++	if (!Wanted(item)) {
++		return;
++	}
++	const auto peer = item->history()->peer;
++	Show(
++		peer,
++		peer->name(),
++		WithAuthor(item, Tr(u"Edited: %1"_q).arg(Preview(item))));
++}
++
++void NotifyRemoved(not_null<PeerData*> peer) {
++	Show(
++		peer,
++		peer->name(),
++		peer->isBroadcast()
++			? Tr(u"You are no longer a subscriber"_q)
++			: Tr(u"You were removed from the group"_q));
++}
++
++} // namespace
++
++void SetupArchiveNotify(not_null<Main::Session*> session) {
++	const auto lifetime = &session->lifetime();
++	KeptDeletedAdded(
++	) | rpl::filter([=](const KeptDeletedEvent &event) {
++		return !event.own
++			&& NotifyDeletedMessages()
++			&& !event.items.empty()
++			&& (&event.items.front()->history()->session() == session);
++	}) | rpl::on_next([=](const KeptDeletedEvent &event) {
++		NotifyDeleted(event.items);
++	}, *lifetime);
++
++	EditsRecorded(
++		session
++	) | rpl::filter([] {
++		return NotifyEditedMessages();
++	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
++		NotifyEdited(item);
++	}, *lifetime);
++
++	RemovedFromChats(
++	) | rpl::filter([=](not_null<PeerData*> peer) {
++		return NotifyRemovedFromChats() && (&peer->session() == session);
++	}) | rpl::on_next([=](not_null<PeerData*> peer) {
++		NotifyRemoved(peer);
++	}, *lifetime);
++
++	const auto seen = lifetime->make_state<base::flat_set<PeerId>>();
++	const auto notified = lifetime->make_state<base::flat_set<PeerId>>();
++	session->changes().peerUpdates(
++		Data::PeerUpdate::Flag::Members
++		| Data::PeerUpdate::Flag::Rights
++		| Data::PeerUpdate::Flag::Admins
++	) | rpl::on_next([=](const Data::PeerUpdate &update) {
++		const auto chat = update.peer->asChat();
++		if (!chat) {
++			return;
++		} else if (chat->amIn()) {
++			seen->emplace(chat->id);
++			notified->remove(chat->id);
++		} else if (chat->isForbidden()
++			&& seen->contains(chat->id)
++			&& !notified->contains(chat->id)) {
++			notified->emplace(chat->id);
++			if (NotifyRemovedFromChats()) {
++				NotifyRemoved(chat);
++			}
++		}
++	}, *lifetime);
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_archive_notify.h b/Telegram/SourceFiles/tele/tele_archive_notify.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..59f9c710b0e10282a9d22c20f1753d4388fff940
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_archive_notify.h
+@@ -0,0 +1,11 @@
++#pragma once
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Tele {
++
++void SetupArchiveNotify(not_null<Main::Session*> session);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_edit_history.cpp b/Telegram/SourceFiles/tele/tele_edit_history.cpp
+index 5483194f66d0cb5eef6b49aee135870d34e772cc..e6ed16bdc8066ea5c560e6773623115589863a7b 100644
+--- a/Telegram/SourceFiles/tele/tele_edit_history.cpp
++++ b/Telegram/SourceFiles/tele/tele_edit_history.cpp
+@@ -38,6 +38,7 @@ struct Record {
+ struct SessionState {
+ 	base::flat_map<not_null<const HistoryItem*>, Record> records;
+ 	rpl::event_stream<not_null<const HistoryItem*>> changes;
++	rpl::event_stream<not_null<HistoryItem*>> recorded;
+ 	rpl::lifetime lifetime;
+ };
+ 
+@@ -350,6 +351,7 @@ EditCapture::~EditCapture() {
+ 	record.original = false;
+ 	Persist(item, record);
+ 	state.changes.fire_copy(item);
++	state.recorded.fire_copy(item);
+ }
+ 
+ not_null<HistoryItem*> MakeEditVersionCopy(
+@@ -412,6 +414,11 @@ std::vector<EditVersion> EditVersions(not_null<HistoryItem*> item) {
+ 	return result;
+ }
+ 
++rpl::producer<not_null<HistoryItem*>> EditsRecorded(
++		not_null<Main::Session*> session) {
++	return Sessions(session).recorded.events();
++}
++
+ rpl::producer<> EditVersionsChanges(not_null<HistoryItem*> item) {
+ 	const auto raw = item.get();
+ 	return Sessions(
+diff --git a/Telegram/SourceFiles/tele/tele_edit_history.h b/Telegram/SourceFiles/tele/tele_edit_history.h
+index 4a2958f20ca361e98f46d27c941fcaa5008ac928..288a1091affa7a47418ca77ed2eb704d973c9e9b 100644
+--- a/Telegram/SourceFiles/tele/tele_edit_history.h
++++ b/Telegram/SourceFiles/tele/tele_edit_history.h
+@@ -54,6 +54,8 @@ private:
+ 	not_null<HistoryItem*> item);
+ [[nodiscard]] rpl::producer<> EditVersionsChanges(
+ 	not_null<HistoryItem*> item);
++[[nodiscard]] rpl::producer<not_null<HistoryItem*>> EditsRecorded(
++	not_null<Main::Session*> session);
+ 
+ void AddEditHistoryAction(
+ 	not_null<Ui::PopupMenu*> menu,
+diff --git a/Telegram/SourceFiles/tele/tele_kept_chats.cpp b/Telegram/SourceFiles/tele/tele_kept_chats.cpp
+index b8f731ae92ea4f40d7394cd31ce11fb520a03778..88359ff1704defb444856604b6fe754430259ad1 100644
+--- a/Telegram/SourceFiles/tele/tele_kept_chats.cpp
++++ b/Telegram/SourceFiles/tele/tele_kept_chats.cpp
+@@ -41,6 +41,11 @@ namespace {
+ 
+ constexpr auto kRecordVersion = qint32(1);
+ 
++[[nodiscard]] rpl::event_stream<not_null<PeerData*>> &RemovedStream() {
++	static auto result = rpl::event_stream<not_null<PeerData*>>();
++	return result;
++}
++
+ struct SessionState {
+ 	base::flat_map<PeerId, bool> chats;
+ 	base::flat_map<FullMsgId, bool> topics;
+@@ -947,6 +952,10 @@ bool DeleteKeptChat(not_null<PeerData*> peer) {
+ 	return true;
+ }
+ 
++rpl::producer<not_null<PeerData*>> RemovedFromChats() {
++	return RemovedStream().events();
++}
++
+ void NoteLeavingChannel(not_null<ChannelData*> channel) {
+ 	if (const auto state = Find(&channel->session())) {
+ 		if (channel->amIn()) {
+@@ -987,6 +996,9 @@ void KeptChannelAmInChanged(not_null<ChannelData*> channel) {
+ 		return;
+ 	}
+ 	const auto own = state->leaving.remove(channel->id);
++	if (!own && history && history->inChatList()) {
++		RemovedStream().fire(channel);
++	}
+ 	if (!KeepDeletedChats()
+ 		|| (own && !KeepDeletedOwn())
+ 		|| !history
+diff --git a/Telegram/SourceFiles/tele/tele_kept_chats.h b/Telegram/SourceFiles/tele/tele_kept_chats.h
+index ef671cadd5a3e3a3c41fb9b6fdee6e8b41233c5d..2d30d0365d0b056f5519a04ea27cdf92f34fa4a5 100644
+--- a/Telegram/SourceFiles/tele/tele_kept_chats.h
++++ b/Telegram/SourceFiles/tele/tele_kept_chats.h
+@@ -51,6 +51,7 @@ void NoteLeavingChannel(not_null<ChannelData*> channel);
+ void LeavingChannelFailed(not_null<ChannelData*> channel);
+ void KeptDialogApplied(not_null<History*> history, MsgId topMessageId);
+ void KeptChannelAmInChanged(not_null<ChannelData*> channel);
++[[nodiscard]] rpl::producer<not_null<PeerData*>> RemovedFromChats();
+ [[nodiscard]] bool KeepsForbiddenChat(not_null<PeerData*> peer);
+ void KeptChatsItemsDeleted(const std::vector<not_null<HistoryItem*>> &items);
+ 
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 65b9fcbf3b701a731c7e609827a2e8ea999cd7a2..dd090d15ebd3eed0beac513df5a378fca6d5bbe0 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -251,6 +251,9 @@ const char kOptionSilentByDefault[] = "tele-silent-by-default";
+ const char kOptionSilentPerChat[] = "tele-silent-per-chat";
+ const char kOptionOnlineNotify[] = "tele-online-notify";
+ const char kOptionOfflineNotify[] = "tele-offline-notify";
++const char kOptionNotifyDeleted[] = "tele-notify-deleted";
++const char kOptionNotifyEdited[] = "tele-notify-edited";
++const char kOptionNotifyRemoved[] = "tele-notify-removed";
+ const char kOptionPeekLastSeen[] = "tele-peek-last-seen";
+ const char kOptionObservedActivity[] = "tele-observed-activity";
+ const char kOptionTypingHiddenLastSeen[] = "tele-typing-hidden-last-seen";
+@@ -1900,6 +1903,23 @@ base::options::toggle OfflineNotifyOption({
+ 	.name = "And when they go offline",
+ });
+ 
++base::options::toggle NotifyDeletedOption({
++	.id = kOptionNotifyDeleted,
++	.name = "When a message is deleted",
++	.description = "Only messages kept as deleted.",
++});
++
++base::options::toggle NotifyEditedOption({
++	.id = kOptionNotifyEdited,
++	.name = "When a message is edited",
++	.description = "Only messages with edit history kept.",
++});
++
++base::options::toggle NotifyRemovedOption({
++	.id = kOptionNotifyRemoved,
++	.name = "When you're removed from a group",
++});
++
+ base::options::toggle PeekLastSeenOption({
+ 	.id = kOptionPeekLastSeen,
+ 	.name = "Peek at hidden last seen",
+@@ -4310,6 +4330,18 @@ bool OfflineNotify() {
+ 	return OfflineNotifyOption.value();
+ }
+ 
++bool NotifyDeletedMessages() {
++	return NotifyDeletedOption.value();
++}
++
++bool NotifyEditedMessages() {
++	return NotifyEditedOption.value();
++}
++
++bool NotifyRemovedFromChats() {
++	return NotifyRemovedOption.value();
++}
++
+ bool PeekLastSeen() {
+ 	return PeekLastSeenOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index bd8c5a3060db27ade60377f1b76c773ebbfb583b..a322adc5a2047d8a2ef6bf00404a1ed5bc6d9d7b 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -245,6 +245,9 @@ extern const char kOptionSilentByDefault[];
+ extern const char kOptionSilentPerChat[];
+ extern const char kOptionOnlineNotify[];
+ extern const char kOptionOfflineNotify[];
++extern const char kOptionNotifyDeleted[];
++extern const char kOptionNotifyEdited[];
++extern const char kOptionNotifyRemoved[];
+ extern const char kOptionPeekLastSeen[];
+ extern const char kOptionObservedActivity[];
+ extern const char kOptionTypingHiddenLastSeen[];
+@@ -685,6 +688,9 @@ void SetCompanionPlacement(const QString &value);
+ [[nodiscard]] rpl::producer<> SilentPerChatChanges();
+ [[nodiscard]] bool OnlineNotify();
+ [[nodiscard]] bool OfflineNotify();
++[[nodiscard]] bool NotifyDeletedMessages();
++[[nodiscard]] bool NotifyEditedMessages();
++[[nodiscard]] bool NotifyRemovedFromChats();
+ [[nodiscard]] bool PeekLastSeen();
+ [[nodiscard]] bool ObservedActivity();
+ [[nodiscard]] rpl::producer<bool> ObservedActivityValue();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index c1e1e0b93ef026ee1f3951345b9361eb0c382edf..7f99a039f81fa44a0f4c35e93cab409960efb2ee 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -331,6 +331,9 @@ struct Spec {
+ 		Toggle(kOptionSilentPerChat),
+ 		Toggle(kOptionOnlineNotify),
+ 		Toggle(kOptionOfflineNotify),
++		Toggle(kOptionNotifyDeleted),
++		Toggle(kOptionNotifyEdited),
++		Toggle(kOptionNotifyRemoved),
+ 		Toggle(kOptionPeekLastSeen),
+ 		Toggle(kOptionObservedActivity),
+ 		Toggle(kOptionTypingHiddenLastSeen),
