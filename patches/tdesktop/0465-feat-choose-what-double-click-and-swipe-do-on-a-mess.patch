@@ -1,0 +1,516 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:43:08 +0300
+Subject: [PATCH] feat: choose what double click and swipe do on a message
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  11 +-
+ .../history/history_inner_widget.cpp          |   7 +
+ .../view/history_view_chat_section.cpp        |   2 +
+ .../history/view/history_view_list_widget.cpp |   6 +
+ .../SourceFiles/settings/settings_tele.cpp    |  43 ++++++
+ Telegram/SourceFiles/tele/tele_gestures.cpp   | 146 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_gestures.h     |  20 +++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  72 +++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  12 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  16 ++
+ 11 files changed, 336 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_gestures.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_gestures.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 57673b2d340284bdd17cfc1f1f8473aedb30ef77..56773ca42357f6b9ef83d2cff06051f6544d2190 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3435,6 +3435,8 @@ PRIVATE
+     tele/tele_read_all.h
+     tele/tele_service_messages.cpp
+     tele/tele_service_messages.h
++    tele/tele_gestures.cpp
++    tele/tele_gestures.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index c24ca1e77e7befdc6f6d22dd8b51eb06f882105e..26b678181f2fe7eefd10de82a577d1c61125a80a 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2619,5 +2619,14 @@
+     "%1 участник вышел",
+     "%1 участника вышли",
+     "%1 участников вышли"
+-  ]
++  ],
++  "Double click on others' messages": "Двойной клик по чужим сообщениям",
++  "Double click on your messages": "Двойной клик по своим сообщениям",
++  "Swipe left on a message": "Свайп влево по сообщению",
++  "As in Telegram settings": "Как в настройках Telegram",
++  "Copy text": "Копировать текст",
++  "Translate": "Перевести",
++  "Save to Saved Messages": "Сохранить в Избранное",
++  "Reply": "Ответить",
++  "Forwarded to Saved Messages": "Переслано в Избранное"
+ }
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 75524cb893d06ecc3a40dee01092b2f637a53a35..6c8bced59c2a615e1ef3a1e1d392d70f5ca5dfc8 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_deleted_reply.h"
+ #include "tele/tele_edit_history.h"
+ #include "tele/tele_failed_sends.h"
++#include "tele/tele_gestures.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_ghost_pending.h"
+ #include "tele/tele_gif_video.h"
+@@ -864,6 +865,7 @@ void HistoryInner::setupSwipeReplyAndBack() {
+ 					_widget->clearSelected();
+ 				}
+ 			};
++			Tele::OverrideSwipeAction(_controller, itemId, result.callback);
+ 			return false;
+ 		});
+ 		return result;
+@@ -2970,6 +2972,11 @@ void HistoryInner::mouseDoubleClickEvent(QMouseEvent *e) {
+ 		&& e->button() == Qt::LeftButton) {
+ 		if (const auto view = Element::Moused()) {
+ 			mouseActionCancel();
++			if (Tele::DoubleClickAction(_controller, view->data(), [=] {
++				_widget->editMessage(view->data(), {});
++			})) {
++				return;
++			}
+ 			switch (HistoryView::CurrentQuickAction()) {
+ 			case HistoryView::DoubleClickQuickAction::Reply: {
+ 				_widget->replyToMessage(view->data());
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index 65604dd041a2c214169bbddeca285b3f7581206c..8094595eceb1d06d0b9b04e2f427fccd00209955 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/scripting/tele_script_hooks.h"
+ #include "tele/tele_deleted_reply.h"
+ #include "tele/tele_field_resize.h"
++#include "tele/tele_gestures.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_kept_chats.h"
+ #include "tele/tele_options.h"
+@@ -2071,6 +2072,7 @@ void ChatWidget::setupSwipeReplyAndBack() {
+ 				.richQuote = selected.highlight.richQuote,
+ 			});
+ 		};
++		Tele::OverrideSwipeAction(controller(), itemId, result.callback);
+ 		return result;
+ 	};
+ 
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 9d1bbb7fabccdcf7e6cf8be2189f0ee6e4461933..9e15196808dda70dfac6c13e2aeb309394a8fa80 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/scripting/tele_script_local.h"
+ #include "tele/tele_deleted_reply.h"
+ #include "tele/tele_full_preview.h"
++#include "tele/tele_gestures.h"
+ #include "tele/tele_ignored.h"
+ #include "tele/tele_jump_plan.h"
+ #include "tele/tele_incoming_fade.h"
+@@ -4458,6 +4459,11 @@ void ListWidget::mouseDoubleClickEvent(QMouseEvent *e) {
+ 		&& (_overElement->data()->isRegular()
+ 			|| CanReplyToEphemeral(_overElement->data()))) {
+ 		mouseActionCancel();
++		if (Tele::DoubleClickAction(controller(), _overElement->data(), [=] {
++			editMessageRequestNotify(_overElement->data()->fullId());
++		})) {
++			return;
++		}
+ 		switch (CurrentQuickAction()) {
+ 		case DoubleClickQuickAction::Reply: {
+ 			replyToMessageRequestNotify({ _overElement->data()->fullId() });
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index a2872b6e6049ade9a4f5a87d157dbcbdde33616c..3637e932a9a196dd9ccb68773aafaf8208f7cc10 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3183,6 +3183,49 @@ void FillChats(SectionBuilder &builder) {
+ 				{ u"gesture"_q, u"navigation"_q },
+ 				::Tele::kOptionNoGestures);
+ 		});
++	AddButtonChoice(
++		builder,
++		::Tele::kOptionDoubleClickIncoming,
++		::Tele::DoubleClickIncoming,
++		::Tele::SetDoubleClickIncoming,
++		::Tele::DoubleClickIncomingValue,
++		{
++			{ QString(), u"As in Telegram settings"_q },
++			{ u"copy"_q, u"Copy text"_q },
++			{ u"translate"_q, u"Translate"_q },
++			{ u"saved"_q, u"Save to Saved Messages"_q },
++			{ u"forward"_q, u"Forward"_q },
++		},
++		{ u"double click"_q, u"gesture"_q, u"quick"_q });
++	AddButtonChoice(
++		builder,
++		::Tele::kOptionDoubleClickOutgoing,
++		::Tele::DoubleClickOutgoing,
++		::Tele::SetDoubleClickOutgoing,
++		::Tele::DoubleClickOutgoingValue,
++		{
++			{ QString(), u"As in Telegram settings"_q },
++			{ u"copy"_q, u"Copy text"_q },
++			{ u"translate"_q, u"Translate"_q },
++			{ u"saved"_q, u"Save to Saved Messages"_q },
++			{ u"forward"_q, u"Forward"_q },
++			{ u"edit"_q, u"Edit"_q },
++		},
++		{ u"double click"_q, u"gesture"_q, u"quick"_q, u"edit"_q });
++	AddButtonChoice(
++		builder,
++		::Tele::kOptionSwipeAction,
++		::Tele::SwipeAction,
++		::Tele::SetSwipeAction,
++		::Tele::SwipeActionValue,
++		{
++			{ QString(), u"Reply"_q },
++			{ u"copy"_q, u"Copy text"_q },
++			{ u"translate"_q, u"Translate"_q },
++			{ u"saved"_q, u"Save to Saved Messages"_q },
++			{ u"forward"_q, u"Forward"_q },
++		},
++		{ u"swipe"_q, u"gesture"_q, u"trackpad"_q, u"touchscreen"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Call buttons"_q);
+ 	AddCallButtons(builder);
+diff --git a/Telegram/SourceFiles/tele/tele_gestures.cpp b/Telegram/SourceFiles/tele/tele_gestures.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..e3c52fdc383e2e6aa6f21dce75debbd7b5dec3a5
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_gestures.cpp
+@@ -0,0 +1,146 @@
++#include "tele/tele_gestures.h"
++
++#include "api/api_common.h"
++#include "apiwrap.h"
++#include "base/unixtime.h"
++#include "boxes/translate_box.h"
++#include "data/data_groups.h"
++#include "data/data_session.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "history/history_item_text.h"
++#include "lang/lang_keys.h"
++#include "main/main_session.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "tele/tele_protected.h"
++#include "ui/layers/generic_box.h"
++#include "ui/text/text_entity.h"
++#include "window/window_peer_menu.h"
++#include "window/window_session_controller.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] HistoryItemsList GroupItems(not_null<HistoryItem*> item) {
++	if (const auto group = item->history()->owner().groups().find(item)) {
++		return group->items;
++	}
++	return { item };
++}
++
++void CopyText(
++		not_null<Window::SessionController*> controller,
++		not_null<HistoryItem*> item) {
++	if (ForbidsForward(item)) {
++		return;
++	}
++	const auto group = item->history()->owner().groups().find(item);
++	auto text = group ? HistoryGroupText(group) : HistoryItemText(item);
++	if (text.empty()) {
++		return;
++	}
++	TextUtilities::SetClipboardText(std::move(text));
++	controller->showToast(tr::lng_text_copied(tr::now));
++}
++
++void Translate(
++		not_null<Window::SessionController*> controller,
++		not_null<HistoryItem*> item) {
++	auto text = item->originalText();
++	if (text.empty()) {
++		return;
++	}
++	controller->show(Box(
++		Ui::TranslateBox,
++		item->history()->peer,
++		MsgId(),
++		std::move(text),
++		ForbidsForward(item)));
++}
++
++void SaveToSaved(
++		not_null<Window::SessionController*> controller,
++		not_null<HistoryItem*> item) {
++	if (ForbidsForward(item) || !item->allowsForward()) {
++		return;
++	}
++	const auto session = &controller->session();
++	session->api().forwardMessages(
++		Data::ResolvedForwardDraft{ .items = GroupItems(item) },
++		Api::SendAction(session->data().history(session->user())));
++	controller->showToast(Tr(u"Forwarded to Saved Messages"_q));
++}
++
++void Forward(
++		not_null<Window::SessionController*> controller,
++		not_null<HistoryItem*> item) {
++	if (!item->allowsForward()) {
++		return;
++	}
++	auto ids = MessageIdsList();
++	for (const auto &part : GroupItems(item)) {
++		ids.push_back(part->fullId());
++	}
++	Window::ShowForwardMessagesBox(controller, std::move(ids));
++}
++
++bool Perform(
++		not_null<Window::SessionController*> controller,
++		not_null<HistoryItem*> item,
++		const QString &action,
++		Fn<void()> edit) {
++	if (action.isEmpty() || item->isService()) {
++		return false;
++	} else if (action == u"copy"_q) {
++		CopyText(controller, item);
++	} else if (action == u"translate"_q) {
++		Translate(controller, item);
++	} else if (action == u"saved"_q) {
++		SaveToSaved(controller, item);
++	} else if (action == u"forward"_q) {
++		Forward(controller, item);
++	} else if (action == u"edit"_q) {
++		if (!edit || !item->allowsEdit(base::unixtime::now())) {
++			return false;
++		}
++		edit();
++	} else {
++		return false;
++	}
++	return true;
++}
++
++} // namespace
++
++bool DoubleClickAction(
++		not_null<Window::SessionController*> controller,
++		not_null<HistoryItem*> item,
++		Fn<void()> edit) {
++	const auto action = item->out()
++		? DoubleClickOutgoing()
++		: DoubleClickIncoming();
++	return Perform(controller, item, action, std::move(edit));
++}
++
++void OverrideSwipeAction(
++		not_null<Window::SessionController*> controller,
++		FullMsgId itemId,
++		Fn<void()> &callback) {
++	const auto action = SwipeAction();
++	if (action.isEmpty()) {
++		return;
++	}
++	const auto weak = base::make_weak(controller);
++	callback = [=] {
++		const auto strong = weak.get();
++		if (!strong) {
++			return;
++		} else if (const auto item = strong->session().data().message(
++				itemId)) {
++			Perform(strong, item, action, nullptr);
++		}
++	};
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_gestures.h b/Telegram/SourceFiles/tele/tele_gestures.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..d74fc969c8fc2e1a496cd58463ddceee2aef2146
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_gestures.h
+@@ -0,0 +1,20 @@
++#pragma once
++
++class HistoryItem;
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++[[nodiscard]] bool DoubleClickAction(
++	not_null<Window::SessionController*> controller,
++	not_null<HistoryItem*> item,
++	Fn<void()> edit);
++void OverrideSwipeAction(
++	not_null<Window::SessionController*> controller,
++	FullMsgId itemId,
++	Fn<void()> &callback);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 3b83e5c910cd7c03a3aac3623d6c99bc9618e006..26e5330ca0026e7f8e46e6c599e712ea05d5e2ae 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -329,6 +329,9 @@ const char kOptionReturnPoint[] = "tele-return-point";
+ const char kOptionNoGestures[] = "tele-no-gestures";
+ const char kOptionNoSwipeReply[] = "tele-no-swipe-reply";
+ const char kOptionNoSwipeBack[] = "tele-no-swipe-back";
++const char kOptionDoubleClickIncoming[] = "tele-double-click-incoming";
++const char kOptionDoubleClickOutgoing[] = "tele-double-click-outgoing";
++const char kOptionSwipeAction[] = "tele-swipe-action";
+ const char kOptionHideCounters[] = "tele-hide-counters";
+ const char kOptionHideFolderCounters[] = "tele-hide-folder-counters";
+ const char kOptionHideAppCounter[] = "tele-hide-app-counter";
+@@ -2412,6 +2415,21 @@ base::options::toggle NoSwipeBackOption({
+ 	.description = "Also covers swiping between tabs, folders and photos.",
+ });
+ 
++base::options::option<QString> DoubleClickIncomingOption({
++	.id = kOptionDoubleClickIncoming,
++	.name = "Double click on others' messages",
++});
++
++base::options::option<QString> DoubleClickOutgoingOption({
++	.id = kOptionDoubleClickOutgoing,
++	.name = "Double click on your messages",
++});
++
++base::options::option<QString> SwipeActionOption({
++	.id = kOptionSwipeAction,
++	.name = "Swipe left on a message",
++});
++
+ base::options::toggle HideCountersOption({
+ 	.id = kOptionHideCounters,
+ 	.name = "Hide unread counters",
+@@ -4978,6 +4996,60 @@ bool NoSwipeBack() {
+ 	return NoGesturesOption.value() && NoSwipeBackOption.value();
+ }
+ 
++QString DoubleClickIncoming() {
++	return DoubleClickIncomingOption.value();
++}
++
++void SetDoubleClickIncoming(const QString &value) {
++	DoubleClickIncomingOption.set(value);
++}
++
++rpl::producer<QString> DoubleClickIncomingValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		DoubleClickIncomingOption.changes()
++	) | rpl::map([] {
++		return DoubleClickIncomingOption.value();
++	});
++}
++
++QString DoubleClickOutgoing() {
++	return DoubleClickOutgoingOption.value();
++}
++
++void SetDoubleClickOutgoing(const QString &value) {
++	DoubleClickOutgoingOption.set(value);
++}
++
++rpl::producer<QString> DoubleClickOutgoingValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		DoubleClickOutgoingOption.changes()
++	) | rpl::map([] {
++		return DoubleClickOutgoingOption.value();
++	});
++}
++
++QString SwipeAction() {
++	return SwipeActionOption.value();
++}
++
++void SetSwipeAction(const QString &value) {
++	SwipeActionOption.set(value);
++}
++
++rpl::producer<QString> SwipeActionValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		SwipeActionOption.changes()
++	) | rpl::map([] {
++		return SwipeActionOption.value();
++	});
++}
++
+ bool HideCounters() {
+ 	return HideCountersOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 8aa87ea2b9398459e17599f4504c8c9813a7e407..3814f453422be82be6183f2b99207e187eeb1320 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -324,6 +324,9 @@ extern const char kOptionReturnPoint[];
+ extern const char kOptionNoGestures[];
+ extern const char kOptionNoSwipeReply[];
+ extern const char kOptionNoSwipeBack[];
++extern const char kOptionDoubleClickIncoming[];
++extern const char kOptionDoubleClickOutgoing[];
++extern const char kOptionSwipeAction[];
+ extern const char kOptionHideCounters[];
+ extern const char kOptionHideFolderCounters[];
+ extern const char kOptionHideAppCounter[];
+@@ -813,6 +816,15 @@ void SetFieldHeight(int height);
+ [[nodiscard]] rpl::producer<> ReturnPointChanges();
+ [[nodiscard]] bool NoSwipeReply();
+ [[nodiscard]] bool NoSwipeBack();
++[[nodiscard]] QString DoubleClickIncoming();
++void SetDoubleClickIncoming(const QString &value);
++[[nodiscard]] rpl::producer<QString> DoubleClickIncomingValue();
++[[nodiscard]] QString DoubleClickOutgoing();
++void SetDoubleClickOutgoing(const QString &value);
++[[nodiscard]] rpl::producer<QString> DoubleClickOutgoingValue();
++[[nodiscard]] QString SwipeAction();
++void SetSwipeAction(const QString &value);
++[[nodiscard]] rpl::producer<QString> SwipeActionValue();
+ [[nodiscard]] bool HideCounters();
+ [[nodiscard]] bool HideFolderCounters();
+ [[nodiscard]] bool HideAppCounter();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 119abdbe6ee0f2022ca0900e17d2729c79fcc55c..523601ba2851e9656910fe3c17e81c0a80d5504a 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -448,6 +448,22 @@ struct Spec {
+ 		Choice(
+ 			kOptionSavedHistoryPeriod,
+ 			{ QString(), u"1"_q, u"30"_q, u"forever"_q }),
++		Choice(
++			kOptionDoubleClickIncoming,
++			{ QString(), u"copy"_q, u"translate"_q, u"saved"_q, u"forward"_q }),
++		Choice(
++			kOptionDoubleClickOutgoing,
++			{
++				QString(),
++				u"copy"_q,
++				u"translate"_q,
++				u"saved"_q,
++				u"forward"_q,
++				u"edit"_q,
++			}),
++		Choice(
++			kOptionSwipeAction,
++			{ QString(), u"copy"_q, u"translate"_q, u"saved"_q, u"forward"_q }),
+ 		Choice(
+ 			kOptionSavedHistorySpace,
+ 			{
