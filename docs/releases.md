@@ -2,7 +2,7 @@
 
 every tele patch, grouped by the release that brought it, newest first. [features](features.md) has the same rows grouped by settings page. release notes and the in-app what's new are made from these rows, so their format is strict: see [the patch row](development.md#the-patch-row).
 
-all 459 patches, newest release first.
+all 464 patches, newest release first.
 
 ### [mad dev](mad.md)
 
@@ -122,6 +122,11 @@ all 459 patches, newest release first.
 | [445](../patches/tdesktop/0445-feat-notify-about-incoming-money-transfers.patch) | incoming money transfers can show up on mad's notifications page and as a +N pill next to Money in the main menu until you open it. tele checks when telegram reports a new balance and every 10 minutes while Money is closed | tele → chats, off |
 | [446](../patches/tdesktop/0446-fix-render-auto-completed-code-blocks-immediately.patch) | auto-completed code blocks render as live markdown immediately, without deleting and undoing first. cursor placement and single-step undo stay unchanged | with 373 |
 | [447](../patches/tdesktop/0447-fix-keep-typed-emoticons-literal.patch) | bracket auto-closing leaves typed emoticons such as `:(`, `=(` and `:-((` unchanged | with 373 |
+| [448](../patches/tdesktop/0448-feat-exact-view-counts-on-posts.patch) | post view counters show the exact number, like 5,231 instead of 5.2K | settings → mad → messages, off |
+| [449](../patches/tdesktop/0449-feat-notify-when-watched-people-go-offline.patch) | online notifications can also tell when a watched person goes offline, with the same ten-minute pause between them | settings → mad → notifications, off |
+| [450](../patches/tdesktop/0450-feat-ask-before-share-links-that-prepare-a-message.patch) | t.me/share and tg://msg_url links ask first and show the text and link they put into the message, because such links spread spam and get accounts banned | settings → mad → messages → links, off |
+| [451](../patches/tdesktop/0451-feat-view-once-voice-and-video-messages-in-private-c.patch) | in private chats every voice and round video message is sent as view once, unless it's scheduled | settings → mad → sending, off |
+| [452](../patches/tdesktop/0452-feat-online-dot-on-userpics-in-groups.patch) | userpics of senders in groups get a green dot while they are online | settings → mad → messages, off |
 | [1013](../patches/Telegram/ThirdParty/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/0001-fix-bound-eval-closure-scope-indexes.patch) | an extra bounds check rejects invalid scope indexes during direct eval instead of reading beyond the engine's variable table | always on |
 | [1008](../patches/Telegram/lib_ui/0008-feat-recognize-mad-links-in-message-text.patch) | recognizes mad:// links in message text | with 349 |
 | [1009](../patches/Telegram/lib_rpl/0001-fix-topic-tabs-no-longer-crash-after-you-move-them.patch) | topic and direct message tabs no longer crash after you move them to the top, bottom or side and then scroll them. the cause was in the library that passes events around, so anything else that lost updates the same way is fixed too | always on |
