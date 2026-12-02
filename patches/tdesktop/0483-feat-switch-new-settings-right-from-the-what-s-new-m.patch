@@ -1,0 +1,376 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:37:02 +0300
+Subject: [PATCH] feat: switch new settings right from the what's new message
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   3 +-
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ Telegram/SourceFiles/tele/tele_changelog.cpp  |   2 +
+ .../SourceFiles/tele/tele_changelog_chat.cpp  |  18 ++-
+ .../tele/tele_changelog_toggles.cpp           | 140 ++++++++++++++++++
+ .../SourceFiles/tele/tele_changelog_toggles.h |  15 ++
+ Telegram/SourceFiles/tele/tele_mad_links.cpp  |   5 +-
+ Telegram/SourceFiles/tele/tele_options.cpp    |  11 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ 11 files changed, 198 insertions(+), 5 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_changelog_toggles.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_changelog_toggles.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 439e22607f18876d3a72a06e978001f131512775..ea55a89d2d6bb6d567ab2c5ffc6189b39961b29b 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3467,6 +3467,8 @@ PRIVATE
+     tele/tele_session_transfer.h
+     tele/tele_preview_format.cpp
+     tele/tele_preview_format.h
++    tele/tele_changelog_toggles.cpp
++    tele/tele_changelog_toggles.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 466a7915f724abeac576fdff4a73361cde5c895e..a673b3ea34ddbbb5610105ae78495c368a007eae 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2754,5 +2754,6 @@
+   "This is not a mad session file.": "Это не файл сессии mad.",
+   "Log in with a bot token": "Войти по токену бота",
+   "Import a session file": "Импортировать файл сессии",
+-  "Bold text in chat list previews": "Жирный текст в превью списка чатов"
++  "Bold text in chat list previews": "Жирный текст в превью списка чатов",
++  "Switches for new settings in What's new": "Переключатели новых настроек в «Что нового»"
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index d5d7a5767da536724d291e2b420c66c71a3c5f20..c8793d1fbb48ae9580f6b97bfe0871ed92c021ea 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -2957,6 +2957,10 @@ void FillInterface(SectionBuilder &builder) {
+ 	AddSkip(builder);
+ 	AddGroupTitle(builder, u"Side menu"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideMadSettingsMenu);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionChangelogToggles,
++		{ u"changelog"_q, u"what's new"_q, u"new settings"_q });
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionReadAllMenu,
+diff --git a/Telegram/SourceFiles/tele/tele_changelog.cpp b/Telegram/SourceFiles/tele/tele_changelog.cpp
+index 9400f624d7539bb777761fb93d3b2d46f4ea4c8e..5b51071e990fbe895a59c059fe90e018f9cb2859 100644
+--- a/Telegram/SourceFiles/tele/tele_changelog.cpp
++++ b/Telegram/SourceFiles/tele/tele_changelog.cpp
+@@ -13,6 +13,7 @@
+ #include "tele/tele_build.h"
+ #include "tele/tele_changelog_chat.h"
+ #include "tele/tele_changelog_history.h"
++#include "tele/tele_changelog_toggles.h"
+ #include "tele/tele_launch_flags.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_new_settings.h"
+@@ -258,6 +259,7 @@ void AddButtons(ChangelogMessage &message, const Notes &notes) {
+ 			.url = NewSettingsLink(),
+ 		});
+ 	}
++	AddChangelogToggles(message);
+ }
+ 
+ [[nodiscard]] TextWithEntities EntryText(const Entry &entry) {
+diff --git a/Telegram/SourceFiles/tele/tele_changelog_chat.cpp b/Telegram/SourceFiles/tele/tele_changelog_chat.cpp
+index ba0b9245b7649f27a92b82f6ded6a5e2cb70d7e7..85ab9264e7e238bac1a990082bcef626c484aa10 100644
+--- a/Telegram/SourceFiles/tele/tele_changelog_chat.cpp
++++ b/Telegram/SourceFiles/tele/tele_changelog_chat.cpp
+@@ -20,6 +20,7 @@
+ #include "tele/agent/agent_peer.h"
+ #include "tele/tele_changelog.h"
+ #include "tele/tele_changelog_section.h"
++#include "tele/tele_changelog_toggles.h"
+ #include "tele/tele_html_playground.h"
+ #include "tele/tele_lowercase.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -255,15 +256,26 @@ std::optional<QString> ChangelogStatus(not_null<const UserData*> user) {
+ 	}
+ 	using Button = HistoryMessageMarkupButton;
+ 	auto row = std::vector<Button>();
++	auto toggles = std::vector<std::vector<Button>>();
+ 	row.reserve(message.buttons.size());
+ 	for (const auto &button : message.buttons) {
+-		row.push_back(Button(
++		auto made = Button(
+ 			Button::Type::Url,
+ 			button.text,
+ 			Button::Visual(),
+-			button.url.toUtf8()));
++			button.url.toUtf8());
++		if (IsChangelogToggleUrl(button.url)) {
++			toggles.push_back({ std::move(made) });
++		} else {
++			row.push_back(std::move(made));
++		}
++	}
++	if (!row.empty()) {
++		result.rows.push_back(std::move(row));
++	}
++	for (auto &toggle : toggles) {
++		result.rows.push_back(std::move(toggle));
+ 	}
+-	result.rows.push_back(std::move(row));
+ 	result.flags = ReplyMarkupFlag::Inline;
+ 	return result;
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_changelog_toggles.cpp b/Telegram/SourceFiles/tele/tele_changelog_toggles.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..23e6729effc7e12409e2f3b83348fc2246397a2d
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_changelog_toggles.cpp
+@@ -0,0 +1,140 @@
++#include "tele/tele_changelog_toggles.h"
++
++#include "base/options.h"
++#include "core/application.h"
++#include "core/click_handler_types.h"
++#include "data/data_session.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "history/history_item_components.h"
++#include "main/main_account.h"
++#include "main/main_domain.h"
++#include "main/main_session.h"
++#include "tele/tele_changelog_chat.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_new_settings.h"
++#include "tele/tele_options.h"
++#include "tele/tele_settings_io.h"
++
++#include <QtCore/QUrl>
++
++namespace Tele {
++namespace {
++
++constexpr auto kMaxToggles = 6;
++
++[[nodiscard]] QString Prefix() {
++	return u"mad://toggle/"_q;
++}
++
++[[nodiscard]] bool IsToggleSetting(const QString &id) {
++	if (!ranges::contains(SettingIds(), id)) {
++		return false;
++	}
++	const auto latin = id.toLatin1();
++	const auto &option = base::options::details::Lookup(latin.constData());
++	return std::holds_alternative<bool>(option.value());
++}
++
++[[nodiscard]] QString ToggleText(const QString &id) {
++	const auto latin = id.toLatin1();
++	auto &option = base::options::lookup<bool>(latin.constData());
++	return (option.value() ? u"✅ "_q : u"⬜ "_q)
++		+ Tr(option.name());
++}
++
++[[nodiscard]] bool IsChangelogItem(FullMsgId itemId) {
++	if (!itemId.peer || !Core::IsAppLaunched()) {
++		return false;
++	}
++	for (const auto &[index, account] : Core::App().domain().accounts()) {
++		if (const auto session = account->maybeSession()) {
++			if (const auto peer = session->data().peerLoaded(itemId.peer)) {
++				return IsChangelogPeer(peer);
++			}
++		}
++	}
++	return false;
++}
++
++void Refresh(PeerId peerId) {
++	if (!Core::IsAppLaunched()) {
++		return;
++	}
++	for (const auto &[index, account] : Core::App().domain().accounts()) {
++		const auto session = account->maybeSession();
++		if (!session) {
++			continue;
++		}
++		const auto history = session->data().historyLoaded(peerId);
++		if (!history) {
++			continue;
++		}
++		for (const auto &item : history->clientSideMessages()) {
++			const auto markup = item->Get<HistoryMessageReplyMarkup>();
++			if (!markup) {
++				continue;
++			}
++			auto data = markup->data;
++			auto changed = false;
++			for (auto &row : data.rows) {
++				for (auto &button : row) {
++					const auto url = QString::fromUtf8(button.data);
++					if (url.startsWith(Prefix())) {
++						const auto id = url.mid(Prefix().size());
++						if (IsToggleSetting(id)) {
++							button.text = ToggleText(id);
++							changed = true;
++						}
++					}
++				}
++			}
++			if (changed) {
++				item->updateReplyMarkup(std::move(data));
++			}
++		}
++	}
++}
++
++} // namespace
++
++void AddChangelogToggles(ChangelogMessage &message) {
++	if (!ChangelogToggles()) {
++		return;
++	}
++	auto added = 0;
++	for (const auto &id : NewSettings()) {
++		if (added >= kMaxToggles) {
++			break;
++		} else if (!IsToggleSetting(id)) {
++			continue;
++		}
++		message.buttons.push_back({
++			.text = ToggleText(id),
++			.url = Prefix() + id,
++		});
++		++added;
++	}
++}
++
++bool IsChangelogToggleUrl(const QString &url) {
++	return url.startsWith(Prefix());
++}
++
++bool HandleChangelogToggle(const QUrl &url, const QVariant &context) {
++	const auto my = context.value<ClickHandlerContext>();
++	if (!IsChangelogItem(my.itemId)) {
++		return true;
++	}
++	const auto id = url.path().mid(1);
++	if (!IsToggleSetting(id)) {
++		return true;
++	}
++	const auto latin = id.toLatin1();
++	auto &option = base::options::lookup<bool>(latin.constData());
++	option.set(!option.value());
++	Refresh(my.itemId.peer);
++	return true;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_changelog_toggles.h b/Telegram/SourceFiles/tele/tele_changelog_toggles.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..d28036817c0dae256487bca3eb147124f1a76847
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_changelog_toggles.h
+@@ -0,0 +1,15 @@
++#pragma once
++
++class QUrl;
++
++namespace Tele {
++
++struct ChangelogMessage;
++
++void AddChangelogToggles(ChangelogMessage &message);
++[[nodiscard]] bool IsChangelogToggleUrl(const QString &url);
++[[nodiscard]] bool HandleChangelogToggle(
++	const QUrl &url,
++	const QVariant &context);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_mad_links.cpp b/Telegram/SourceFiles/tele/tele_mad_links.cpp
+index 406fefc4edf5dc4172ed24c5a2fb1cd8eb6d91ac..9110db581a279fc77c5635444dbaf741f9c5bc6d 100644
+--- a/Telegram/SourceFiles/tele/tele_mad_links.cpp
++++ b/Telegram/SourceFiles/tele/tele_mad_links.cpp
+@@ -5,6 +5,7 @@
+ #include "core/application.h"
+ #include "core/click_handler_types.h"
+ #include "tele/agent/agent_panel.h"
++#include "tele/tele_changelog_toggles.h"
+ #include "tele/tele_linked_accounts.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+@@ -68,7 +69,9 @@ bool OpenMadLink(const QString &url, const QVariant &context) {
+ 		return true;
+ 	}
+ 	const auto parsed = QUrl(url.trimmed());
+-	if (parsed.host().toLower() == u"agent"_q) {
++	if (parsed.host().toLower() == u"toggle"_q) {
++		return HandleChangelogToggle(parsed, context);
++	} else if (parsed.host().toLower() == u"agent"_q) {
+ 		const auto clicked = context.value<ClickHandlerContext>().sessionWindow.get();
+ 		const auto window = Core::App().activeWindow();
+ 		const auto controller = clicked ? clicked
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 2cc039856519a5f586b4b2d6bb05ed2fe0343e5b..963e8e82f57d1a4a7e73c6dd6c44c19979b33556 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -9,6 +9,7 @@ namespace Tele {
+ const char kOptionHistorySyncAccounts[] = "tele-history-sync-accounts";
+ 
+ const char kOptionHideMadSettingsMenu[] = "tele-hide-mad-settings-menu";
++const char kOptionChangelogToggles[] = "tele-changelog-toggles";
+ const char kOptionReadAllMenu[] = "tele-read-all-menu";
+ 
+ const char kOptionMadBadges[] = "tele-mad-badges";
+@@ -410,6 +411,12 @@ base::options::option<QString> HistorySyncAccountsOption({
+ 	.defaultValue = QString(),
+ });
+ 
++base::options::toggle ChangelogTogglesOption({
++	.id = kOptionChangelogToggles,
++	.name = "Switches for new settings in What's new",
++	.defaultValue = true,
++});
++
+ base::options::toggle HideMadSettingsMenuOption({
+ 	.id = kOptionHideMadSettingsMenu,
+ 	.name = "Hide mad settings from side menu",
+@@ -3124,6 +3131,10 @@ rpl::producer<bool> SearchTypesValue() {
+ 	});
+ }
+ 
++bool ChangelogToggles() {
++	return ChangelogTogglesOption.value();
++}
++
+ bool HideMadSettingsMenu() {
+ 	return HideMadSettingsMenuOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index e748f57a834d437748a0f252370f2968ffbba949..49bbb77d28eea015ebf40fcdb0272e841cc7aa5a 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -4,8 +4,10 @@ namespace Tele {
+ 
+ extern const char kOptionHistorySyncAccounts[];
+ extern const char kOptionHideMadSettingsMenu[];
++extern const char kOptionChangelogToggles[];
+ extern const char kOptionReadAllMenu[];
+ [[nodiscard]] bool HideMadSettingsMenu();
++[[nodiscard]] bool ChangelogToggles();
+ [[nodiscard]] rpl::producer<bool> ReadAllMenuValue();
+ 
+ extern const char kOptionMadBadges[];
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 2994dbed8417293ede375676f7ece78836de2c8a..9d0c3fe21e232c341eca9c0ddccab2de4b325c03 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -115,6 +115,7 @@ struct Spec {
+ 		Internal(kOptionHistorySyncAccounts),
+ 		Toggle(kOptionMadBadges),
+ 		Toggle(kOptionHideMadSettingsMenu),
++		Toggle(kOptionChangelogToggles),
+ 		Toggle(kOptionReadAllMenu),
+ 		Toggle(kOptionHideStories),
+ 		Toggle(kOptionInvisibleStories),
