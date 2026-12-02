@@ -2,6 +2,7 @@ import argparse
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -9,6 +10,17 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 LIBS = ROOT / "Libraries/win64"
+
+
+def qt_version():
+    saved = os.environ.get("QT")
+    runpy.run_path(str(ROOT / "tdesktop/Telegram/build/qt_version.py"))["resolve"]("x64")
+    version = os.environ["QT"]
+    if saved is None:
+        del os.environ["QT"]
+    else:
+        os.environ["QT"] = saved
+    return version
 
 
 def build_environment():
@@ -113,23 +125,24 @@ def main():
             run(["cmake", "-S", LIBS / "tde2e", "-B", tde2e, "-DOPENSSL_FOUND=1", f"-DOPENSSL_INCLUDE_DIR={LIBS.as_posix()}/openssl3/include", f"-DOPENSSL_CRYPTO_LIBRARY={openssl.as_posix()}/libcrypto.lib", "-DZLIB_FOUND=1", f"-DZLIB_INCLUDE_DIR={LIBS.as_posix()}/zlib", f"-DZLIB_LIBRARIES={LIBS.as_posix()}/zlib/Release/libzs.lib", "-DCMAKE_CONFIGURATION_TYPES=Release", "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>", "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW", "-DCMAKE_C_FLAGS=/DZLIB_WINAPI", "-DCMAKE_CXX_FLAGS=/DZLIB_WINAPI", f"-DCMAKE_EXE_LINKER_FLAGS={linker}", f"-DCMAKE_SHARED_LINKER_FLAGS={linker}", "-DTD_ENABLE_MULTI_PROCESSOR_COMPILATION=ON", "-DTD_E2E_ONLY=ON"])
         build("tde2e/out/Release")
     if args.stage in ("all", "qt"):
-        source = LIBS / "qt_6.11.2"
-        release = LIBS / "qt_6.11.2-release"
+        qt = qt_version()
+        source = LIBS / f"qt_{qt}"
+        release = LIBS / f"qt_{qt}-release"
         clone_source(source, release)
         for module in ("qtbase", "qtimageformats", "qtshadertools", "qtsvg"):
-            patches = list((LIBS / f"patches/{module}_6.11.2").glob("**/*.patch"))
+            patches = list((LIBS / f"patches/{module}_{qt}").glob("**/*.patch"))
             if module == "qtbase":
                 patches += list((LIBS / "qt6_windows7").glob("*.patch"))
             clone_source(source / module, release / module, patches)
         if not (release / "CMakeCache.txt").exists():
             options = [line for line in (source / "config.opt").read_text().splitlines() if line]
-            options[options.index("-prefix") + 1] = str(LIBS / "Qt-6.11.2-release")
+            options[options.index("-prefix") + 1] = str(LIBS / f"Qt-{qt}-release")
             options = ["-release" if option in ("-debug", "-debug-and-release") else option for option in options]
             if "-force-debug-info" not in options:
                 options.insert(0, "-force-debug-info")
             environment["CMAKE_GENERATOR"] = "Ninja"
             run([os.environ.get("COMSPEC", "cmd.exe"), "/d", "/c", str(release / "configure.bat"), *options], release)
-        build("qt_6.11.2-release", "RelWithDebInfo")
+        build(f"qt_{qt}-release", "RelWithDebInfo")
         run(["cmake", "--install", release, "--config", "RelWithDebInfo"])
 
 

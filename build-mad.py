@@ -14,6 +14,7 @@ def main():
     parser.add_argument("--tests", action="store_true")
     parser.add_argument("--config", choices=("Debug", "Release"), default="Debug")
     parser.add_argument("--qt-prefix", type=Path)
+    parser.add_argument("--prepared-qt", action="store_true")
     parser.add_argument("--build-number", type=int, default=0)
     parser.add_argument("--launcher", type=Path)
     parser.add_argument("--build-dir", type=Path)
@@ -25,7 +26,9 @@ def main():
     build = original / "release-build" if args.config == "Release" else original
     if args.build_dir:
         build = args.build_dir.resolve()
-    environment = runpy.run_path(str(root / "mad/prepare-mad-release.py"))["build_environment"]()
+    prepare = runpy.run_path(str(root / "mad/prepare-mad-release.py"))
+    environment = prepare["build_environment"]()
+    qt_version = prepare["qt_version"]()
     generators = {"17": "Visual Studio 17 2022", "18": "Visual Studio 18 2026"}
     generator = generators.get(environment.get("VISUALSTUDIOVERSION", "17.0").split(".")[0])
     if not generator:
@@ -47,14 +50,15 @@ def main():
         return {line.split(":", 1)[0]: line.split("=", 1)[1].strip() for line in path.read_text(encoding="utf-8").splitlines() if "=" in line and line.split(":", 1)[0] in keys}
 
     options = cache_values(build)
-    qt = args.qt_prefix.resolve() if args.qt_prefix else root / "Libraries/win64/Qt-6.11.2-release"
+    suffix = "" if args.prepared_qt else "-release"
+    qt = args.qt_prefix.resolve() if args.qt_prefix else root / f"Libraries/win64/Qt-{qt_version}{suffix}"
     configure = [cmake, "-S", root / "tdesktop", "-B", build, "-DDESKTOP_APP_DISABLE_AUTOUPDATE=ON", f"-DTELE_BUILD={args.build_number}"]
     if args.tests:
         configure.append("-DMAD_BUILD_TESTS=ON")
     if args.config == "Release":
         if not (qt / "lib/Qt6Core.lib").exists():
             raise SystemExit("run prepare-mad-release.py first")
-        configure += ["-DCMAKE_CONFIGURATION_TYPES=Release", f"-DMAD_QT_PREFIX={qt.as_posix()}", f"-DCMAKE_PREFIX_PATH={qt.as_posix()}", f"-DQt6_DIR={qt.as_posix()}/lib/cmake/Qt6", f"-DQT_DIR={qt.as_posix()}/lib/cmake/Qt6", "-Dqt_requested=6.11.2"]
+        configure += ["-DCMAKE_CONFIGURATION_TYPES=Release", f"-DMAD_QT_PREFIX={qt.as_posix()}", f"-DCMAKE_PREFIX_PATH={qt.as_posix()}", f"-DQt6_DIR={qt.as_posix()}/lib/cmake/Qt6", f"-DQT_DIR={qt.as_posix()}/lib/cmake/Qt6", f"-Dqt_requested={qt_version}"]
     if not options:
         credentials = cache_values(original)
         if os.environ.get("GITHUB_ACTIONS") == "true":

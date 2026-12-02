@@ -247,7 +247,7 @@ jobs:
           TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
           TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
         run: |
-          python mad/build-mad.py --config Release --qt-prefix Libraries/win64/Qt-6.11.2 --build-number $env:MAD_BUILD --launcher $env:CCACHE_EXE --tests --jobs $env:NUMBER_OF_PROCESSORS
+          python mad/build-mad.py --config Release --prepared-qt --build-number $env:MAD_BUILD --launcher $env:CCACHE_EXE --tests --jobs $env:NUMBER_OF_PROCESSORS
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --test mad/server/server.test.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -256,7 +256,7 @@ jobs:
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         run: |
           foreach ($jobs in @($env:NUMBER_OF_PROCESSORS, 2, 1)) {
-            python mad/build-mad.py --config Release --qt-prefix Libraries/win64/Qt-6.11.2 --build-number $env:MAD_BUILD --launcher $env:CCACHE_EXE --jobs $jobs
+            python mad/build-mad.py --config Release --prepared-qt --build-number $env:MAD_BUILD --launcher $env:CCACHE_EXE --jobs $jobs
             if (-not $LASTEXITCODE) { exit 0 }
             "build with $jobs jobs failed, continuing with fewer"
           }
