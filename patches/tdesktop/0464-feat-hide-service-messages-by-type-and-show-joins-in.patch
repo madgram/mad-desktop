@@ -182,7 +182,7 @@ index 4d52e9b765bb7335907109d8b117985c1c5a78fc..a2872b6e6049ade9a4f5a87d157dbcbd
  	AddOptionToggle(
  		builder,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 5c9a99a048a477f5a52a718281cd9565bacc7785..3b83e5c910cd7c03a3aac3623d6c99bc9618e006 100644
+index b4f0602d627b00934b0248fda537ab9fd4fed566..5ca7e5a0af70a821741bfc1f64ba3fe51d27288c 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -289,6 +289,12 @@ const char kOptionAudioVoice[] = "tele-audio-voice";
@@ -238,7 +238,7 @@ index 5c9a99a048a477f5a52a718281cd9565bacc7785..3b83e5c910cd7c03a3aac3623d6c99bc
  base::options::toggle BackgroundMenuOption({
  	.id = kOptionBackgroundMenu,
  	.name = "Background item in chat menus",
-@@ -4611,6 +4650,40 @@ bool BackgroundMenu() {
+@@ -4615,6 +4654,40 @@ bool BackgroundMenu() {
  	return BackgroundMenuOption.value();
  }
  
@@ -278,7 +278,7 @@ index 5c9a99a048a477f5a52a718281cd9565bacc7785..3b83e5c910cd7c03a3aac3623d6c99bc
 +
  rpl::producer<bool> IgnoreChatThemesValue() {
  	return rpl::single(
- 		IgnoreChatThemesOption.value()
+ 		rpl::empty
 diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
 index 48565093d150f6b4b0214b20fb0350245e17d1e8..8aa87ea2b9398459e17599f4504c8c9813a7e407 100644
 --- a/Telegram/SourceFiles/tele/tele_options.h

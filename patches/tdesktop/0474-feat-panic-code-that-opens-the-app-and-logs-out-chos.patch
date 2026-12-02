@@ -10,11 +10,11 @@ Subject: [PATCH] feat: panic code that opens the app and logs out chosen
  .../SourceFiles/settings/settings_tele.cpp    |  24 ++
  Telegram/SourceFiles/tele/tele_options.cpp    |  38 ++
  Telegram/SourceFiles/tele/tele_options.h      |   7 +
- Telegram/SourceFiles/tele/tele_panic_code.cpp | 355 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_panic_code.cpp | 375 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_panic_code.h   |  17 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   2 +
  .../window/window_lock_widgets.cpp            |   2 +
- 9 files changed, 456 insertions(+), 1 deletion(-)
+ 9 files changed, 476 insertions(+), 1 deletion(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_panic_code.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_panic_code.h
 
@@ -51,7 +51,7 @@ index 7dd54bed1db0672a8f41435bd807b692ef4a6310..db6fd4878617bff3cc9fdae76894694b
 +  "Log out these accounts": "Выйти из этих аккаунтов"
  }
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
-index 11084b36edeec5a69dec7f227182009dc7744720..d72ca364a9bb1453308f4dad3163360c5f6dc6ed 100644
+index d4b57aabc4eee9754eb4e6f2dbc382f46a9b90ae..0f536950fbc8d06356a7c0b304350633be253214 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
 +++ b/Telegram/SourceFiles/settings/settings_tele.cpp
 @@ -68,6 +68,7 @@
@@ -100,7 +100,7 @@ index 11084b36edeec5a69dec7f227182009dc7744720..d72ca364a9bb1453308f4dad3163360c
  	AddLocalPassword(builder);
  	AddSkip(builder);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 175088f6b6a9e573b02d30b3da69c1237475d88c..c238cbeb78f354cf576f9afa0eac2124b2b95569 100644
+index e0f8ab1a925d699879eada0e4e1ef03a193d3997..baeef06d5f6061531e9fc41e83d1f2be2cebf3bf 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -363,6 +363,8 @@ const char kOptionStickerCaptionsShow[] = "tele-sticker-captions-show";
@@ -129,7 +129,7 @@ index 175088f6b6a9e573b02d30b3da69c1237475d88c..c238cbeb78f354cf576f9afa0eac2124
  base::options::option<QString> LocalPasswordOption({
  	.id = kOptionLocalPassword,
  	.name = "Local password",
-@@ -5372,6 +5384,32 @@ rpl::producer<> LocalPasswordHashChanges() {
+@@ -5380,6 +5392,32 @@ rpl::producer<> LocalPasswordHashChanges() {
  	return LocalPasswordOption.changes();
  }
  
@@ -163,7 +163,7 @@ index 175088f6b6a9e573b02d30b3da69c1237475d88c..c238cbeb78f354cf576f9afa0eac2124
  	return InvisibleNamesOption.value();
  }
 diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
-index 494df928c800f86b875646b62ddd9320a6eae5d7..fc3b255d13085c729ee7e34529e11a3faffbde2a 100644
+index 5bde002f25fec3a79504c3d2c1d8e54bc6bcbaa4..9d62a8c0e9079467c308891bfecdf450941976b5 100644
 --- a/Telegram/SourceFiles/tele/tele_options.h
 +++ b/Telegram/SourceFiles/tele/tele_options.h
 @@ -358,6 +358,8 @@ extern const char kOptionStickerCaptionsShow[];
@@ -189,10 +189,10 @@ index 494df928c800f86b875646b62ddd9320a6eae5d7..fc3b255d13085c729ee7e34529e11a3f
  [[nodiscard]] QString InvisibleNamesFallback();
 diff --git a/Telegram/SourceFiles/tele/tele_panic_code.cpp b/Telegram/SourceFiles/tele/tele_panic_code.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..8c81bab72b64d5e96f9b28cb6674e98e4bc54d46
+index 0000000000000000000000000000000000000000..e13ed39f8c80943764c2ceaa0db1fe69ad8bc06c
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_panic_code.cpp
-@@ -0,0 +1,355 @@
+@@ -0,0 +1,375 @@
 +#include "tele/tele_panic_code.h"
 +
 +#include "base/random.h"
@@ -206,6 +206,7 @@ index 0000000000000000000000000000000000000000..8c81bab72b64d5e96f9b28cb6674e98e
 +#include "tele/tele_lowercase.h"
 +#include "tele/tele_options.h"
 +#include "ui/layers/generic_box.h"
++#include "ui/rp_widget.h"
 +#include "ui/vertical_list.h"
 +#include "ui/widgets/checkbox.h"
 +#include "ui/widgets/fields/password_input.h"
@@ -389,6 +390,31 @@ index 0000000000000000000000000000000000000000..8c81bab72b64d5e96f9b28cb6674e98e
 +	}
 +}
 +
++[[nodiscard]] not_null<Ui::PasswordInput*> AddPasswordField(
++		not_null<Ui::GenericBox*> box,
++		const QString &placeholder) {
++	auto container = object_ptr<Ui::RpWidget>(box);
++	const auto raw = container.data();
++	const auto field = Ui::CreateChild<Ui::PasswordInput>(
++		raw,
++		st::defaultInputField,
++		rpl::single(placeholder));
++	raw->resize(raw->width(), field->height());
++	raw->widthValue() | rpl::on_next([=](int width) {
++		field->resize(width, field->height());
++		field->moveToLeft(0, 0);
++	}, raw->lifetime());
++	box->addRow(std::move(container));
++	return field;
++}
++
++void OnSubmit(not_null<Ui::PasswordInput*> field, Fn<void()> callback) {
++	QObject::connect(
++		field,
++		&Ui::MaskedInputField::submitted,
++		[=](Qt::KeyboardModifiers) { callback(); });
++}
++
 +void PanicCodeBox(
 +		not_null<Ui::GenericBox*> box,
 +		not_null<Window::SessionController*> controller) {
@@ -410,15 +436,9 @@ index 0000000000000000000000000000000000000000..8c81bab72b64d5e96f9b28cb6674e98e
 +			"usual and logs out the accounts you choose."_q),
 +		st::boxLabel));
 +	Ui::AddSkip(box->verticalLayout());
-+	const auto addField = [&](const QString &placeholder) {
-+		return box->addRow(object_ptr<Ui::PasswordInput>(
-+			box,
-+			st::defaultInputField,
-+			rpl::single(placeholder)));
-+	};
-+	const auto current = addField(Tr(u"Current passcode"_q));
-+	const auto code = addField(Tr(u"Panic code"_q));
-+	const auto repeat = addField(Tr(u"Repeat panic code"_q));
++	const auto current = AddPasswordField(box, Tr(u"Current passcode"_q));
++	const auto code = AddPasswordField(box, Tr(u"Panic code"_q));
++	const auto repeat = AddPasswordField(box, Tr(u"Repeat panic code"_q));
 +	Ui::AddSkip(box->verticalLayout());
 +	box->addRow(object_ptr<Ui::FlatLabel>(
 +		box,
@@ -489,7 +509,7 @@ index 0000000000000000000000000000000000000000..8c81bab72b64d5e96f9b28cb6674e98e
 +		current->setFocusFast();
 +	});
 +	for (const auto field : { current, code, repeat }) {
-+		field->submits() | rpl::on_next(submit, field->lifetime());
++		OnSubmit(field, submit);
 +	}
 +	box->addButton(tr::lng_settings_save(), submit);
 +	box->addButton(tr::lng_cancel(), [=] {

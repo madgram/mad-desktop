@@ -184,7 +184,7 @@ index a2872b6e6049ade9a4f5a87d157dbcbdde33616c..3637e932a9a196dd9ccb68773aafaf82
  	AddCallButtons(builder);
 diff --git a/Telegram/SourceFiles/tele/tele_gestures.cpp b/Telegram/SourceFiles/tele/tele_gestures.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..e3c52fdc383e2e6aa6f21dce75debbd7b5dec3a5
+index 0000000000000000000000000000000000000000..48e3dd2c079c1a128b96bcab325480a6e248ea95
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_gestures.cpp
 @@ -0,0 +1,146 @@
@@ -258,7 +258,7 @@ index 0000000000000000000000000000000000000000..e3c52fdc383e2e6aa6f21dce75debbd7
 +	const auto session = &controller->session();
 +	session->api().forwardMessages(
 +		Data::ResolvedForwardDraft{ .items = GroupItems(item) },
-+		Api::SendAction(session->data().history(session->user())));
++		Api::SendAction(session->data().history(session->userPeerId())));
 +	controller->showToast(Tr(u"Forwarded to Saved Messages"_q));
 +}
 +
@@ -361,7 +361,7 @@ index 0000000000000000000000000000000000000000..d74fc969c8fc2e1a496cd58463ddceee
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 3b83e5c910cd7c03a3aac3623d6c99bc9618e006..26e5330ca0026e7f8e46e6c599e712ea05d5e2ae 100644
+index 5ca7e5a0af70a821741bfc1f64ba3fe51d27288c..a50dde3bbada954068497150462deeeb98e1fc27 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -329,6 +329,9 @@ const char kOptionReturnPoint[] = "tele-return-point";
@@ -396,7 +396,7 @@ index 3b83e5c910cd7c03a3aac3623d6c99bc9618e006..26e5330ca0026e7f8e46e6c599e712ea
  base::options::toggle HideCountersOption({
  	.id = kOptionHideCounters,
  	.name = "Hide unread counters",
-@@ -4978,6 +4996,60 @@ bool NoSwipeBack() {
+@@ -4986,6 +5004,60 @@ bool NoSwipeBack() {
  	return NoGesturesOption.value() && NoSwipeBackOption.value();
  }
  

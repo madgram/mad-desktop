@@ -12,10 +12,10 @@ Subject: [PATCH] feat: log in with a bot token and move sessions in encrypted
  .../SourceFiles/settings/settings_tele.cpp    |  37 ++
  Telegram/SourceFiles/tele/tele_options.cpp    |  11 +
  Telegram/SourceFiles/tele/tele_options.h      |   2 +
- .../tele/tele_session_transfer.cpp            | 586 ++++++++++++++++++
+ .../tele/tele_session_transfer.cpp            | 604 ++++++++++++++++++
  .../SourceFiles/tele/tele_session_transfer.h  |  25 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
- 10 files changed, 691 insertions(+), 1 deletion(-)
+ 10 files changed, 709 insertions(+), 1 deletion(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_session_transfer.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_session_transfer.h
 
@@ -106,7 +106,7 @@ index fb96d5b846544ae49d13271767cfd60286a6f252..cdb242e01553491a4d4375e411bdb2e2
  	watchSession(account);
  	_accountsChanges.fire({});
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
-index 81c0b9a46aa089e7717a5e12db7552d2ca137ceb..0fa5fc5b9a1089bcd2444ad52b0e39d437b18514 100644
+index a7b7e27b0cd311c69512ea67a72a55748ee56380..0e0cb30909b901d77b89a06c6f711c8edcc06576 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
 +++ b/Telegram/SourceFiles/settings/settings_tele.cpp
 @@ -69,6 +69,7 @@
@@ -164,7 +164,7 @@ index 81c0b9a46aa089e7717a5e12db7552d2ca137ceb..0fa5fc5b9a1089bcd2444ad52b0e39d4
  		builder,
  		::Tele::kOptionBigExport,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 48c8df6e18ecd438382eae751ee1ea1d53c5cdea..6fe99aa0acad83ab85d9f0d80fd3ee96365dd3f5 100644
+index 12219adb1d89fc46484b5f4426d55890414b3cec..44f4d644e024f24b7e295655825888fc8925950d 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -14,6 +14,7 @@ const char kOptionReadAllMenu[] = "tele-read-all-menu";
@@ -188,7 +188,7 @@ index 48c8df6e18ecd438382eae751ee1ea1d53c5cdea..6fe99aa0acad83ab85d9f0d80fd3ee96
  base::options::toggle LinkedActivityOption({
  	.id = kOptionLinkedActivity,
  	.name = "What people listen to and play",
-@@ -3481,6 +3488,10 @@ rpl::producer<bool> LinkedAccountsValue() {
+@@ -3485,6 +3492,10 @@ rpl::producer<bool> LinkedAccountsValue() {
  	});
  }
  
@@ -200,7 +200,7 @@ index 48c8df6e18ecd438382eae751ee1ea1d53c5cdea..6fe99aa0acad83ab85d9f0d80fd3ee96
  	return LinkedActivityOption.value();
  }
 diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
-index 6bfaf63727f47be2a33e3288fff7dc78777ea9eb..24dc1876da56025e8f395715aa10f2f9dd3295cd 100644
+index d3b6b595097ad688443994b6914bb1b9701f5e05..14b2cdfbb6ad078adcc7519988779bd05aff3aa4 100644
 --- a/Telegram/SourceFiles/tele/tele_options.h
 +++ b/Telegram/SourceFiles/tele/tele_options.h
 @@ -11,6 +11,7 @@ extern const char kOptionReadAllMenu[];
@@ -221,10 +221,10 @@ index 6bfaf63727f47be2a33e3288fff7dc78777ea9eb..24dc1876da56025e8f395715aa10f2f9
  [[nodiscard]] QString AgentProvider();
 diff --git a/Telegram/SourceFiles/tele/tele_session_transfer.cpp b/Telegram/SourceFiles/tele/tele_session_transfer.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..7b1f8d65db8f6ea54cc2fa6b0b4b051da4d0e1dd
+index 0000000000000000000000000000000000000000..91ae9c91f10bef30abfcbe9ece85dfeb19f67ec6
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_session_transfer.cpp
-@@ -0,0 +1,586 @@
+@@ -0,0 +1,604 @@
 +#include "tele/tele_session_transfer.h"
 +
 +#include "base/random.h"
@@ -562,14 +562,36 @@ index 0000000000000000000000000000000000000000..7b1f8d65db8f6ea54cc2fa6b0b4b051d
 +	}
 +}
 +
++[[nodiscard]] not_null<Ui::PasswordInput*> AddPasswordField(
++		not_null<Ui::GenericBox*> box,
++		const QString &placeholder) {
++	auto container = object_ptr<Ui::RpWidget>(box);
++	const auto raw = container.data();
++	const auto field = Ui::CreateChild<Ui::PasswordInput>(
++		raw,
++		st::defaultInputField,
++		rpl::single(placeholder));
++	raw->resize(raw->width(), field->height());
++	raw->widthValue() | rpl::on_next([=](int width) {
++		field->resize(width, field->height());
++		field->moveToLeft(0, 0);
++	}, raw->lifetime());
++	box->addRow(std::move(container));
++	return field;
++}
++
++void OnSubmit(not_null<Ui::PasswordInput*> field, Fn<void()> callback) {
++	QObject::connect(
++		field,
++		&Ui::MaskedInputField::submitted,
++		[=](Qt::KeyboardModifiers) { callback(); });
++}
++
 +void PasswordBox(
 +		not_null<Ui::GenericBox*> box,
 +		QByteArray file) {
 +	box->setTitle(rpl::single(Tr(u"Import a session"_q)));
-+	const auto field = box->addRow(object_ptr<Ui::PasswordInput>(
-+		box,
-+		st::defaultInputField,
-+		rpl::single(Tr(u"File password"_q))));
++	const auto field = AddPasswordField(box, Tr(u"File password"_q));
 +	const auto busy = box->lifetime().make_state<bool>(false);
 +	const auto weak = base::make_weak(box);
 +	const auto submit = [=] {
@@ -608,7 +630,7 @@ index 0000000000000000000000000000000000000000..7b1f8d65db8f6ea54cc2fa6b0b4b051d
 +			});
 +		});
 +	};
-+	field->submits() | rpl::on_next(submit, field->lifetime());
++	OnSubmit(field, submit);
 +	box->setFocusCallback([=] {
 +		field->setFocusFast();
 +	});
@@ -627,14 +649,10 @@ index 0000000000000000000000000000000000000000..7b1f8d65db8f6ea54cc2fa6b0b4b051d
 +		Tr(u"The file signs in to your account without a code. Keep it "
 +			"safe and set a password of at least 12 characters."_q),
 +		st::boxLabel));
-+	const auto addField = [&](const QString &placeholder) {
-+		return box->addRow(object_ptr<Ui::PasswordInput>(
-+			box,
-+			st::defaultInputField,
-+			rpl::single(placeholder)));
-+	};
-+	const auto password = addField(Tr(u"File password"_q));
-+	const auto repeat = addField(Tr(u"Repeat the password"_q));
++	const auto password = AddPasswordField(box, Tr(u"File password"_q));
++	const auto repeat = AddPasswordField(
++		box,
++		Tr(u"Repeat the password"_q));
 +	const auto weak = base::make_weak(account);
 +	const auto submit = [=] {
 +		const auto value = password->getLastText();
@@ -674,7 +692,7 @@ index 0000000000000000000000000000000000000000..7b1f8d65db8f6ea54cc2fa6b0b4b051d
 +			});
 +	};
 +	for (const auto field : { password, repeat }) {
-+		field->submits() | rpl::on_next(submit, field->lifetime());
++		OnSubmit(field, submit);
 +	}
 +	box->setFocusCallback([=] {
 +		password->setFocusFast();

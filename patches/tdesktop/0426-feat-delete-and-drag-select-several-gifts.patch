@@ -505,7 +505,7 @@ index 353d9f41b8d4829fe9280ac27bc1b4a0a19ac415..3ef5f79b437f57c9422d636c96ab34c5
  	}
  	return false;
 diff --git a/Telegram/SourceFiles/tele/tele_gift_list.cpp b/Telegram/SourceFiles/tele/tele_gift_list.cpp
-index 7e161d5eadafd9f4b91e80a6e1c8a690ad6e0ce7..baeaee867d91728f6b2c05084acb2dd35d146b98 100644
+index 7e161d5eadafd9f4b91e80a6e1c8a690ad6e0ce7..6faa2f27569949b90ba64418dd10ceea1d6a23e2 100644
 --- a/Telegram/SourceFiles/tele/tele_gift_list.cpp
 +++ b/Telegram/SourceFiles/tele/tele_gift_list.cpp
 @@ -64,7 +64,8 @@ struct State {
@@ -597,10 +597,10 @@ index 7e161d5eadafd9f4b91e80a6e1c8a690ad6e0ce7..baeaee867d91728f6b2c05084acb2dd3
 +		return !CanDelete(state, id);
 +	}));
 +	return count
-+		? Tr(Plural(
++		? TrCount(
++			count,
 +			u"%1 gift can't be deleted"_q,
-+			u"%1 gifts can't be deleted"_q,
-+			count)).arg(count)
++			u"%1 gifts can't be deleted"_q)
 +		: QString();
 +}
 +
@@ -712,14 +712,14 @@ index 7e161d5eadafd9f4b91e80a6e1c8a690ad6e0ce7..baeaee867d91728f6b2c05084acb2dd3
 +	const auto total = int(ids.size());
 +	state->window->show(Ui::MakeConfirmBox({
 +		.text = final
-+			? Tr(Plural(
++			? TrCount(
++				total,
 +				u"Confirm permanent deletion of %1 gift. This can't be undone and pays no Stars."_q,
-+				u"Confirm permanent deletion of %1 gifts. This can't be undone and pays no Stars."_q,
-+				total)).arg(total)
-+			: Tr(Plural(
++				u"Confirm permanent deletion of %1 gifts. This can't be undone and pays no Stars."_q)
++			: TrCount(
++				total,
 +				u"Delete %1 gift permanently? You won't receive any Stars."_q,
-+				u"Delete %1 gifts permanently? You won't receive any Stars."_q,
-+				total)).arg(total),
++				u"Delete %1 gifts permanently? You won't receive any Stars."_q),
 +		.confirmed = [=](Fn<void()> close) {
 +			if (*approved) {
 +				return;
@@ -759,10 +759,10 @@ index 7e161d5eadafd9f4b91e80a6e1c8a690ad6e0ce7..baeaee867d91728f6b2c05084acb2dd3
 +					ids[index],
 +					std::move(done),
 +					true);
-+			}, Tr(Plural(
++			}, TrCount(
++				total,
 +				u"%1 gift deleted"_q,
-+				u"%1 gifts deleted"_q,
-+				total)).arg(total));
++				u"%1 gifts deleted"_q));
 +		},
 +		.confirmText = tr::lng_box_delete(),
 +		.confirmStyle = &st::attentionBoxButton,

@@ -9,12 +9,12 @@ Subject: [PATCH] feat: connect through telegram web's websocket servers when
  Telegram/Resources/langs/mad_ru.json          |   9 +-
  Telegram/SourceFiles/core/application.cpp     |   2 +
  .../SourceFiles/settings/settings_tele.cpp    |  15 +
- Telegram/SourceFiles/tele/tele_options.cpp    |  45 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  49 ++
  Telegram/SourceFiles/tele/tele_options.h      |   8 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   3 +
  Telegram/SourceFiles/tele/tele_ws_proxy.cpp   | 600 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_ws_proxy.h     |   7 +
- 9 files changed, 690 insertions(+), 1 deletion(-)
+ 9 files changed, 694 insertions(+), 1 deletion(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_ws_proxy.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_ws_proxy.h
 
@@ -70,7 +70,7 @@ index 30c57b421f951582088d688e20a3a3d0555af5b5..de2201c13deb20733a7e8b419d77dd8b
  	Tele::StartMadBadges();
  	Tele::StartReduceMotion();
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
-index c8793d1fbb48ae9580f6b97bfe0871ed92c021ea..5b831df8d27aeeb181f2b3c9a3bc7789318c441c 100644
+index ee5506b64df17bbe863de59a6023a1268e2ccb91..1ef0e9bdd9ad81aeab2ae92d249f54d01276181b 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
 +++ b/Telegram/SourceFiles/settings/settings_tele.cpp
 @@ -5675,6 +5675,21 @@ void FillMadServer(SectionBuilder &builder) {
@@ -96,7 +96,7 @@ index c8793d1fbb48ae9580f6b97bfe0871ed92c021ea..5b831df8d27aeeb181f2b3c9a3bc7789
  
  void AddSessionTransfer(SectionBuilder &builder) {
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 963e8e82f57d1a4a7e73c6dd6c44c19979b33556..ef74a49580dd7d4bd14be845fab8a93126d2fe1f 100644
+index e0dd8f3a2f1197a23255a837afcc5d4a5d163c1b..e56c148d3a5e227bcdf8ab50b44dd625bc88a789 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -16,6 +16,9 @@ const char kOptionMadBadges[] = "tele-mad-badges";
@@ -136,7 +136,7 @@ index 963e8e82f57d1a4a7e73c6dd6c44c19979b33556..ef74a49580dd7d4bd14be845fab8a931
  base::options::toggle IntroExtraLoginOption({
  	.id = kOptionIntroExtraLogin,
  	.name = "Bot token and session file on the login screen",
-@@ -3513,6 +3536,28 @@ rpl::producer<bool> LinkedAccountsValue() {
+@@ -3517,6 +3540,32 @@ rpl::producer<bool> LinkedAccountsValue() {
  	});
  }
  
@@ -150,8 +150,12 @@ index 963e8e82f57d1a4a7e73c6dd6c44c19979b33556..ef74a49580dd7d4bd14be845fab8a931
 +
 +rpl::producer<bool> WsProxyValue() {
 +	return rpl::single(
-+		WsProxyOption.value()
-+	) | rpl::then(WsProxyOption.changes());
++		rpl::empty
++	) | rpl::then(
++		WsProxyOption.changes()
++	) | rpl::map([] {
++		return WsProxyOption.value();
++	});
 +}
 +
 +bool WsProxySuggest() {
@@ -166,7 +170,7 @@ index 963e8e82f57d1a4a7e73c6dd6c44c19979b33556..ef74a49580dd7d4bd14be845fab8a931
  	return IntroExtraLoginOption.value();
  }
 diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
-index 49bbb77d28eea015ebf40fcdb0272e841cc7aa5a..3c0a6009da0064c440d69ff7c15ccc0201ecf704 100644
+index 2abf5bc070d1ae1acd82765dbea5f934f9026c0c..b4574c8f6f970b38ae3ff99a2c9e67d029f834af 100644
 --- a/Telegram/SourceFiles/tele/tele_options.h
 +++ b/Telegram/SourceFiles/tele/tele_options.h
 @@ -14,6 +14,9 @@ extern const char kOptionMadBadges[];

@@ -78,7 +78,7 @@ index ff6e43e1ecdf39869bb7c9d04cc2a1d1cca58ec5..76a9323c60b2b7969e7c4c9978094758
  
  TranslateProviderRequest PrepareTranslateProviderRequest(
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
-index 148c970d37f86e79e6bf42065ed40cc7edb4a681..4730cc1e701144640b6efdc50c1b3e6954b21c92 100644
+index 148c970d37f86e79e6bf42065ed40cc7edb4a681..918ad1c1a9615ac9aecc325fd488bc73b5ff573d 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
 +++ b/Telegram/SourceFiles/settings/settings_tele.cpp
 @@ -3602,6 +3602,23 @@ void FillMessages(SectionBuilder &builder) {
@@ -89,7 +89,7 @@ index 148c970d37f86e79e6bf42065ed40cc7edb4a681..4730cc1e701144640b6efdc50c1b3e69
 +	AddButtonChoice(
 +		builder,
 +		::Tele::kOptionTranslator,
-+		::Tele::Translator,
++		::Tele::TranslatorService,
 +		::Tele::SetTranslator,
 +		::Tele::TranslatorValue,
 +		{
@@ -106,7 +106,7 @@ index 148c970d37f86e79e6bf42065ed40cc7edb4a681..4730cc1e701144640b6efdc50c1b3e69
  	AddOptionToggle(
  		builder,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index d741371f1248a51267eceefbb2fba337c92e0975..ab1db7f5eb86139d71535ba79d19226f13e7238b 100644
+index b8d5a49e412ff4279be92953b8e263600743a4d2..527a556c1fc8293edff4502add6d20c90c853003 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -215,6 +215,8 @@ const char kOptionCalcmula[] = "tele-calcmula";
@@ -137,11 +137,11 @@ index d741371f1248a51267eceefbb2fba337c92e0975..ab1db7f5eb86139d71535ba79d19226f
  base::options::toggle TranslateOutOption({
  	.id = kOptionTranslateOut,
  	.name = "Translate before sending",
-@@ -4257,6 +4271,28 @@ bool LongTextAsFile() {
+@@ -4261,6 +4275,28 @@ bool LongTextAsFile() {
  	return LongTextAsFileOption.value();
  }
  
-+QString Translator() {
++QString TranslatorService() {
 +	return TranslatorOption.value();
 +}
 +
@@ -167,7 +167,7 @@ index d741371f1248a51267eceefbb2fba337c92e0975..ab1db7f5eb86139d71535ba79d19226f
  	return TranslateOutOption.value();
  }
 diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
-index 0218e5a9304f3d511b4358af9d3f2ea92da34549..e63ad7f81d9fcdac3084060ee9eeac7a9bfbded1 100644
+index 0218e5a9304f3d511b4358af9d3f2ea92da34549..5f99e745737e335ca2897aecc390f4bba6c38584 100644
 --- a/Telegram/SourceFiles/tele/tele_options.h
 +++ b/Telegram/SourceFiles/tele/tele_options.h
 @@ -210,6 +210,8 @@ extern const char kOptionCalcmula[];
@@ -183,7 +183,7 @@ index 0218e5a9304f3d511b4358af9d3f2ea92da34549..e63ad7f81d9fcdac3084060ee9eeac7a
  [[nodiscard]] bool CalcmulaPreview();
  [[nodiscard]] bool CalcmulaInline();
  [[nodiscard]] bool TranslateOut();
-+[[nodiscard]] QString Translator();
++[[nodiscard]] QString TranslatorService();
 +void SetTranslator(const QString &value);
 +[[nodiscard]] rpl::producer<QString> TranslatorValue();
 +[[nodiscard]] bool TranslatorFallback();
@@ -205,7 +205,7 @@ index c4fed805bf39f42bc863286e6b41664dd2578108..5d6f1939208f14e8acd6e9ee75af2153
  		Toggle(kOptionCopyEmojiId),
 diff --git a/Telegram/SourceFiles/tele/tele_translator.cpp b/Telegram/SourceFiles/tele/tele_translator.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..7744e53ab637103bbaad3c4df3dc9d4d1793c45c
+index 0000000000000000000000000000000000000000..751fd550e1f56edb3d84f4598a9d223ec7a2eb02
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_translator.cpp
 @@ -0,0 +1,81 @@
@@ -275,7 +275,7 @@ index 0000000000000000000000000000000000000000..7744e53ab637103bbaad3c4df3dc9d4d
 +
 +auto CreateGoogleTranslateProvider()
 +-> std::unique_ptr<Ui::TranslateProvider> {
-+	if (Translator() != u"google"_q || OfflineForLaunch()) {
++	if (TranslatorService() != u"google"_q || OfflineForLaunch()) {
 +		return nullptr;
 +	}
 +	return Ui::CreateUrlTranslateProvider(GoogleTemplate());

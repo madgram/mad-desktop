@@ -9,10 +9,10 @@ Subject: [PATCH] feat: send an audio file as a voice message
  Telegram/SourceFiles/boxes/send_files_box.h   |   2 +
  .../SourceFiles/history/history_widget.cpp    |   5 +-
  .../history_view_compose_controls.cpp         |   5 +-
- .../SourceFiles/tele/tele_audio_voice.cpp     | 789 ++++++++++++++++++
+ .../SourceFiles/tele/tele_audio_voice.cpp     | 792 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_audio_voice.h  |  38 +
  .../SourceFiles/tele/tele_docked_media.cpp    |   5 +
- 8 files changed, 846 insertions(+), 2 deletions(-)
+ 8 files changed, 849 insertions(+), 2 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_audio_voice.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_audio_voice.h
 
@@ -117,10 +117,10 @@ index 9cc8fb972edcc114c2f20632300b8c1d8b42c62d..3f42be238d244a04b8031218545853f8
  rpl::producer<QString> ComposeControls::sendCommandRequests() const {
 diff --git a/Telegram/SourceFiles/tele/tele_audio_voice.cpp b/Telegram/SourceFiles/tele/tele_audio_voice.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..46b82d59e74a26d0dc9c9568dd1bd9764ad04217
+index 0000000000000000000000000000000000000000..eb67f8996522b59f7b262883aa049710ff4863ff
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_audio_voice.cpp
-@@ -0,0 +1,789 @@
+@@ -0,0 +1,792 @@
 +#include "tele/tele_audio_voice.h"
 +
 +#include "api/api_common.h"
@@ -313,7 +313,10 @@ index 0000000000000000000000000000000000000000..46b82d59e74a26d0dc9c9568dd1bd976
 +bool Transcoder::init(
 +		not_null<AVFormatContext*> output,
 +		not_null<AVStream*> input) {
-+	_decoder = MakeCodecPointer({ .stream = input });
++	_decoder = MakeCodecPointer({
++		.parameters = input->codecpar,
++		.timeBase = input->time_base,
++	});
 +	if (!_decoder) {
 +		return false;
 +	}

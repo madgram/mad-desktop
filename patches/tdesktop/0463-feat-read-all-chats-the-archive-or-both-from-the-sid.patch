@@ -10,12 +10,12 @@ Subject: [PATCH] feat: read all chats, the archive or both from the side menu
  Telegram/SourceFiles/tele/tele_ghost.cpp      |  17 +++
  Telegram/SourceFiles/tele/tele_ghost.h        |   1 +
  .../tele/tele_gift_studio_menu.cpp            |   2 +
- Telegram/SourceFiles/tele/tele_options.cpp    |  13 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  17 +++
  Telegram/SourceFiles/tele/tele_options.h      |   2 +
  Telegram/SourceFiles/tele/tele_read_all.cpp   | 135 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_read_all.h     |  17 +++
  .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
- 11 files changed, 200 insertions(+), 1 deletion(-)
+ 11 files changed, 204 insertions(+), 1 deletion(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_read_all.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_read_all.h
 
@@ -131,7 +131,7 @@ index 5a503e853659cc62f1a7c7e4d964d75d9933711c..74b620717857e27d76d0c82dffeb966a
  	if (!studio) {
  		return;
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 85ebdde0bc703b8a6e9a61c1343250b5ad70b72d..5c9a99a048a477f5a52a718281cd9565bacc7785 100644
+index 6ee79ce9b4006748738a6c511cb8899fcb990e05..b4f0602d627b00934b0248fda537ab9fd4fed566 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -9,6 +9,7 @@ namespace Tele {
@@ -155,14 +155,18 @@ index 85ebdde0bc703b8a6e9a61c1343250b5ad70b72d..5c9a99a048a477f5a52a718281cd9565
  base::options::toggle MadBadgesOption({
  	.id = kOptionMadBadges,
  	.name = "mad badges",
-@@ -2829,6 +2836,12 @@ bool HideMadSettingsMenu() {
+@@ -2829,6 +2836,16 @@ bool HideMadSettingsMenu() {
  	return HideMadSettingsMenuOption.value();
  }
  
 +rpl::producer<bool> ReadAllMenuValue() {
 +	return rpl::single(
-+		ReadAllMenuOption.value()
-+	) | rpl::then(ReadAllMenuOption.changes());
++		rpl::empty
++	) | rpl::then(
++		ReadAllMenuOption.changes()
++	) | rpl::map([] {
++		return ReadAllMenuOption.value();
++	});
 +}
 +
  bool MadBadgesEnabled() {
