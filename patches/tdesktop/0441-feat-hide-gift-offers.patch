@@ -1,0 +1,310 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 24 Nov 2026 10:29:43 +0300
+Subject: [PATCH] feat: hide gift offers
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/mad_ru.json          |  4 +-
+ .../history/view/history_view_element.cpp     |  4 +-
+ Telegram/SourceFiles/main/main_session.cpp    |  2 +
+ .../SourceFiles/settings/settings_tele.cpp    |  4 ++
+ .../SourceFiles/tele/tele_gift_offers.cpp     | 51 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_gift_offers.h  | 20 ++++++++
+ Telegram/SourceFiles/tele/tele_ignored.cpp    |  6 ++-
+ Telegram/SourceFiles/tele/tele_options.cpp    | 15 ++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  3 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ .../window/notifications_manager.cpp          |  2 +
+ 12 files changed, 110 insertions(+), 4 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_gift_offers.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_gift_offers.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 75ee9a7e0e44028890289669437633cbe2bda62d..2dfb5cac9c544d610215475cb2b99a6fe4ddc031 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3040,6 +3040,8 @@ PRIVATE
+     tele/tele_companion.h
+     tele/tele_communities.cpp
+     tele/tele_communities.h
++    tele/tele_gift_offers.cpp
++    tele/tele_gift_offers.h
+     tele/tele_compact_folders.cpp
+     tele/tele_compact_folders.h
+     tele/tele_copy_markdown.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 3a20f28d2d2f5ec756df03c3bec57e3695cdb15d..6f1b9a535f2b7d0100b2119ddae7db35668bc7b2 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2513,5 +2513,7 @@
+   "Hide bot previews": "Скрывать превью ботов",
+   "The screenshots and videos bots show on their profile.": "Скриншоты и видео, которые боты показывают в профиле.",
+   "Plain search calendar": "Простой календарь поиска",
+-  "Without photo and video thumbnails on its days.": "Дни без миниатюр фото и видео."
++  "Without photo and video thumbnails on its days.": "Дни без миниатюр фото и видео.",
++  "Hide gift offers": "Скрывать предложения за подарки",
++  "Offers to buy your gifts, with their notifications.": "Предложения купить ваши подарки вместе с уведомлениями."
+ }
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index 9610ad28e3251dc463f5e3d465a1335b98b41906..bf5f1fbc581f0d201cdb4a9d64f37aa57ceea78c 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -63,6 +63,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_code_lines.h"
+ #include "tele/tele_communities.h"
+ #include "tele/tele_foreign_agent.h"
++#include "tele/tele_gift_offers.h"
+ #include "tele/tele_html_card.h"
+ #include "tele/tele_ignored.h"
+ #include "tele/tele_invisible.h"
+@@ -1665,7 +1666,8 @@ bool Element::isHidden() const {
+ 	return isHiddenByGroup()
+ 		|| Tele::IgnoredHidden(this)
+ 		|| Tele::Scripting::DecoratedHidden(data())
+-		|| Tele::CommunityServiceHidden(this);
++		|| Tele::CommunityServiceHidden(this)
++		|| Tele::GiftOfferServiceHidden(this);
+ }
+ 
+ void Element::overrideMedia(std::unique_ptr<Media> media) {
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 32951e70a9a5cb105881eae918de268628a62153..197cd3745f4a6c9143e25f2dd4cc60de24badea5 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -64,6 +64,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/secret/secret_chats.h"
+ #include "tele/tele_bookmarks.h"
+ #include "tele/tele_communities.h"
++#include "tele/tele_gift_offers.h"
+ #include "tele/tele_html_playground.h"
+ #include "tele/tele_kept_chats.h"
+ #include "tele/tele_kept_store.h"
+@@ -308,6 +309,7 @@ Session::Session(
+ 	Tele::SetupPunctualScheduled(this);
+ 	Tele::SetupProtectedCopies(this);
+ 	Tele::SetupCommunities(this);
++	Tele::SetupGiftOffers(this);
+ 	Tele::SetupLocalPins(this);
+ 	Tele::SetupBookmarks(this);
+ 	Tele::SetupNoAi(this);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 728ac830ff2fcc27737457453fb7459331c11b16..74d2cbeaf29439d376508cb033e1c3b91c1116da 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -4093,6 +4093,10 @@ void FillProfiles(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionGiftSelect,
+ 		{ u"bulk"_q, u"hide"_q, u"transfer"_q, u"pin"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHideGiftOffers,
++		{ u"offer"_q, u"grams"_q, u"on-chain"_q });
+ 	AddGiftStudio(builder);
+ 	AddGiftGrid(builder);
+ 	AddOptionToggle(
+diff --git a/Telegram/SourceFiles/tele/tele_gift_offers.cpp b/Telegram/SourceFiles/tele/tele_gift_offers.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..e582aa30425758e34d035493a14d0501a6c8087c
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_gift_offers.cpp
+@@ -0,0 +1,51 @@
++#include "tele/tele_gift_offers.h"
++
++#include "data/data_session.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "history/history_item_components.h"
++#include "history/view/history_view_element.h"
++#include "main/main_session.h"
++#include "tele/tele_ignored.h"
++#include "tele/tele_options.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] bool IsIncomingGiftOffer(not_null<const HistoryItem*> item) {
++	return !item->out() && item->Has<HistoryServiceGiftOnchainOffer>();
++}
++
++void RefreshOfferViews(not_null<Main::Session*> session) {
++	auto items = base::flat_set<not_null<HistoryItem*>>();
++	EnumerateViews([&](not_null<HistoryView::Element*> view) {
++		const auto item = view->data();
++		if (&item->history()->session() == session
++			&& IsIncomingGiftOffer(item)) {
++			items.emplace(item);
++		}
++	});
++	for (const auto &item : items) {
++		session->data().requestItemViewRefresh(item);
++		item->history()->updateChatListEntry();
++	}
++}
++
++} // namespace
++
++bool GiftOfferHidden(not_null<const HistoryItem*> item) {
++	return HideGiftOffers() && IsIncomingGiftOffer(item);
++}
++
++bool GiftOfferServiceHidden(not_null<const HistoryView::Element*> view) {
++	return GiftOfferHidden(view->data());
++}
++
++void SetupGiftOffers(not_null<Main::Session*> session) {
++	HideGiftOffersChanges(
++	) | rpl::on_next([=] {
++		RefreshOfferViews(session);
++	}, session->lifetime());
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_gift_offers.h b/Telegram/SourceFiles/tele/tele_gift_offers.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c7d830c1d622e07472a21b4512bbcabc3fde5da
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_gift_offers.h
+@@ -0,0 +1,20 @@
++#pragma once
++
++class HistoryItem;
++
++namespace HistoryView {
++class Element;
++} // namespace HistoryView
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Tele {
++
++[[nodiscard]] bool GiftOfferHidden(not_null<const HistoryItem*> item);
++[[nodiscard]] bool GiftOfferServiceHidden(
++	not_null<const HistoryView::Element*> view);
++void SetupGiftOffers(not_null<Main::Session*> session);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_ignored.cpp b/Telegram/SourceFiles/tele/tele_ignored.cpp
+index 34849a623656204d367824d6a8edde5ab80f4573..8725246a0aadd96ea483dfbf1a90257504c1aa64 100644
+--- a/Telegram/SourceFiles/tele/tele_ignored.cpp
++++ b/Telegram/SourceFiles/tele/tele_ignored.cpp
+@@ -1,4 +1,5 @@
+ #include "tele/tele_ignored.h"
++#include "tele/tele_gift_offers.h"
+ 
+ #include "apiwrap.h"
+ #include "data/data_forum_topic.h"
+@@ -358,7 +359,7 @@ bool MutedIgnored(not_null<const HistoryItem*> item) {
+ HistoryItem *ShownChatListMessage(
+ 		not_null<Dialogs::Entry*> entry,
+ 		HistoryItem *item) {
+-	if (!IgnoredItem(item)) {
++	if (!item || (!IgnoredItem(item) && !GiftOfferHidden(item))) {
+ 		return item;
+ 	}
+ 	const auto topic = entry->asTopic();
+@@ -372,7 +373,8 @@ HistoryItem *ShownChatListMessage(
+ 		const auto candidate = view->data();
+ 		if ((!topic || candidate->topic() == topic)
+ 			&& (!sublist || candidate->savedSublist() == sublist)
+-			&& !IgnoredItem(candidate)) {
++			&& !IgnoredItem(candidate)
++			&& !GiftOfferHidden(candidate)) {
+ 			return candidate;
+ 		}
+ 	}
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index c8dbbd7a835f1fdaa33e35336e060a603b2f40df..d1f5936b509f953e4790d5718306db16b2f80b3f 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -89,6 +89,7 @@ const char kOptionLinkPreviews[] = "tele-link-previews";
+ const char kOptionLinkPreviewMenu[] = "tele-link-preview-menu";
+ const char kOptionHideAllChats[] = "tele-hide-all-chats";
+ const char kOptionHideCommunities[] = "tele-hide-communities";
++const char kOptionHideGiftOffers[] = "tele-hide-gift-offers";
+ const char kOptionHideSimilar[] = "tele-hide-similar";
+ const char kOptionHideSimilarJoin[] = "tele-hide-similar-join";
+ const char kOptionHideSimilarProfile[] = "tele-hide-similar-profile";
+@@ -728,6 +729,12 @@ base::options::toggle HideCommunitiesOption({
+ 	.description = "Their chats stay in the list as regular chats.",
+ });
+ 
++base::options::toggle HideGiftOffersOption({
++	.id = kOptionHideGiftOffers,
++	.name = "Hide gift offers",
++	.description = "Offers to buy your gifts, with their notifications.",
++});
++
+ base::options::toggle HideSimilarOption({
+ 	.id = kOptionHideSimilar,
+ 	.name = "Hide similar channels",
+@@ -2909,6 +2916,14 @@ rpl::producer<> HideCommunitiesChanges() {
+ 	return HideCommunitiesOption.changes();
+ }
+ 
++bool HideGiftOffers() {
++	return HideGiftOffersOption.value();
++}
++
++rpl::producer<> HideGiftOffersChanges() {
++	return HideGiftOffersOption.changes();
++}
++
+ bool HideSimilarAfterJoin() {
+ 	return HideSimilarOption.value() && HideSimilarJoinOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 55521b0b96f196810e44fd2500bc7306484930f0..44447d1085aec1f7c95931c8afb1822795a9d057 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -80,6 +80,7 @@ extern const char kOptionLinkPreviews[];
+ extern const char kOptionLinkPreviewMenu[];
+ extern const char kOptionHideAllChats[];
+ extern const char kOptionHideCommunities[];
++extern const char kOptionHideGiftOffers[];
+ extern const char kOptionHideSimilar[];
+ extern const char kOptionHideSimilarJoin[];
+ extern const char kOptionHideSimilarProfile[];
+@@ -413,6 +414,8 @@ void SetLinkPreviews(const QString &value);
+ [[nodiscard]] rpl::producer<> HideAllChatsChanges();
+ [[nodiscard]] bool HideCommunities();
+ [[nodiscard]] rpl::producer<> HideCommunitiesChanges();
++[[nodiscard]] bool HideGiftOffers();
++[[nodiscard]] rpl::producer<> HideGiftOffersChanges();
+ [[nodiscard]] bool HideSimilarAfterJoin();
+ [[nodiscard]] bool HideSimilarInProfiles();
+ [[nodiscard]] bool JumpToFirst();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 90dd1bb861f8cb4d3f8c37f451f6079780b7bb5d..332a600eadc465894de99209a2d82153d40e0aa6 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -163,6 +163,7 @@ struct Spec {
+ 		Toggle(kOptionRewritePreviewOnly),
+ 		Toggle(kOptionHideAllChats),
+ 		Toggle(kOptionHideCommunities),
++		Toggle(kOptionHideGiftOffers),
+ 		Toggle(kOptionHideSimilar),
+ 		Toggle(kOptionHideSimilarJoin),
+ 		Toggle(kOptionHideSimilarProfile),
+diff --git a/Telegram/SourceFiles/window/notifications_manager.cpp b/Telegram/SourceFiles/window/notifications_manager.cpp
+index 5f36e1cbe843d5a969bc41753770cb373bb868eb..73e73f7ddf3cbd0e5af2d943befa7c3e4e0adb14 100644
+--- a/Telegram/SourceFiles/window/notifications_manager.cpp
++++ b/Telegram/SourceFiles/window/notifications_manager.cpp
+@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "platform/platform_notifications_manager.h"
+ #include "platform/platform_specific.h"
+ #include "tele/scripting/tele_script_hooks.h"
++#include "tele/tele_gift_offers.h"
+ #include "tele/tele_ignored.h"
+ #include "tele/tele_mute.h"
+ #include "tele/tele_options.h"
+@@ -331,6 +332,7 @@ System::SkipState System::skipNotification(
+ 		|| Tele::SilencedCompletely(thread)
+ 		|| (messageType && item->skipNotification())
+ 		|| (messageType && Tele::MutedIgnored(item))
++		|| Tele::GiftOfferHidden(item)
+ 		|| (type == Data::ItemNotificationType::Reaction
+ 			&& skipSentNotification(item, _sentReactionNotifications))
+ 		|| (type == Data::ItemNotificationType::PollVote
