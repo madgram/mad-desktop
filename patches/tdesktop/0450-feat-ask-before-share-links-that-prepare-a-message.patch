@@ -1,0 +1,234 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 03:57:46 +0300
+Subject: [PATCH] feat: ask before share links that prepare a message
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/mad_ru.json          |  6 ++-
+ .../SourceFiles/core/local_url_handlers.cpp   |  4 ++
+ .../SourceFiles/settings/settings_tele.cpp    |  4 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 12 +++++
+ Telegram/SourceFiles/tele/tele_options.h      |  2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ .../SourceFiles/tele/tele_share_links.cpp     | 50 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_share_links.h  | 19 +++++++
+ 9 files changed, 99 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_share_links.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_share_links.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 19b1baaf5bfde154c515225ba18eddca7be6d06d..b6266a987643ea8ee673ec14023e2e781fddf5d6 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3371,6 +3371,8 @@ PRIVATE
+     tele/tele_send_files.h
+     tele/tele_send_order.cpp
+     tele/tele_send_order.h
++    tele/tele_share_links.cpp
++    tele/tele_share_links.h
+     tele/tele_server_notices.cpp
+     tele/tele_server_notices.h
+     tele/tele_settings_io.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 4f2c0ce63a57ddceece921c799a95567fe3ef99b..a5f331ce72cb1893bcb4c40ed08082504634697f 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2524,5 +2524,9 @@
+   "New transfers badge": "Значок новых переводов",
+   "Exact view counts on posts": "Точное число просмотров у постов",
+   "Went offline": "Вышел из сети",
+-  "And when they go offline": "И когда выходят из сети"
++  "And when they go offline": "И когда выходят из сети",
++  "Ask before share links": "Спрашивать перед ссылками «поделиться»",
++  "Links like t.me/share that fill in a message for you to send.": "Ссылки вроде t.me/share, которые подставляют сообщение для отправки.",
++  "The link fills in a message with someone else's text and link for you to send. Such links spread spam and get accounts banned.": "Ссылка подставляет в сообщение чужой текст и ссылку для отправки. Через такие ссылки рассылают спам, а аккаунты за это блокируют.",
++  "Send a prepared message?": "Отправить готовое сообщение?"
+ }
+diff --git a/Telegram/SourceFiles/core/local_url_handlers.cpp b/Telegram/SourceFiles/core/local_url_handlers.cpp
+index 7e8e45858e3eaf16457d9c5a97edc24f2d4fc0c2..b502c0bd232cf0aa80ff71208cdf721a51eb7e5a 100644
+--- a/Telegram/SourceFiles/core/local_url_handlers.cpp
++++ b/Telegram/SourceFiles/core/local_url_handlers.cpp
+@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "wallet/wallet_ton_connect_link.h"
+ #include "apiwrap.h"
+ #include "tele/tele_options.h"
++#include "tele/tele_share_links.h"
+ #include "tele/scripting/tele_script_catalog.h"
+ 
+ #include "styles/style_chat_helpers.h"
+@@ -364,6 +365,9 @@ bool ShareUrl(
+ 		const auto content = controller->content();
+ 		return content->shareUrl(thread, url, text);
+ 	};
++	if (Tele::InterceptShareUrl(controller, url, text, chosen)) {
++		return true;
++	}
+ 	Window::ShowChooseRecipientBox(controller, chosen);
+ 	controller->window().activate();
+ 	return true;
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 518f548ba29bf01db5fdaa5202bbfd59d7e42bde..4c790a1968ff12c54b6f0058d449f1cc0bf2dff0 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3452,6 +3452,10 @@ void FillMessages(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionRemoveInvisibleCopyLinks,
+ 		{ u"clipboard"_q, u"spaces"_q, u"hidden"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionShareLinkWarning,
++		{ u"msg_url"_q, u"spam"_q, u"forward"_q, u"ban"_q });
+ 	AddButtonChoice(
+ 		builder,
+ 		::Tele::kOptionLinkPreviews,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index dbe64eea90dad86a84575117724a40b8470a998f..557e42c4df7669a5232ce677a96e534460aaa606 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -85,6 +85,7 @@ const char kOptionAppLinks[] = "tele-app-links";
+ const char kOptionCleanOpenedLinks[] = "tele-clean-opened-links";
+ const char kOptionCleanSentLinks[] = "tele-clean-sent-links";
+ const char kOptionRemoveInvisibleCopyLinks[] = "tele-remove-invisible-copy-links";
++const char kOptionShareLinkWarning[] = "tele-share-link-warning";
+ const char kOptionLinkPreviews[] = "tele-link-previews";
+ const char kOptionLinkPreviewMenu[] = "tele-link-preview-menu";
+ const char kOptionHideAllChats[] = "tele-hide-all-chats";
+@@ -707,6 +708,13 @@ base::options::toggle RemoveInvisibleCopyLinksOption({
+ 	.name = "Remove invisible links when copying",
+ });
+ 
++base::options::toggle ShareLinkWarningOption({
++	.id = kOptionShareLinkWarning,
++	.name = "Ask before share links",
++	.description = "Links like t.me/share that fill in a message for you "
++		"to send.",
++});
++
+ base::options::option<QString> LinkPreviewsOption({
+ 	.id = kOptionLinkPreviews,
+ 	.name = "Automatic link previews",
+@@ -2905,6 +2913,10 @@ bool RemoveInvisibleCopyLinks() {
+ 	return RemoveInvisibleCopyLinksOption.value();
+ }
+ 
++bool ShareLinkWarning() {
++	return ShareLinkWarningOption.value();
++}
++
+ QString LinkPreviews() {
+ 	return LinkPreviewsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 1faca966c558e06d69a630c89bd4e7cf5fe00a76..e667898dd8ebe076507a233ddd3f21b8f8216969 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -76,6 +76,7 @@ extern const char kOptionAppLinks[];
+ extern const char kOptionCleanOpenedLinks[];
+ extern const char kOptionCleanSentLinks[];
+ extern const char kOptionRemoveInvisibleCopyLinks[];
++extern const char kOptionShareLinkWarning[];
+ extern const char kOptionLinkPreviews[];
+ extern const char kOptionLinkPreviewMenu[];
+ extern const char kOptionHideAllChats[];
+@@ -410,6 +411,7 @@ void SetAppLinks(const QString &value);
+ [[nodiscard]] bool CleanOpenedLinks();
+ [[nodiscard]] bool CleanSentLinks();
+ [[nodiscard]] bool RemoveInvisibleCopyLinks();
++[[nodiscard]] bool ShareLinkWarning();
+ [[nodiscard]] QString LinkPreviews();
+ void SetLinkPreviews(const QString &value);
+ [[nodiscard]] rpl::producer<QString> LinkPreviewsValue();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index bc032f42c5f59e84a9ffc718ac5215fdb53e191a..e3cfb694702462cb2d3ff5d53baf1fb700345461 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -160,6 +160,7 @@ struct Spec {
+ 		Toggle(kOptionCleanOpenedLinks),
+ 		Toggle(kOptionCleanSentLinks),
+ 		Toggle(kOptionRemoveInvisibleCopyLinks),
++		Toggle(kOptionShareLinkWarning),
+ 		Toggle(kOptionRewritePreviewOnly),
+ 		Toggle(kOptionHideAllChats),
+ 		Toggle(kOptionHideCommunities),
+diff --git a/Telegram/SourceFiles/tele/tele_share_links.cpp b/Telegram/SourceFiles/tele/tele_share_links.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..bb5ca7dc4e9459195497813ef580bd1901d9a85b
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_share_links.cpp
+@@ -0,0 +1,50 @@
++#include "tele/tele_share_links.h"
++
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/boxes/confirm_box.h"
++#include "window/window_controller.h"
++#include "window/window_peer_menu.h"
++#include "window/window_session_controller.h"
++
++namespace Tele {
++namespace {
++
++constexpr auto kPreviewLimit = 500;
++
++} // namespace
++
++bool InterceptShareUrl(
++		not_null<Window::SessionController*> controller,
++		const QString &url,
++		const QString &text,
++		Fn<bool(not_null<Data::Thread*>)> chosen) {
++	if (!ShareLinkWarning()) {
++		return false;
++	}
++	const auto preview = (text.trimmed().isEmpty()
++		? url
++		: (text.trimmed() + '\n' + url)).left(kPreviewLimit);
++	auto message = TextWithEntities{ Tr(u"The link fills in a message "
++		"with someone else's text and link for you to send. Such links "
++		"spread spam and get accounts banned."_q) };
++	message.append(u"\n\n"_q).append(preview);
++	const auto weak = base::make_weak(controller);
++	controller->show(Ui::MakeConfirmBox({
++		.text = std::move(message),
++		.confirmed = [=](Fn<void()> close) {
++			close();
++			if (const auto strong = weak.get()) {
++				auto copy = chosen;
++				Window::ShowChooseRecipientBox(strong, std::move(copy));
++				strong->window().activate();
++			}
++		},
++		.confirmText = Tr(u"Continue"_q),
++		.title = Tr(u"Send a prepared message?"_q),
++	}));
++	controller->window().activate();
++	return true;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_share_links.h b/Telegram/SourceFiles/tele/tele_share_links.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd7a3e7f2ccdadc0963ed6f254d319a565e5d9ff
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_share_links.h
+@@ -0,0 +1,19 @@
++#pragma once
++
++namespace Data {
++class Thread;
++} // namespace Data
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++[[nodiscard]] bool InterceptShareUrl(
++	not_null<Window::SessionController*> controller,
++	const QString &url,
++	const QString &text,
++	Fn<bool(not_null<Data::Thread*>)> chosen);
++
++} // namespace Tele
