@@ -1,0 +1,180 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 03:55:31 +0300
+Subject: [PATCH] feat: exact view counts on posts
+
+---
+ Telegram/CMakeLists.txt                            |  2 ++
+ Telegram/Resources/langs/mad_ru.json               |  3 ++-
+ .../history/view/history_view_bottom_info.cpp      |  3 ++-
+ Telegram/SourceFiles/settings/settings_tele.cpp    |  4 ++++
+ Telegram/SourceFiles/tele/tele_exact_views.cpp     | 14 ++++++++++++++
+ Telegram/SourceFiles/tele/tele_exact_views.h       |  7 +++++++
+ Telegram/SourceFiles/tele/tele_options.cpp         | 10 ++++++++++
+ Telegram/SourceFiles/tele/tele_options.h           |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ 9 files changed, 44 insertions(+), 2 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_exact_views.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_exact_views.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index e5320097936aab0462605e792ee1a95d12823f70..19b1baaf5bfde154c515225ba18eddca7be6d06d 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3092,6 +3092,8 @@ PRIVATE
+     tele/tele_emoji_outline.h
+     tele/tele_emoji_panel.cpp
+     tele/tele_emoji_panel.h
++    tele/tele_exact_views.cpp
++    tele/tele_exact_views.h
+     tele/tele_export.cpp
+     tele/tele_export.h
+     tele/tele_edit_history_section.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 35054c10ffbe92dc6dee2d2e695785ccb8068ff9..2c9ead769e8acbaec94610dc4626dbdc6f2fd525 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2521,5 +2521,6 @@
+   "Incoming transfer": "Входящий перевод",
+   "Incoming transfers in notifications": "Входящие переводы в уведомлениях",
+   "Listed on tele's Notifications page.": "Показываются на странице уведомлений tele.",
+-  "New transfers badge": "Значок новых переводов"
++  "New transfers badge": "Значок новых переводов",
++  "Exact view counts on posts": "Точное число просмотров у постов"
+ }
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+index 0bbdba3b9b175d66ee01c58fd78a066bbba37625..0f55bc48077b5b4a7d48d4125f6e1c3487ff89d8 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/secret/secret_chats.h"
+ #include "tele/tele_bookmarks.h"
+ #include "tele/tele_deleted.h"
++#include "tele/tele_exact_views.h"
+ #include "tele/tele_failed_sends.h"
+ #include "tele/tele_time.h"
+ #include "ui/chat/chat_style.h"
+@@ -601,7 +602,7 @@ void BottomInfo::layoutViewsText() {
+ 	}
+ 	_views.setText(
+ 		st::msgDateTextStyle,
+-		Lang::FormatCountToShort(std::max(*_data.views, 1)).string,
++		Tele::FormatViews(std::max(*_data.views, 1)),
+ 		Ui::NameTextOptions());
+ }
+ 
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 8b0c49ec44b964525a3a4f3796d7b7a329d2625f..ce7849eda53a66b35811bf8ad60abf9f5aefcc01 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3241,6 +3241,10 @@ void FillMessages(SectionBuilder &builder) {
+ 				{ u"online"_q, u"status"_q, u"seconds"_q, u"profile"_q },
+ 				::Tele::kOptionMessageSeconds);
+ 		});
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionExactViews,
++		{ u"views"_q, u"counter"_q, u"channel"_q, u"5.2K"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionEditHistory);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_exact_views.cpp b/Telegram/SourceFiles/tele/tele_exact_views.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..830c29a3de771571643d139246cde662901edaf6
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_exact_views.cpp
+@@ -0,0 +1,14 @@
++#include "tele/tele_exact_views.h"
++
++#include "lang/lang_tag.h"
++#include "tele/tele_options.h"
++
++namespace Tele {
++
++QString FormatViews(int views) {
++	return ExactViews()
++		? Lang::FormatCountDecimal(views)
++		: Lang::FormatCountToShort(views).string;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_exact_views.h b/Telegram/SourceFiles/tele/tele_exact_views.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..9dbc295ebc3f3dd67008b500129f8cdf19fcd140
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_exact_views.h
+@@ -0,0 +1,7 @@
++#pragma once
++
++namespace Tele {
++
++[[nodiscard]] QString FormatViews(int views);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index fe0bb2f66bdce9e0e548938a5cff1de93ad7baca..74d68c0c270def301bf0db1ceb2c1e21c5fad0bc 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -158,6 +158,7 @@ const char kOptionIgnoredUsers[] = "tele-ignored-users";
+ const char kOptionHiddenWords[] = "tele-hidden-words";
+ const char kOptionSnippets[] = "tele-snippets";
+ const char kOptionMessageSeconds[] = "tele-message-seconds";
++const char kOptionExactViews[] = "tele-exact-views";
+ const char kOptionLastSeenSeconds[] = "tele-last-seen-seconds";
+ const char kOptionEditHistory[] = "tele-edit-history";
+ const char kOptionEditHistoryPersist[] = "tele-edit-history-persist";
+@@ -1299,6 +1300,11 @@ base::options::toggle MessageSecondsOption({
+ 	.description = "Service messages show their time too.",
+ });
+ 
++base::options::toggle ExactViewsOption({
++	.id = kOptionExactViews,
++	.name = "Exact view counts on posts",
++});
++
+ base::options::toggle LastSeenSecondsOption({
+ 	.id = kOptionLastSeenSeconds,
+ 	.name = "In last seen in profiles",
+@@ -3500,6 +3506,10 @@ bool MessageSeconds() {
+ 	return MessageSecondsOption.value();
+ }
+ 
++bool ExactViews() {
++	return ExactViewsOption.value();
++}
++
+ rpl::producer<bool> MessageSecondsValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index d3d4930646c36bb803d53eee3f7669111bb9689d..31e6144ce86216baa7449e80f3f3f0aa4b0f110a 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -152,6 +152,7 @@ extern const char kOptionIgnoredUsers[];
+ extern const char kOptionHiddenWords[];
+ extern const char kOptionSnippets[];
+ extern const char kOptionMessageSeconds[];
++extern const char kOptionExactViews[];
+ extern const char kOptionLastSeenSeconds[];
+ extern const char kOptionEditHistory[];
+ extern const char kOptionEditHistoryPersist[];
+@@ -527,6 +528,7 @@ void SetHiddenWords(const QString &value);
+ void SetSnippetsText(const QString &value);
+ [[nodiscard]] rpl::producer<QString> SnippetsTextValue();
+ [[nodiscard]] bool MessageSeconds();
++[[nodiscard]] bool ExactViews();
+ [[nodiscard]] rpl::producer<bool> MessageSecondsValue();
+ [[nodiscard]] bool LastSeenSeconds();
+ [[nodiscard]] rpl::producer<bool> LastSeenSecondsValue();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 33761899b8e70110d1f482ce18462479902d473e..dce09d7be9379a92abc311a872cd54bf245cbd50 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -229,6 +229,7 @@ struct Spec {
+ 		Toggle(kOptionMuteIgnored),
+ 		Toggle(kOptionIgnoreInMenu),
+ 		Toggle(kOptionMessageSeconds),
++		Toggle(kOptionExactViews),
+ 		Toggle(kOptionLastSeenSeconds),
+ 		Toggle(kOptionEditHistory),
+ 		Toggle(kOptionEditHistoryPersist),
