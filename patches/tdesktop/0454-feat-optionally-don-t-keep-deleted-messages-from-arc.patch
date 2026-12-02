@@ -1,0 +1,125 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:12:54 +0300
+Subject: [PATCH] feat: optionally don't keep deleted messages from archived
+ chats
+
+---
+ Telegram/Resources/langs/mad_ru.json            |  3 ++-
+ Telegram/SourceFiles/settings/settings_tele.cpp |  5 +++++
+ Telegram/SourceFiles/tele/tele_deleted.cpp      |  3 ++-
+ Telegram/SourceFiles/tele/tele_options.cpp      | 11 +++++++++++
+ Telegram/SourceFiles/tele/tele_options.h        |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp  |  1 +
+ 6 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 7a2bc100a7e8769f211a7795d6847683207744d9..e15cd6d86b0fd9077a362a2061aeefde8321319e 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2533,5 +2533,6 @@
+   "In private chats every voice and round video message disappears after one play.": "В личных чатах каждое голосовое и каждый кружок исчезают после одного прослушивания.",
+   "Online dot on userpics in groups": "Точка «в сети» на аватарках в группах",
+   "Chats that don't keep deleted messages": "Чаты, где удалённые не хранятся",
+-  "Keep deleted messages here": "Хранить удалённые здесь"
++  "Keep deleted messages here": "Хранить удалённые здесь",
++  "In archived chats": "В архивных чатах"
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 979030750ef28a878cde47ca52b68320d73aba87..bb4c74c04141da0cafc7abc4c93f9c6a094acd15 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3325,6 +3325,11 @@ void FillMessages(SectionBuilder &builder) {
+ 				::Tele::kOptionKeepDeletedSaved,
+ 				{},
+ 				::Tele::kOptionKeepDeleted);
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionKeepDeletedArchived,
++				{ u"archive"_q, u"folder"_q },
++				::Tele::kOptionKeepDeleted);
+ 			AddOptionToggle(
+ 				builder,
+ 				::Tele::kOptionKeepDeletedOwn,
+diff --git a/Telegram/SourceFiles/tele/tele_deleted.cpp b/Telegram/SourceFiles/tele/tele_deleted.cpp
+index a6638e7e338bc9038b837907ea052a58a5f3c621..7a2d038d01c36d768c06644cbeb86da1c84e94cd 100644
+--- a/Telegram/SourceFiles/tele/tele_deleted.cpp
++++ b/Telegram/SourceFiles/tele/tele_deleted.cpp
+@@ -252,7 +252,8 @@ void Forget(
+ 
+ [[nodiscard]] bool WantedIn(not_null<History*> history) {
+ 	const auto peer = history->peer;
+-	if (DeletedExcluded(peer)) {
++	if (DeletedExcluded(peer)
++		|| (!KeepDeletedArchived() && history->folder())) {
+ 		return false;
+ 	} else if (peer->isSelf()) {
+ 		return KeepDeletedSaved();
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 984624e5c5067c13146c03140fef937716abebe1..4bf934405898095c254b0e2c650c4ef25c703d58 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -167,6 +167,7 @@ const char kOptionEditHistoryPersist[] = "tele-edit-history-persist";
+ const char kOptionReadLog[] = "tele-read-log";
+ const char kOptionKeepDeleted[] = "tele-keep-deleted";
+ const char kOptionKeepDeletedBots[] = "tele-keep-deleted-bots";
++const char kOptionKeepDeletedArchived[] = "tele-keep-deleted-archived";
+ const char kOptionKeepDeletedSaved[] = "tele-keep-deleted-saved";
+ const char kOptionKeepDeletedOwn[] = "tele-keep-deleted-own";
+ const char kOptionKeepDeletedChats[] = "tele-keep-deleted-chats";
+@@ -1370,6 +1371,12 @@ base::options::toggle KeepDeletedSavedOption({
+ 	.defaultValue = true,
+ });
+ 
++base::options::toggle KeepDeletedArchivedOption({
++	.id = kOptionKeepDeletedArchived,
++	.name = "In archived chats",
++	.defaultValue = true,
++});
++
+ base::options::toggle KeepDeletedOwnOption({
+ 	.id = kOptionKeepDeletedOwn,
+ 	.name = "Ones you delete",
+@@ -3636,6 +3643,10 @@ bool KeepDeletedBots() {
+ 	return KeepDeletedBotsOption.value();
+ }
+ 
++bool KeepDeletedArchived() {
++	return KeepDeletedArchivedOption.value();
++}
++
+ bool KeepDeletedSaved() {
+ 	return KeepDeletedSavedOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 6d6b469939c8094d2802086c0f916b6b19f7154c..aab1612b32b17496b460a4b42c663baf41879889 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -161,6 +161,7 @@ extern const char kOptionEditHistoryPersist[];
+ extern const char kOptionReadLog[];
+ extern const char kOptionKeepDeleted[];
+ extern const char kOptionKeepDeletedBots[];
++extern const char kOptionKeepDeletedArchived[];
+ extern const char kOptionKeepDeletedSaved[];
+ extern const char kOptionKeepDeletedOwn[];
+ extern const char kOptionKeepDeletedChats[];
+@@ -549,6 +550,7 @@ void SetSnippetsText(const QString &value);
+ [[nodiscard]] bool ReadLog();
+ [[nodiscard]] bool KeepDeletedMessages();
+ [[nodiscard]] bool KeepDeletedBots();
++[[nodiscard]] bool KeepDeletedArchived();
+ [[nodiscard]] bool KeepDeletedSaved();
+ [[nodiscard]] bool KeepDeletedOwn();
+ [[nodiscard]] bool KeepDeletedChats();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 1f3064ce92d8dec9ac4d0d8fade240dc94ad231e..f74aaaa5bb1df26a0d18ecfe62a2bd011eccd15c 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -239,6 +239,7 @@ struct Spec {
+ 		Toggle(kOptionReadLog),
+ 		Toggle(kOptionKeepDeleted),
+ 		Toggle(kOptionKeepDeletedBots),
++		Toggle(kOptionKeepDeletedArchived),
+ 		Toggle(kOptionKeepDeletedSaved),
+ 		Toggle(kOptionKeepDeletedOwn),
+ 		Toggle(kOptionKeepDeletedChats),
