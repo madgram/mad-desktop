@@ -1,0 +1,227 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:24:40 +0300
+Subject: [PATCH] feat: select all messages from one sender
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/mad_ru.json          |  5 ++-
+ .../history/history_inner_widget.cpp          |  8 ++++
+ .../SourceFiles/settings/settings_tele.cpp    |  4 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 11 +++++
+ Telegram/SourceFiles/tele/tele_options.h      |  2 +
+ .../SourceFiles/tele/tele_select_author.cpp   | 43 +++++++++++++++++++
+ .../SourceFiles/tele/tele_select_author.h     | 17 ++++++++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ 9 files changed, 92 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_select_author.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_select_author.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 55dc9f30f31b33aecd6f4fd7edd14bf7aa5a100f..49ce0d39bdda00dbe2a77481a47b3ae82b6933bb 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3375,6 +3375,8 @@ PRIVATE
+     tele/tele_secret_media.h
+     tele/tele_select_many.cpp
+     tele/tele_select_many.h
++    tele/tele_select_author.cpp
++    tele/tele_select_author.h
+     tele/tele_select_service.cpp
+     tele/tele_select_service.h
+     tele/tele_send_files.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index ab5d5368d5fcc100bd0bbeab78c156e49200894e..fe5e8c8dc2ce1e534bd8d030b51cb7c7d3a1431e 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2583,5 +2583,8 @@
+   "Muted people in groups": "Заглушённые люди в группах",
+   "Their messages in groups stay visible but don't notify. Also set from their userpic's menu.": "Их сообщения в группах видны, но не приходят уведомлениями. Можно включить и из меню аватарки.",
+   "Notify about their messages in groups": "Уведомлять о его сообщениях в группах",
+-  "Don't notify about their messages in groups": "Не уведомлять о его сообщениях в группах"
++  "Don't notify about their messages in groups": "Не уведомлять о его сообщениях в группах",
++  "Select all from the sender in the message menu": "Выделить все сообщения отправителя в меню сообщения",
++  "Selects their messages loaded in the group.": "Выделяет его сообщения, загруженные в группе.",
++  "Select all from %1": "Выделить все от %1"
+ }
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index beaf427e30a2377c5378212e6f09782cd0c56b65..75524cb893d06ecc3a40dee01092b2f637a53a35 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -126,6 +126,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_secret_media.h"
+ #include "tele/tele_select_many.h"
+ #include "tele/tele_select_service.h"
++#include "tele/tele_select_author.h"
+ #include "tele/tele_send_order.h"
+ #include "tele/tele_sender_online.h"
+ #include "tele/tele_shot.h"
+@@ -3459,6 +3460,13 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 					}
+ 				}
+ 			}, &st::menuIconSelect);
++			Tele::AddSelectAuthorAction(_menu, item, [=](
++					not_null<HistoryItem*> other) {
++				changeSelection(&_selected, other, SelectAction::Select);
++			}, [=] {
++				_widget->updateTopBarSelection();
++				update();
++			});
+ 			const auto collectBetween = [=](
+ 					not_null<HistoryItem*> from,
+ 					not_null<HistoryItem*> to,
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 150192a18607081b8a626766262812e6b3e41ceb..cb0b8983c43002290740e889a29ce3f9f7c36f37 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3887,6 +3887,10 @@ void FillMenus(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionMessageReminders,
+ 		{ u"remind"_q, u"reminder"_q, u"later"_q, u"saved"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionSelectAuthor,
++		{ u"select"_q, u"author"_q, u"sender"_q, u"all"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionViewAsTl);
+ 	AddOptionToggle(builder, ::Tele::kOptionCopyEmojiId);
+ 	AddOptionToggle(
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 45a6de29929f0dd1322d39eb580f925b7c4ffe71..41df215b55fe1a6fb860ab89ce839987e936c2de 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -152,6 +152,7 @@ const char kOptionMediaUploadDate[] = "tele-media-upload-date";
+ const char kOptionMessageIdMenu[] = "tele-message-id-menu";
+ const char kOptionMessageDetails[] = "tele-message-details";
+ const char kOptionMessageReminders[] = "tele-message-reminders";
++const char kOptionSelectAuthor[] = "tele-select-author";
+ const char kOptionHideIgnored[] = "tele-hide-ignored";
+ const char kOptionMuteIgnored[] = "tele-mute-ignored";
+ const char kOptionIgnoreInMenu[] = "tele-ignore-in-menu";
+@@ -1283,6 +1284,12 @@ base::options::toggle MessageDetailsOption({
+ 	.description = "Exact dates, views, forwards and file info. Click a line to copy it.",
+ });
+ 
++base::options::toggle SelectAuthorOption({
++	.id = kOptionSelectAuthor,
++	.name = "Select all from the sender in the message menu",
++	.description = "Selects their messages loaded in the group.",
++});
++
+ base::options::toggle MessageRemindersOption({
+ 	.id = kOptionMessageReminders,
+ 	.name = "Remind me in the message menu",
+@@ -3544,6 +3551,10 @@ bool MessageDetailsMenu() {
+ 	return MessageDetailsOption.value();
+ }
+ 
++bool SelectAuthorMessages() {
++	return SelectAuthorOption.value();
++}
++
+ bool MessageReminders() {
+ 	return MessageRemindersOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 146732838956aa07cfbfba86a21d0ed2e8e0f325..9c9ef4839db23c651cf38fa1e6b1dfd47622b95e 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -146,6 +146,7 @@ extern const char kOptionMediaUploadDate[];
+ extern const char kOptionMessageIdMenu[];
+ extern const char kOptionMessageDetails[];
+ extern const char kOptionMessageReminders[];
++extern const char kOptionSelectAuthor[];
+ extern const char kOptionHideIgnored[];
+ extern const char kOptionMuteIgnored[];
+ extern const char kOptionIgnoreInMenu[];
+@@ -533,6 +534,7 @@ void SetMoneyHideBalances(bool hidden);
+ [[nodiscard]] bool MessageIdMenu();
+ [[nodiscard]] bool MessageDetailsMenu();
+ [[nodiscard]] bool MessageReminders();
++[[nodiscard]] bool SelectAuthorMessages();
+ [[nodiscard]] bool HideIgnored();
+ [[nodiscard]] rpl::producer<bool> HideIgnoredValue();
+ [[nodiscard]] bool MuteIgnored();
+diff --git a/Telegram/SourceFiles/tele/tele_select_author.cpp b/Telegram/SourceFiles/tele/tele_select_author.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a3a5fb15196513d796ffdd3c021b1c707d92b39
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_select_author.cpp
+@@ -0,0 +1,43 @@
++#include "tele/tele_select_author.h"
++
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "history/view/history_view_element.h"
++#include "main/main_session.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/widgets/popup_menu.h"
++#include "styles/style_menu_icons.h"
++
++namespace Tele {
++
++void AddSelectAuthorAction(
++		not_null<Ui::PopupMenu*> menu,
++		not_null<HistoryItem*> item,
++		Fn<void(not_null<HistoryItem*>)> select,
++		Fn<void()> done) {
++	const auto history = item->history();
++	const auto from = item->from();
++	if (!SelectAuthorMessages()
++		|| history->peer->isUser()
++		|| from == history->peer) {
++		return;
++	}
++	const auto fromId = from->id;
++	menu->addAction(Tr(u"Select all from %1"_q).arg(from->shortName()), [=] {
++		for (const auto &block : history->blocks) {
++			for (const auto &view : block->messages) {
++				const auto message = view->data();
++				if (message->from()->id == fromId
++					&& message->canBeSelected()) {
++					select(message);
++				}
++			}
++		}
++		done();
++	}, &st::menuIconSelect);
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_select_author.h b/Telegram/SourceFiles/tele/tele_select_author.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..72cb14a2a24b1927004dd5a0dacaad4d229e54fa
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_select_author.h
+@@ -0,0 +1,17 @@
++#pragma once
++
++class HistoryItem;
++
++namespace Ui {
++class PopupMenu;
++} // namespace Ui
++
++namespace Tele {
++
++void AddSelectAuthorAction(
++	not_null<Ui::PopupMenu*> menu,
++	not_null<HistoryItem*> item,
++	Fn<void(not_null<HistoryItem*>)> select,
++	Fn<void()> done);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 3bbe1afe83c0f278c9becd1588ef5d3e1787722f..2992a9e8413c96b85d5fd53e96225f56e754b4e7 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -228,6 +228,7 @@ struct Spec {
+ 		Toggle(kOptionMessageIdMenu),
+ 		Toggle(kOptionMessageDetails),
+ 		Toggle(kOptionMessageReminders),
++		Toggle(kOptionSelectAuthor),
+ 		Toggle(kOptionHideIgnored),
+ 		Toggle(kOptionMuteIgnored),
+ 		Toggle(kOptionIgnoreInMenu),
