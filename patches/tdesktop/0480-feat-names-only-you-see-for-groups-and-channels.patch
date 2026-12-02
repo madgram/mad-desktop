@@ -1,0 +1,578 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:26:45 +0300
+Subject: [PATCH] feat: names only you see for groups and channels
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   5 +-
+ Telegram/SourceFiles/data/data_channel.cpp    |   5 +-
+ Telegram/SourceFiles/data/data_chat.cpp       |   5 +-
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ .../tele/tele_local_chat_names.cpp            | 289 ++++++++++++++++++
+ .../SourceFiles/tele/tele_local_chat_names.h  |  26 ++
+ .../SourceFiles/tele/tele_local_names.cpp     |   7 +-
+ Telegram/SourceFiles/tele/tele_options.cpp    |  31 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   5 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   6 +
+ 11 files changed, 381 insertions(+), 4 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_local_chat_names.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_local_chat_names.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index bab02ca2dfb9b4b0254a0d337ecddd4fff174a03..c85c5394d5c57ac1fb4c4c43865de038464c1942 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3461,6 +3461,8 @@ PRIVATE
+     tele/tele_linked_activity.h
+     tele/tele_name_history.cpp
+     tele/tele_name_history.h
++    tele/tele_local_chat_names.cpp
++    tele/tele_local_chat_names.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 96563587ba0db028ddbd108e8c17b645e63b33eb..1cb26ad82e8758621fe0854f44ce53808bc410c5 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2731,5 +2731,8 @@
+   "Remember previous names": "Запоминать прошлые имена",
+   "Names and usernames people had, including deleted accounts. Kept encrypted on this computer and shown in the profile.": "Имена и юзернеймы, которые были у людей, в том числе у удалённых аккаунтов. Хранятся зашифрованными на этом компьютере и видны в профиле.",
+   "Previous names": "Прошлые имена",
+-  "Copy previous names": "Копировать прошлые имена"
++  "Copy previous names": "Копировать прошлые имена",
++  "Names only you see for groups and channels": "Имена групп и каналов, видные только вам",
++  "Your own names for groups and channels in their menu": "Свои имена для групп и каналов в их меню",
++  "Not for chats where you can edit the info.": "Кроме чатов, где вы можете менять информацию."
+ }
+diff --git a/Telegram/SourceFiles/data/data_channel.cpp b/Telegram/SourceFiles/data/data_channel.cpp
+index a1655bbcc57f5549bca480539532a6c162fb1efb..e43ba2308add40a151ce2580e99233bf3c5b2842 100644
+--- a/Telegram/SourceFiles/data/data_channel.cpp
++++ b/Telegram/SourceFiles/data/data_channel.cpp
+@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tgw/tgw_storage.h"
+ #include "tele/tele_badges.h"
+ #include "tele/tele_invisible.h"
++#include "tele/tele_local_chat_names.h"
+ #include "ui/unread_badge.h"
+ #include "window/notifications_manager.h"
+ 
+@@ -142,7 +143,9 @@ void ChannelData::setName(
+ 		this,
+ 		Tele::Scripting::OverrideName(
+ 			this,
+-			newName.isEmpty() ? name() : newName),
++			Tele::ApplyLocalChatName(
++				this,
++				newName.isEmpty() ? name() : newName)),
+ 		newUsername);
+ 	updateNameDelayed(shown, {}, newUsername);
+ }
+diff --git a/Telegram/SourceFiles/data/data_chat.cpp b/Telegram/SourceFiles/data/data_chat.cpp
+index a2792e741ec413eafe287e5985dbfe9db398ef34..ca2af4be759ab132ddb6b752ace0e90c2ea1291a 100644
+--- a/Telegram/SourceFiles/data/data_chat.cpp
++++ b/Telegram/SourceFiles/data/data_chat.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_session.h"
+ #include "tele/scripting/tele_script_peers.h"
+ #include "tele/tele_invisible.h"
++#include "tele/tele_local_chat_names.h"
+ 
+ namespace {
+ 
+@@ -115,7 +116,9 @@ void ChatData::setName(const QString &newName) {
+ 		this,
+ 		Tele::Scripting::OverrideName(
+ 			this,
+-			newName.isEmpty() ? name() : newName),
++			Tele::ApplyLocalChatName(
++				this,
++				newName.isEmpty() ? name() : newName)),
+ 		QString());
+ 	updateNameDelayed(shown, {}, {});
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index b230ceff26207a898fc451fab3f596a49d5c89e1..81c0b9a46aa089e7717a5e12db7552d2ca137ceb 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -4461,6 +4461,10 @@ void FillProfiles(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionLocalNameMenu,
+ 		{ u"custom name"_q, u"nickname"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionLocalChatNameMenu,
++		{ u"custom name"_q, u"group"_q, u"channel"_q, u"rename"_q });
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionInvisibleNames,
+diff --git a/Telegram/SourceFiles/tele/tele_local_chat_names.cpp b/Telegram/SourceFiles/tele/tele_local_chat_names.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..db7fe8c8e27f541ca9876cd90d2993b31088e312
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_local_chat_names.cpp
+@@ -0,0 +1,289 @@
++#include "tele/tele_local_chat_names.h"
++
++#include "core/application.h"
++#include "data/data_changes.h"
++#include "data/data_channel.h"
++#include "data/data_chat.h"
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "lang/lang_keys.h"
++#include "main/main_account.h"
++#include "main/main_domain.h"
++#include "main/main_session.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/layers/generic_box.h"
++#include "ui/text/text_utilities.h"
++#include "ui/widgets/fields/input_field.h"
++#include "ui/widgets/labels.h"
++#include "ui/widgets/menu/menu_add_action_callback.h"
++#include "window/window_session_controller.h"
++#include "styles/style_layers.h"
++#include "styles/style_menu_icons.h"
++#include "styles/style_widgets.h"
++
++#include <QtCore/QUrl>
++
++namespace Tele {
++namespace {
++
++constexpr auto kTestBit = BareId(1) << 63;
++constexpr auto kMaxNameLength = 128;
++
++using Key = BareId;
++using Map = base::flat_map<Key, QString>;
++
++struct State {
++	State();
++
++	Map names;
++	Map real;
++	bool loaded = false;
++	rpl::event_stream<> changes;
++	rpl::lifetime lifetime;
++};
++
++[[nodiscard]] Key MakeKey(PeerId id, bool test) {
++	return id.value | (test ? kTestBit : Key());
++}
++
++[[nodiscard]] Key KeyOf(not_null<const PeerData*> peer) {
++	return MakeKey(peer->id, peer->session().isTestMode());
++}
++
++[[nodiscard]] QString NormalizeName(const QString &name) {
++	return TextUtilities::SingleLine(name).trimmed();
++}
++
++[[nodiscard]] Map Parse(const QString &value) {
++	auto result = Map();
++	for (const auto &part : value.split(QChar(','), Qt::SkipEmptyParts)) {
++		auto entry = part.trimmed();
++		const auto test = entry.startsWith(u"test:"_q);
++		if (test) {
++			entry = entry.mid(5);
++		}
++		const auto pair = entry.split(QChar('='));
++		if (pair.size() != 2) {
++			continue;
++		}
++		auto ok = false;
++		const auto id = pair[0].trimmed().toULongLong(&ok);
++		const auto name = NormalizeName(QString::fromUtf8(
++			QByteArray::fromPercentEncoding(pair[1].trimmed().toLatin1())));
++		const auto peerId = PeerId(id);
++		if (ok
++			&& id
++			&& !peerIsUser(peerId)
++			&& !name.isEmpty()
++			&& name.size() <= kMaxNameLength) {
++			result[MakeKey(peerId, test)] = name;
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] QString Serialize(const Map &names) {
++	auto list = QStringList();
++	for (const auto &[key, name] : names) {
++		list.push_back(((key & kTestBit) ? u"test:"_q : QString())
++			+ QString::number(key & ~kTestBit)
++			+ '='
++			+ QString::fromLatin1(QUrl::toPercentEncoding(name)));
++	}
++	return list.join(QChar(','));
++}
++
++[[nodiscard]] bool CanEdit(not_null<const PeerData*> peer) {
++	if (const auto chat = peer->asChat()) {
++		return chat->canEditInformation();
++	} else if (const auto channel = peer->asChannel()) {
++		return channel->canEditInformation();
++	}
++	return true;
++}
++
++void Refresh(not_null<PeerData*> peer, const QString &real) {
++	if (const auto chat = peer->asChat()) {
++		chat->setName(real);
++	} else if (const auto channel = peer->asChannel()) {
++		channel->setName(real, channel->editableUsername());
++	}
++}
++
++void RefreshChanged(const Map &was, const Map &now, const Map &real) {
++	auto keys = base::flat_set<Key>();
++	for (const auto &[key, name] : was) {
++		const auto i = now.find(key);
++		if (i == end(now) || i->second != name) {
++			keys.emplace(key);
++		}
++	}
++	for (const auto &[key, name] : now) {
++		if (!was.contains(key)) {
++			keys.emplace(key);
++		}
++	}
++	if (keys.empty() || !Core::IsAppLaunched()) {
++		return;
++	}
++	for (const auto &[index, account] : Core::App().domain().accounts()) {
++		const auto session = account->maybeSession();
++		if (!session) {
++			continue;
++		}
++		const auto test = session->isTestMode();
++		for (const auto key : keys) {
++			if (bool(key & kTestBit) != test) {
++				continue;
++			}
++			const auto peer = session->data().peerLoaded(
++				PeerId(key & ~kTestBit));
++			if (!peer) {
++				continue;
++			}
++			const auto i = real.find(key);
++			Refresh(peer, (i != end(real)) ? i->second : peer->name());
++		}
++	}
++}
++
++State::State() {
++	LocalChatNamesValue(
++	) | rpl::on_next([=](const QString &value) {
++		auto now = Parse(value);
++		const auto was = std::exchange(names, std::move(now));
++		if (loaded) {
++			RefreshChanged(was, names, real);
++		}
++		loaded = true;
++		changes.fire({});
++	}, lifetime);
++}
++
++[[nodiscard]] State &Get() {
++	static auto state = State();
++	return state;
++}
++
++[[nodiscard]] QString RealName(not_null<const PeerData*> peer) {
++	const auto &state = Get();
++	const auto i = state.real.find(KeyOf(peer));
++	return (i != end(state.real)) ? i->second : peer->name();
++}
++
++void SetLocalChatName(not_null<PeerData*> peer, const QString &name) {
++	auto &state = Get();
++	const auto key = KeyOf(peer);
++	if (!state.real.contains(key)) {
++		state.real[key] = peer->name();
++	}
++	auto names = state.names;
++	if (name.isEmpty() || name == RealName(peer)) {
++		if (!names.remove(key)) {
++			return;
++		}
++	} else {
++		names[key] = name;
++	}
++	SetLocalChatNames(Serialize(names));
++}
++
++void LocalChatNameBox(
++		not_null<Ui::GenericBox*> box,
++		not_null<PeerData*> peer) {
++	const auto has = Get().names.contains(KeyOf(peer));
++	box->setTitle(rpl::single(Tr(u"Name only you see"_q)));
++	const auto field = box->addRow(object_ptr<Ui::InputField>(
++		box,
++		st::defaultInputField,
++		rpl::single(Tr(u"Name"_q)),
++		has ? peer->name() : QString()));
++	field->setMaxLength(kMaxNameLength);
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Tr(u"Real name: "_q) + RealName(peer),
++		st::boxDividerLabel));
++	const auto save = [=] {
++		const auto name = NormalizeName(field->getLastText());
++		if (name.isEmpty()) {
++			field->showError();
++			return;
++		}
++		SetLocalChatName(peer, name);
++		box->closeBox();
++	};
++	field->submits(
++	) | rpl::on_next([=] {
++		save();
++	}, field->lifetime());
++	box->setFocusCallback([=] {
++		field->setFocusFast();
++		field->selectAll();
++	});
++	box->addButton(tr::lng_settings_save(), save);
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++	if (has) {
++		box->addLeftButton(rpl::single(Tr(u"Reset"_q)), [=] {
++			SetLocalChatName(peer, QString());
++			box->closeBox();
++		});
++	}
++}
++
++} // namespace
++
++QString ApplyLocalChatName(
++		not_null<const PeerData*> peer,
++		const QString &name) {
++	auto &state = Get();
++	if (state.names.empty()) {
++		return name;
++	}
++	const auto key = KeyOf(peer);
++	const auto i = state.names.find(key);
++	if (i == end(state.names)) {
++		return name;
++	} else if (name != i->second) {
++		state.real[key] = name;
++	}
++	return CanEdit(peer) ? name : i->second;
++}
++
++rpl::producer<TextWithEntities> LocalChatRealNameValue(
++		not_null<PeerData*> peer) {
++	return rpl::merge(
++		peer->session().changes().peerFlagsValue(
++			peer,
++			Data::PeerUpdate::Flag::Name
++		) | rpl::to_empty,
++		Get().changes.events()
++	) | rpl::map([=] {
++		return Get().names.contains(KeyOf(peer))
++			? TextWithEntities{ RealName(peer) }
++			: TextWithEntities();
++	});
++}
++
++void AddLocalChatNameAction(
++		not_null<Window::SessionController*> controller,
++		not_null<PeerData*> peer,
++		const Ui::Menu::MenuCallback &addAction) {
++	if (!LocalChatNameMenu() || peer->isUser() || CanEdit(peer)) {
++		return;
++	}
++	const auto weak = base::make_weak(controller);
++	addAction(Tr(u"Set a name for me"_q) + QChar(0x2026), [=] {
++		if (const auto strong = weak.get()) {
++			strong->show(Box(LocalChatNameBox, peer));
++		}
++	}, &st::menuIconEdit);
++}
++
++QString NormalizeLocalChatNames(const QString &value) {
++	return Serialize(Parse(value));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_local_chat_names.h b/Telegram/SourceFiles/tele/tele_local_chat_names.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc5add9ddb09155b15bee0aadaeb0ef678d79e11
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_local_chat_names.h
+@@ -0,0 +1,26 @@
++#pragma once
++
++class PeerData;
++
++namespace Ui::Menu {
++struct MenuCallback;
++} // namespace Ui::Menu
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++[[nodiscard]] QString ApplyLocalChatName(
++	not_null<const PeerData*> peer,
++	const QString &name);
++[[nodiscard]] rpl::producer<TextWithEntities> LocalChatRealNameValue(
++	not_null<PeerData*> peer);
++void AddLocalChatNameAction(
++	not_null<Window::SessionController*> controller,
++	not_null<PeerData*> peer,
++	const Ui::Menu::MenuCallback &addAction);
++[[nodiscard]] QString NormalizeLocalChatNames(const QString &value);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_local_names.cpp b/Telegram/SourceFiles/tele/tele_local_names.cpp
+index afb1171dfaaa232f3f0371d500b6012d955340d3..c9273a656da825d934175f9e2fa230f050772294 100644
+--- a/Telegram/SourceFiles/tele/tele_local_names.cpp
++++ b/Telegram/SourceFiles/tele/tele_local_names.cpp
+@@ -9,6 +9,7 @@
+ #include "main/main_account.h"
+ #include "main/main_domain.h"
+ #include "main/main_session.h"
++#include "tele/tele_local_chat_names.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+ #include "ui/layers/generic_box.h"
+@@ -257,7 +258,7 @@ rpl::producer<TextWithEntities> LocalRealNameValue(
+ 		not_null<PeerData*> peer) {
+ 	const auto user = peer->asUser();
+ 	if (!user) {
+-		return rpl::single(TextWithEntities());
++		return LocalChatRealNameValue(peer);
+ 	}
+ 	return rpl::merge(
+ 		peer->session().changes().peerFlagsValue(
+@@ -310,6 +311,10 @@ void AddLocalNameAction(
+ 		not_null<Window::SessionController*> controller,
+ 		PeerData *peer,
+ 		const Ui::Menu::MenuCallback &addAction) {
++	if (peer && !peer->isUser()) {
++		AddLocalChatNameAction(controller, peer, addAction);
++		return;
++	}
+ 	const auto user = peer ? peer->asUser() : nullptr;
+ 	if (!user || user->isSelf() || !LocalNameMenu()) {
+ 		return;
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index cc834587c2cc4fc5fe98ce00532b144f2558a886..48c8df6e18ecd438382eae751ee1ea1d53c5cdea 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -328,6 +328,8 @@ const char kOptionLinkRewrites[] = "tele-link-rewrites";
+ const char kOptionRewritePreviewOnly[] = "tele-rewrite-preview-only";
+ const char kOptionLocalNames[] = "tele-local-names";
+ const char kOptionLocalNameMenu[] = "tele-local-name-menu";
++const char kOptionLocalChatNames[] = "tele-local-chat-names";
++const char kOptionLocalChatNameMenu[] = "tele-local-chat-name-menu";
+ const char kOptionAppIcon[] = "tele-app-icon";
+ const char kOptionTrayIcon[] = "tele-tray-icon";
+ const char kOptionLocalDrafts[] = "tele-local-drafts";
+@@ -2427,6 +2429,17 @@ base::options::option<QString> LocalNamesOption({
+ 	.description = "Only you see them, set in a user's menu.",
+ });
+ 
++base::options::option<QString> LocalChatNamesOption({
++	.id = kOptionLocalChatNames,
++	.name = "Names only you see for groups and channels",
++});
++
++base::options::toggle LocalChatNameMenuOption({
++	.id = kOptionLocalChatNameMenu,
++	.name = "Your own names for groups and channels in their menu",
++	.description = "Not for chats where you can edit the info.",
++});
++
+ base::options::toggle LocalNameMenuOption({
+ 	.id = kOptionLocalNameMenu,
+ 	.name = "Name item in chat menus",
+@@ -5103,6 +5116,24 @@ rpl::producer<QString> LocalNamesValue() {
+ 	});
+ }
+ 
++void SetLocalChatNames(const QString &value) {
++	LocalChatNamesOption.set(value);
++}
++
++rpl::producer<QString> LocalChatNamesValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		LocalChatNamesOption.changes()
++	) | rpl::map([] {
++		return LocalChatNamesOption.value();
++	});
++}
++
++bool LocalChatNameMenu() {
++	return LocalChatNameMenuOption.value();
++}
++
+ bool LocalNameMenu() {
+ 	return LocalNameMenuOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index d73879595c1e4e4e6fe1eef63a299457874416b7..6bfaf63727f47be2a33e3288fff7dc78777ea9eb 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -323,6 +323,8 @@ extern const char kOptionLinkRewrites[];
+ extern const char kOptionRewritePreviewOnly[];
+ extern const char kOptionLocalNames[];
+ extern const char kOptionLocalNameMenu[];
++extern const char kOptionLocalChatNames[];
++extern const char kOptionLocalChatNameMenu[];
+ extern const char kOptionAppIcon[];
+ extern const char kOptionTrayIcon[];
+ extern const char kOptionLocalDrafts[];
+@@ -830,6 +832,9 @@ void SetLinkRewrites(const QString &value);
+ [[nodiscard]] bool RewritePreviewOnly();
+ void SetLocalNames(const QString &value);
+ [[nodiscard]] rpl::producer<QString> LocalNamesValue();
++void SetLocalChatNames(const QString &value);
++[[nodiscard]] rpl::producer<QString> LocalChatNamesValue();
++[[nodiscard]] bool LocalChatNameMenu();
+ [[nodiscard]] bool LocalNameMenu();
+ [[nodiscard]] QString AppIcon();
+ void SetAppIcon(const QString &value);
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 3dbba9adb6bc72b24cb610038e3c3c8281ad37e7..f3a84d4fce98decda8bdea7f93e47d6b4c396a63 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -16,6 +16,7 @@
+ #include "tele/tele_link_rewrites.h"
+ #include "tele/tele_local_drafts.h"
+ #include "tele/tele_deleted_chats.h"
++#include "tele/tele_local_chat_names.h"
+ #include "tele/tele_local_names.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_menu_layout.h"
+@@ -412,6 +413,7 @@ struct Spec {
+ 		Toggle(kOptionSelectMany),
+ 		Toggle(kOptionQuickView),
+ 		Toggle(kOptionLocalNameMenu),
++		Toggle(kOptionLocalChatNameMenu),
+ 		Toggle(kOptionInvisibleNames),
+ 		Choice(kOptionInvisibleNamesFallback, { QString(), u"id"_q }),
+ 		Spec{
+@@ -508,6 +510,10 @@ struct Spec {
+ 		People(kOptionSnippets, Kind::Lines, NormalizeSnippets),
+ 		People(kOptionUsernameAliases, Kind::List, NormalizeUsernameAliases),
+ 		People(kOptionLocalNames, Kind::List, NormalizeLocalNames),
++		People(
++			kOptionLocalChatNames,
++			Kind::List,
++			NormalizeLocalChatNames),
+ 		People(kOptionDeletedExcluded, Kind::List, NormalizeDeletedExcluded),
+ 		People(kOptionMutedSenders, Kind::List, NormalizeMutedSenders),
+ 		People(kOptionChatBackgrounds, Kind::Backgrounds),
