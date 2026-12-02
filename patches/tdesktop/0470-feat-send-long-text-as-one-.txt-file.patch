@@ -1,0 +1,218 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:00:44 +0300
+Subject: [PATCH] feat: send long text as one .txt file
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/mad_ru.json          |  4 +-
+ Telegram/SourceFiles/apiwrap.cpp              |  3 ++
+ .../SourceFiles/settings/settings_tele.cpp    |  4 ++
+ Telegram/SourceFiles/tele/tele_long_text.cpp  | 46 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_long_text.h    | 11 +++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 11 +++++
+ Telegram/SourceFiles/tele/tele_options.h      |  2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ 9 files changed, 83 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_long_text.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_long_text.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 217e8551306a6d41fff61eca9f7e70f5dfc104e8..3f59419c829adcb681776b7e90f220df04635b68 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3443,6 +3443,8 @@ PRIVATE
+     tele/tele_sleep_timer.h
+     tele/tele_extract_audio.cpp
+     tele/tele_extract_audio.h
++    tele/tele_long_text.cpp
++    tele/tele_long_text.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 654ec108bd130fc8e972b3cca67eb9349a7edb49..5c8fa5a021b76583fee102288a4f4e4a2066af71 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2653,5 +2653,7 @@
+   "Saves the sound track as it is, usually as .m4a.": "Сохраняет звуковую дорожку как есть, обычно в .m4a.",
+   "Save audio": "Сохранить звук",
+   "There's no sound to save.": "Здесь нет звука.",
+-  "Audio saved.": "Звук сохранён."
++  "Audio saved.": "Звук сохранён.",
++  "Send long text as one .txt file": "Отправлять длинный текст одним .txt",
++  "Only text over the message length limit.": "Только текст длиннее лимита сообщения."
+ }
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0aa44f9440a6237bdd32bcdb64d54f3b707f32a2..5ea9ce4587c9586e4e3068973e1f7ee0a2314a67 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_kept_chats.h"
+ #include "tele/tele_links.h"
+ #include "tele/tele_local_drafts.h"
++#include "tele/tele_long_text.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_protected.h"
+ #include "tele/tele_recent_emoji.h"
+@@ -4886,6 +4887,8 @@ void ApiWrap::sendMessage(
+ 		return;
+ 	} else if (Tele::CalcmulaMessage(message)) {
+ 		return;
++	} else if (Tele::SendLongTextAsFile(message)) {
++		return;
+ 	}
+ 	Tele::CountSentEmoji(message.action.history, message.textWithTags);
+ 	Tele::QuoteDeletedReply(message);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 60632f9c9c4ea838a614d073be554d19edb627ee..7f4764e01122a3529e88d8208daa605ff127b850 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3909,6 +3909,10 @@ void FillSending(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionChainMentions,
+ 		{ u"mention"_q, u"tag"_q, u"username"_q, u"tab"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionLongTextAsFile,
++		{ u"long"_q, u"split"_q, u"txt"_q, u"limit"_q, u"4096"_q });
+ 	AddSnippets(builder);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Confirmations"_q);
+diff --git a/Telegram/SourceFiles/tele/tele_long_text.cpp b/Telegram/SourceFiles/tele/tele_long_text.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..269fff996ca1e06f14b8942ad8726613fefc30c9
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_long_text.cpp
+@@ -0,0 +1,46 @@
++#include "tele/tele_long_text.h"
++
++#include "api/api_common.h"
++#include "apiwrap.h"
++#include "data/data_premium_limits.h"
++#include "history/history.h"
++#include "main/main_session.h"
++#include "storage/localimageloader.h"
++#include "tele/tele_options.h"
++#include "ui/chat/attach/attach_prepare.h"
++
++namespace Tele {
++
++bool SendLongTextAsFile(const Api::MessageToSend &message) {
++	if (!LongTextAsFile()) {
++		return false;
++	}
++	const auto &action = message.action;
++	const auto history = action.history;
++	const auto session = &history->session();
++	const auto &text = message.textWithTags.text;
++	const auto limit = Data::PremiumLimits(session).messageLengthCurrent();
++	if (text.size() <= limit) {
++		return false;
++	}
++	auto list = Ui::PreparedList();
++	list.files.emplace_back(QString());
++	auto &file = list.files.back();
++	file.content = text.toUtf8();
++	file.size = file.content.size();
++	file.displayName = u"message.txt"_q;
++	file.type = Ui::PreparedFile::Type::File;
++	session->api().sendFiles(
++		std::move(list),
++		SendMediaType::File,
++		nullptr,
++		action);
++	if (action.clearDraft) {
++		history->clearCloudDraft(
++			action.replyTo.topicRootId,
++			action.replyTo.monoforumPeerId);
++	}
++	return true;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_long_text.h b/Telegram/SourceFiles/tele/tele_long_text.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..5d7ab8b6be4def3f73f4e8eb3b0c050d090c432a
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_long_text.h
+@@ -0,0 +1,11 @@
++#pragma once
++
++namespace Api {
++struct MessageToSend;
++} // namespace Api
++
++namespace Tele {
++
++[[nodiscard]] bool SendLongTextAsFile(const Api::MessageToSend &message);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index db26096374f3eec7fa949cf8fd390590470068d1..93534421672a2088a1a785f3cf8ab4192f7aa1e1 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -215,6 +215,7 @@ const char kOptionCalcmula[] = "tele-calcmula";
+ const char kOptionCalcmulaPreview[] = "tele-calcmula-preview";
+ const char kOptionCalcmulaInline[] = "tele-calcmula-inline";
+ const char kOptionTranslateOut[] = "tele-translate-out";
++const char kOptionLongTextAsFile[] = "tele-long-text-file";
+ const char kOptionCopyEmojiId[] = "tele-copy-emoji-id";
+ const char kOptionCopyFilePath[] = "tele-copy-file-path";
+ const char kOptionRestrictMenu[] = "tele-restrict-menu";
+@@ -1687,6 +1688,12 @@ base::options::toggle CalcmulaInlineOption({
+ 	.defaultValue = true,
+ });
+ 
++base::options::toggle LongTextAsFileOption({
++	.id = kOptionLongTextAsFile,
++	.name = "Send long text as one .txt file",
++	.description = "Only text over the message length limit.",
++});
++
+ base::options::toggle TranslateOutOption({
+ 	.id = kOptionTranslateOut,
+ 	.name = "Translate before sending",
+@@ -4235,6 +4242,10 @@ bool CalcmulaInline() {
+ 	return CalcmulaInlineOption.value();
+ }
+ 
++bool LongTextAsFile() {
++	return LongTextAsFileOption.value();
++}
++
+ bool TranslateOut() {
+ 	return TranslateOutOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 1c287c84b46439b657606cffa3a1dd8e0b07a4b1..c988d234c7bf2267123b0ced526edd914d6bd7fc 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -210,6 +210,7 @@ extern const char kOptionCalcmula[];
+ extern const char kOptionCalcmulaPreview[];
+ extern const char kOptionCalcmulaInline[];
+ extern const char kOptionTranslateOut[];
++extern const char kOptionLongTextAsFile[];
+ extern const char kOptionCopyEmojiId[];
+ extern const char kOptionCopyFilePath[];
+ extern const char kOptionRestrictMenu[];
+@@ -654,6 +655,7 @@ void SetStreamerMode(bool enabled);
+ [[nodiscard]] bool CalcmulaPreview();
+ [[nodiscard]] bool CalcmulaInline();
+ [[nodiscard]] bool TranslateOut();
++[[nodiscard]] bool LongTextAsFile();
+ [[nodiscard]] bool CopyEmojiId();
+ [[nodiscard]] bool CopyFilePath();
+ [[nodiscard]] bool RestrictMenu();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 20fd1e09d623be3d54dc98e1ef3f74171ea7005a..6c1661c9b3e78c93c05f058e22ac55c47d035499 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -286,6 +286,7 @@ struct Spec {
+ 		Toggle(kOptionCalcmulaPreview),
+ 		Toggle(kOptionCalcmulaInline),
+ 		Toggle(kOptionTranslateOut),
++		Toggle(kOptionLongTextAsFile),
+ 		Toggle(kOptionCopyEmojiId),
+ 		Toggle(kOptionCopyFilePath),
+ 		Toggle(kOptionRestrictMenu),
