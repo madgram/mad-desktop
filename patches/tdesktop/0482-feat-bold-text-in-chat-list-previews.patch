@@ -1,0 +1,214 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:34:19 +0300
+Subject: [PATCH] feat: bold text in chat list previews
+
+---
+ Telegram/CMakeLists.txt                       |  2 ++
+ Telegram/Resources/langs/mad_ru.json          |  3 +-
+ .../dialogs/ui/dialogs_message_view.cpp       |  5 +--
+ .../SourceFiles/settings/settings_tele.cpp    |  4 +++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 14 ++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  3 ++
+ .../SourceFiles/tele/tele_preview_format.cpp  | 33 +++++++++++++++++++
+ .../SourceFiles/tele/tele_preview_format.h    |  8 +++++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ 9 files changed, 70 insertions(+), 3 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_preview_format.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_preview_format.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index d4c1d56fecc2f40c4a325db470f82f81ba26d291..439e22607f18876d3a72a06e978001f131512775 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3465,6 +3465,8 @@ PRIVATE
+     tele/tele_local_chat_names.h
+     tele/tele_session_transfer.cpp
+     tele/tele_session_transfer.h
++    tele/tele_preview_format.cpp
++    tele/tele_preview_format.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index fd750f76d93b063f635ff3773df8ecd7310ed830..466a7915f724abeac576fdff4a73361cde5c895e 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2753,5 +2753,6 @@
+   "Couldn't open the file.": "Не удалось открыть файл.",
+   "This is not a mad session file.": "Это не файл сессии mad.",
+   "Log in with a bot token": "Войти по токену бота",
+-  "Import a session file": "Импортировать файл сессии"
++  "Import a session file": "Импортировать файл сессии",
++  "Bold text in chat list previews": "Жирный текст в превью списка чатов"
+ }
+diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
+index 35998217ceca4c7dd328d1e4569e7f2b02f55e35..f44b2d482260e2d74319f2dc3b010b50731f32ae 100644
+--- a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
++++ b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_session.h"
+ #include "tele/tele_foreign_agent.h"
+ #include "tele/tele_options.h"
++#include "tele/tele_preview_format.h"
+ #include "tele/tele_spoilers.h"
+ #include "ui/effects/spoiler_mess.h"
+ #include "ui/text/custom_emoji_helper.h"
+@@ -94,7 +95,7 @@ namespace Dialogs::Ui {
+ TextWithEntities DialogsPreviewText(TextWithEntities text) {
+ 	auto result = Ui::Text::Filtered(
+ 		std::move(text),
+-		{
++		::Tele::PreviewEntityTypes({
+ 			EntityType::Pre,
+ 			EntityType::Code,
+ 			EntityType::Spoiler,
+@@ -103,7 +104,7 @@ TextWithEntities DialogsPreviewText(TextWithEntities text) {
+ 			EntityType::Italic,
+ 			EntityType::CustomEmoji,
+ 			EntityType::Colorized,
+-		});
++		}));
+ 	for (auto &entity : result.entities) {
+ 		if (entity.type() == EntityType::Pre) {
+ 			entity = EntityInText(
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 0fa5fc5b9a1089bcd2444ad52b0e39d437b18514..d5d7a5767da536724d291e2b420c66c71a3c5f20 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3057,6 +3057,10 @@ void FillInterface(SectionBuilder &builder) {
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Chat list"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideAllChats);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionPreviewBold,
++		{ u"bold"_q, u"formatting"_q, u"preview"_q, u"markdown"_q });
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionHideFoldersHere,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 6fe99aa0acad83ab85d9f0d80fd3ee96365dd3f5..2cc039856519a5f586b4b2d6bb05ed2fe0343e5b 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -92,6 +92,7 @@ const char kOptionShareLinkWarning[] = "tele-share-link-warning";
+ const char kOptionLinkPreviews[] = "tele-link-previews";
+ const char kOptionLinkPreviewMenu[] = "tele-link-preview-menu";
+ const char kOptionHideAllChats[] = "tele-hide-all-chats";
++const char kOptionPreviewBold[] = "tele-preview-bold";
+ const char kOptionHideFoldersHere[] = "tele-hide-folders-here";
+ const char kOptionHiddenFolders[] = "tele-hidden-folders";
+ const char kOptionHideCommunities[] = "tele-hide-communities";
+@@ -817,6 +818,11 @@ base::options::option<QString> HiddenFoldersOption({
+ 	.name = "Folders hidden on this device",
+ });
+ 
++base::options::toggle PreviewBoldOption({
++	.id = kOptionPreviewBold,
++	.name = "Bold text in chat list previews",
++});
++
+ base::options::toggle HideAllChatsOption({
+ 	.id = kOptionHideAllChats,
+ 	.name = "Hide the All chats folder",
+@@ -3388,6 +3394,14 @@ rpl::producer<QString> HiddenFoldersListValue() {
+ 	});
+ }
+ 
++bool PreviewBold() {
++	return PreviewBoldOption.value();
++}
++
++rpl::producer<> PreviewBoldChanges() {
++	return PreviewBoldOption.changes() | rpl::to_empty;
++}
++
+ bool HideAllChats() {
+ 	return HideAllChatsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 24dc1876da56025e8f395715aa10f2f9dd3295cd..e748f57a834d437748a0f252370f2968ffbba949 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -84,6 +84,7 @@ extern const char kOptionShareLinkWarning[];
+ extern const char kOptionLinkPreviews[];
+ extern const char kOptionLinkPreviewMenu[];
+ extern const char kOptionHideAllChats[];
++extern const char kOptionPreviewBold[];
+ extern const char kOptionHideFoldersHere[];
+ extern const char kOptionHiddenFolders[];
+ extern const char kOptionHideCommunities[];
+@@ -481,6 +482,8 @@ void SetLinkPreviews(const QString &value);
+ [[nodiscard]] rpl::producer<QString> LinkPreviewsValue();
+ [[nodiscard]] bool LinkPreviewMenu();
+ [[nodiscard]] bool HideAllChats();
++[[nodiscard]] bool PreviewBold();
++[[nodiscard]] rpl::producer<> PreviewBoldChanges();
+ [[nodiscard]] rpl::producer<> HideAllChatsChanges();
+ [[nodiscard]] bool HideFoldersHere();
+ [[nodiscard]] QString HiddenFoldersList();
+diff --git a/Telegram/SourceFiles/tele/tele_preview_format.cpp b/Telegram/SourceFiles/tele/tele_preview_format.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a891efe79cbca9d0905eea17565b715a6e52143
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_preview_format.cpp
+@@ -0,0 +1,33 @@
++#include "tele/tele_preview_format.h"
++
++#include "tele/tele_options.h"
++#include "tele/tele_spoilers.h"
++
++namespace Tele {
++namespace {
++
++void WatchChanges() {
++	static auto lifetime = rpl::lifetime();
++	static auto watching = false;
++	if (watching) {
++		return;
++	}
++	watching = true;
++	PreviewBoldChanges(
++	) | rpl::on_next([] {
++		InvalidateAllPreviews();
++	}, lifetime);
++}
++
++} // namespace
++
++std::vector<EntityType> PreviewEntityTypes(std::vector<EntityType> types) {
++	WatchChanges();
++	if (PreviewBold()) {
++		types.push_back(EntityType::Bold);
++		types.push_back(EntityType::Semibold);
++	}
++	return types;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_preview_format.h b/Telegram/SourceFiles/tele/tele_preview_format.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..b410756642639976c9e1096c6828c5f9605bff94
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_preview_format.h
+@@ -0,0 +1,8 @@
++#pragma once
++
++namespace Tele {
++
++[[nodiscard]] std::vector<EntityType> PreviewEntityTypes(
++	std::vector<EntityType> types);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 14f8a6826289b8142dce66e6ca5a73b6ecd5f552..2994dbed8417293ede375676f7ece78836de2c8a 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -167,6 +167,7 @@ struct Spec {
+ 		Toggle(kOptionShareLinkWarning),
+ 		Toggle(kOptionRewritePreviewOnly),
+ 		Toggle(kOptionHideAllChats),
++		Toggle(kOptionPreviewBold),
+ 		Toggle(kOptionHideFoldersHere),
+ 		Toggle(kOptionHideCommunities),
+ 		Toggle(kOptionHideGiftOffers),
