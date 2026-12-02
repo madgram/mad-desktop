@@ -1,0 +1,400 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:23:31 +0300
+Subject: [PATCH] feat: mute one person's messages in groups
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   6 +-
+ .../SourceFiles/settings/settings_tele.cpp    |  45 +++++++
+ Telegram/SourceFiles/tele/tele_ignored.cpp    |   4 +-
+ .../SourceFiles/tele/tele_muted_senders.cpp   | 122 ++++++++++++++++++
+ .../SourceFiles/tele/tele_muted_senders.h     |  27 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  26 ++++
+ Telegram/SourceFiles/tele/tele_options.h      |   4 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   2 +
+ 9 files changed, 236 insertions(+), 2 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_muted_senders.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_muted_senders.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index d812ab0273c38eece0e07505498d2b7cc06f7849..55dc9f30f31b33aecd6f4fd7edd14bf7aa5a100f 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3259,6 +3259,8 @@ PRIVATE
+     tele/tele_mtp_log.h
+     tele/tele_mute.cpp
+     tele/tele_mute.h
++    tele/tele_muted_senders.cpp
++    tele/tele_muted_senders.h
+     tele/tele_mutual_contact.cpp
+     tele/tele_mutual_contact.h
+     tele/tele_new_settings.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index b4c4bcf8e7534a4b099d2488d417e6fce1eb50cd..ab5d5368d5fcc100bd0bbeab78c156e49200894e 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2579,5 +2579,9 @@
+   "Export failed: %1": "Не удалось экспортировать: %1",
+   "Can't write the file.": "Не удалось записать файл.",
+   "deleted": "удалено",
+-  "before %1:": "до %1:"
++  "before %1:": "до %1:",
++  "Muted people in groups": "Заглушённые люди в группах",
++  "Their messages in groups stay visible but don't notify. Also set from their userpic's menu.": "Их сообщения в группах видны, но не приходят уведомлениями. Можно включить и из меню аватарки.",
++  "Notify about their messages in groups": "Уведомлять о его сообщениях в группах",
++  "Don't notify about their messages in groups": "Не уведомлять о его сообщениях в группах"
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 22bb5035673b1aaee352c995d5e6dc725a710c45..150192a18607081b8a626766262812e6b3e41ceb 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -67,6 +67,7 @@
+ #include "tele/tele_new_settings.h"
+ #include "tele/tele_deleted_chats.h"
+ #include "tele/tele_kept_chats_box.h"
++#include "tele/tele_muted_senders.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_profile_preview.h"
+ #include "tele/tele_reaction_editor.h"
+@@ -1874,6 +1875,49 @@ void AddDeletedExcluded(SectionBuilder &builder) {
+ 	});
+ }
+ 
++void ShowMutedSendersBox(not_null<Window::SessionController*> window) {
++	const auto session = &window->session();
++	auto selected = std::vector<not_null<PeerData*>>();
++	for (const auto &id : ::Tele::MutedSenders()) {
++		if (const auto peer = session->data().peerLoaded(id)) {
++			selected.push_back(peer);
++		}
++	}
++	ShowPickPeersBox(
++		window,
++		::Tele::Tr(u"Muted people in groups"_q),
++		std::move(selected),
++		[](not_null<PeerData*> peer) {
++			const auto user = peer->asUser();
++			return user && !user->isSelf();
++		},
++		[=](std::vector<not_null<PeerData*>> peers) {
++			::Tele::SetMutedSenders(session, peers);
++		});
++}
++
++void AddMutedSenders(SectionBuilder &builder) {
++	const auto controller = builder.controller();
++	const auto id = u"tele-muted-senders"_q;
++	const auto name = ::Tele::Tr(u"Muted people in groups"_q);
++	const auto button = AddButton(builder, {
++		.id = id,
++		.title = rpl::single(name),
++		.st = &st::settingsButtonNoIcon,
++		.label = ::Tele::MutedSendersCountValue(
++		) | rpl::map([](int count) {
++			return count ? QString::number(count) : u"none"_q;
++		}),
++		.onClick = [=] {
++			ShowMutedSendersBox(controller);
++		},
++		.keywords = { u"mute"_q, u"silent"_q, u"person"_q, u"user"_q },
++	});
++	if (button) {
++		SetupLink(button, id);
++	}
++}
++
+ void AddOnlineNotify(SectionBuilder &builder) {
+ 	AddOptionToggle(
+ 		builder,
+@@ -3801,6 +3845,7 @@ void FillNotifications(SectionBuilder &builder) {
+ 		{ u"kicked"_q, u"banned"_q, u"group"_q, u"alert"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Muting"_q);
++	AddMutedSenders(builder);
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionSilenceChats,
+diff --git a/Telegram/SourceFiles/tele/tele_ignored.cpp b/Telegram/SourceFiles/tele/tele_ignored.cpp
+index 8725246a0aadd96ea483dfbf1a90257504c1aa64..183cdab00838de6b78d3d52a9919e37a48c3dfaf 100644
+--- a/Telegram/SourceFiles/tele/tele_ignored.cpp
++++ b/Telegram/SourceFiles/tele/tele_ignored.cpp
+@@ -15,6 +15,7 @@
+ #include "main/main_session.h"
+ #include "tele/tele_hidden_words.h"
+ #include "tele/tele_lowercase.h"
++#include "tele/tele_muted_senders.h"
+ #include "tele/tele_options.h"
+ #include "ui/widgets/menu/menu_add_action_callback.h"
+ #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+@@ -353,7 +354,7 @@ bool IgnoredItem(const HistoryItem *item) {
+ }
+ 
+ bool MutedIgnored(not_null<const HistoryItem*> item) {
+-	return MuteIgnored() && IgnoredItem(item);
++	return (MuteIgnored() && IgnoredItem(item)) || MutedSender(item);
+ }
+ 
+ HistoryItem *ShownChatListMessage(
+@@ -424,6 +425,7 @@ IgnoredFade::~IgnoredFade() {
+ void AddIgnoreAction(
+ 		not_null<PeerData*> peer,
+ 		const Ui::Menu::MenuCallback &addAction) {
++	AddMuteSenderAction(peer, addAction);
+ 	const auto user = Ignorable(peer);
+ 	if (!user || !IgnoreInMenu()) {
+ 		return;
+diff --git a/Telegram/SourceFiles/tele/tele_muted_senders.cpp b/Telegram/SourceFiles/tele/tele_muted_senders.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..69b0e2bbf56f08d3d0e587f58371b9853a2fb024
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_muted_senders.cpp
+@@ -0,0 +1,122 @@
++#include "tele/tele_muted_senders.h"
++
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "data/data_user.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "main/main_session.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/widgets/menu/menu_add_action_callback.h"
++#include "styles/style_menu_icons.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] base::flat_set<PeerId> Parse(const QString &value) {
++	auto result = base::flat_set<PeerId>();
++	for (const auto &part : value.split(QChar(','), Qt::SkipEmptyParts)) {
++		auto ok = false;
++		const auto id = part.trimmed().toULongLong(&ok);
++		if (ok && id) {
++			result.emplace(PeerId(BareId(id)));
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] QString Serialize(const base::flat_set<PeerId> &ids) {
++	auto list = QStringList();
++	list.reserve(int(ids.size()));
++	for (const auto &id : ids) {
++		list.push_back(QString::number(id.value));
++	}
++	return list.join(QChar(','));
++}
++
++[[nodiscard]] const base::flat_set<PeerId> &Current() {
++	static auto cached = QString();
++	static auto parsed = base::flat_set<PeerId>();
++	const auto value = MutedSendersList();
++	if (value != cached) {
++		cached = value;
++		parsed = Parse(value);
++	}
++	return parsed;
++}
++
++[[nodiscard]] UserData *Mutable(not_null<PeerData*> peer) {
++	const auto user = peer->asUser();
++	return (user && !user->isSelf()) ? user : nullptr;
++}
++
++} // namespace
++
++bool MutedSender(not_null<const HistoryItem*> item) {
++	const auto &ids = Current();
++	if (ids.empty()) {
++		return false;
++	}
++	const auto peer = item->history()->peer;
++	if (!peer->isChat() && !peer->isMegagroup()) {
++		return false;
++	}
++	return ids.contains(item->from()->id);
++}
++
++std::vector<PeerId> MutedSenders() {
++	const auto &ids = Current();
++	return { begin(ids), end(ids) };
++}
++
++void SetMutedSenders(
++		not_null<Main::Session*> session,
++		const std::vector<not_null<PeerData*>> &peers) {
++	auto ids = base::flat_set<PeerId>();
++	for (const auto &id : Current()) {
++		if (!session->data().peerLoaded(id)) {
++			ids.emplace(id);
++		}
++	}
++	for (const auto &peer : peers) {
++		ids.emplace(peer->id);
++	}
++	SetMutedSendersList(Serialize(ids));
++}
++
++rpl::producer<int> MutedSendersCountValue() {
++	return MutedSendersListValue() | rpl::map([](const QString &value) {
++		return int(Parse(value).size());
++	});
++}
++
++void AddMuteSenderAction(
++		not_null<PeerData*> peer,
++		const Ui::Menu::MenuCallback &addAction) {
++	const auto user = Mutable(peer);
++	if (!user) {
++		return;
++	}
++	const auto muted = Current().contains(user->id);
++	addAction(
++		(muted
++			? Tr(u"Notify about their messages in groups"_q)
++			: Tr(u"Don't notify about their messages in groups"_q)),
++		[=] {
++			auto ids = Current();
++			if (muted) {
++				ids.remove(user->id);
++			} else {
++				ids.emplace(user->id);
++			}
++			SetMutedSendersList(Serialize(ids));
++		},
++		muted ? &st::menuIconUnmute : &st::menuIconMute);
++}
++
++QString NormalizeMutedSenders(const QString &value) {
++	return Serialize(Parse(value));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_muted_senders.h b/Telegram/SourceFiles/tele/tele_muted_senders.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..b63e32d052145284e3972845159bd07b1cf5e68d
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_muted_senders.h
+@@ -0,0 +1,27 @@
++#pragma once
++
++class HistoryItem;
++class PeerData;
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Ui::Menu {
++struct MenuCallback;
++} // namespace Ui::Menu
++
++namespace Tele {
++
++[[nodiscard]] bool MutedSender(not_null<const HistoryItem*> item);
++[[nodiscard]] std::vector<PeerId> MutedSenders();
++void SetMutedSenders(
++	not_null<Main::Session*> session,
++	const std::vector<not_null<PeerData*>> &peers);
++[[nodiscard]] rpl::producer<int> MutedSendersCountValue();
++void AddMuteSenderAction(
++	not_null<PeerData*> peer,
++	const Ui::Menu::MenuCallback &addAction);
++[[nodiscard]] QString NormalizeMutedSenders(const QString &value);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index dd090d15ebd3eed0beac513df5a378fca6d5bbe0..45a6de29929f0dd1322d39eb580f925b7c4ffe71 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -178,6 +178,7 @@ const char kOptionDeletedOutOfLists[] = "tele-deleted-out-of-lists";
+ const char kOptionDeletedReply[] = "tele-deleted-reply";
+ const char kOptionDeletedQuoteName[] = "tele-deleted-quote-name";
+ const char kOptionDeletedExcluded[] = "tele-deleted-excluded";
++const char kOptionMutedSenders[] = "tele-muted-senders";
+ const char kOptionSavedHistoryPeriod[] = "tele-saved-history-period";
+ const char kOptionSavedHistorySpace[] = "tele-saved-history-space";
+ const char kOptionRevealSpoilers[] = "tele-reveal-spoilers";
+@@ -481,6 +482,13 @@ base::options::option<QString> DeletedExcludedOption({
+ 	.description = "Also set in a chat's menu.",
+ });
+ 
++base::options::option<QString> MutedSendersOption({
++	.id = kOptionMutedSenders,
++	.name = "Muted people in groups",
++	.description = "Their messages in groups stay visible but don't "
++		"notify. Also set from their userpic's menu.",
++});
++
+ base::options::toggle ButtonPayloadsOption({
+ 	.id = kOptionButtonPayloads,
+ 	.name = "Show bot button payloads",
+@@ -2661,6 +2669,24 @@ rpl::producer<QString> DeletedExcludedListValue() {
+ 	});
+ }
+ 
++QString MutedSendersList() {
++	return MutedSendersOption.value();
++}
++
++void SetMutedSendersList(const QString &value) {
++	MutedSendersOption.set(value);
++}
++
++rpl::producer<QString> MutedSendersListValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		MutedSendersOption.changes()
++	) | rpl::map([] {
++		return MutedSendersOption.value();
++	});
++}
++
+ rpl::producer<QString> GhostChatsValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index a322adc5a2047d8a2ef6bf00404a1ed5bc6d9d7b..146732838956aa07cfbfba86a21d0ed2e8e0f325 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -172,6 +172,7 @@ extern const char kOptionDeletedOutOfLists[];
+ extern const char kOptionDeletedReply[];
+ extern const char kOptionDeletedQuoteName[];
+ extern const char kOptionDeletedExcluded[];
++extern const char kOptionMutedSenders[];
+ extern const char kOptionSavedHistoryPeriod[];
+ extern const char kOptionSavedHistorySpace[];
+ extern const char kOptionRevealSpoilers[];
+@@ -365,6 +366,9 @@ void SetGhostChats(const QString &value);
+ [[nodiscard]] QString DeletedExcludedList();
+ void SetDeletedExcludedList(const QString &value);
+ [[nodiscard]] rpl::producer<QString> DeletedExcludedListValue();
++[[nodiscard]] QString MutedSendersList();
++void SetMutedSendersList(const QString &value);
++[[nodiscard]] rpl::producer<QString> MutedSendersListValue();
+ [[nodiscard]] rpl::producer<QString> GhostChatsValue();
+ [[nodiscard]] bool ButtonPayloads();
+ [[nodiscard]] bool CopyButtonData();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 7f99a039f81fa44a0f4c35e93cab409960efb2ee..3bbe1afe83c0f278c9becd1588ef5d3e1787722f 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -19,6 +19,7 @@
+ #include "tele/tele_local_names.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_menu_layout.h"
++#include "tele/tele_muted_senders.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_reaction_order.h"
+ #include "tele/tele_title_template.h"
+@@ -463,6 +464,7 @@ struct Spec {
+ 		People(kOptionUsernameAliases, Kind::List, NormalizeUsernameAliases),
+ 		People(kOptionLocalNames, Kind::List, NormalizeLocalNames),
+ 		People(kOptionDeletedExcluded, Kind::List, NormalizeDeletedExcluded),
++		People(kOptionMutedSenders, Kind::List, NormalizeMutedSenders),
+ 		People(kOptionChatBackgrounds, Kind::Backgrounds),
+ 		Device(kOptionAppIcon, Kind::AppIcon),
+ 		Device(kOptionTrayIcon, Kind::TrayIcon),
