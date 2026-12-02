@@ -2,7 +2,7 @@
 
 every tele patch, grouped by the release that brought it, newest first. [features](features.md) has the same rows grouped by settings page. release notes and the in-app what's new are made from these rows, so their format is strict: see [the patch row](development.md#the-patch-row).
 
-all 484 patches, newest release first.
+all 489 patches, newest release first.
 
 ### [mad dev](mad.md)
 
@@ -147,6 +147,11 @@ all 484 patches, newest release first.
 | [470](../patches/tdesktop/0470-feat-send-long-text-as-one-.txt-file.patch) | text over the message length limit is sent as one .txt file instead of several messages | settings → mad → sending → message field, off |
 | [471](../patches/tdesktop/0471-feat-rename-files-before-sending.patch) | rename a file before sending it from the file's menu in the sending window | settings → mad → sending → message field, off |
 | [472](../patches/tdesktop/0472-feat-translate-with-google-without-premium-or-when-t.patch) | translate messages with Google without Premium, or only when Telegram can't translate; the text goes to Google | settings → mad → messages → translation |
+| [473](../patches/tdesktop/0473-feat-ask-before-sending-keys-passwords-card-numbers-.patch) | asks before sending a message that looks like it has a key or token, a password, a card number or a seed phrase | settings → mad → sending → confirmations, off |
+| [474](../patches/tdesktop/0474-feat-panic-code-that-opens-the-app-and-logs-out-chos.patch) | a panic code: entering it instead of the local passcode opens the app as usual and logs out the accounts you chose | settings → mad → privacy → panic code |
+| [475](../patches/tdesktop/0475-feat-local-password-for-the-archive-settings-calls-s.patch) | the local password can also guard the archive, settings, the calls list, secret chats, deleting and clearing chats and deleted messages, and ask again after a minute, 5 seconds or every time | settings → mad → privacy → local password |
+| [476](../patches/tdesktop/0476-feat-lock-chats-with-the-local-password-and-hide-the.patch) | lock chats from their menu: a locked chat asks for the local password when opened, and its notifications hide the name and show only the kind of message | settings → mad → privacy → local password, off |
+| [477](../patches/tdesktop/0477-feat-see-and-change-what-one-person-sees-of-your-pro.patch) | a person's menu shows what they see of your profile and lets you allow or hide each part only for them | settings → mad → privacy, off |
 | [1013](../patches/Telegram/ThirdParty/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/0001-fix-bound-eval-closure-scope-indexes.patch) | an extra bounds check rejects invalid scope indexes during direct eval instead of reading beyond the engine's variable table | always on |
 | [1008](../patches/Telegram/lib_ui/0008-feat-recognize-mad-links-in-message-text.patch) | recognizes mad:// links in message text | with 349 |
 | [1009](../patches/Telegram/lib_rpl/0001-fix-topic-tabs-no-longer-crash-after-you-move-them.patch) | topic and direct message tabs no longer crash after you move them to the top, bottom or side and then scroll them. the cause was in the library that passes events around, so anything else that lost updates the same way is fixed too | always on |
