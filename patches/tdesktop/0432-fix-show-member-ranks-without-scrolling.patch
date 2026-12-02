@@ -1,0 +1,106 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 21 Nov 2026 10:03:01 +0300
+Subject: [PATCH] fix: show member ranks without scrolling
+
+---
+ .../boxes/peers/edit_participants_box.cpp     | 33 +++++++------------
+ .../boxes/peers/edit_participants_box.h       |  2 +-
+ 2 files changed, 12 insertions(+), 23 deletions(-)
+
+diff --git a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
+index d3c52d1151a68970b61d982740fe9fbb7c72725f..550d829d318eb9eee5f893e3f3d628004831e662 100644
+--- a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
++++ b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
+@@ -753,6 +753,9 @@ void ParticipantsAdditionalData::fillFromChannel(
+ 		const auto admin = information->lastAdmins.find(user);
+ 		const auto rank = information->memberRanks.find(peerToUser(user->id));
+ 		const auto restricted = information->lastRestricted.find(user);
++		if (rank != end(information->memberRanks) && !rank->second.isEmpty()) {
++			_memberRanks[user] = rank->second;
++		}
+ 		if (admin != information->lastAdmins.cend()) {
+ 			_restrictedRights.erase(user);
+ 			_kicked.erase(user);
+@@ -763,10 +766,6 @@ void ParticipantsAdditionalData::fillFromChannel(
+ 				_adminCanEdit.erase(user);
+ 			}
+ 			_adminRights.emplace(user, admin->second.rights);
+-			if (rank != end(information->memberRanks)
+-				&& !rank->second.isEmpty()) {
+-				_memberRanks[user] = rank->second;
+-			}
+ 		} else if (restricted != information->lastRestricted.cend()) {
+ 			_adminRights.erase(user);
+ 			_adminCanEdit.erase(user);
+@@ -1782,8 +1781,9 @@ void ParticipantsBoxController::loadMoreRows() {
+ 	}
+ 
+ 	const auto channel = _peer->asChannel();
+-	if (feedMegagroupLastParticipants()) {
+-		return;
++	// Cached rows can lack ranks. Fetch the first page even if they fill the viewport.
++	if (!_offset) {
++		feedMegagroupLastParticipants();
+ 	}
+ 
+ 	const auto filter = [&] {
+@@ -1872,14 +1872,14 @@ void ParticipantsBoxController::refreshDescription() {
+ 		: tr::lng_blocked_list_not_found(tr::now));
+ }
+ 
+-bool ParticipantsBoxController::feedMegagroupLastParticipants() {
++void ParticipantsBoxController::feedMegagroupLastParticipants() {
+ 	if ((_role != Role::Members && _role != Role::Profile)
+ 		|| delegate()->peerListFullRowsCount() > 0) {
+-		return false;
++		return;
+ 	}
+ 	const auto megagroup = _peer->asMegagroup();
+ 	if (!megagroup || !megagroup->canViewMembers()) {
+-		return false;
++		return;
+ 	}
+ 	const auto info = megagroup->mgInfo.get();
+ 	//
+@@ -1895,25 +1895,14 @@ bool ParticipantsBoxController::feedMegagroupLastParticipants() {
+ 	//	return false;
+ 	//}
+ 	if (info->lastParticipants.empty()) {
+-		return false;
++		return;
+ 	}
+ 
+-	auto added = false;
+ 	_additional.fillFromPeer();
+ 	for (const auto &user : info->lastParticipants) {
+-		if (appendRow(user)) {
+-			added = true;
+-		}
+-
+-		//
+-		// Don't count lastParticipants in _offset, because we don't know
+-		// their exact information (admin / creator / restricted), they
+-		// could simply be added from the last messages authors.
+-		//
+-		//++_offset;
++		appendRow(user);
+ 	}
+ 	resort();
+-	return added;
+ }
+ 
+ void ParticipantsBoxController::rowClicked(not_null<PeerListRow*> row) {
+diff --git a/Telegram/SourceFiles/boxes/peers/edit_participants_box.h b/Telegram/SourceFiles/boxes/peers/edit_participants_box.h
+index be296bb43c3e8557a7f911848a4baaf7ee8eb282..bae503753d401ed776003e271d4968c24d67f052 100644
+--- a/Telegram/SourceFiles/boxes/peers/edit_participants_box.h
++++ b/Telegram/SourceFiles/boxes/peers/edit_participants_box.h
+@@ -314,7 +314,7 @@ private:
+ 	bool prependRow(not_null<PeerData*> participant);
+ 	bool removeRow(not_null<PeerData*> participant);
+ 	void refreshCustomStatus(not_null<PeerListRow*> row) const;
+-	bool feedMegagroupLastParticipants();
++	void feedMegagroupLastParticipants();
+ 	Type computeType(not_null<PeerData*> participant) const;
+ 	void recomputeTypeFor(not_null<PeerData*> participant);
+ 
