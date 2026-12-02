@@ -2,7 +2,7 @@
 
 every tele patch, grouped by the release that brought it, newest first. [features](features.md) has the same rows grouped by settings page. release notes and the in-app what's new are made from these rows, so their format is strict: see [the patch row](development.md#the-patch-row).
 
-all 464 patches, newest release first.
+all 470 patches, newest release first.
 
 ### [mad dev](mad.md)
 
@@ -127,6 +127,12 @@ all 464 patches, newest release first.
 | [450](../patches/tdesktop/0450-feat-ask-before-share-links-that-prepare-a-message.patch) | t.me/share and tg://msg_url links ask first and show the text and link they put into the message, because such links spread spam and get accounts banned | settings → mad → messages → links, off |
 | [451](../patches/tdesktop/0451-feat-view-once-voice-and-video-messages-in-private-c.patch) | in private chats every voice and round video message is sent as view once, unless it's scheduled | settings → mad → sending, off |
 | [452](../patches/tdesktop/0452-feat-online-dot-on-userpics-in-groups.patch) | userpics of senders in groups get a green dot while they are online | settings → mad → messages, off |
+| [453](../patches/tdesktop/0453-feat-choose-chats-that-don-t-keep-deleted-messages.patch) | pick chats that don't keep deleted messages, in settings or from a chat's menu | settings → mad → messages → keep deleted messages |
+| [454](../patches/tdesktop/0454-feat-optionally-don-t-keep-deleted-messages-from-arc.patch) | kept deleted messages can skip archived chats | settings → mad → messages → keep deleted messages, on |
+| [455](../patches/tdesktop/0455-feat-choose-how-much-space-saved-history-and-its-med.patch) | choose how much space saved history can take with its media, from 200 MB to 50 GB; the oldest go first when it's full, and bigger files are copied the more space there is | settings → mad → messages → saved history |
+| [456](../patches/tdesktop/0456-feat-see-which-chats-keep-the-most-saved-history.patch) | a list of chats with saved history, biggest first, shows how many deleted messages and edits each keeps and opens its deleted messages | settings → mad → messages → saved history |
+| [457](../patches/tdesktop/0457-feat-notify-when-messages-are-deleted-or-edited-and-.patch) | notifications when someone deletes or edits a message in a chat you don't mute and when you're removed from a group or channel | settings → mad → notifications, off |
+| [458](../patches/tdesktop/0458-feat-export-a-chat-with-its-deleted-messages-and-edi.patch) | export a chat with its kept deleted messages and edit history to html, json or text, with a progress percentage | chat menu, with keep deleted messages |
 | [1013](../patches/Telegram/ThirdParty/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/0001-fix-bound-eval-closure-scope-indexes.patch) | an extra bounds check rejects invalid scope indexes during direct eval instead of reading beyond the engine's variable table | always on |
 | [1008](../patches/Telegram/lib_ui/0008-feat-recognize-mad-links-in-message-text.patch) | recognizes mad:// links in message text | with 349 |
 | [1009](../patches/Telegram/lib_rpl/0001-fix-topic-tabs-no-longer-crash-after-you-move-them.patch) | topic and direct message tabs no longer crash after you move them to the top, bottom or side and then scroll them. the cause was in the library that passes events around, so anything else that lost updates the same way is fixed too | always on |
