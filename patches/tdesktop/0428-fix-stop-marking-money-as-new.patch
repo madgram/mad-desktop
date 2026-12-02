@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 14 Nov 2026 20:28:57 +0300
+Subject: [PATCH] fix: stop marking money as new
+
+---
+ Telegram/SourceFiles/window/window_main_menu.cpp | 5 -----
+ 1 file changed, 5 deletions(-)
+
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index f635a15dcd51f3068d88f84b65060557537e954e..8d10ee8a69ad136cb6de0bfc66ad2eb2b78232c0 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -72,7 +72,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/widgets/scroll_area.h"
+ #include "ui/widgets/shadow.h"
+ #include "ui/wrap/slide_wrap.h"
+-#include "ui/new_badges.h"
+ #include "ui/painter.h"
+ #include "ui/ui_utility.h"
+ #include "ui/unread_badge_paint.h"
+@@ -755,10 +754,6 @@ void MainMenu::setupMenu() {
+ 					tr::lng_wallet_menu(),
+ 					st::mainMenuButton,
+ 					{ &st::walletMenuIcon })));
+-		Ui::NewBadge::AddAfterButtonText(
+-			wallet->entity(),
+-			tr::lng_wallet_menu(),
+-			st::mainMenuButton);
+ 		wallet->toggleOn(session->appConfig().value(
+ 		) | rpl::map([=] {
+ 			return session->appConfig().walletAvailable();
