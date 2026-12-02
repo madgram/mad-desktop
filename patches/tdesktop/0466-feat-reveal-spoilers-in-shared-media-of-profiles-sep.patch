@@ -1,0 +1,180 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:44:07 +0300
+Subject: [PATCH] feat: reveal spoilers in shared media of profiles separately
+
+---
+ Telegram/Resources/langs/mad_ru.json              |  3 ++-
+ .../info/media/info_media_provider.cpp            |  7 ++++++-
+ Telegram/SourceFiles/settings/settings_tele.cpp   |  1 +
+ Telegram/SourceFiles/tele/tele_options.cpp        | 13 ++++++++++++-
+ Telegram/SourceFiles/tele/tele_options.h          |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp    |  1 +
+ Telegram/SourceFiles/tele/tele_spoilers.cpp       | 15 +++++++++++++++
+ Telegram/SourceFiles/tele/tele_spoilers.h         |  2 ++
+ 8 files changed, 41 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 26b678181f2fe7eefd10de82a577d1c61125a80a..6caeaf60e79bf1c35293036290d96c4e309cd273 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2628,5 +2628,6 @@
+   "Translate": "Перевести",
+   "Save to Saved Messages": "Сохранить в Избранное",
+   "Reply": "Ответить",
+-  "Forwarded to Saved Messages": "Переслано в Избранное"
++  "Forwarded to Saved Messages": "Переслано в Избранное",
++  "In shared media of profiles": "В медиа профилей"
+ }
+diff --git a/Telegram/SourceFiles/info/media/info_media_provider.cpp b/Telegram/SourceFiles/info/media/info_media_provider.cpp
+index 8ef3a2aae77f1dfe0f8f1fb1dad9aa4984b6de3c..9e8a1bf98e0048a3a56b5c6232e3a67fc31d06e3 100644
+--- a/Telegram/SourceFiles/info/media/info_media_provider.cpp
++++ b/Telegram/SourceFiles/info/media/info_media_provider.cpp
+@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_facade.h"
+ #include "storage/storage_shared_media.h"
+ #include "tele/tele_protected.h"
++#include "tele/tele_spoilers.h"
+ 
+ #include "styles/style_overview.h"
+ 
+@@ -522,7 +523,11 @@ std::unique_ptr<BaseLayout> CreateLayout(
+ 	using namespace Overview::Layout;
+ 	const auto options = [&] {
+ 		const auto media = item->media();
+-		return MediaOptions{ .spoiler = media && media->hasSpoiler() };
++		return MediaOptions{
++			.spoiler = (media
++				&& media->hasSpoiler()
++				&& !Tele::RevealProfileMediaSpoiler(item)),
++		};
+ 	};
+ 	switch (type) {
+ 	case Type::Photo:
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 3637e932a9a196dd9ccb68773aafaf8208f7cc10..cd26ffdf8bb5cb6f6bcb9d9c3e0c5f5e861cd805 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3679,6 +3679,7 @@ void FillMessages(SectionBuilder &builder) {
+ 			::Tele::kOptionRevealSpoilersGroups,
+ 			::Tele::kOptionRevealSpoilersChannels,
+ 			::Tele::kOptionRevealSpoilersSaved,
++			::Tele::kOptionRevealSpoilersProfile,
+ 		}) {
+ 			AddOptionToggle(
+ 				builder,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 26e5330ca0026e7f8e46e6c599e712ea05d5e2ae..276dcdee0763c0f399f97701f46e72a01cac16f3 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -191,6 +191,7 @@ const char kOptionRevealSpoilersPrivate[] = "tele-reveal-spoilers-private";
+ const char kOptionRevealSpoilersGroups[] = "tele-reveal-spoilers-groups";
+ const char kOptionRevealSpoilersChannels[] = "tele-reveal-spoilers-channels";
+ const char kOptionRevealSpoilersSaved[] = "tele-reveal-spoilers-saved";
++const char kOptionRevealSpoilersProfile[] = "tele-reveal-spoilers-profile";
+ const char kOptionCodeLineNumbers[] = "tele-code-line-numbers";
+ const char kOptionHideBubbleTails[] = "tele-hide-bubble-tails";
+ const char kOptionBubblePadding[] = "tele-bubble-padding";
+@@ -1528,6 +1529,11 @@ base::options::toggle RevealSpoilersSavedOption({
+ 	.name = "In Saved Messages",
+ });
+ 
++base::options::toggle RevealSpoilersProfileOption({
++	.id = kOptionRevealSpoilersProfile,
++	.name = "In shared media of profiles",
++});
++
+ base::options::toggle CodeLineNumbersOption({
+ 	.id = kOptionCodeLineNumbers,
+ 	.name = "Line numbers in code blocks",
+@@ -4010,13 +4016,18 @@ bool RevealSpoilersSaved() {
+ 	return RevealSpoilersSavedOption.value();
+ }
+ 
++bool RevealSpoilersProfile() {
++	return RevealSpoilersProfileOption.value();
++}
++
+ rpl::producer<> RevealSpoilersChanges() {
+ 	return rpl::merge(
+ 		RevealSpoilersOption.changes(),
+ 		RevealSpoilersPrivateOption.changes(),
+ 		RevealSpoilersGroupsOption.changes(),
+ 		RevealSpoilersChannelsOption.changes(),
+-		RevealSpoilersSavedOption.changes());
++		RevealSpoilersSavedOption.changes(),
++		RevealSpoilersProfileOption.changes());
+ }
+ 
+ bool CodeLineNumbers() {
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 3814f453422be82be6183f2b99207e187eeb1320..0757e3c0ba49d8f37a813d46be3d9afbf786d337 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -186,6 +186,7 @@ extern const char kOptionRevealSpoilersPrivate[];
+ extern const char kOptionRevealSpoilersGroups[];
+ extern const char kOptionRevealSpoilersChannels[];
+ extern const char kOptionRevealSpoilersSaved[];
++extern const char kOptionRevealSpoilersProfile[];
+ extern const char kOptionCodeLineNumbers[];
+ extern const char kOptionHideBubbleTails[];
+ extern const char kOptionBubblePadding[];
+@@ -609,6 +610,7 @@ void SetSavedHistorySpace(const QString &value);
+ [[nodiscard]] bool RevealSpoilersGroups();
+ [[nodiscard]] bool RevealSpoilersChannels();
+ [[nodiscard]] bool RevealSpoilersSaved();
++[[nodiscard]] bool RevealSpoilersProfile();
+ [[nodiscard]] rpl::producer<> RevealSpoilersChanges();
+ [[nodiscard]] bool CodeLineNumbers();
+ [[nodiscard]] bool HideBubbleTails();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 523601ba2851e9656910fe3c17e81c0a80d5504a..13448a4c8e2c3675b1eff3b4a3ce37729cbd0a4f 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -257,6 +257,7 @@ struct Spec {
+ 		Toggle(kOptionRevealSpoilersGroups),
+ 		Toggle(kOptionRevealSpoilersChannels),
+ 		Toggle(kOptionRevealSpoilersSaved),
++		Toggle(kOptionRevealSpoilersProfile),
+ 		Toggle(kOptionCodeLineNumbers),
+ 		Toggle(kOptionHideBubbleTails),
+ 		Toggle(kOptionBubblePadding),
+diff --git a/Telegram/SourceFiles/tele/tele_spoilers.cpp b/Telegram/SourceFiles/tele/tele_spoilers.cpp
+index 6648493395384121a2218883e43c8e1b43aff7a7..d301a5500a479ed7b1fb6e2867f4e8c9fc365406 100644
+--- a/Telegram/SourceFiles/tele/tele_spoilers.cpp
++++ b/Telegram/SourceFiles/tele/tele_spoilers.cpp
+@@ -195,6 +195,21 @@ void RevealMediaSpoiler(
+ 	spoiler->revealed = true;
+ }
+ 
++bool RevealProfileMediaSpoiler(not_null<const HistoryItem*> item) {
++	if (!RevealSpoilers()
++		|| !RevealSpoilersProfile()
++		|| item->isMediaSensitive()
++		|| item->isTtlCoveredMedia()) {
++		return false;
++	} else if (const auto data = item->media(); data && data->ttlSeconds()) {
++		return false;
++	} else if (const auto photo = data ? data->photo() : nullptr
++		; photo && photo->extendedMediaPreview()) {
++		return false;
++	}
++	return true;
++}
++
+ void RevealPreviewSpoilers(
+ 		not_null<const HistoryItem*> item,
+ 		Ui::Text::String &text) {
+diff --git a/Telegram/SourceFiles/tele/tele_spoilers.h b/Telegram/SourceFiles/tele/tele_spoilers.h
+index 513067f91fc8cf9fedb528c09310385a45cb350c..7cf9e66c886c2dddb58a986b263ecf9bf70fece9 100644
+--- a/Telegram/SourceFiles/tele/tele_spoilers.h
++++ b/Telegram/SourceFiles/tele/tele_spoilers.h
+@@ -33,6 +33,8 @@ void RevealMediaSpoiler(
+ void RevealPreviewSpoilers(
+ 	not_null<const HistoryItem*> item,
+ 	Ui::Text::String &text);
++[[nodiscard]] bool RevealProfileMediaSpoiler(
++	not_null<const HistoryItem*> item);
+ [[nodiscard]] bool RevealPreviewSpoiler(
+ 	not_null<const Data::Media*> media,
+ 	const HistoryView::ToPreviewOptions &options);
