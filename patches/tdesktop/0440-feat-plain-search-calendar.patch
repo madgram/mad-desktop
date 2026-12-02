@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 24 Nov 2026 10:28:03 +0300
+Subject: [PATCH] feat: plain search calendar
+
+---
+ Telegram/Resources/langs/mad_ru.json                  |  4 +++-
+ Telegram/SourceFiles/settings/settings_tele.cpp       |  4 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp            | 11 +++++++++++
+ Telegram/SourceFiles/tele/tele_options.h              |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp        |  1 +
+ .../SourceFiles/window/window_session_controller.cpp  |  3 ++-
+ 6 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 487da0bb1051ab570fdcc3da7281ef432c969667..3a20f28d2d2f5ec756df03c3bec57e3695cdb15d 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2511,5 +2511,7 @@
+   "can't write the widget helper next to tele": "не удалось записать помощник виджетов рядом с tele",
+   "unpacked widget helper doesn't match the feed": "распакованный помощник виджетов не совпадает с фидом",
+   "Hide bot previews": "Скрывать превью ботов",
+-  "The screenshots and videos bots show on their profile.": "Скриншоты и видео, которые боты показывают в профиле."
++  "The screenshots and videos bots show on their profile.": "Скриншоты и видео, которые боты показывают в профиле.",
++  "Plain search calendar": "Простой календарь поиска",
++  "Without photo and video thumbnails on its days.": "Дни без миниатюр фото и видео."
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index bba46fa3427a879f021249e45aab9dad72e59ca1..728ac830ff2fcc27737457453fb7459331c11b16 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3109,6 +3109,10 @@ void FillChats(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionSearchTypes,
+ 		{ u"photos"_q, u"videos"_q, u"files"_q, u"media"_q, u"links"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionPlainSearchCalendar,
++		{ u"calendar"_q, u"thumbnails"_q, u"date"_q });
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionPinnedBarMenu,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index fccc2d5648b2e7547f3fd0cb4f203e534d2d701e..c8dbbd7a835f1fdaa33e35336e060a603b2f40df 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -60,6 +60,7 @@ const char kOptionGroupQuickReplies[] = "tele-group-quick-replies";
+ const char kOptionQuickRepliesByName[] = "tele-quick-replies-by-name";
+ const char kOptionRegexSearch[] = "tele-regex-search";
+ const char kOptionSearchTypes[] = "tele-search-types";
++const char kOptionPlainSearchCalendar[] = "tele-plain-search-calendar";
+ const char kOptionBubbleBadges[] = "tele-bubble-badges";
+ const char kOptionOnlineInBigGroups[] = "tele-online-in-big-groups";
+ const char kOptionHideCalls[] = "tele-hide-calls";
+@@ -540,6 +541,12 @@ base::options::toggle SearchTypesOption({
+ 		"type.",
+ });
+ 
++base::options::toggle PlainSearchCalendarOption({
++	.id = kOptionPlainSearchCalendar,
++	.name = "Plain search calendar",
++	.description = "Without photo and video thumbnails on its days.",
++});
++
+ base::options::toggle LowercaseOption({
+ 	.id = kOptionLowercase,
+ 	.name = "Lowercase everything",
+@@ -2634,6 +2641,10 @@ bool SearchTypes() {
+ 	return SearchTypesOption.value();
+ }
+ 
++bool PlainSearchCalendar() {
++	return PlainSearchCalendarOption.value();
++}
++
+ rpl::producer<bool> SearchTypesValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 9e37b5d8ddd0c7c6af8bfc724fe0dbfe65400ac5..55521b0b96f196810e44fd2500bc7306484930f0 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -53,6 +53,7 @@ extern const char kOptionGroupQuickReplies[];
+ extern const char kOptionQuickRepliesByName[];
+ extern const char kOptionRegexSearch[];
+ extern const char kOptionSearchTypes[];
++extern const char kOptionPlainSearchCalendar[];
+ extern const char kOptionBubbleBadges[];
+ extern const char kOptionOnlineInBigGroups[];
+ extern const char kOptionCallButton[];
+@@ -365,6 +366,7 @@ void SetKnownSettings(const QString &value);
+ [[nodiscard]] bool RegexSearchInChats();
+ [[nodiscard]] rpl::producer<bool> RegexSearchInChatsValue();
+ [[nodiscard]] bool SearchTypes();
++[[nodiscard]] bool PlainSearchCalendar();
+ [[nodiscard]] rpl::producer<bool> SearchTypesValue();
+ [[nodiscard]] bool BubbleBadges();
+ [[nodiscard]] bool OnlineInBigGroups();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index f7c19f7fa11cbf10c16773a7fa4e40ce6444164b..90dd1bb861f8cb4d3f8c37f451f6079780b7bb5d 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -140,6 +140,7 @@ struct Spec {
+ 		Toggle(kOptionQuickRepliesByName),
+ 		Toggle(kOptionRegexSearch),
+ 		Toggle(kOptionSearchTypes),
++		Toggle(kOptionPlainSearchCalendar),
+ 		Toggle(kOptionBubbleBadges),
+ 		Toggle(kOptionOnlineInBigGroups),
+ 		Toggle(kOptionLowercase),
+diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
+index cc2fd1f9079e427f5d2fc8d384d6d054dcb57495..7a0de72c613aecc3753582d7e75373e4dded0b24 100644
+--- a/Telegram/SourceFiles/window/window_session_controller.cpp
++++ b/Telegram/SourceFiles/window/window_session_controller.cpp
+@@ -3229,7 +3229,8 @@ void SessionController::showCalendar(ShowCalendarDescriptor &&descriptor) {
+ 		using Factory = Fn<void(QDate, Ui::CalendarImageSetter)>;
+ 		using CustomJump = Fn<void(const QDate &, Fn<void()>)>;
+ 		const auto hasMediaFilter = descriptor.mediaPhoto || descriptor.mediaVideo;
+-		if (!hasMediaFilter && (topic || sublist)) {
++		if (!hasMediaFilter
++			&& (topic || sublist || Tele::PlainSearchCalendar())) {
+ 			return {};
+ 		}
+ 		const auto search = std::make_shared<Api::SearchCalendarController>(
