@@ -1,0 +1,370 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:56:49 +0300
+Subject: [PATCH] feat: save the sound of a video or round video
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   7 +-
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ .../SourceFiles/tele/tele_extract_audio.cpp   | 187 ++++++++++++++++++
+ .../SourceFiles/tele/tele_extract_audio.h     |  20 ++
+ .../SourceFiles/tele/tele_message_menu.cpp    |   2 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  11 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ 9 files changed, 235 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_extract_audio.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_extract_audio.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index d5c43e1b73d606597883eb393cbca5e7842ea493..217e8551306a6d41fff61eca9f7e70f5dfc104e8 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3441,6 +3441,8 @@ PRIVATE
+     tele/tele_paid_clutter.h
+     tele/tele_sleep_timer.cpp
+     tele/tele_sleep_timer.h
++    tele/tele_extract_audio.cpp
++    tele/tele_extract_audio.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 5306b3a2bbf86dcce4a6286e3e58aa59cc8f46de..654ec108bd130fc8e972b3cca67eb9349a7edb49 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2648,5 +2648,10 @@
+     "Пауза через %1 минуты",
+     "Пауза через %1 минут"
+   ],
+-  "Pause after this track": "Пауза после этого трека"
++  "Pause after this track": "Пауза после этого трека",
++  "Save audio from videos in the message menu": "«Сохранить звук» из видео в меню сообщения",
++  "Saves the sound track as it is, usually as .m4a.": "Сохраняет звуковую дорожку как есть, обычно в .m4a.",
++  "Save audio": "Сохранить звук",
++  "There's no sound to save.": "Здесь нет звука.",
++  "Audio saved.": "Звук сохранён."
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index d7202dd52b4d62d2492213bf6e48e088fe110e18..60632f9c9c4ea838a614d073be554d19edb627ee 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -4045,6 +4045,10 @@ void FillMenus(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionMessageDetails,
+ 		{ u"info"_q, u"views"_q, u"file"_q, u"size"_q, u"bitrate"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionExtractAudio,
++		{ u"audio"_q, u"sound"_q, u"video"_q, u"round"_q, u"extract"_q });
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionMessageReminders,
+diff --git a/Telegram/SourceFiles/tele/tele_extract_audio.cpp b/Telegram/SourceFiles/tele/tele_extract_audio.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d94cb4266b40779aa1115818309d034156cfe176
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_extract_audio.cpp
+@@ -0,0 +1,187 @@
++#include "tele/tele_extract_audio.h"
++
++#include "core/application.h"
++#include "core/file_utilities.h"
++#include "data/data_document.h"
++#include "data/data_document_media.h"
++#include "data/data_media_types.h"
++#include "ffmpeg/ffmpeg_bytes_io_wrap.h"
++#include "ffmpeg/ffmpeg_utility.h"
++#include "history/history_item.h"
++#include "main/session/session_show.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_notices.h"
++#include "tele/tele_options.h"
++#include "tele/tele_protected.h"
++#include "ui/widgets/popup_menu.h"
++#include "styles/style_menu_icons.h"
++
++#include <QtCore/QFile>
++#include <QtCore/QFileInfo>
++
++namespace Tele {
++namespace {
++
++struct Extracted {
++	QByteArray content;
++	QString extension;
++};
++
++[[nodiscard]] Extracted Extract(
++		const QString &path,
++		const QByteArray &content) {
++	using namespace FFmpeg;
++	auto fileWrap = ReadFileWrap();
++	auto bytesWrap = ReadBytesWrap{
++		.size = content.size(),
++		.data = reinterpret_cast<const uchar*>(content.constData()),
++	};
++	auto input = FormatPointer();
++	if (!content.isEmpty()) {
++		input = MakeFormatPointer(
++			&bytesWrap,
++			&ReadBytesWrap::Read,
++			nullptr,
++			&ReadBytesWrap::Seek);
++	} else {
++		fileWrap.file.setFileName(path);
++		if (!fileWrap.file.open(QIODevice::ReadOnly)) {
++			return {};
++		}
++		input = MakeFormatPointer(
++			&fileWrap,
++			&ReadFileWrap::Read,
++			nullptr,
++			&ReadFileWrap::Seek);
++	}
++	if (!input || avformat_find_stream_info(input.get(), nullptr) < 0) {
++		return {};
++	}
++	const auto index = av_find_best_stream(
++		input.get(),
++		AVMEDIA_TYPE_AUDIO,
++		-1,
++		-1,
++		nullptr,
++		0);
++	if (index < 0) {
++		return {};
++	}
++	const auto source = input->streams[index];
++	const auto opus = (source->codecpar->codec_id == AV_CODEC_ID_OPUS);
++	auto outputWrap = WriteBytesWrap();
++	auto output = MakeWriteFormatPointer(
++		static_cast<void*>(&outputWrap),
++		nullptr,
++		&WriteBytesWrap::Write,
++		&WriteBytesWrap::Seek,
++		opus ? "opus"_q : "mp4"_q);
++	if (!output) {
++		return {};
++	}
++	const auto stream = avformat_new_stream(output.get(), nullptr);
++	if (!stream
++		|| avcodec_parameters_copy(stream->codecpar, source->codecpar) < 0) {
++		return {};
++	}
++	stream->codecpar->codec_tag = 0;
++	stream->time_base = source->time_base;
++	if (avformat_write_header(output.get(), nullptr) < 0) {
++		return {};
++	}
++	auto packet = av_packet_alloc();
++	const auto guard = gsl::finally([&] { av_packet_free(&packet); });
++	auto written = 0;
++	while (av_read_frame(input.get(), packet) >= 0) {
++		const auto unref = gsl::finally([&] { av_packet_unref(packet); });
++		if (packet->stream_index != index) {
++			continue;
++		}
++		av_packet_rescale_ts(packet, source->time_base, stream->time_base);
++		packet->stream_index = stream->index;
++		packet->pos = -1;
++		if (av_interleaved_write_frame(output.get(), packet) < 0) {
++			return {};
++		}
++		++written;
++	}
++	if (!written || av_write_trailer(output.get()) < 0) {
++		return {};
++	}
++	return {
++		.content = std::move(outputWrap.content),
++		.extension = opus ? u"opus"_q : u"m4a"_q,
++	};
++}
++
++[[nodiscard]] QString BaseName(not_null<DocumentData*> document) {
++	const auto name = QFileInfo(document->filename()).completeBaseName();
++	return name.isEmpty() ? u"audio"_q : name;
++}
++
++void Save(
++		std::shared_ptr<Main::SessionShow> show,
++		not_null<DocumentData*> document,
++		QString path,
++		QByteArray bytes) {
++	const auto name = BaseName(document);
++	crl::async([=] {
++		auto extracted = Extract(path, bytes);
++		crl::on_main([=, extracted = std::move(extracted)] {
++			if (extracted.content.isEmpty()) {
++				ShowTeleToast(show, Tr(u"There's no sound to save."_q));
++				return;
++			}
++			const auto extension = extracted.extension;
++			const auto filter = u"%1 (*.%2)"_q.arg(
++				extension.toUpper(),
++				extension) + u";;"_q + FileDialog::AllFilesFilter();
++			FileDialog::GetWritePath(
++				Core::App().getFileDialogParent(),
++				Tr(u"Save audio"_q),
++				filter,
++				filedialogDefaultName(name, u"."_q + extension),
++				[=](const QString &target) {
++					if (target.isEmpty()) {
++						return;
++					}
++					auto file = QFile(target);
++					const auto ok = file.open(QIODevice::WriteOnly)
++						&& (file.write(extracted.content)
++							== extracted.content.size());
++					ShowTeleToast(show, ok
++						? Tr(u"Audio saved."_q)
++						: Tr(u"Couldn't save the file."_q));
++				});
++		});
++	});
++}
++
++} // namespace
++
++void AddExtractAudioAction(
++		not_null<Ui::PopupMenu*> menu,
++		std::shared_ptr<Main::SessionShow> show,
++		not_null<HistoryItem*> item) {
++	if (!ExtractAudio() || ForbidsForward(item)) {
++		return;
++	}
++	const auto media = item->media();
++	const auto document = media ? media->document() : nullptr;
++	if (!document
++		|| media->ttlSeconds()
++		|| (!document->isVideoFile() && !document->isVideoMessage())) {
++		return;
++	}
++	const auto view = document->createMediaView();
++	auto path = document->filepath(true);
++	auto bytes = view->bytes();
++	if (path.isEmpty() && bytes.isEmpty()) {
++		return;
++	}
++	menu->addAction(Tr(u"Save audio"_q), [=] {
++		Save(show, document, path, bytes);
++	}, &st::menuIconSoundOn);
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_extract_audio.h b/Telegram/SourceFiles/tele/tele_extract_audio.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..83b1ae7f310df203d33732b765a7637b6d738ebb
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_extract_audio.h
+@@ -0,0 +1,20 @@
++#pragma once
++
++class HistoryItem;
++
++namespace Main {
++class SessionShow;
++} // namespace Main
++
++namespace Ui {
++class PopupMenu;
++} // namespace Ui
++
++namespace Tele {
++
++void AddExtractAudioAction(
++	not_null<Ui::PopupMenu*> menu,
++	std::shared_ptr<Main::SessionShow> show,
++	not_null<HistoryItem*> item);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_message_menu.cpp b/Telegram/SourceFiles/tele/tele_message_menu.cpp
+index 45985b6f6a12fb5ba62b043b2c72c5188d8bd237..2398b892d293c30af2e3bd0efbe507a5db058283 100644
+--- a/Telegram/SourceFiles/tele/tele_message_menu.cpp
++++ b/Telegram/SourceFiles/tele/tele_message_menu.cpp
+@@ -12,6 +12,7 @@
+ #include "lang/lang_keys.h"
+ #include "layout/layout_selection.h"
+ #include "main/session/session_show.h"
++#include "tele/tele_extract_audio.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_menu_apply.h"
+ #include "tele/tele_message_details.h"
+@@ -162,6 +163,7 @@ void AppendTools(
+ 	}
+ 	AddRemindAction(menu, show, item);
+ 	AddMessageDetailsAction(menu, show, item);
++	AddExtractAudioAction(menu, show, item);
+ }
+ 
+ [[nodiscard]] int MessageContext(HistoryItem *item) {
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index b6e91fc75dc6c8e5980dc73d9af22e508d535b2e..db26096374f3eec7fa949cf8fd390590470068d1 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -188,6 +188,7 @@ const char kOptionSavedHistorySpace[] = "tele-saved-history-space";
+ const char kOptionRevealSpoilers[] = "tele-reveal-spoilers";
+ const char kOptionWavMusic[] = "tele-wav-music";
+ const char kOptionSleepTimer[] = "tele-sleep-timer";
++const char kOptionExtractAudio[] = "tele-extract-audio";
+ const char kOptionRevealSpoilersPrivate[] = "tele-reveal-spoilers-private";
+ const char kOptionRevealSpoilersGroups[] = "tele-reveal-spoilers-groups";
+ const char kOptionRevealSpoilersChannels[] = "tele-reveal-spoilers-channels";
+@@ -1522,6 +1523,12 @@ base::options::toggle SleepTimerOption({
+ 	.description = "Right-click the play button in the player bar to pause later.",
+ });
+ 
++base::options::toggle ExtractAudioOption({
++	.id = kOptionExtractAudio,
++	.name = "Save audio from videos in the message menu",
++	.description = "Saves the sound track as it is, usually as .m4a.",
++});
++
+ base::options::toggle RevealSpoilersPrivateOption({
+ 	.id = kOptionRevealSpoilersPrivate,
+ 	.name = "In private chats",
+@@ -4070,6 +4077,10 @@ bool SleepTimer() {
+ 	return SleepTimerOption.value();
+ }
+ 
++bool ExtractAudio() {
++	return ExtractAudioOption.value();
++}
++
+ bool RevealSpoilersPrivate() {
+ 	return RevealSpoilersPrivateOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 2ad08709ee11aa8dccad37827bdd0f13dffbeaf6..1c287c84b46439b657606cffa3a1dd8e0b07a4b1 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -183,6 +183,7 @@ extern const char kOptionSavedHistorySpace[];
+ extern const char kOptionRevealSpoilers[];
+ extern const char kOptionWavMusic[];
+ extern const char kOptionSleepTimer[];
++extern const char kOptionExtractAudio[];
+ extern const char kOptionRevealSpoilersPrivate[];
+ extern const char kOptionRevealSpoilersGroups[];
+ extern const char kOptionRevealSpoilersChannels[];
+@@ -617,6 +618,7 @@ void SetSavedHistorySpace(const QString &value);
+ [[nodiscard]] bool RevealSpoilers();
+ [[nodiscard]] bool WavMusic();
+ [[nodiscard]] bool SleepTimer();
++[[nodiscard]] bool ExtractAudio();
+ [[nodiscard]] bool RevealSpoilersPrivate();
+ [[nodiscard]] bool RevealSpoilersGroups();
+ [[nodiscard]] bool RevealSpoilersChannels();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 62cdd7ef4d905f69d93800b39fcc5a08ef398877..20fd1e09d623be3d54dc98e1ef3f74171ea7005a 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -254,6 +254,7 @@ struct Spec {
+ 		Toggle(kOptionRevealSpoilers),
+ 		Toggle(kOptionWavMusic),
+ 		Toggle(kOptionSleepTimer),
++		Toggle(kOptionExtractAudio),
+ 		Toggle(kOptionRevealSpoilersPrivate),
+ 		Toggle(kOptionRevealSpoilersGroups),
+ 		Toggle(kOptionRevealSpoilersChannels),
