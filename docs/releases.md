@@ -2,7 +2,7 @@
 
 every tele patch, grouped by the release that brought it, newest first. [features](features.md) has the same rows grouped by settings page. release notes and the in-app what's new are made from these rows, so their format is strict: see [the patch row](development.md#the-patch-row).
 
-all 479 patches, newest release first.
+all 484 patches, newest release first.
 
 ### [mad dev](mad.md)
 
@@ -142,6 +142,11 @@ all 479 patches, newest release first.
 | [465](../patches/tdesktop/0465-feat-choose-what-double-click-and-swipe-do-on-a-mess.patch) | choose what double click does on others' and your messages and what swiping left does: copy text, translate, save to Saved Messages, forward or edit your own | settings → mad → chats → gestures |
 | [466](../patches/tdesktop/0466-feat-reveal-spoilers-in-shared-media-of-profiles-sep.patch) | spoilers in shared media of profiles can be revealed separately from chats | settings → mad → messages → spoilers, off |
 | [467](../patches/tdesktop/0467-feat-hide-star-rating-the-paid-reaction-and-extra-me.patch) | hide star rating in profiles, the paid star reaction in the reaction picker and extra buttons in the message field: attach, emoji and stickers, bot commands, bot menu, scheduled messages and the auto-delete timer | settings → mad → profiles, chats → reactions, sending → message field, off |
+| [468](../patches/tdesktop/0468-feat-sleep-timer-in-the-player.patch) | sleep timer in the player: right-click the play button to pause in 5 to 90 minutes or after the current track | settings → mad → interface → playback, off |
+| [469](../patches/tdesktop/0469-feat-save-the-sound-of-a-video-or-round-video.patch) | save the sound of a video or round video from the message menu, the track is copied as it is without converting | settings → mad → menus, off |
+| [470](../patches/tdesktop/0470-feat-send-long-text-as-one-.txt-file.patch) | text over the message length limit is sent as one .txt file instead of several messages | settings → mad → sending → message field, off |
+| [471](../patches/tdesktop/0471-feat-rename-files-before-sending.patch) | rename a file before sending it from the file's menu in the sending window | settings → mad → sending → message field, off |
+| [472](../patches/tdesktop/0472-feat-translate-with-google-without-premium-or-when-t.patch) | translate messages with Google without Premium, or only when Telegram can't translate; the text goes to Google | settings → mad → messages → translation |
 | [1013](../patches/Telegram/ThirdParty/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/0001-fix-bound-eval-closure-scope-indexes.patch) | an extra bounds check rejects invalid scope indexes during direct eval instead of reading beyond the engine's variable table | always on |
 | [1008](../patches/Telegram/lib_ui/0008-feat-recognize-mad-links-in-message-text.patch) | recognizes mad:// links in message text | with 349 |
 | [1009](../patches/Telegram/lib_rpl/0001-fix-topic-tabs-no-longer-crash-after-you-move-them.patch) | topic and direct message tabs no longer crash after you move them to the top, bottom or side and then scroll them. the cause was in the library that passes events around, so anything else that lost updates the same way is fixed too | always on |
