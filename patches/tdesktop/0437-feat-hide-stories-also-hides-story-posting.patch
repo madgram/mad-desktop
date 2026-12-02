@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 24 Nov 2026 10:23:43 +0300
+Subject: [PATCH] feat: hide stories also hides story posting
+
+---
+ Telegram/SourceFiles/main/main_app_config.cpp             | 3 +++
+ Telegram/SourceFiles/media/stories/media_stories_post.cpp | 4 +++-
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/main/main_app_config.cpp b/Telegram/SourceFiles/main/main_app_config.cpp
+index cf890d423219f66f1f73208c34270c6489f95526..52651525ee82007dc4e33a480327ee007b9c91f8 100644
+--- a/Telegram/SourceFiles/main/main_app_config.cpp
++++ b/Telegram/SourceFiles/main/main_app_config.cpp
+@@ -314,6 +314,9 @@ int AppConfig::storiesAlbumLimit() const {
+ }
+ 
+ bool AppConfig::storiesPostingAvailable() const {
++	if (Tele::HideStories()) {
++		return false;
++	}
+ 	const auto value = get<QString>(u"stories_posting"_q, u"enabled"_q);
+ 	return (value != u"disabled"_q);
+ }
+diff --git a/Telegram/SourceFiles/media/stories/media_stories_post.cpp b/Telegram/SourceFiles/media/stories/media_stories_post.cpp
+index fdf65c622dc46f6c596b894e7d03b49ada26be5a..ae2186b14af7bb4069748c5caf1458b1e7b4a559 100644
+--- a/Telegram/SourceFiles/media/stories/media_stories_post.cpp
++++ b/Telegram/SourceFiles/media/stories/media_stories_post.cpp
+@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/file_download_web.h"
+ #include "storage/localimageloader.h"
+ #include "storage/storage_media_prepare.h"
++#include "tele/tele_options.h"
+ #include "ui/chat/attach/attach_prepare.h"
+ #include "ui/image/image.h"
+ #include "ui/layers/generic_box.h"
+@@ -1264,7 +1265,8 @@ void ChooseStoryMedia(
+ }
+ 
+ bool CanPostStory(not_null<PeerData*> peer) {
+-	return peer->canPostStories()
++	return !Tele::HideStories()
++		&& peer->canPostStories()
+ 		&& peer->session().appConfig().storiesPostingAvailable();
+ }
+ 
