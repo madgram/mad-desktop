@@ -1,0 +1,192 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 16 Nov 2026 02:49:04 +0300
+Subject: [PATCH] fix: keep emoji in message ranks
+
+---
+ .../history/view/history_view_message.cpp     |  2 +-
+ .../info_profile_members_controllers.cpp      | 67 +++++++++----------
+ .../info_profile_members_controllers.h        |  5 +-
+ 3 files changed, 34 insertions(+), 40 deletions(-)
+
+diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
+index 7bda2bd5b181f91177517056501193970badf2b7..0b39414a128bd04ba4310fc1607f9e03dcd0a021 100644
+--- a/Telegram/SourceFiles/history/view/history_view_message.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
+@@ -1268,7 +1268,7 @@ void Message::refreshRightBadge() {
+ 	auto tagText = TextWithEntities{
+ 		(text.isEmpty()
+ 			? delegate()->elementAuthorRank(this)
+-			: TextUtilities::RemoveEmoji(TextUtilities::SingleLine(text)))
++			: TextUtilities::SingleLine(text))
+ 	};
+ 	const auto boosts = item->boostsApplied();
+ 	const auto needBadge = !tagText.empty() || boosts;
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_members_controllers.cpp b/Telegram/SourceFiles/info/profile/info_profile_members_controllers.cpp
+index 66786ecb16599a174462dc251ac51283ba2c06ae..7b8a020f3eca64acbab5d195b3a1f2407f11919b 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_members_controllers.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_members_controllers.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "ui/effects/ripple_animation.h"
+ #include "ui/painter.h"
++#include "ui/text/text_options.h"
+ #include "ui/unread_badge.h"
+ 
+ #include "styles/style_boxes.h"
+@@ -37,28 +38,31 @@ void MemberListRow::setType(Type type) {
+ 	_type = type;
+ 	_tagRipple = nullptr;
+ 	_removeRipple = nullptr;
++	auto tagText = QString();
+ 	if (_type.canAddTag) {
+ 		_tagMode = TagMode::AddTag;
+-		_tagText = tr::lng_context_add_my_tag(tr::now);
++		tagText = tr::lng_context_add_my_tag(tr::now);
+ 	} else if (!_type.rank.isEmpty()) {
+ 		_tagMode = (_type.rights == Rights::Admin
+ 			|| _type.rights == Rights::Creator)
+ 			? TagMode::AdminPill
+ 			: TagMode::NormalText;
+-		_tagText = _type.rank;
++		tagText = _type.rank;
+ 	} else if (_type.rights == Rights::Creator) {
+ 		_tagMode = TagMode::AdminPill;
+-		_tagText = tr::lng_owner_badge(tr::now);
++		tagText = tr::lng_owner_badge(tr::now);
+ 	} else if (_type.rights == Rights::Admin) {
+ 		_tagMode = TagMode::AdminPill;
+-		_tagText = tr::lng_admin_badge(tr::now);
++		tagText = tr::lng_admin_badge(tr::now);
+ 	} else {
+ 		_tagMode = TagMode::None;
+-		_tagText = QString();
+ 	}
+-	_tagTextWidth = _tagText.isEmpty()
+-		? 0
+-		: st::normalFont->width(_tagText);
++	if (tagText.isEmpty()) {
++		_tagText.clear();
++	} else {
++		_tagText.setText(st::defaultTextStyle, tagText, Ui::NameTextOptions());
++	}
++	_tagTextWidth = _tagText.maxWidth();
+ 	if (_type.canRemove) {
+ 		_removeText = _type.removeText.isEmpty()
+ 			? tr::lng_profile_kick(tr::now)
+@@ -327,8 +331,6 @@ void MemberListRow::paintColoredPill(
+ 		int x,
+ 		int y,
+ 		int w,
+-		int textWidth,
+-		const QString &text,
+ 		const QColor &color,
+ 		bool over,
+ 		std::unique_ptr<Ui::RippleAnimation> &ripple,
+@@ -345,14 +347,22 @@ void MemberListRow::paintColoredPill(
+ 			ripple.reset();
+ 		}
+ 	}
+-	p.setFont(st::normalFont);
+ 	p.setPen(color);
+-	p.drawTextLeft(
+-		x + (w - textWidth) / 2,
+-		y + pad.top(),
+-		outerWidth,
+-		text,
+-		textWidth);
++	paintTagText(p, x + (w - _tagTextWidth) / 2, y + pad.top(), outerWidth);
++}
++
++void MemberListRow::paintTagText(
++		Painter &p,
++		int x,
++		int y,
++		int outerWidth) const {
++	const auto left = style::RightToLeft()
++		? (outerWidth - x - _tagTextWidth)
++		: x;
++	_tagText.draw(p, {
++		.position = QPoint(left, y),
++		.availableWidth = _tagTextWidth,
++	});
+ }
+ 
+ void MemberListRow::paintTag(
+@@ -379,8 +389,6 @@ void MemberListRow::paintTag(
+ 			x,
+ 			y,
+ 			w,
+-			_tagTextWidth,
+-			_tagText,
+ 			nameColor,
+ 			over,
+ 			_tagRipple,
+@@ -405,19 +413,12 @@ void MemberListRow::paintTag(
+ 					_tagRipple.reset();
+ 				}
+ 			}
+-			p.setFont(st::normalFont);
+ 			p.setPen(st::rankUserFg);
+-			p.drawTextLeft(
+-				x + (w - _tagTextWidth) / 2,
+-				y + pad.top(),
+-				outerWidth,
+-				_tagText,
+-				_tagTextWidth);
++			paintTagText(
++				p, x + (w - _tagTextWidth) / 2, y + pad.top(), outerWidth);
+ 		} else {
+-			p.setFont(st::normalFont);
+ 			p.setPen(st::rankUserFg);
+-			p.drawTextLeft(
+-				x, y, outerWidth, _tagText, _tagTextWidth);
++			paintTagText(p, x, y, outerWidth);
+ 		}
+ 	} break;
+ 	case TagMode::AddTag: {
+@@ -434,16 +435,10 @@ void MemberListRow::paintTag(
+ 				_tagRipple.reset();
+ 			}
+ 		}
+-		p.setFont(st::normalFont);
+ 		p.setPen(over
+ 			? st::lightButtonFgOver
+ 			: st::lightButtonFg);
+-		p.drawTextLeft(
+-			x + (w - _tagTextWidth) / 2,
+-			y + pad.top(),
+-			outerWidth,
+-			_tagText,
+-			_tagTextWidth);
++		paintTagText(p, x + (w - _tagTextWidth) / 2, y + pad.top(), outerWidth);
+ 	} break;
+ 	case TagMode::None:
+ 		break;
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_members_controllers.h b/Telegram/SourceFiles/info/profile/info_profile_members_controllers.h
+index c8f6900953848a6f4d796fcae53836fdb92b18b3..ae4f0ccab0a03e6e75c8eaa676eec837c0bf25df 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_members_controllers.h
++++ b/Telegram/SourceFiles/info/profile/info_profile_members_controllers.h
+@@ -105,12 +105,11 @@ private:
+ 		int x,
+ 		int y,
+ 		int w,
+-		int textWidth,
+-		const QString &text,
+ 		const QColor &color,
+ 		bool over,
+ 		std::unique_ptr<Ui::RippleAnimation> &ripple,
+ 		int outerWidth);
++	void paintTagText(Painter &p, int x, int y, int outerWidth) const;
+ 	void paintTag(
+ 		Painter &p,
+ 		QRect geometry,
+@@ -127,7 +126,7 @@ private:
+ 
+ 	Type _type;
+ 	TagMode _tagMode = TagMode::None;
+-	QString _tagText;
++	Ui::Text::String _tagText;
+ 	int _tagTextWidth = 0;
+ 	QString _removeText;
+ 	int _removeTextWidth = 0;
