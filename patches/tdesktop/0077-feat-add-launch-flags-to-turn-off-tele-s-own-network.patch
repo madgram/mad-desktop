@@ -1,0 +1,418 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 01:32:18 +0300
+Subject: [PATCH] feat: add launch flags to turn off tele's own network use
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/SourceFiles/_other/updater_osx.m     |  6 +++
+ Telegram/SourceFiles/core/launcher.cpp        |  5 ++
+ .../platform/linux/launcher_linux.cpp         |  4 ++
+ .../SourceFiles/platform/mac/launcher_mac.mm  |  2 +
+ .../SourceFiles/platform/win/launcher_win.cpp |  4 ++
+ .../SourceFiles/settings/settings_tele.cpp    | 15 ++++--
+ Telegram/SourceFiles/tele/tele_badges.cpp     |  5 ++
+ Telegram/SourceFiles/tele/tele_calcmula.cpp   | 12 ++++-
+ Telegram/SourceFiles/tele/tele_changelog.cpp  |  5 ++
+ Telegram/SourceFiles/tele/tele_crash.cpp      |  5 +-
+ .../SourceFiles/tele/tele_launch_flags.cpp    | 47 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_launch_flags.h | 12 +++++
+ Telegram/SourceFiles/tele/tele_updater.cpp    |  8 ++++
+ 14 files changed, 126 insertions(+), 6 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_launch_flags.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_launch_flags.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 26a8b5d5859f1ef155a67eea5c39dbff84c1acf2..8d8891f86292ab2eba4cba64be4ed58278fb6345 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2858,6 +2858,8 @@ PRIVATE
+     tele/tele_link_rewrites.h
+     tele/tele_link_rewrites_box.cpp
+     tele/tele_link_rewrites_box.h
++    tele/tele_launch_flags.cpp
++    tele/tele_launch_flags.h
+     tele/tele_links.cpp
+     tele/tele_links.h
+     tele/tele_options.cpp
+diff --git a/Telegram/SourceFiles/_other/updater_osx.m b/Telegram/SourceFiles/_other/updater_osx.m
+index 6951a153629a764a65c798a74703afc5e324e2bc..1999e80966d965a84087d5153dd0b304a995b72f 100644
+--- a/Telegram/SourceFiles/_other/updater_osx.m
++++ b/Telegram/SourceFiles/_other/updater_osx.m
+@@ -96,6 +96,7 @@ int main(int argc, const char * argv[]) {
+ 	BOOL update = YES, toSettings = NO, autoStart = NO, startInTray = NO;
+ 	BOOL customWorkingDir = NO;
+ 	NSString *key = nil;
++	NSMutableArray *teleFlags = [[NSMutableArray alloc] init];
+ 	for (int i = 0; i < argc; ++i) {
+ 		if ([@"-workpath" isEqualToString:[NSString stringWithUTF8String:argv[i]]]) {
+ 			if (++i < argc) {
+@@ -121,6 +122,10 @@ int main(int argc, const char * argv[]) {
+ 			customWorkingDir = YES;
+ 		} else if ([@"-key" isEqualToString:[NSString stringWithUTF8String:argv[i]]]) {
+ 			if (++i < argc) key = [NSString stringWithUTF8String:argv[i]];
++		} else if ([@"-noteleserver" isEqualToString:[NSString stringWithUTF8String:argv[i]]]
++			|| [@"-noteleupdate" isEqualToString:[NSString stringWithUTF8String:argv[i]]]
++			|| [@"-teleoffline" isEqualToString:[NSString stringWithUTF8String:argv[i]]]) {
++			[teleFlags addObject:[NSString stringWithUTF8String:argv[i]]];
+ 		}
+ 	}
+ 	if (!workDir) {
+@@ -262,6 +267,7 @@ int main(int argc, const char * argv[]) {
+ 		[args addObject:@"-workdir"];
+ 		[args addObject:workDir];
+ 	}
++	[args addObjectsFromArray:teleFlags];
+ 	writeLog([[NSArray arrayWithObjects:@"Running application '", appPath, @"' with args '", [args componentsJoinedByString:@"' '"], @"'..", nil] componentsJoinedByString:@""]);
+ 
+ 	for (int i = 0; i < 5; ++i) {
+diff --git a/Telegram/SourceFiles/core/launcher.cpp b/Telegram/SourceFiles/core/launcher.cpp
+index be6ee56d23b402886e108975d57a7678606a1bd4..99cb4c7e8808a675710bb549ca57fdd57b2eedab 100644
+--- a/Telegram/SourceFiles/core/launcher.cpp
++++ b/Telegram/SourceFiles/core/launcher.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/update_checker.h"
+ #include "core/sandbox.h"
+ #include "core/version.h"
++#include "tele/tele_launch_flags.h"
+ #include "base/concurrent_timer.h"
+ #include "base/options.h"
+ 
+@@ -600,6 +601,9 @@ void Launcher::processArguments() {
+ 		{ "-fixprevious"    , KeyFormat::NoValues },
+ 		{ "-cleanup"        , KeyFormat::NoValues },
+ 		{ "-noupdate"       , KeyFormat::NoValues },
++		{ "-noteleserver"   , KeyFormat::NoValues },
++		{ "-noteleupdate"   , KeyFormat::NoValues },
++		{ "-teleoffline"    , KeyFormat::NoValues },
+ 		{ "-tosettings"     , KeyFormat::NoValues },
+ 		{ "-startintray"    , KeyFormat::NoValues },
+ 		{ "-quit"           , KeyFormat::NoValues },
+@@ -649,6 +653,7 @@ void Launcher::processArguments() {
+ 		: parseResult.contains("-cleanup") ? LaunchModeCleanup
+ 		: LaunchModeNormal;
+ 	gNoStartUpdate = parseResult.contains("-noupdate");
++	Tele::ApplyLaunchFlags(parseResult);
+ 	gStartToSettings = parseResult.contains("-tosettings");
+ 	gStartInTray = parseResult.contains("-startintray");
+ 	gQuit = parseResult.contains("-quit");
+diff --git a/Telegram/SourceFiles/platform/linux/launcher_linux.cpp b/Telegram/SourceFiles/platform/linux/launcher_linux.cpp
+index 1414bad71e0417da957b9934df3787160be07f49..a0602a66b5208daf07f38a4588351d6abff98d8d 100644
+--- a/Telegram/SourceFiles/platform/linux/launcher_linux.cpp
++++ b/Telegram/SourceFiles/platform/linux/launcher_linux.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/crash_reports.h"
+ #include "core/update_checker.h"
+ #include "platform/linux/update_install_linux.h"
++#include "tele/tele_launch_flags.h"
+ #include "webview/platform/linux/webview_linux_webkitgtk.h"
+ 
+ #include <QtCore/QDateTime>
+@@ -202,6 +203,9 @@ bool Launcher::launchUpdater(UpdaterLaunch action) {
+ 			argumentsList.push_back("-workdir");
+ 			argumentsList.push_back(cWorkingDir().toStdString());
+ 		}
++		for (const auto &flag : Tele::LaunchFlagArguments()) {
++			argumentsList.push_back(flag.toStdString());
++		}
+ 	} else {
+ 		// Don't relaunch Telegram.
+ 		argumentsList.push_back("-justupdate");
+diff --git a/Telegram/SourceFiles/platform/mac/launcher_mac.mm b/Telegram/SourceFiles/platform/mac/launcher_mac.mm
+index 4cee48e0308b91457fdc1b928e695c2876fe0350..758fa0e0dafc3ba064ab7191926b18374f32a67d 100644
+--- a/Telegram/SourceFiles/platform/mac/launcher_mac.mm
++++ b/Telegram/SourceFiles/platform/mac/launcher_mac.mm
+@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/base_file_utilities.h"
+ #include "base/platform/base_platform_file_utilities.h"
+ #include "base/platform/mac/base_utilities_mac.h"
++#include "tele/tele_launch_flags.h"
+ 
+ #include <Cocoa/Cocoa.h>
+ #include <CoreFoundation/CFURL.h>
+@@ -77,6 +78,7 @@ bool Launcher::launchUpdater(UpdaterLaunch action) {
+ 		if (customWorkingDir()) {
+ 			[args addObject:@"-workdir_custom"];
+ 		}
++		for (const auto &flag : Tele::LaunchFlagArguments()) [args addObject:Q2NSString(flag)];
+ 
+ 		DEBUG_LOG(("Application Info: executing %1 %2").arg(NS2QString(path)).arg(NS2QString([args componentsJoinedByString:@" "])));
+ 		Logs::closeMain();
+diff --git a/Telegram/SourceFiles/platform/win/launcher_win.cpp b/Telegram/SourceFiles/platform/win/launcher_win.cpp
+index 5be86c0e380ac05cec43da83527400d2d1e196b7..840222d0d4cc827ba631c3283d6a92b1cce47bbe 100644
+--- a/Telegram/SourceFiles/platform/win/launcher_win.cpp
++++ b/Telegram/SourceFiles/platform/win/launcher_win.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/update_checker.h"
+ #include "base/platform/base_platform_file_utilities.h"
+ #include "platform/win/update_install_win.h"
++#include "tele/tele_launch_flags.h"
+ 
+ #include <QtCore/QDateTime>
+ #include <QtCore/QDir>
+@@ -236,6 +237,9 @@ bool Launcher::launchUpdater(UpdaterLaunch action) {
+ 		if (cRestartingToSettings()) {
+ 			pushArgument(u"-tosettings"_q);
+ 		}
++		for (const auto &flag : Tele::LaunchFlagArguments()) {
++			pushArgument(flag);
++		}
+ 	} else {
+ 		pushArgument(u"-update"_q);
+ 		auto created = FILETIME();
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 7f2223974cd0c97e15b1e984679ead094c0fa5e7..2a8e5dd045e36bc156d110d088b6077f2cdcbab6 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -26,6 +26,7 @@
+ #include "tele/tele_link_rewrites.h"
+ #include "tele/tele_link_rewrites_box.h"
+ #include "tele/tele_local_names.h"
++#include "tele/tele_launch_flags.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_menu_order.h"
+ #include "tele/tele_options.h"
+@@ -367,14 +368,18 @@ void AddGroupDivider(SectionBuilder &builder) {
+ void AddUpdates(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionAutoUpdate);
+ 	AddOptionToggle(builder, ::Tele::kOptionShowChangelog);
++	const auto controller = builder.controller();
+ 	const auto button = builder.addButton({
+ 		.id = u"tele-check-updates"_q,
+ 		.title = ::Tele::UpdateReadyValue() | rpl::map([](bool ready) {
+ 			return ::Tele::Lower(ready ? u"Restart to update"_q : u"Check for updates"_q);
+ 		}),
+ 		.st = &st::settingsButtonNoIcon,
+-		.onClick = [] {
+-			if (::Tele::UpdateReady()) {
++		.onClick = [=] {
++			if (::Tele::UpdatesOffForLaunch()) {
++				controller->showToast(
++					::Tele::Lower(u"Updates are off for this launch."_q));
++			} else if (::Tele::UpdateReady()) {
+ 				::Tele::RestartToUpdate();
+ 			} else {
+ 				::Tele::CheckForUpdates();
+@@ -436,7 +441,11 @@ void AddServer(SectionBuilder &builder) {
+ 		.title = rpl::single(::Tele::Lower(u"Server"_q)),
+ 		.st = &st::settingsButtonNoIcon,
+ 		.label = ::Tele::ServerUrlValue() | rpl::map([](const QString &url) {
+-			return url.isEmpty() ? u"off"_q : url;
++			return ::Tele::ServerOffForLaunch()
++				? u"off for this launch"_q
++				: url.isEmpty()
++				? u"off"_q
++				: url;
+ 		}),
+ 		.onClick = [=] {
+ 			controller->show(Box(ServerBox));
+diff --git a/Telegram/SourceFiles/tele/tele_badges.cpp b/Telegram/SourceFiles/tele/tele_badges.cpp
+index 36598e95f23c41c107d90f03217cba0d2ce6cd1a..9518d3441944cb3fa96b6300fe9c65353c958889 100644
+--- a/Telegram/SourceFiles/tele/tele_badges.cpp
++++ b/Telegram/SourceFiles/tele/tele_badges.cpp
+@@ -16,6 +16,7 @@
+ #include "settings.h"
+ #include "tele/tele_build.h"
+ #include "tele/tele_changelog_chat.h"
++#include "tele/tele_launch_flags.h"
+ #include "tele/tele_options.h"
+ #include "ui/text/text_entity.h"
+ #include "ui/unread_badge.h"
+@@ -510,6 +511,10 @@ void Badges::fetch() {
+ 		_etag = QString();
+ 		setFeed(std::nullopt);
+ 	}
++	if (ServerOffForLaunch()) {
++		answer(u"the tele server is off for this launch"_q);
++		return;
++	}
+ 	auto request = QNetworkRequest(QUrl(_url + u"/v1/badges"_q));
+ 	request.setAttribute(
+ 		QNetworkRequest::RedirectPolicyAttribute,
+diff --git a/Telegram/SourceFiles/tele/tele_calcmula.cpp b/Telegram/SourceFiles/tele/tele_calcmula.cpp
+index 205d1f2734a702dc9c9bf7ebd949d34c7d794c90..c21af856b236cb9f8f92af5f1115b4d53fe8a779 100644
+--- a/Telegram/SourceFiles/tele/tele_calcmula.cpp
++++ b/Telegram/SourceFiles/tele/tele_calcmula.cpp
+@@ -9,6 +9,7 @@
+ #include "history/history.h"
+ #include "main/main_session.h"
+ #include "storage/localimageloader.h"
++#include "tele/tele_launch_flags.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+ #include "ui/chat/attach/attach_prepare.h"
+@@ -29,6 +30,7 @@ namespace {
+ constexpr auto kTransferTimeout = 10 * 1000;
+ constexpr auto kMaxSize = qint64(64 * 1024);
+ constexpr auto kUrl = "https://calcmula.app/api/calc?q=";
++constexpr auto kOffError = "calcmula is off for this launch";
+ 
+ struct Result {
+ 	QString value;
+@@ -74,6 +76,12 @@ void Compute(
+ 		not_null<Main::Session*> session,
+ 		const QString &query,
+ 		Fn<void(Result)> done) {
++	if (OfflineForLaunch()) {
++		crl::on_main(session.get(), [=] {
++			done(Result{ .error = QString::fromLatin1(kOffError) });
++		});
++		return;
++	}
+ 	auto request = QNetworkRequest(QUrl::fromEncoded(
+ 		QByteArray(kUrl) + QUrl::toPercentEncoding(query)));
+ 	request.setAttribute(
+@@ -126,7 +134,9 @@ void Compute(
+ void ShowError(not_null<History*> history, const QString &error) {
+ 	const auto session = &history->session();
+ 	if (const auto window = session->tryResolveWindow(history->peer)) {
+-		window->showToast(Lower(u"calcmula: "_q + error));
++		window->showToast(Lower((error == QLatin1String(kOffError))
++			? error
++			: (u"calcmula: "_q + error)));
+ 	}
+ }
+ 
+diff --git a/Telegram/SourceFiles/tele/tele_changelog.cpp b/Telegram/SourceFiles/tele/tele_changelog.cpp
+index 509a3840d6c563658314135410a262e0fd46350a..fd3783f4d1932f46632971cabec3d9f8cf311703 100644
+--- a/Telegram/SourceFiles/tele/tele_changelog.cpp
++++ b/Telegram/SourceFiles/tele/tele_changelog.cpp
+@@ -10,6 +10,7 @@
+ #include "main/main_session.h"
+ #include "tele/tele_build.h"
+ #include "tele/tele_changelog_chat.h"
++#include "tele/tele_launch_flags.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+ #include "ui/text/text.h"
+@@ -413,6 +414,10 @@ void Changelog::request(not_null<Main::Session*> session) {
+ }
+ 
+ void Changelog::fetch() {
++	if (UpdatesOffForLaunch()) {
++		fail(u"off for this launch"_q);
++		return;
++	}
+ 	_fetching = true;
+ 	auto request = QNetworkRequest(QUrl(Url()));
+ 	request.setAttribute(
+diff --git a/Telegram/SourceFiles/tele/tele_crash.cpp b/Telegram/SourceFiles/tele/tele_crash.cpp
+index 032126fe317a4fd9d42259340f51f58c210b5148..e9756c7cfe2f980fab0b899e51b7ed75951dec86 100644
+--- a/Telegram/SourceFiles/tele/tele_crash.cpp
++++ b/Telegram/SourceFiles/tele/tele_crash.cpp
+@@ -1,15 +1,16 @@
+ #include "tele/tele_crash.h"
+ 
++#include "tele/tele_launch_flags.h"
+ #include "tele/tele_options.h"
+ 
+ namespace Tele {
+ 
+ bool CollectCrashReports() {
+-	return !ServerUrl().isEmpty();
++	return !ServerOffForLaunch() && !ServerUrl().isEmpty();
+ }
+ 
+ QString CrashReportUrl(const QString &query) {
+-	const auto base = ServerUrl();
++	const auto base = ServerOffForLaunch() ? QString() : ServerUrl();
+ 	return base.isEmpty()
+ 		? QString()
+ 		: (base + u"/v1/crash.php?"_q + query);
+diff --git a/Telegram/SourceFiles/tele/tele_launch_flags.cpp b/Telegram/SourceFiles/tele/tele_launch_flags.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2cfeb8a0e62b814a4f46736070bda37921c7cea
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_launch_flags.cpp
+@@ -0,0 +1,47 @@
++#include "tele/tele_launch_flags.h"
++
++namespace Tele {
++namespace {
++
++bool NoServer = false;
++bool NoUpdate = false;
++bool Offline = false;
++QStringList Arguments;
++
++} // namespace
++
++void ApplyLaunchFlags(const QMap<QByteArray, QStringList> &parsed) {
++	Offline = parsed.contains("-teleoffline");
++	NoServer = Offline || parsed.contains("-noteleserver");
++	NoUpdate = Offline || parsed.contains("-noteleupdate");
++	Arguments.clear();
++	for (const auto flag : { "-noteleserver", "-noteleupdate", "-teleoffline" }) {
++		if (parsed.contains(flag)) {
++			Arguments.push_back(QString::fromLatin1(flag));
++		}
++	}
++	if (NoServer || NoUpdate) {
++		LOG(("Tele: launch flags, server %1, updates %2, offline %3"
++			).arg(NoServer ? "off" : "on"
++			).arg(NoUpdate ? "off" : "on"
++			).arg(Offline ? "yes" : "no"));
++	}
++}
++
++bool ServerOffForLaunch() {
++	return NoServer;
++}
++
++bool UpdatesOffForLaunch() {
++	return NoUpdate;
++}
++
++bool OfflineForLaunch() {
++	return Offline;
++}
++
++QStringList LaunchFlagArguments() {
++	return Arguments;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_launch_flags.h b/Telegram/SourceFiles/tele/tele_launch_flags.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..382e853364dfdaea8aa9addeb06e7bb87f2d2d79
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_launch_flags.h
+@@ -0,0 +1,12 @@
++#pragma once
++
++namespace Tele {
++
++void ApplyLaunchFlags(const QMap<QByteArray, QStringList> &parsed);
++
++[[nodiscard]] bool ServerOffForLaunch();
++[[nodiscard]] bool UpdatesOffForLaunch();
++[[nodiscard]] bool OfflineForLaunch();
++[[nodiscard]] QStringList LaunchFlagArguments();
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_updater.cpp b/Telegram/SourceFiles/tele/tele_updater.cpp
+index c984fb94636b25b33e788dd8fd009a7210c1c870..b5f807b837c4c4947e9960ffee2ce72a30b21037 100644
+--- a/Telegram/SourceFiles/tele/tele_updater.cpp
++++ b/Telegram/SourceFiles/tele/tele_updater.cpp
+@@ -8,6 +8,7 @@
+ #include "core/version.h"
+ #include "settings.h"
+ #include "tele/tele_build.h"
++#include "tele/tele_launch_flags.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+ 
+@@ -415,6 +416,13 @@ Updater::Updater()
+ 	QFile::remove(InstallPath() + u".old"_q);
+ 	QFile::remove(InstallPath() + u".new"_q);
+ #endif
++	if (UpdatesOffForLaunch()) {
++		_status = UpdateStatus{
++			.state = UpdateState::Disabled,
++			.error = u"Updates are off for this launch."_q,
++		};
++		return;
++	}
+ 	AutoUpdateValue() | rpl::on_next([=](bool enabled) {
+ 		if (!enabled) {
+ 			_timer.cancel();

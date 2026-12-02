@@ -9,10 +9,10 @@ Subject: [PATCH] feat: let picked fonts use their real metrics on windows
  2 files changed, 17 insertions(+), 1 deletion(-)
 
 diff --git a/ui/style/style_core_font.cpp b/ui/style/style_core_font.cpp
-index e179ece9410b513683419782f15791a36ab0c1bb..f8b4615911564be59a874b1263908023ecb32ce0 100644
+index 747532c0a5d4c3f65cca8af1c1e5766fa79acf5a..b91cbce1c71ddc8eb0f15d65163d3e87eee7d1e1 100644
 --- a/ui/style/style_core_font.cpp
 +++ b/ui/style/style_core_font.cpp
-@@ -46,6 +46,7 @@ namespace {
+@@ -50,6 +50,7 @@ namespace {
  constexpr auto kSubSuperMultiplier = 0.75;
  
  QString Custom;
@@ -20,7 +20,7 @@ index e179ece9410b513683419782f15791a36ab0c1bb..f8b4615911564be59a874b1263908023
  
  } // namespace
  
-@@ -58,6 +59,10 @@ void SetCustomFont(const QString &font) {
+@@ -62,6 +63,10 @@ void SetCustomFont(const QString &font) {
  	Custom = font;
  }
  
@@ -31,7 +31,7 @@ index e179ece9410b513683419782f15791a36ab0c1bb..f8b4615911564be59a874b1263908023
  namespace internal {
  
  struct ResolvedFont {
-@@ -220,7 +225,10 @@ struct Metrics {
+@@ -237,7 +242,10 @@ struct Metrics {
  
  		auto heights = std::array<float64, kCount>{};
  		for (auto i = 0; i != kCount; ++i) {
@@ -43,7 +43,7 @@ index e179ece9410b513683419782f15791a36ab0c1bb..f8b4615911564be59a874b1263908023
  		}
  		ranges::sort(heights);
  		//return heights[kCount / 2];
-@@ -323,6 +331,13 @@ struct Metrics {
+@@ -343,6 +351,13 @@ struct Metrics {
  	font.setPixelSize(size);
  
  	const auto adjust = (overriden || system);

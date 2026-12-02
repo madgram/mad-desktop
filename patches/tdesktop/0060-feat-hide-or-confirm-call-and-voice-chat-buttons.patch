@@ -1,0 +1,675 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 21:44:04 +0300
+Subject: [PATCH] feat: hide or confirm call and voice chat buttons
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ .../SourceFiles/dialogs/dialogs_widget.cpp    |   5 +-
+ .../SourceFiles/history/history_widget.cpp    |   5 +-
+ .../controls/history_view_top_controls.cpp    |   5 +-
+ .../view/history_view_group_call_bar.cpp      |   5 +-
+ .../view/history_view_top_bar_widget.cpp      |  19 +++-
+ .../SourceFiles/info/info_wrap_widget.cpp     |   8 +-
+ .../info/profile/info_profile_top_bar.cpp     |  20 +++-
+ .../SourceFiles/settings/settings_tele.cpp    |  81 +++++++++++++-
+ Telegram/SourceFiles/tele/tele_calls.cpp      | 105 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_calls.h        |  28 +++++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  63 ++++++++++-
+ Telegram/SourceFiles/tele/tele_options.h      |  11 +-
+ 13 files changed, 329 insertions(+), 28 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_calls.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_calls.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index a117bca9f9026ddcb2ab9c39ada07ae2ccf89779..86222db49a83aefb761b67ae29c9f9ba17a84457 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2806,6 +2806,8 @@ PRIVATE
+     tele/tele_button_payload.h
+     tele/tele_calcmula.cpp
+     tele/tele_calcmula.h
++    tele/tele_calls.cpp
++    tele/tele_calls.h
+     tele/tele_changelog.cpp
+     tele/tele_changelog.h
+     tele/tele_crash.cpp
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+index 50e6349439c560c4eb6a75ca96a295dbb9d9337d..3b8b9e90a1b4bc00ce86359ae4889806ba39adcd 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "storage/storage_domain.h"
+ #include "storage/storage_media_prepare.h"
++#include "tele/tele_calls.h"
+ #include "tele/tele_folders.h"
+ #include "tele/tele_updater.h"
+ #include "ui/chat/group_call_bar.h"
+@@ -2479,7 +2480,9 @@ void Widget::refreshTopBars() {
+ 			_forumGroupCallBar->joinClicks()
+ 		) | rpl::on_next([=] {
+ 			if (peer->groupCall()) {
+-				controller()->startOrJoinGroupCall(peer);
++				Tele::ConfirmGroupCall(controller()->uiShow(), peer, [=] {
++					controller()->startOrJoinGroupCall(peer);
++				});
+ 			}
+ 		}, _forumGroupCallBar->lifetime());
+ 
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 8e1b128e94e16b293f382c4b995d84d8baa0502d..2da4d8e34ea6c154982b9475b3d72e1cc399679c 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -168,6 +168,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "support/support_common.h"
+ #include "support/support_helper.h"
+ #include "support/support_preload.h"
++#include "tele/tele_calls.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_shortcuts.h"
+ #include "tgw/tgw_scroll.h"
+@@ -10233,7 +10234,9 @@ void HistoryWidget::setupGroupCallBar() {
+ 	) | rpl::on_next([=] {
+ 		const auto peer = _history->peer;
+ 		if (peer->groupCall()) {
+-			controller()->startOrJoinGroupCall(peer, {});
++			Tele::ConfirmGroupCall(controller()->uiShow(), peer, [=] {
++				controller()->startOrJoinGroupCall(peer, {});
++			});
+ 		}
+ 	}, _groupCallBar->lifetime());
+ 
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp
+index d623f3a5c21dbc3be7be7ce883147b417d9d6b0f..6023f9beca2cf11aeeb33bbd3d1b034af57c9f56 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
++#include "tele/tele_calls.h"
+ #include "ui/chat/group_call_bar.h"
+ #include "ui/chat/pinned_bar.h"
+ #include "ui/chat/requests_bar.h"
+@@ -508,7 +509,9 @@ void TopControls::setupGroupCallBar() {
+ 		_groupCallBar->joinClicks()
+ 	) | rpl::on_next([=] {
+ 		if (const auto peer = _history->peer; peer->groupCall()) {
+-			_controller->startOrJoinGroupCall(peer, {});
++			Tele::ConfirmGroupCall(_controller->uiShow(), peer, [=] {
++				_controller->startOrJoinGroupCall(peer, {});
++			});
+ 		}
+ 	}, _groupCallBar->lifetime());
+ 
+diff --git a/Telegram/SourceFiles/history/view/history_view_group_call_bar.cpp b/Telegram/SourceFiles/history/view/history_view_group_call_bar.cpp
+index f08499b50b12a357adfd8083d839683b4500b0f3..84607cf592f8dec6114d20ea839c678e3648a700 100644
+--- a/Telegram/SourceFiles/history/view/history_view_group_call_bar.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_group_call_bar.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer_values.h"
+ #include "data/data_user.h"
+ #include "main/main_session.h"
++#include "tele/tele_calls.h"
+ #include "ui/chat/group_call_bar.h"
+ #include "ui/chat/group_call_userpics.h"
+ #include "ui/painter.h"
+@@ -423,7 +424,7 @@ rpl::producer<Ui::GroupCallBarContent> GroupCallBarContentByPeer(
+ 		int userpicSize,
+ 		bool showInForum) {
+ 	const auto channel = peer->asChannel();
+-	return rpl::combine(
++	return Tele::GroupCallBarFilter(rpl::combine(
+ 		peer->session().changes().peerFlagsValue(
+ 			peer,
+ 			Data::PeerUpdate::Flag::GroupCall),
+@@ -446,7 +447,7 @@ rpl::producer<Ui::GroupCallBarContent> GroupCallBarContentByPeer(
+ 		}
+ 		call->reloadIfStale();
+ 		return GroupCallBarContentByCall(call, userpicSize);
+-	}) | rpl::flatten_latest();
++	}) | rpl::flatten_latest());
+ }
+ 
+ } // namespace HistoryView
+diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+index 57d4266c3bcbb442ba7aea5a231867a60c4f2608..29ed0f0fb2af3ad30dc111f3479163ca34f437c8 100644
+--- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+@@ -46,7 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_media_prepare.h"
+ #include "storage/storage_shared_media.h"
+ #include "support/support_helper.h"
+-#include "tele/tele_options.h"
++#include "tele/tele_calls.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/boxes/report_box_graphics.h" // Ui::ReportReason
+ #include "ui/controls/button_context_menu.h"
+@@ -153,7 +153,11 @@ TopBarWidget::TopBarWidget(
+ 	_delete->setClickedCallback([=] { _deleteSelection.fire({}); });
+ 	_delete->setWidthChangedCallback([=] { updateControlsGeometry(); });
+ 	_clear->setClickedCallback([=] { _clearSelection.fire({}); });
+-	_call->setClickedCallback([=] { call({}); });
++	_call->setClickedCallback([=] {
++		Tele::ConfirmCall(_controller->uiShow(), _activeChat.key.peer(), [=] {
++			call({});
++		});
++	});
+ 	_call->setAcceptBoth(true, true);
+ 	_call->addClickHandler([=](Qt::MouseButton button) {
+ 		if (button == Qt::RightButton) {
+@@ -262,7 +266,7 @@ TopBarWidget::TopBarWidget(
+ 		updateConnectingState();
+ 	}, lifetime());
+ 
+-	Tele::HideCallsChanges(
++	Tele::CallButtonsChanges(
+ 	) | rpl::on_next([=] {
+ 		updateControlsVisibility();
+ 	}, lifetime());
+@@ -329,7 +333,9 @@ void TopBarWidget::groupCall() {
+ 		if (HasGroupCallMenu(peer)) {
+ 			showGroupCallMenu(peer);
+ 		} else {
+-			_controller->startOrJoinGroupCall(peer, {});
++			Tele::ConfirmGroupCall(_controller->uiShow(), peer, [=] {
++				_controller->startOrJoinGroupCall(peer, {});
++			});
+ 		}
+ 	}
+ }
+@@ -1446,7 +1452,7 @@ void TopBarWidget::updateControlsVisibility() {
+ 	_call->setVisible(historyMode
+ 		&& callsEnabled
+ 		&& !_chooseForReportReason
+-		&& !Tele::HideCalls());
++		&& !Tele::HideCallButton());
+ 	const auto groupCallsEnabled = [&] {
+ 		if (const auto peer = _activeChat.key.peer()) {
+ 			if (!peer->isUser() && peer->canManageGroupCall()) {
+@@ -1460,7 +1466,8 @@ void TopBarWidget::updateControlsVisibility() {
+ 	}();
+ 	_groupCall->setVisible(historyMode
+ 		&& groupCallsEnabled
+-		&& !_chooseForReportReason);
++		&& !_chooseForReportReason
++		&& !Tele::HideGroupCallButton());
+ 
+ 	if (_membersShowArea) {
+ 		_membersShowArea->setVisible(!_chooseForReportReason);
+diff --git a/Telegram/SourceFiles/info/info_wrap_widget.cpp b/Telegram/SourceFiles/info/info_wrap_widget.cpp
+index 495a12c6f56394601fe8c82f75bb80a9d853f9f8..583eae49a92c656b4ace01e2a36f675904238ff0 100644
+--- a/Telegram/SourceFiles/info/info_wrap_widget.cpp
++++ b/Telegram/SourceFiles/info/info_wrap_widget.cpp
+@@ -39,7 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "settings/sections/settings_shortcuts.h"
+ #include "settings/settings_search.h"
+-#include "tele/tele_options.h"
++#include "tele/tele_calls.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/boxes/peer_qr_box.h"
+ #include "ui/effects/ripple_animation.h" // MaskByDrawer.
+@@ -662,7 +662,7 @@ void WrapWidget::addProfileCallsButton() {
+ 	if (!user
+ 		|| user->sharedMediaInfo()
+ 		|| user->isInaccessible()
+-		|| Tele::HideCalls()) {
++		|| Tele::HideCallButton()) {
+ 		return;
+ 	}
+ 
+@@ -681,7 +681,9 @@ void WrapWidget::addProfileCallsButton() {
+ 					? st::infoLayerTopBarCall
+ 					: st::infoTopBarCall))
+ 		)->addClickHandler([=] {
+-			Core::App().calls().startOutgoingCall(user, {});
++			Tele::ConfirmCall(_controller->uiShow(), user, [=] {
++				Core::App().calls().startOutgoingCall(user, {});
++			});
+ 		});
+ 	}, _topBar->lifetime());
+ 
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index 686c1e4cc90bff05b6f95ec848c489c998b3adc2..fc044c40989d9c18b0e8321299b42ac5b2d7e225 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -74,6 +74,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "settings/settings_credits_graphics.h"
+ #include "storage/storage_media_prepare.h"
++#include "tele/tele_calls.h"
+ #include "tele/tele_options.h"
+ #include "ui/boxes/show_or_premium_box.h"
+ #include "ui/controls/stars_rating.h"
+@@ -577,6 +578,10 @@ TopBar::TopBar(
+ 		) | rpl::on_next([=] {
+ 			setupActions(controller);
+ 		}, lifetime());
++		Tele::CallButtonsChanges(
++		) | rpl::on_next([=] {
++			setupActions(controller);
++		}, lifetime());
+ 	}
+ 	if (_source == Source::Community) {
+ 		Shortcuts::Requests(
+@@ -1326,13 +1331,15 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
+ 		&& !user->sharedMediaInfo()
+ 		&& !user->isInaccessible()
+ 		&& user->callsStatus() != UserData::CallsStatus::Disabled
+-		&& !Tele::HideCalls()) {
++		&& !Tele::HideCallButton()) {
+ 		const auto call = Ui::CreateChild<TopBarActionButton>(
+ 			this,
+ 			tr::lng_profile_action_short_call(tr::now),
+ 			st::infoProfileTopBarActionCall);
+ 		call->setClickedCallback([=] {
+-			Core::App().calls().startOutgoingCall(user, {});
++			Tele::ConfirmCall(controller->uiShow(), user, [=] {
++				Core::App().calls().startOutgoingCall(user, {});
++			});
+ 		});
+ 		call->setAccessibleName(tr::lng_profile_action_short_call(tr::now));
+ 		buttons.push_back(call);
+@@ -1419,8 +1426,9 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
+ 	if (chechMax()) {
+ 		return;
+ 	}
+-	if (peer->groupCall()
+-		|| (!peer->isUser() && peer->canManageGroupCall())) {
++	if ((peer->groupCall()
++		|| (!peer->isUser() && peer->canManageGroupCall()))
++		&& !Tele::HideGroupCallButton()) {
+ 		const auto broadcast = peer->isBroadcast();
+ 		const auto text = broadcast
+ 			? tr::lng_profile_action_short_live_stream(tr::now)
+@@ -1430,7 +1438,9 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
+ 			text,
+ 			st::infoProfileTopBarActionLiveStream);
+ 		liveStream->setClickedCallback([=] {
+-			controller->startOrJoinGroupCall(peer);
++			Tele::ConfirmGroupCall(controller->uiShow(), peer, [=] {
++				controller->startOrJoinGroupCall(peer);
++			});
+ 		});
+ 		liveStream->setAccessibleName(text);
+ 		buttons.push_back(liveStream);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 2cd1c46d9320e60d83dedb7b2ee31b00f5ee8481..9fb5b0a79d10b863d4df68248debe42bae98c7da 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -26,6 +26,7 @@
+ #include "tele/tele_title.h"
+ #include "tele/tele_updater.h"
+ #include "ui/boxes/confirm_box.h"
++#include "ui/boxes/single_choice_box.h"
+ #include "ui/layers/generic_box.h"
+ #include "ui/text/text_entity.h"
+ #include "ui/toast/toast.h"
+@@ -612,6 +613,84 @@ void AddMessageMenu(SectionBuilder &builder) {
+ 	AddAbout(builder, description);
+ }
+ 
++[[nodiscard]] QString ButtonChoiceLabel(const QString &value) {
++	return ::Tele::Lower((value == u"hide"_q)
++		? u"Hide"_q
++		: (value == u"confirm"_q)
++		? u"Ask first"_q
++		: u"Show"_q);
++}
++
++void AddButtonChoice(
++		SectionBuilder &builder,
++		const char id[],
++		QString (*get)(),
++		void (*set)(const QString&),
++		rpl::producer<QString> (*value)(),
++		const QString &ask,
++		QStringList keywords) {
++	const auto &option = base::options::lookup<QString>(id);
++	const auto controller = builder.controller();
++	const auto name = ::Tele::Lower(option.name());
++	const auto description = ::Tele::Lower(option.description());
++	keywords.push_front(description);
++	const auto button = builder.addButton({
++		.id = option.id(),
++		.title = rpl::single(name),
++		.st = &st::settingsButtonNoIcon,
++		.label = value() | rpl::map(ButtonChoiceLabel),
++		.onClick = [=] {
++			controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++				const auto values = std::vector<QString>{
++					QString(),
++					u"hide"_q,
++					u"confirm"_q,
++				};
++				const auto options = std::vector<QString>{
++					::Tele::Lower(u"Show"_q),
++					::Tele::Lower(u"Hide"_q),
++					::Tele::Lower(ask),
++				};
++				const auto current = ranges::find(values, get());
++				SingleChoiceBox(box, {
++					.title = rpl::single(name),
++					.options = options,
++					.initialSelection = (current != end(values))
++						? int(current - begin(values))
++						: 0,
++					.callback = [=](int index) {
++						set(values[index]);
++					},
++				});
++			}));
++		},
++		.keywords = std::move(keywords),
++	});
++	if (button) {
++		SetupLink(button, option.id());
++	}
++	AddAbout(builder, description);
++}
++
++void AddCallButtons(SectionBuilder &builder) {
++	AddButtonChoice(
++		builder,
++		::Tele::kOptionCallButton,
++		::Tele::CallButton,
++		::Tele::SetCallButton,
++		::Tele::CallButtonValue,
++		u"Ask before calling"_q,
++		{ u"hide"_q, u"confirm"_q, u"video"_q });
++	AddButtonChoice(
++		builder,
++		::Tele::kOptionGroupCallButton,
++		::Tele::GroupCallButton,
++		::Tele::SetGroupCallButton,
++		::Tele::GroupCallButtonValue,
++		u"Ask before joining"_q,
++		{ u"hide"_q, u"confirm"_q, u"group call"_q, u"live stream"_q });
++}
++
+ class IgnoredRow final : public PeerListRowWithLink {
+ public:
+ 	explicit IgnoredRow(not_null<UserData*> user)
+@@ -970,7 +1049,7 @@ void FillInterface(SectionBuilder &builder) {
+ 	AddTitle(builder);
+ 	AddOptionToggle(builder, ::Tele::kOptionLowercase);
+ 	AddOptionToggle(builder, ::Tele::kOptionBubbleBadges);
+-	AddOptionToggle(builder, ::Tele::kOptionHideCalls);
++	AddCallButtons(builder);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideAllChats);
+ 	AddOptionToggle(builder, ::Tele::kOptionStaticUserpicsList);
+ 	AddOptionToggle(builder, ::Tele::kOptionStaticUserpicsChats);
+diff --git a/Telegram/SourceFiles/tele/tele_calls.cpp b/Telegram/SourceFiles/tele/tele_calls.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..28dd39906b5bfc918a83daca92e0d6830ff22933
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_calls.cpp
+@@ -0,0 +1,105 @@
++#include "tele/tele_calls.h"
++
++#include "data/data_peer.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/boxes/confirm_box.h"
++#include "ui/chat/group_call_bar.h"
++#include "ui/chat/group_call_userpics.h"
++#include "ui/layers/show.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] bool IsHide(const QString &value) {
++	return (value == u"hide"_q);
++}
++
++[[nodiscard]] bool IsConfirm(const QString &value) {
++	return (value == u"confirm"_q);
++}
++
++void Confirm(
++		std::shared_ptr<Ui::Show> show,
++		QString text,
++		QString confirmText,
++		Fn<void()> action) {
++	show->showBox(Ui::MakeConfirmBox({
++		.text = std::move(text),
++		.confirmed = [=](Fn<void()> close) {
++			close();
++			action();
++		},
++		.confirmText = std::move(confirmText),
++	}));
++}
++
++} // namespace
++
++bool HideCallButton() {
++	return IsHide(CallButton());
++}
++
++bool HideGroupCallButton() {
++	return IsHide(GroupCallButton());
++}
++
++rpl::producer<> CallButtonsChanges() {
++	return rpl::merge(
++		CallButtonValue() | rpl::skip(1) | rpl::to_empty,
++		GroupCallButtonValue() | rpl::skip(1) | rpl::to_empty);
++}
++
++void ConfirmCall(
++		std::shared_ptr<Ui::Show> show,
++		PeerData *peer,
++		Fn<void()> action) {
++	if (!peer || !peer->isUser() || !IsConfirm(CallButton())) {
++		action();
++		return;
++	}
++	Confirm(
++		std::move(show),
++		Lower(u"Call %1?"_q).arg(peer->name()),
++		Lower(u"Call"_q),
++		std::move(action));
++}
++
++void ConfirmGroupCall(
++		std::shared_ptr<Ui::Show> show,
++		not_null<PeerData*> peer,
++		Fn<void()> action) {
++	if (!IsConfirm(GroupCallButton())) {
++		action();
++		return;
++	}
++	const auto join = (peer->groupCall() != nullptr);
++	const auto broadcast = peer->isBroadcast();
++	const auto text = join
++		? (broadcast
++			? u"Join the live stream?"_q
++			: u"Join the voice chat?"_q)
++		: (broadcast
++			? u"Start a live stream?"_q
++			: u"Start a voice chat?"_q);
++	Confirm(
++		std::move(show),
++		Lower(text),
++		Lower(join ? u"Join"_q : u"Start"_q),
++		std::move(action));
++}
++
++rpl::producer<Ui::GroupCallBarContent> GroupCallBarFilter(
++		rpl::producer<Ui::GroupCallBarContent> content) {
++	return rpl::combine(
++		std::move(content),
++		GroupCallButtonValue() | rpl::map(IsHide)
++	) | rpl::map([](Ui::GroupCallBarContent content, bool hide) {
++		if (hide) {
++			content.shown = false;
++		}
++		return content;
++	});
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_calls.h b/Telegram/SourceFiles/tele/tele_calls.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..90e247491339b71487fc7112f03ef1db2957f603
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_calls.h
+@@ -0,0 +1,28 @@
++#pragma once
++
++class PeerData;
++
++namespace Ui {
++class Show;
++struct GroupCallBarContent;
++} // namespace Ui
++
++namespace Tele {
++
++[[nodiscard]] bool HideCallButton();
++[[nodiscard]] bool HideGroupCallButton();
++[[nodiscard]] rpl::producer<> CallButtonsChanges();
++
++void ConfirmCall(
++	std::shared_ptr<Ui::Show> show,
++	PeerData *peer,
++	Fn<void()> action);
++void ConfirmGroupCall(
++	std::shared_ptr<Ui::Show> show,
++	not_null<PeerData*> peer,
++	Fn<void()> action);
++
++[[nodiscard]] rpl::producer<Ui::GroupCallBarContent> GroupCallBarFilter(
++	rpl::producer<Ui::GroupCallBarContent> content);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 9ad55566f969546b75087c550d7dd2aba0f6b8c3..e0bfb12629b6c1537e3a7c1a0b58edd8a965565b 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -21,6 +21,8 @@ const char kOptionChangelogShown[] = "tele-changelog-shown";
+ const char kOptionGroupQuickReplies[] = "tele-group-quick-replies";
+ const char kOptionBubbleBadges[] = "tele-bubble-badges";
+ const char kOptionHideCalls[] = "tele-hide-calls";
++const char kOptionCallButton[] = "tele-call-button";
++const char kOptionGroupCallButton[] = "tele-group-call-button";
+ const char kOptionLowercase[] = "tele-lowercase";
+ const char kOptionHideSponsored[] = "tele-hide-sponsored";
+ const char kOptionHideProxySponsor[] = "tele-hide-proxy-sponsor";
+@@ -172,7 +174,18 @@ base::options::toggle LowercaseOption({
+ 
+ base::options::toggle HideCallsOption({
+ 	.id = kOptionHideCalls,
+-	.name = "Hide call buttons",
++});
++
++base::options::option<QString> CallButtonOption({
++	.id = kOptionCallButton,
++	.name = "Call button",
++	.description = "Private chats and profiles.",
++});
++
++base::options::option<QString> GroupCallButtonOption({
++	.id = kOptionGroupCallButton,
++	.name = "Voice chat button",
++	.description = "Voice and video chats in groups and channels.",
+ });
+ 
+ base::options::toggle BubbleBadgesOption({
+@@ -399,6 +412,16 @@ base::options::toggle QueueBehindMediaOption({
+ 	.description = "Messages sent during an upload go out after it, in order.",
+ });
+ 
++void MigrateHideCalls() {
++	if (!HideCallsOption.value()) {
++		return;
++	}
++	HideCallsOption.set(false);
++	if (CallButtonOption.value().isEmpty()) {
++		CallButtonOption.set(u"hide"_q);
++	}
++}
++
+ } // namespace
+ 
+ bool HideStories() {
+@@ -506,12 +529,42 @@ bool LowercaseStrings() {
+ 	return LowercaseOption.value();
+ }
+ 
+-bool HideCalls() {
+-	return HideCallsOption.value();
++QString CallButton() {
++	MigrateHideCalls();
++	return CallButtonOption.value();
++}
++
++void SetCallButton(const QString &value) {
++	MigrateHideCalls();
++	CallButtonOption.set(value);
++}
++
++rpl::producer<QString> CallButtonValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		CallButtonOption.changes()
++	) | rpl::map([] {
++		return CallButton();
++	});
++}
++
++QString GroupCallButton() {
++	return GroupCallButtonOption.value();
++}
++
++void SetGroupCallButton(const QString &value) {
++	GroupCallButtonOption.set(value);
+ }
+ 
+-rpl::producer<> HideCallsChanges() {
+-	return HideCallsOption.changes() | rpl::to_empty;
++rpl::producer<QString> GroupCallButtonValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		GroupCallButtonOption.changes()
++	) | rpl::map([] {
++		return GroupCallButtonOption.value();
++	});
+ }
+ 
+ bool BubbleBadges() {
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index fdf23568febc15b10b3bff98803f0e9c8192d1fc..282b50bf463ee13a9bb3a495f19914124483b776 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -18,7 +18,8 @@ extern const char kOptionShowChangelog[];
+ extern const char kOptionChangelogShown[];
+ extern const char kOptionGroupQuickReplies[];
+ extern const char kOptionBubbleBadges[];
+-extern const char kOptionHideCalls[];
++extern const char kOptionCallButton[];
++extern const char kOptionGroupCallButton[];
+ extern const char kOptionLowercase[];
+ extern const char kOptionHideSponsored[];
+ extern const char kOptionHideProxySponsor[];
+@@ -77,9 +78,13 @@ void SetGhostChats(const QString &value);
+ void SetChangelogShown(int build);
+ [[nodiscard]] bool GroupQuickReplies();
+ [[nodiscard]] bool BubbleBadges();
+-[[nodiscard]] bool HideCalls();
+ [[nodiscard]] bool LowercaseStrings();
+-[[nodiscard]] rpl::producer<> HideCallsChanges();
++[[nodiscard]] QString CallButton();
++void SetCallButton(const QString &value);
++[[nodiscard]] rpl::producer<QString> CallButtonValue();
++[[nodiscard]] QString GroupCallButton();
++void SetGroupCallButton(const QString &value);
++[[nodiscard]] rpl::producer<QString> GroupCallButtonValue();
+ [[nodiscard]] bool HideSponsored();
+ [[nodiscard]] rpl::producer<bool> HideSponsoredValue();
+ [[nodiscard]] bool HideProxySponsor();

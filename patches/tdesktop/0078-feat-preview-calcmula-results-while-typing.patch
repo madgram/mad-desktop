@@ -1,0 +1,687 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 01:44:41 +0300
+Subject: [PATCH] feat: preview calcmula results while typing
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ .../SourceFiles/history/history_widget.cpp    |  19 ++
+ .../history_view_compose_controls.cpp         |  17 +
+ .../SourceFiles/settings/settings_tele.cpp    |   1 +
+ Telegram/SourceFiles/tele/tele_calcmula.cpp   |  76 ++++-
+ Telegram/SourceFiles/tele/tele_calcmula.h     |  11 +
+ .../tele/tele_calcmula_preview.cpp            | 309 ++++++++++++++++++
+ .../SourceFiles/tele/tele_calcmula_preview.h  |  24 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  13 +
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ 10 files changed, 471 insertions(+), 3 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_calcmula_preview.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_calcmula_preview.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 8d8891f86292ab2eba4cba64be4ed58278fb6345..26e97237cf3c82e1bb550e3aebe3671a66298abc 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2806,6 +2806,8 @@ PRIVATE
+     tele/tele_button_payload.h
+     tele/tele_calcmula.cpp
+     tele/tele_calcmula.h
++    tele/tele_calcmula_preview.cpp
++    tele/tele_calcmula_preview.h
+     tele/tele_calls.cpp
+     tele/tele_calls.h
+     tele/tele_changelog.cpp
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 2bd0f29dc8f3623aef9304111e5bba69a6e62ecb..7bace3361b7da8c82ad6c5dfa207fe024f6cc498 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -168,6 +168,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "support/support_common.h"
+ #include "support/support_helper.h"
+ #include "support/support_preload.h"
++#include "tele/tele_calcmula_preview.h"
+ #include "tele/tele_calls.h"
+ #include "tele/tele_deleted_reply.h"
+ #include "tele/tele_emoji_panel.h"
+@@ -523,6 +524,24 @@ HistoryWidget::HistoryWidget(
+ 	) | rpl::on_next([=] {
+ 		fieldChanged();
+ 	}, _field->lifetime());
++	Tele::SetupCalcmulaPreview({
++		.parent = this,
++		.field = _field.data(),
++		.session = &session(),
++		.bottomLeft = _scroll->geometryValue(
++		) | rpl::map([](QRect rect) {
++			return QPoint(rect.x(), rect.y() + rect.height());
++		}),
++		.blocked = [=] {
++			return !_history
++				|| _editMsgId
++				|| _inlineBot
++				|| _inlineLookingUpBot
++				|| _voiceRecordBar->isActive()
++				|| (_autocomplete && !_autocomplete->isHidden());
++		},
++		.send = [=] { sendWithModifiers(Qt::KeyboardModifiers()); },
++	});
+ 	Data::AmPremiumValue(&session()) | rpl::on_next([=] {
+ 		checkCharsLimitation();
+ 		updateAiButtonVisibility();
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 183819f2f54d41e419a372a744b89901361a9f4d..ec2cd6e917c9dc0c0331b8e27fc4861b8e798d7c 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "storage/storage_account.h"
+ #include "support/support_common.h"
++#include "tele/tele_calcmula_preview.h"
+ #include "tele/tele_deleted_reply.h"
+ #include "tele/tele_emoji_panel.h"
+ #include "support/support_helper.h"
+@@ -3282,6 +3283,22 @@ void ComposeControls::initField() {
+ 		updateSendAsFileVisibility();
+ 		updateExpandButtonVisibility();
+ 	}, _field->lifetime());
++	Tele::SetupCalcmulaPreview({
++		.parent = _parent,
++		.field = _field,
++		.session = _session,
++		.bottomLeft = _wrap->geometryValue(
++		) | rpl::map([](QRect rect) { return rect.topLeft(); }),
++		.blocked = [=] {
++			return !_history
++				|| isEditingMessage()
++				|| _inlineBot
++				|| _inlineLookingUpBot
++				|| isRecording()
++				|| (_autocomplete && !_autocomplete->isHidden());
++		},
++		.send = [=] { _fieldSubmits.fire({}); },
++	});
+ 	Data::AmPremiumValue(&session()) | rpl::on_next([=] {
+ 		checkCharsLimitation();
+ 		updateAiButtonVisibility();
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 2a8e5dd045e36bc156d110d088b6077f2cdcbab6..4f4183002d45b92e0950971396e174b84243ded7 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -1480,6 +1480,7 @@ void FillChats(SectionBuilder &builder) {
+ 	AddGroupTitle(builder, u"Sending"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionParallelUploads);
+ 	AddOptionToggle(builder, ::Tele::kOptionCalcmula);
++	AddOptionToggle(builder, ::Tele::kOptionCalcmulaPreview);
+ 	AddOptionToggle(builder, ::Tele::kOptionSentToBottom);
+ 	AddOptionToggle(builder, ::Tele::kOptionQueueBehindMedia);
+ 	AddOptionToggle(builder, ::Tele::kOptionNoRichPastePrompt);
+diff --git a/Telegram/SourceFiles/tele/tele_calcmula.cpp b/Telegram/SourceFiles/tele/tele_calcmula.cpp
+index c21af856b236cb9f8f92af5f1115b4d53fe8a779..22a33384786fefd4a25b12dfca81905ccc3e197c 100644
+--- a/Telegram/SourceFiles/tele/tele_calcmula.cpp
++++ b/Telegram/SourceFiles/tele/tele_calcmula.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "api/api_common.h"
+ #include "apiwrap.h"
++#include "core/application.h"
+ #include "data/components/ephemeral_messages.h"
+ #include "data/data_changes.h"
+ #include "data/data_drafts.h"
+@@ -31,12 +32,20 @@ constexpr auto kTransferTimeout = 10 * 1000;
+ constexpr auto kMaxSize = qint64(64 * 1024);
+ constexpr auto kUrl = "https://calcmula.app/api/calc?q=";
+ constexpr auto kOffError = "calcmula is off for this launch";
++constexpr auto kCacheSize = 32;
++constexpr auto kCacheLifetime = 5 * 60 * crl::time(1000);
+ 
+ struct Result {
+ 	QString value;
+ 	QString error;
+ };
+ 
++struct Cached {
++	QString query;
++	QString value;
++	crl::time when = 0;
++};
++
+ bool Resending = false;
+ 
+ [[nodiscard]] QString Query(const QString &text) {
+@@ -141,6 +150,7 @@ void ShowError(not_null<History*> history, const QString &error) {
+ }
+ 
+ void RestoreDraft(const Api::MessageToSend &message) {
++	Core::App().materializeLocalDrafts();
+ 	const auto history = message.action.history;
+ 	const auto topicRootId = message.action.replyTo.topicRootId;
+ 	const auto monoforumPeerId = message.action.replyTo.monoforumPeerId;
+@@ -188,6 +198,49 @@ void Resend(FnMut<void()> callback) {
+ 	Resending = false;
+ }
+ 
++[[nodiscard]] std::vector<Cached> &Cache() {
++	static auto result = std::vector<Cached>();
++	return result;
++}
++
++[[nodiscard]] QString CachedValue(const QString &query) {
++	auto &cache = Cache();
++	const auto now = crl::now();
++	cache.erase(ranges::remove_if(cache, [&](const Cached &entry) {
++		return (now - entry.when) > kCacheLifetime;
++	}), end(cache));
++	const auto i = ranges::find(cache, query, &Cached::query);
++	return (i != end(cache)) ? i->value : QString();
++}
++
++void Remember(const QString &query, const QString &value) {
++	auto &cache = Cache();
++	cache.erase(ranges::remove(cache, query, &Cached::query), end(cache));
++	cache.push_back({ .query = query, .value = value, .when = crl::now() });
++	if (int(cache.size()) > kCacheSize) {
++		cache.erase(begin(cache));
++	}
++}
++
++void ComputeCached(
++		not_null<Main::Session*> session,
++		const QString &query,
++		Fn<void(Result)> done) {
++	const auto value = CachedValue(query);
++	if (!value.isEmpty()) {
++		crl::on_main(session.get(), [=] {
++			done(Result{ .value = value });
++		});
++		return;
++	}
++	Compute(session, query, [=](Result result) {
++		if (!result.value.isEmpty()) {
++			Remember(query, result.value);
++		}
++		done(std::move(result));
++	});
++}
++
+ } // namespace
+ 
+ bool CalcmulaMessage(const Api::MessageToSend &message) {
+@@ -205,7 +258,7 @@ bool CalcmulaMessage(const Api::MessageToSend &message) {
+ 		return false;
+ 	}
+ 	const auto original = std::make_shared<Api::MessageToSend>(message);
+-	Compute(session, query, [=](Result result) {
++	ComputeCached(session, query, [=](Result result) {
+ 		if (!result.error.isEmpty()) {
+ 			ShowError(history, result.error);
+ 			RestoreDraft(*original);
+@@ -232,7 +285,7 @@ bool CalcmulaCaption(
+ 	}
+ 	const auto history = message.action.history;
+ 	const auto original = std::make_shared<Api::MessageToSend>(message);
+-	Compute(&history->session(), query, [=](Result result) {
++	ComputeCached(&history->session(), query, [=](Result result) {
+ 		auto copy = *original;
+ 		if (!result.error.isEmpty()) {
+ 			ShowError(history, result.error);
+@@ -277,7 +330,7 @@ bool CalcmulaFiles(
+ 	for (const auto &entry : queries) {
+ 		const auto index = entry.first;
+ 		const auto query = entry.second;
+-		Compute(session, query, [=](Result result) {
++		ComputeCached(session, query, [=](Result result) {
+ 			if (!result.error.isEmpty()) {
+ 				state->error = result.error;
+ 			} else {
+@@ -302,4 +355,21 @@ bool CalcmulaFiles(
+ 	return true;
+ }
+ 
++QString CalcmulaQuery(const QString &text) {
++	return Query(text);
++}
++
++QString CalcmulaCached(const QString &query) {
++	return CachedValue(query);
++}
++
++void CalcmulaCompute(
++		not_null<Main::Session*> session,
++		const QString &query,
++		Fn<void(QString value, QString error)> done) {
++	ComputeCached(session, query, [=](Result result) {
++		done(result.value, result.error);
++	});
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_calcmula.h b/Telegram/SourceFiles/tele/tele_calcmula.h
+index bee8aaeb68ce3c15cc6d2608fe2d622d5ff01c83..3bf482845bfffccbead51dc91139a575b213f65c 100644
+--- a/Telegram/SourceFiles/tele/tele_calcmula.h
++++ b/Telegram/SourceFiles/tele/tele_calcmula.h
+@@ -8,6 +8,10 @@ struct MessageToSend;
+ struct SendAction;
+ } // namespace Api
+ 
++namespace Main {
++class Session;
++} // namespace Main
++
+ namespace Ui {
+ struct PreparedList;
+ } // namespace Ui
+@@ -24,4 +28,11 @@ namespace Tele {
+ 	const std::shared_ptr<SendingAlbum> &album,
+ 	const Api::SendAction &action);
+ 
++[[nodiscard]] QString CalcmulaQuery(const QString &text);
++[[nodiscard]] QString CalcmulaCached(const QString &query);
++void CalcmulaCompute(
++	not_null<Main::Session*> session,
++	const QString &query,
++	Fn<void(QString value, QString error)> done);
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_calcmula_preview.cpp b/Telegram/SourceFiles/tele/tele_calcmula_preview.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..55ff95be1d78c7cd7355e9545b3bb6229892165a
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_calcmula_preview.cpp
+@@ -0,0 +1,309 @@
++#include "tele/tele_calcmula_preview.h"
++
++#include "base/event_filter.h"
++#include "base/invoke_queued.h"
++#include "base/timer.h"
++#include "base/unique_qptr.h"
++#include "tele/tele_calcmula.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/painter.h"
++#include "ui/rp_widget.h"
++#include "ui/text/text.h"
++#include "ui/text/text_entity.h"
++#include "ui/widgets/fields/input_field.h"
++#include "ui/widgets/shadow.h"
++#include "styles/style_chat_helpers.h"
++#include "styles/style_overview.h"
++
++#include <QtWidgets/QTextEdit>
++
++namespace Tele {
++namespace {
++
++constexpr auto kDelay = crl::time(350);
++
++class Preview final : public Ui::RpWidget {
++public:
++	explicit Preview(CalcmulaPreviewDescriptor &&descriptor);
++
++protected:
++	void setVisibleHook(bool visible) override;
++	void paintEvent(QPaintEvent *e) override;
++	void mouseMoveEvent(QMouseEvent *e) override;
++	void mousePressEvent(QMouseEvent *e) override;
++	void mouseReleaseEvent(QMouseEvent *e) override;
++	void leaveEventHook(QEvent *e) override;
++
++private:
++	enum class Title {
++		Value,
++		Pending,
++		Error,
++	};
++
++	void setupField();
++	void refresh();
++	void request();
++	void apply(const QString &text, Title title);
++	void cancel();
++	void updatePosition();
++	void setOver(bool over);
++	[[nodiscard]] bool allowed() const;
++	[[nodiscard]] QRect inner() const;
++
++	const not_null<Ui::InputField*> _field;
++	const not_null<Main::Session*> _session;
++	const Fn<bool()> _blocked;
++	const Fn<void()> _send;
++	const Ui::BoxShadow _shadow;
++	base::Timer _timer;
++	Ui::Text::String _title;
++	Ui::Text::String _description;
++	Title _titleState = Title::Value;
++	QPoint _bottomLeft;
++	QString _query;
++	std::optional<QString> _dismissed;
++	uint64 _requestId = 0;
++	bool _over = false;
++	bool _wanted = false;
++	bool _pressed = false;
++
++};
++
++Preview::Preview(CalcmulaPreviewDescriptor &&descriptor)
++: RpWidget(descriptor.parent.get())
++, _field(descriptor.field)
++, _session(descriptor.session)
++, _blocked(std::move(descriptor.blocked))
++, _send(std::move(descriptor.send))
++, _shadow(st::emojiPanAnimation.shadow)
++, _timer([=] { request(); }) {
++	hide();
++	setMouseTracking(true);
++	std::move(
++		descriptor.bottomLeft
++	) | rpl::on_next([=](QPoint point) {
++		_bottomLeft = point;
++		updatePosition();
++	}, lifetime());
++	setupField();
++}
++
++void Preview::setupField() {
++	_field->changes(
++	) | rpl::on_next([=] {
++		refresh();
++	}, lifetime());
++
++	const auto raw = _field->rawTextEdit().get();
++	QObject::connect(raw, &QTextEdit::cursorPositionChanged, this, [=] {
++		InvokeQueued(this, [=] { refresh(); });
++	}, Qt::QueuedConnection);
++
++	base::install_event_filter(this, raw, [=](not_null<QEvent*> e) {
++		const auto type = e->type();
++		if (type == QEvent::Hide) {
++			cancel();
++		} else if (type == QEvent::Show) {
++			InvokeQueued(this, [=] { refresh(); });
++		} else if (type == QEvent::KeyPress && !isHidden()) {
++			const auto key = static_cast<QKeyEvent*>(e.get());
++			const auto modifiers = key->modifiers()
++				& ~(Qt::KeypadModifier | Qt::GroupSwitchModifier);
++			if (key->key() == Qt::Key_Escape && !modifiers) {
++				_dismissed = _field->getLastText();
++				cancel();
++				return base::EventFilterResult::Cancel;
++			}
++		}
++		return base::EventFilterResult::Continue;
++	});
++}
++
++bool Preview::allowed() const {
++	return Calcmula()
++		&& CalcmulaPreview()
++		&& _field->isVisibleTo(parentWidget())
++		&& !_blocked();
++}
++
++void Preview::refresh() {
++	const auto text = _field->getLastText();
++	if (_dismissed && *_dismissed != text) {
++		_dismissed = std::nullopt;
++	}
++	const auto query = allowed() ? CalcmulaQuery(text) : QString();
++	if (query.isEmpty() || _dismissed) {
++		cancel();
++		return;
++	} else if (query == _query) {
++		return;
++	}
++	_query = query;
++	++_requestId;
++	_description.setText(
++		st::defaultTextStyle,
++		TextUtilities::SingleLine(query));
++	const auto cached = CalcmulaCached(query);
++	if (!cached.isEmpty()) {
++		_timer.cancel();
++		apply(cached, Title::Value);
++		return;
++	}
++	_timer.callOnce(kDelay);
++	if (!isHidden()) {
++		_titleState = Title::Pending;
++		update();
++	}
++}
++
++void Preview::request() {
++	if (_query.isEmpty() || !allowed()) {
++		cancel();
++		return;
++	}
++	const auto id = ++_requestId;
++	CalcmulaCompute(_session, _query, crl::guard(this, [=](
++			QString value,
++			QString error) {
++		if (id != _requestId) {
++			return;
++		} else if (!error.isEmpty()) {
++			apply(Lower(error), Title::Error);
++		} else {
++			apply(value, Title::Value);
++		}
++	}));
++}
++
++void Preview::apply(const QString &text, Title title) {
++	if (!allowed()) {
++		cancel();
++		return;
++	}
++	_title.setText(st::semiboldTextStyle, TextUtilities::SingleLine(text));
++	_titleState = title;
++	if (isHidden()) {
++		updatePosition();
++		_wanted = true;
++		show();
++		raise();
++	}
++	update();
++}
++
++void Preview::cancel() {
++	_timer.cancel();
++	++_requestId;
++	_query = QString();
++	_pressed = false;
++	setOver(false);
++	_wanted = false;
++	hide();
++}
++
++void Preview::setVisibleHook(bool visible) {
++	RpWidget::setVisibleHook(visible && _wanted);
++}
++
++void Preview::updatePosition() {
++	const auto &margins = st::emojiPanMargins;
++	const auto height = margins.top()
++		+ st::stickerPanPadding * 2
++		+ st::inlineFileSize
++		+ margins.bottom();
++	const auto width = std::min(
++		margins.left() + st::emojiPanWidth + margins.right(),
++		parentWidget()->width() - _bottomLeft.x());
++	setGeometry(
++		_bottomLeft.x(),
++		_bottomLeft.y() - height,
++		std::max(width, 0),
++		height);
++}
++
++QRect Preview::inner() const {
++	return rect().marginsRemoved(st::emojiPanMargins);
++}
++
++void Preview::setOver(bool over) {
++	if (_over == over) {
++		return;
++	}
++	_over = over;
++	setCursor(over ? style::cur_pointer : style::cur_default);
++}
++
++void Preview::paintEvent(QPaintEvent *e) {
++	auto p = Painter(this);
++	const auto inner = this->inner();
++	_shadow.paint(p, inner, st::roundRadiusSmall);
++	{
++		auto hq = PainterHighQualityEnabler(p);
++		p.setPen(Qt::NoPen);
++		p.setBrush(st::emojiPanBg);
++		p.drawRoundedRect(inner, st::roundRadiusSmall, st::roundRadiusSmall);
++	}
++	const auto skip = st::stickerPanPadding;
++	const auto size = st::inlineFileSize;
++	const auto thumb = QRect(inner.x() + skip, inner.y() + skip, size, size);
++	p.fillRect(thumb, st::msgFile1Bg);
++	p.setFont(st::linksLetterFont);
++	p.setPen(st::linksLetterFg);
++	p.drawText(thumb, u"="_q, style::al_center);
++
++	const auto left = thumb.x() + size + st::inlineThumbSkip;
++	const auto available = inner.x() + inner.width() - skip - left;
++	p.setPen((_titleState == Title::Error)
++		? st::attentionButtonFg
++		: (_titleState == Title::Pending)
++		? st::inlineDescriptionFg
++		: st::inlineTitleFg);
++	_title.drawLeftElided(
++		p,
++		left,
++		thumb.y() + st::inlineRowFileNameTop,
++		available,
++		width());
++	p.setPen(st::inlineDescriptionFg);
++	_description.drawLeftElided(
++		p,
++		left,
++		thumb.y() + st::inlineRowFileDescriptionTop,
++		available,
++		width());
++}
++
++void Preview::mouseMoveEvent(QMouseEvent *e) {
++	setOver(inner().contains(e->pos()));
++}
++
++void Preview::mousePressEvent(QMouseEvent *e) {
++	_pressed = _over && (e->button() == Qt::LeftButton);
++}
++
++void Preview::mouseReleaseEvent(QMouseEvent *e) {
++	const auto pressed = _pressed;
++	_pressed = false;
++	if (pressed
++		&& _over
++		&& (e->button() == Qt::LeftButton)
++		&& allowed()) {
++		_send();
++	}
++}
++
++void Preview::leaveEventHook(QEvent *e) {
++	setOver(false);
++}
++
++} // namespace
++
++void SetupCalcmulaPreview(CalcmulaPreviewDescriptor &&descriptor) {
++	const auto field = descriptor.field;
++	field->lifetime().make_state<base::unique_qptr<Preview>>(
++		base::make_unique_q<Preview>(std::move(descriptor)));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_calcmula_preview.h b/Telegram/SourceFiles/tele/tele_calcmula_preview.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..40d36a36ec1ee485dc102ca971e3c2c6f621a2f4
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_calcmula_preview.h
+@@ -0,0 +1,24 @@
++#pragma once
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Ui {
++class InputField;
++} // namespace Ui
++
++namespace Tele {
++
++struct CalcmulaPreviewDescriptor {
++	not_null<QWidget*> parent;
++	not_null<Ui::InputField*> field;
++	not_null<Main::Session*> session;
++	rpl::producer<QPoint> bottomLeft;
++	Fn<bool()> blocked;
++	Fn<void()> send;
++};
++
++void SetupCalcmulaPreview(CalcmulaPreviewDescriptor &&descriptor);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 660618ec7106df73e142bc5d4ceb5d72969eb51c..8e40a2637f0d1cedf5b6bda6de458f2061430f90 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -60,6 +60,7 @@ const char kOptionScreenshotSecretMedia[] = "tele-screenshot-secret-media";
+ const char kOptionViewAsTl[] = "tele-view-as-tl";
+ const char kOptionParallelUploads[] = "tele-parallel-uploads";
+ const char kOptionCalcmula[] = "tele-calcmula";
++const char kOptionCalcmulaPreview[] = "tele-calcmula-preview";
+ const char kOptionCopyEmojiId[] = "tele-copy-emoji-id";
+ const char kOptionServerUrl[] = "tele-server-url";
+ const char kOptionTitleTemplate[] = "tele-title";
+@@ -430,6 +431,14 @@ base::options::toggle CalcmulaOption({
+ 		"the result.",
+ });
+ 
++base::options::toggle CalcmulaPreviewOption({
++	.id = kOptionCalcmulaPreview,
++	.name = "Preview calcmula results while typing",
++	.description = "Shows the result above the input field, like "
++		"@calcmulabot inline. Only when \"Calculate with calcmula.app\" "
++		"is on too.",
++});
++
+ base::options::toggle CopyEmojiIdOption({
+ 	.id = kOptionCopyEmojiId,
+ 	.name = "Copy custom emoji IDs",
+@@ -936,6 +945,10 @@ bool Calcmula() {
+ 	return CalcmulaOption.value();
+ }
+ 
++bool CalcmulaPreview() {
++	return CalcmulaPreviewOption.value();
++}
++
+ bool CopyEmojiId() {
+ 	return CopyEmojiIdOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 43829071f2e4014738d6d86060315ef591b8af69..9cc22d713288257d41beb39d3ac49371f43ca8d8 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -57,6 +57,7 @@ extern const char kOptionScreenshotSecretMedia[];
+ extern const char kOptionViewAsTl[];
+ extern const char kOptionParallelUploads[];
+ extern const char kOptionCalcmula[];
++extern const char kOptionCalcmulaPreview[];
+ extern const char kOptionCopyEmojiId[];
+ extern const char kOptionServerUrl[];
+ extern const char kOptionTitleTemplate[];
+@@ -152,6 +153,7 @@ void SetDeletedReply(const QString &value);
+ [[nodiscard]] bool ViewAsTl();
+ [[nodiscard]] bool ParallelUploads();
+ [[nodiscard]] bool Calcmula();
++[[nodiscard]] bool CalcmulaPreview();
+ [[nodiscard]] bool CopyEmojiId();
+ [[nodiscard]] QString ServerUrl();
+ void SetServerUrl(const QString &url);

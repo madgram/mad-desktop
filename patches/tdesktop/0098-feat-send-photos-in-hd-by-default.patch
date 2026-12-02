@@ -1,0 +1,183 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 05:50:21 +0300
+Subject: [PATCH] feat: send photos in hd by default
+
+---
+ Telegram/SourceFiles/boxes/edit_caption_box.cpp |  4 +++-
+ Telegram/SourceFiles/boxes/send_files_box.cpp   |  3 ++-
+ Telegram/SourceFiles/settings/settings_tele.cpp |  1 +
+ Telegram/SourceFiles/tele/tele_options.cpp      | 13 +++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h        |  2 ++
+ Telegram/SourceFiles/tele/tele_send_files.cpp   | 12 ++++++++++++
+ Telegram/SourceFiles/tele/tele_send_files.h     |  3 +++
+ 7 files changed, 36 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/SourceFiles/boxes/edit_caption_box.cpp b/Telegram/SourceFiles/boxes/edit_caption_box.cpp
+index 48d6dde5c8380a50c5807b13e5fdb8c61e615ffb..4d1a5e8d65cddd24cc16d279fba1a056a39e9606 100644
+--- a/Telegram/SourceFiles/boxes/edit_caption_box.cpp
++++ b/Telegram/SourceFiles/boxes/edit_caption_box.cpp
+@@ -23,6 +23,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/application.h"
+ #include "core/core_settings.h"
+ #include "tele/tele_link_rewrites.h"
++#include "tele/tele_send_files.h"
++#include "ui/chat/attach/attach_send_files_way.h"
+ #include "core/file_utilities.h"
+ #include "core/mime_type.h"
+ #include "data/stickers/data_custom_emoji.h"
+@@ -272,7 +274,7 @@ EditCaptionBox::EditCaptionBox(
+ 	Expects(item->allowsEditMedia());
+ 
+ 	_asFile = !AlbumTypeCompressed(_albumType);
+-	_sendLargePhotos = Core::App().settings().sendFilesWay().sendLargePhotos();
++	_sendLargePhotos = Tele::DefaultSendFilesWay().sendLargePhotos();
+ 
+ 	_mediaEditManager.start(item, spoilered, invertCaption);
+ 
+diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
+index 281939510eac3be69d32d4e130e371a300f8debb..02727d0ea82767e28318daef63843271a7bc527b 100644
+--- a/Telegram/SourceFiles/boxes/send_files_box.cpp
++++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
+@@ -56,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_gif_video.h"
+ #include "tele/tele_drafts_compose.h"
+ #include "tele/tele_link_rewrites.h"
++#include "tele/tele_send_files.h"
+ #include "ui/boxes/time_picker_box.h"
+ #include "ui/chat/attach/attach_album_preview.h"
+ #include "ui/chat/attach/attach_single_file_preview.h"
+@@ -1519,7 +1520,7 @@ void SendFilesBox::addMenuButton() {
+ 
+ void SendFilesBox::initSendWay() {
+ 	_sendWay = [&] {
+-		auto result = Core::App().settings().sendFilesWay();
++		auto result = Tele::DefaultSendFilesWay();
+ 		result.setHasCompressedStickers(_list.hasSticker());
+ 		if ((_limits & SendFilesAllow::OnlyOne)
+ 			&& (_list.files.size() > 1)) {
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 683522616e82fd7d27815b02bfddc4b0d0202905..ee64219dedb5fee7c60a42035f5edbc001b765e4 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -1601,6 +1601,7 @@ void FillChats(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionSentToBottom);
+ 	AddOptionToggle(builder, ::Tele::kOptionQueueBehindMedia);
+ 	AddOptionToggle(builder, ::Tele::kOptionPunctualScheduled);
++	AddOptionToggle(builder, ::Tele::kOptionHdPhotos);
+ 	AddOptionToggle(builder, ::Tele::kOptionNoRichPastePrompt);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Drafts"_q);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 52505e516c25d4ec50cf4eb2bb6fa18e92afb0eb..04e9e0ff54b67de6dbf3a57cc4840b0c2467db90 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -76,6 +76,7 @@ const char kOptionQueueBehindMedia[] = "tele-queue-behind-media";
+ const char kOptionInlineWithoutVia[] = "tele-inline-without-via";
+ const char kOptionNoRichPastePrompt[] = "tele-no-rich-paste-prompt";
+ const char kOptionPunctualScheduled[] = "tele-punctual-scheduled";
++const char kOptionHdPhotos[] = "tele-hd-photos";
+ const char kOptionChatBackgrounds[] = "tele-chat-backgrounds";
+ const char kOptionUsernameAliases[] = "tele-username-aliases";
+ const char kOptionNoPhoneInHeader[] = "tele-no-phone-in-header";
+@@ -553,6 +554,14 @@ base::options::toggle PunctualScheduledOption({
+ 		"minutes late.",
+ });
+ 
++base::options::toggle HdPhotosOption({
++	.id = kOptionHdPhotos,
++	.name = "Send photos in HD by default",
++	.description = "Every send box starts with HD quality on, whatever was "
++		"picked last time.",
++	.defaultValue = true,
++});
++
+ base::options::option<QString> ChatBackgroundsOption({
+ 	.id = kOptionChatBackgrounds,
+ 	.name = "Chat backgrounds",
+@@ -1182,6 +1191,10 @@ bool PunctualScheduled() {
+ 	return PunctualScheduledOption.value();
+ }
+ 
++bool HdPhotos() {
++	return HdPhotosOption.value();
++}
++
+ rpl::producer<> PunctualScheduledChanges() {
+ 	return PunctualScheduledOption.changes();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index c451d23efa5fa77d7c7dc934edabc288ea42be36..72ce6306f66a719646887a879447c89053c96137 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -73,6 +73,7 @@ extern const char kOptionQueueBehindMedia[];
+ extern const char kOptionInlineWithoutVia[];
+ extern const char kOptionNoRichPastePrompt[];
+ extern const char kOptionPunctualScheduled[];
++extern const char kOptionHdPhotos[];
+ extern const char kOptionChatBackgrounds[];
+ extern const char kOptionUsernameAliases[];
+ extern const char kOptionNoPhoneInHeader[];
+@@ -191,6 +192,7 @@ void SetMessageMenuLayout(const QString &value);
+ [[nodiscard]] bool InlineWithoutVia();
+ [[nodiscard]] bool NoRichPastePrompt();
+ [[nodiscard]] bool PunctualScheduled();
++[[nodiscard]] bool HdPhotos();
+ [[nodiscard]] rpl::producer<> PunctualScheduledChanges();
+ void SetChatBackgrounds(const QString &value);
+ [[nodiscard]] rpl::producer<QString> ChatBackgroundsValue();
+diff --git a/Telegram/SourceFiles/tele/tele_send_files.cpp b/Telegram/SourceFiles/tele/tele_send_files.cpp
+index 7e66b44495e807e3e720d581cff8e5bed6d409ef..094acfc1aaa5bbd3478bd28da3f5932a81a04cda 100644
+--- a/Telegram/SourceFiles/tele/tele_send_files.cpp
++++ b/Telegram/SourceFiles/tele/tele_send_files.cpp
+@@ -4,6 +4,8 @@
+ #include "apiwrap.h"
+ #include "base/weak_ptr.h"
+ #include "boxes/send_files_box.h"
++#include "core/application.h"
++#include "core/core_settings.h"
+ #include "data/data_forum_topic.h"
+ #include "data/data_peer.h"
+ #include "data/data_saved_sublist.h"
+@@ -14,7 +16,9 @@
+ #include "history/history_item_helpers.h"
+ #include "main/main_session.h"
+ #include "storage/localimageloader.h"
++#include "tele/tele_options.h"
+ #include "ui/chat/attach/attach_prepare.h"
++#include "ui/chat/attach/attach_send_files_way.h"
+ #include "window/window_session_controller.h"
+ 
+ namespace Tele {
+@@ -126,4 +130,12 @@ void ShowSendFilesBox(
+ 	}));
+ }
+ 
++Ui::SendFilesWay DefaultSendFilesWay() {
++	auto result = Core::App().settings().sendFilesWay();
++	if (HdPhotos()) {
++		result.setSendLargePhotos(true);
++	}
++	return result;
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_send_files.h b/Telegram/SourceFiles/tele/tele_send_files.h
+index 0fcee8730c769a434fc822553f4a6181325db779..1b5fd54d94e221dbd9a3925a5f35a86559e21ec7 100644
+--- a/Telegram/SourceFiles/tele/tele_send_files.h
++++ b/Telegram/SourceFiles/tele/tele_send_files.h
+@@ -8,6 +8,7 @@ class Thread;
+ 
+ namespace Ui {
+ struct PreparedList;
++class SendFilesWay;
+ } // namespace Ui
+ 
+ namespace Window {
+@@ -25,4 +26,6 @@ void ShowSendFilesBox(
+ 	Ui::PreparedList &&list,
+ 	Fn<void()> sent = nullptr);
+ 
++[[nodiscard]] Ui::SendFilesWay DefaultSendFilesWay();
++
+ } // namespace Tele

@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 20:33:47 +0300
+Subject: [PATCH] fix: stop videos at their end
+
+---
+ Telegram/CMakeLists.txt                             |  2 ++
+ .../media/streaming/media_streaming_audio_track.cpp |  4 ++++
+ Telegram/SourceFiles/tele/tele_streaming_audio.cpp  | 13 +++++++++++++
+ Telegram/SourceFiles/tele/tele_streaming_audio.h    |  9 +++++++++
+ 4 files changed, 28 insertions(+)
+ create mode 100644 Telegram/SourceFiles/tele/tele_streaming_audio.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_streaming_audio.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 4f610d8be4b76d82ed90934a4b2227dbfd17b10d..8c08abaf81ca53ad01900f46fdea994a8ceec5c0 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2936,6 +2936,8 @@ PRIVATE
+     tele/tele_shot_sharp.h
+     tele/tele_spoilers.cpp
+     tele/tele_spoilers.h
++    tele/tele_streaming_audio.cpp
++    tele/tele_streaming_audio.h
+     tele/tele_time.cpp
+     tele/tele_time.h
+     tele/tele_title.cpp
+diff --git a/Telegram/SourceFiles/media/streaming/media_streaming_audio_track.cpp b/Telegram/SourceFiles/media/streaming/media_streaming_audio_track.cpp
+index 633bcd4245fe352c0e78761e947d554860c4f021..d977c34077cf0d8063d9ba13f47d644b810b65bc 100644
+--- a/Telegram/SourceFiles/media/streaming/media_streaming_audio_track.cpp
++++ b/Telegram/SourceFiles/media/streaming/media_streaming_audio_track.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/audio/media_child_ffmpeg_loader.h"
+ #include "media/player/media_player_instance.h"
+ #include "media/streaming/media_streaming_utility.h"
++#include "tele/tele_streaming_audio.h"
+ 
+ namespace Media {
+ namespace Streaming {
+@@ -201,6 +202,9 @@ rpl::producer<> AudioTrack::waitingForData() const {
+ rpl::producer<crl::time> AudioTrack::playPosition() {
+ 	Expects(_ready == nullptr);
+ 
++	if (::Tele::MixerDroppedAudio(_audioId)) {
++		return rpl::complete<crl::time>();
++	}
+ 	if (!_subscription) {
+ 		_subscription = Media::Player::Updated(
+ 		) | rpl::on_next([=](const AudioMsgId &id) {
+diff --git a/Telegram/SourceFiles/tele/tele_streaming_audio.cpp b/Telegram/SourceFiles/tele/tele_streaming_audio.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d19e95401b197021a50a80f7dbe60a6370ef82fd
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_streaming_audio.cpp
+@@ -0,0 +1,13 @@
++#include "tele/tele_streaming_audio.h"
++
++#include "data/data_audio_msg_id.h"
++#include "media/audio/media_audio.h"
++
++namespace Tele {
++
++bool MixerDroppedAudio(const AudioMsgId &audio) {
++	const auto mixer = Media::Player::mixer();
++	return !mixer || (mixer->currentState(audio.type()).id != audio);
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_streaming_audio.h b/Telegram/SourceFiles/tele/tele_streaming_audio.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..f21b26a63b4c385f706cd195b380fe039b9ac1ac
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_streaming_audio.h
+@@ -0,0 +1,9 @@
++#pragma once
++
++class AudioMsgId;
++
++namespace Tele {
++
++[[nodiscard]] bool MixerDroppedAudio(const AudioMsgId &audio);
++
++} // namespace Tele

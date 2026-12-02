@@ -1,0 +1,111 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 22:19:37 +0300
+Subject: [PATCH] feat: use aliases for inline bots
+
+---
+ Telegram/SourceFiles/chat_helpers/message_field.cpp  |  4 +++-
+ Telegram/SourceFiles/history/history_widget.cpp      |  3 ++-
+ .../view/controls/history_view_compose_controls.cpp  |  3 ++-
+ Telegram/SourceFiles/tele/tele_username_aliases.cpp  | 12 ++++++++++++
+ Telegram/SourceFiles/tele/tele_username_aliases.h    |  3 +++
+ 5 files changed, 22 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/SourceFiles/chat_helpers/message_field.cpp b/Telegram/SourceFiles/chat_helpers/message_field.cpp
+index ad76617109395cf61bc9f2d416a8da9341e7aff2..b2d725ca51c6433d92db810011c08ac7f7cfc67c 100644
+--- a/Telegram/SourceFiles/chat_helpers/message_field.cpp
++++ b/Telegram/SourceFiles/chat_helpers/message_field.cpp
+@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "settings/settings_common.h"
+ #include "tele/tele_link_rewrites.h"
++#include "tele/tele_username_aliases.h"
+ #include "ui/boxes/calendar_box.h"
+ #include "ui/boxes/choose_date_time.h"
+ #include "ui/chat/chat_style.h"
+@@ -898,7 +899,8 @@ InlineBotQuery ParseInlineBotQuery(
+ 			auto username = base::StringViewMid(text, inlineUsernameStart, inlineUsernameLength);
+ 			if (username != result.username) {
+ 				result.username = username.toString();
+-				if (const auto peer = session->data().peerByUsername(result.username)) {
++				if (const auto peer = session->data().peerByUsername(
++						Tele::InlineBotUsername(session, result.username))) {
+ 					if (const auto user = peer->asUser()) {
+ 						result.bot = user;
+ 					} else {
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index e4b06cd5481390bae9e18b668096fc42a351e10a..0de4dc8d878664f1eb682108c1b599f2ed1ab7cf 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -179,6 +179,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_link_previews.h"
+ #include "tele/tele_send_order.h"
+ #include "tele/tele_shortcuts.h"
++#include "tele/tele_username_aliases.h"
+ #include "tgw/tgw_scroll.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/boxes/report_box_graphics.h"
+@@ -2263,7 +2264,7 @@ void HistoryWidget::updateInlineBotQuery() {
+ 			_inlineBotResolveRequestId = _api.request(
+ 				MTPcontacts_ResolveUsername(
+ 					MTP_flags(0),
+-					MTP_string(username),
++					MTP_string(Tele::InlineBotUsername(&session(), username)),
+ 					MTP_string())
+ 			).done([=](const MTPcontacts_ResolvedPeer &result) {
+ 				const auto &data = result.data();
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 3727a3f0cfbe8797afa7a5f2240f0af03866e26a..99ed6eec61cd293f7c406ac38caef281caff842e 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -118,6 +118,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_emoji_panel.h"
+ #include "tele/tele_inline_text.h"
+ #include "tele/tele_send_order.h"
++#include "tele/tele_username_aliases.h"
+ #include "support/support_helper.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/choose_send_as.h"
+@@ -6665,7 +6666,7 @@ void ComposeControls::updateInlineBotQuery() {
+ 			_inlineBotResolveRequestId = api.request(
+ 				MTPcontacts_ResolveUsername(
+ 					MTP_flags(0),
+-					MTP_string(username),
++					MTP_string(Tele::InlineBotUsername(&session(), username)),
+ 					MTP_string())
+ 			).done([=](const MTPcontacts_ResolvedPeer &result) {
+ 				Expects(result.type() == mtpc_contacts_resolvedPeer);
+diff --git a/Telegram/SourceFiles/tele/tele_username_aliases.cpp b/Telegram/SourceFiles/tele/tele_username_aliases.cpp
+index 4097a15e7d9827731de3cd3f0a511339c42852e7..c88f7f638eac3abd0a98032f968dde680dfd130b 100644
+--- a/Telegram/SourceFiles/tele/tele_username_aliases.cpp
++++ b/Telegram/SourceFiles/tele/tele_username_aliases.cpp
+@@ -967,4 +967,16 @@ QString NormalizeUsernameAliases(const QString &value) {
+ 	return Serialize(production, test);
+ }
+ 
++QString InlineBotUsername(
++		not_null<Main::Session*> session,
++		const QString &username) {
++	if (const auto id = AliasPeerId(session, username)) {
++		const auto peer = LoadedPeer(session, id);
++		const auto real = peer ? PublicUsername(peer) : QString();
++		return real.isEmpty() ? username : real;
++	}
++	const auto target = ServerTarget(session, username);
++	return target.isEmpty() ? username : target;
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_username_aliases.h b/Telegram/SourceFiles/tele/tele_username_aliases.h
+index 8530b672d611af30ab2628d223362d7f0ef42266..11cd54957f95370162268ad0bc6bd07b648e597e 100644
+--- a/Telegram/SourceFiles/tele/tele_username_aliases.h
++++ b/Telegram/SourceFiles/tele/tele_username_aliases.h
+@@ -81,5 +81,8 @@ void ReplaceUsernameAliases(
+ 	not_null<History*> history,
+ 	TextWithEntities &text);
+ [[nodiscard]] QString NormalizeUsernameAliases(const QString &value);
++[[nodiscard]] QString InlineBotUsername(
++	not_null<Main::Session*> session,
++	const QString &username);
+ 
+ } // namespace Tele

@@ -1,0 +1,139 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 07:14:59 +0300
+Subject: [PATCH] feat: send crash reports to the tele server
+
+---
+ Telegram/CMakeLists.txt                        |  2 ++
+ .../SourceFiles/core/crash_report_window.cpp   | 18 ++++++++++++++----
+ Telegram/SourceFiles/core/crash_reports.cpp    |  2 ++
+ Telegram/SourceFiles/tele/tele_crash.cpp       | 18 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_crash.h         |  8 ++++++++
+ 5 files changed, 44 insertions(+), 4 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_crash.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_crash.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 7c0a3b46f08292255065419cabe4591b02af865b..7154182396aefc9dd16e22676812e54ae1dac2df 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2800,6 +2800,8 @@ PRIVATE
+     tele/tele_bubble_badges.h
+     tele/tele_button_payload.cpp
+     tele/tele_button_payload.h
++    tele/tele_crash.cpp
++    tele/tele_crash.h
+     tele/tele_deleted.cpp
+     tele/tele_deleted.h
+     tele/tele_deleted_section.cpp
+diff --git a/Telegram/SourceFiles/core/crash_report_window.cpp b/Telegram/SourceFiles/core/crash_report_window.cpp
+index 843cb0b1891890dad39b28c621f4f93d3a9fbfdb..a0468be48a2fadac17a98b2cd987caa06d614e99 100644
+--- a/Telegram/SourceFiles/core/crash_report_window.cpp
++++ b/Telegram/SourceFiles/core/crash_report_window.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/main_window.h"
+ #include "platform/platform_specific.h"
+ #include "base/zlib_help.h"
++#include "tele/tele_crash.h"
+ 
+ #include <QtWidgets/QFileDialog>
+ #include <QtWidgets/QMenu>
+@@ -317,7 +318,9 @@ LastCrashedWindow::LastCrashedWindow(
+ , _launch(std::move(launch)) {
+ 	excludeReportUsername();
+ 
+-	if (!cInstallBetaVersion() && !cAlphaVersion()) {
++	if (!Tele::CollectCrashReports()
++		&& !cInstallBetaVersion()
++		&& !cAlphaVersion()) {
+ 		// Currently accept crash reports only from testers.
+ 		_sendingState = SendingNoReport;
+ 	} else if (Core::OpenGLLastCheckFailed()) {
+@@ -579,11 +582,18 @@ void LastCrashedWindow::sendReport() {
+ 	}
+ 
+ 	QString apiid = getReportField(qstr("apiid"), qstr("ApiId:")), version = getReportField(qstr("version"), qstr("Version:"));
+-	_checkReply = _sendManager.get(QNetworkRequest(u"https://tdesktop.com/crash.php?act=query_report&apiid=%1&version=%2&dmp=%3&platform=%4"_q.arg(
++	const auto checkUrl = Tele::CrashReportUrl(u"act=query_report&apiid=%1&version=%2&dmp=%3&platform=%4"_q.arg(
+ 		apiid,
+ 		version,
+ 		QString::number(minidumpFileName().isEmpty() ? 0 : 1),
+-		CrashReports::PlatformString())));
++		CrashReports::PlatformString()));
++	if (checkUrl.isEmpty()) {
++		_pleaseSendReport.setText(u"Crash reports go to the tele server, which is turned off."_q);
++		_sendingState = SendingUnofficial;
++		updateControls();
++		return;
++	}
++	_checkReply = _sendManager.get(QNetworkRequest(checkUrl));
+ 
+ 	connect(
+ 		_checkReply,
+@@ -678,7 +688,7 @@ void LastCrashedWindow::checkingFinished() {
+ 		}
+ 	}
+ 
+-	_sendReply = _sendManager.post(QNetworkRequest(u"https://tdesktop.com/crash.php?act=report"_q), multipart);
++	_sendReply = _sendManager.post(QNetworkRequest(Tele::CrashReportUrl(u"act=report"_q)), multipart);
+ 	multipart->setParent(_sendReply);
+ 
+ 	connect(
+diff --git a/Telegram/SourceFiles/core/crash_reports.cpp b/Telegram/SourceFiles/core/crash_reports.cpp
+index 39aa2f958669924bf2440f3d90bd93feca510c74..fd57936790b3b58475f61385d33748b575ca1f7d 100644
+--- a/Telegram/SourceFiles/core/crash_reports.cpp
++++ b/Telegram/SourceFiles/core/crash_reports.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "platform/platform_specific.h"
+ #include "base/platform/base_platform_info.h"
+ #include "core/launcher.h"
++#include "tele/tele_build.h"
+ 
+ #include <iterator>
+ #include <signal.h>
+@@ -337,6 +338,7 @@ QString PlatformString() {
+ QString StartCatching() {
+ #ifndef TDESKTOP_DISABLE_CRASH_REPORTS
+ 	ProcessAnnotations["Binary"] = cExeName().toUtf8().constData();
++	ProcessAnnotations["Tele"] = QString::number(Tele::BuildNumber()).toUtf8().constData();
+ 	ProcessAnnotations["ApiId"] = QString::number(ApiId).toUtf8().constData();
+ 	ProcessAnnotations["Version"] = (cAlphaVersion()
+ 		? u"%1 alpha"_q.arg(cAlphaVersion())
+diff --git a/Telegram/SourceFiles/tele/tele_crash.cpp b/Telegram/SourceFiles/tele/tele_crash.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..032126fe317a4fd9d42259340f51f58c210b5148
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_crash.cpp
+@@ -0,0 +1,18 @@
++#include "tele/tele_crash.h"
++
++#include "tele/tele_options.h"
++
++namespace Tele {
++
++bool CollectCrashReports() {
++	return !ServerUrl().isEmpty();
++}
++
++QString CrashReportUrl(const QString &query) {
++	const auto base = ServerUrl();
++	return base.isEmpty()
++		? QString()
++		: (base + u"/v1/crash.php?"_q + query);
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_crash.h b/Telegram/SourceFiles/tele/tele_crash.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc43192c402e1a47b1aaed85da9ff7c696088492
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_crash.h
+@@ -0,0 +1,8 @@
++#pragma once
++
++namespace Tele {
++
++[[nodiscard]] bool CollectCrashReports();
++[[nodiscard]] QString CrashReportUrl(const QString &query);
++
++} // namespace Tele

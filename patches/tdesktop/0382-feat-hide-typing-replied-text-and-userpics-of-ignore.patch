@@ -1,0 +1,230 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yar2slav <191513735+yar2slav@users.noreply.github.com>
+Date: Thu, 12 Nov 2026 16:49:54 +0200
+Subject: [PATCH] feat: hide typing, replied text and userpics of ignored users
+
+---
+ Telegram/Resources/langs/mad_ru.json          |  1 +
+ Telegram/SourceFiles/api/api_updates.cpp      |  3 ++
+ .../history/history_inner_widget.cpp          |  7 +++--
+ .../history/view/history_view_list_widget.cpp |  7 +++--
+ .../history/view/history_view_reply.cpp       | 12 ++++++--
+ Telegram/SourceFiles/tele/tele_ignored.cpp    | 28 ++++++++++++++++---
+ Telegram/SourceFiles/tele/tele_ignored.h      |  1 +
+ 7 files changed, 48 insertions(+), 11 deletions(-)
+
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 492537c60a1b3640fd828d4acd65f279db8c2fef..00ae363a0d7981092a817712e9d8fea4beafeafd 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -1383,6 +1383,7 @@
+   "For me": "Для меня",
+   "Hide messages from this user": "Скрыть сообщения пользователя",
+   "Show messages from this user": "Показать сообщения пользователя",
++  "Hidden message": "скрытое сообщение",
+   "Shot": "Снимок",
+   "Shot copied to clipboard.": "Снимок скопирован в буфер обмена.",
+   "Shot in the message menu": "Снимок в меню сообщения",
+diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
+index 2e8bde2d39e2d404d436770ed5913cb957cfa55d..8728ddb9d72bb05c8a739428bc69743bc1c793b2 100644
+--- a/Telegram/SourceFiles/api/api_updates.cpp
++++ b/Telegram/SourceFiles/api/api_updates.cpp
+@@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/scripting/tele_script_messages.h"
+ #include "tele/secret/secret_chats.h"
+ #include "tele/tele_ghost.h"
++#include "tele/tele_ignored.h"
+ #include "tele/tele_send_order.h"
+ #include "tgw/tgw_state.h"
+ #include "tgw/tgw_storage.h"
+@@ -1214,6 +1215,8 @@ void Updates::handleSendActionUpdate(
+ 	}
+ 	if (!from || !from->isUser() || from->isSelf()) {
+ 		return;
++	} else if (from != peer && Tele::IsIgnored(from)) {
++		return;
+ 	} else if (action.type() == mtpc_sendMessageEmojiInteraction) {
+ 		handleEmojiInteraction(peer, action.c_sendMessageEmojiInteraction());
+ 		return;
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index a3978c3cd09ed5648e0972e853fe4280217b7552..7c1383776fddd9246bfa33cb7933a556c27b911a 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -1910,7 +1910,8 @@ void HistoryInner::paintChatOverlay(
+ 		}
+ 
+ 		// paint the userpic if it intersects the painted rect
+-		if (userpicTop + st::msgPhotoSize > clip.top()) {
++		if (userpicTop + st::msgPhotoSize > clip.top()
++			&& !Tele::IgnoredUserpic(view)) {
+ 			const auto item = view->data();
+ 			const auto fade = Tele::IgnoredFade(p, view);
+ 			const auto shift = context.gestureHorizontal.visualTranslationFor(
+@@ -5965,7 +5966,9 @@ void HistoryInner::mouseActionUpdate() {
+ 						}
+ 
+ 						// stop enumeration if we've found a userpic under the cursor
+-						if (point.y() >= userpicTop && point.y() < userpicTop + st::msgPhotoSize) {
++						if (point.y() >= userpicTop
++							&& point.y() < userpicTop + st::msgPhotoSize
++							&& !Tele::IgnoredUserpic(view)) {
+ 							dragState = TextState(nullptr, view->fromPhotoLink());
+ 							dragState.cursor = CursorState::FromPhoto;
+ 							dragStateUserpic = true;
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 301faa42c24e580332035b475659cc3987a14b1d..3d1eba06c5acba747164771e1f3e31a0786fdcca 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -3716,7 +3716,8 @@ void ListWidget::paintUserpics(
+ 		}
+ 
+ 		// paint the userpic if it intersects the painted rect
+-		if (userpicTop + st::msgPhotoSize > clip.top()) {
++		if (userpicTop + st::msgPhotoSize > clip.top()
++			&& !Tele::IgnoredUserpic(view)) {
+ 			const auto item = view->data();
+ 			const auto fade = Tele::IgnoredFade(p, view);
+ 			const auto shift = context.gestureHorizontal.visualTranslationFor(
+@@ -5851,7 +5852,9 @@ void ListWidget::mouseActionUpdate() {
+ 						}
+ 
+ 						// stop enumeration if we've found a userpic under the cursor
+-						if (point.y() >= userpicTop && point.y() < userpicTop + st::msgPhotoSize) {
++						if (point.y() >= userpicTop
++							&& point.y() < userpicTop + st::msgPhotoSize
++							&& !Tele::IgnoredUserpic(view)) {
+ 							dragState = TextState(nullptr, view->fromPhotoLink());
+ 							dragState.cursor = CursorState::FromPhoto;
+ 							dragStateUserpicItemId = view->data()->fullId();
+diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
+index 503206741c7f60cf040e2cc9913f8569bdcde190..3118c536656cd203c57e9cc4428b8612677bdec7 100644
+--- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
+@@ -28,6 +28,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "tele/tele_bubble_badges.h"
++#include "tele/tele_ignored.h"
++#include "tele/tele_lowercase.h"
+ #include "tele/tele_mad_badges.h"
+ #include "tele/tele_shot_sharp.h"
+ #include "tele/tele_spoilers.h"
+@@ -390,6 +392,7 @@ void Reply::update(
+ 		: nullptr;
+ 	const auto story = data->resolvedStory.get();
+ 	const auto externalMedia = fields.externalMedia.get();
++	const auto ignored = ::Tele::IgnoredItem(message);
+ 	if (!_externalSender) {
+ 		if (const auto id = fields.externalSenderId) {
+ 			_externalSender = view->history()->owner().peer(id);
+@@ -411,17 +414,18 @@ void Reply::update(
+ 		: (messagePoll && fields.pollOption.isEmpty())
+ 		? &messagePoll->attachedMedia
+ 		: nullptr;
+-	const auto hasPreview = (story && story->hasReplyPreview())
++	const auto hasPreview = !ignored && ((story && story->hasReplyPreview())
+ 		|| (message
+ 			&& message->media()
+ 			&& message->media()->hasReplyPreview())
+ 		|| (externalMedia && externalMedia->hasReplyPreview())
+ 		|| (pollMediaPtr
+-			&& (pollMediaPtr->photo || pollMediaPtr->document));
++			&& (pollMediaPtr->photo || pollMediaPtr->document)));
+ 	_hasPreview = hasPreview ? 1 : 0;
+ 	_displaying = data->displaying() ? 1 : 0;
+ 	_multiline = data->multiline() ? 1 : 0;
+ 	const auto hasQuoteIcon = _displaying
++		&& !ignored
+ 		&& fields.manualQuote
+ 		&& !quote.empty();
+ 	_hasQuoteIcon = hasQuoteIcon ? 1 : 0;
+@@ -433,6 +437,8 @@ void Reply::update(
+ 	}));
+ 	const auto text = (!_displaying && data->unavailable())
+ 		? TextWithEntities()
++		: ignored
++		? Ui::Text::Italic(::Tele::Tr(u"Hidden message"_q))
+ 		: task
+ 		? Ui::Text::Colorized(task->completionDate
+ 			? helper.image({
+@@ -484,7 +490,7 @@ void Reply::update(
+ 
+ 	if (_displaying) {
+ 		setLinkFrom(view, data);
+-		const auto media = message ? message->media() : nullptr;
++		const auto media = (message && !ignored) ? message->media() : nullptr;
+ 		if (!media
+ 			|| !media->hasReplyPreview()
+ 			|| !media->hasSpoilerForPreview()) {
+diff --git a/Telegram/SourceFiles/tele/tele_ignored.cpp b/Telegram/SourceFiles/tele/tele_ignored.cpp
+index aea4c18b4ca8e3e630240922361907e6ba5506fc..e0955e6ded4258252aac22e96e58a29cb1180fdd 100644
+--- a/Telegram/SourceFiles/tele/tele_ignored.cpp
++++ b/Telegram/SourceFiles/tele/tele_ignored.cpp
+@@ -9,6 +9,7 @@
+ #include "data/data_user.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
++#include "history/history_item_components.h"
+ #include "history/view/history_view_element.h"
+ #include "main/main_session.h"
+ #include "tele/tele_hidden_words.h"
+@@ -96,6 +97,16 @@ struct State {
+ 	return list.join(QChar(','));
+ }
+ 
++[[nodiscard]] bool Affected(
++		not_null<HistoryItem*> item,
++		const base::flat_set<Key> &changed,
++		bool words) {
++	const auto from = item->from();
++	return (from->isUser() && (changed.contains(PeerKey(from))
++			|| changed.contains(PeerKey(from) | kHiddenBit)))
++		|| (words && HiddenByWords(item));
++}
++
+ void Refresh(
+ 		const State &state,
+ 		const base::flat_set<Key> &changed,
+@@ -106,10 +117,10 @@ void Refresh(
+ 	auto items = base::flat_set<not_null<HistoryItem*>>();
+ 	for (const auto &view : state.views) {
+ 		const auto item = view->data();
+-		const auto from = item->from();
+-		if ((from->isUser() && (changed.contains(PeerKey(from))
+-				|| changed.contains(PeerKey(from) | kHiddenBit)))
+-			|| (words && HiddenByWords(item))) {
++		const auto reply = item->Get<HistoryMessageReply>();
++		const auto to = reply ? reply->resolvedMessage.get() : nullptr;
++		if (Affected(item, changed, words)
++			|| (to && Affected(to, changed, words))) {
+ 			items.emplace(item);
+ 		}
+ 	}
+@@ -294,6 +305,15 @@ bool IgnoredHidden(not_null<const HistoryView::Element*> view) {
+ 		|| (HideIgnored() && IgnoredItem(view->data())));
+ }
+ 
++bool IgnoredUserpic(not_null<const HistoryView::Element*> view) {
++	const auto item = view->data();
++	if (!Applies(view->context()) || item->isService()) {
++		return false;
++	}
++	const auto from = item->from();
++	return (item->history()->peer != from) && IsIgnored(from);
++}
++
+ bool IgnoredItem(const HistoryItem *item) {
+ 	if (!item || item->isService() || item->isSponsored()) {
+ 		return false;
+diff --git a/Telegram/SourceFiles/tele/tele_ignored.h b/Telegram/SourceFiles/tele/tele_ignored.h
+index e3987c887103875ca126ea66381b98f66a921114..04501b9066909f5de0d085b4cd853f0d6b3d1c57 100644
+--- a/Telegram/SourceFiles/tele/tele_ignored.h
++++ b/Telegram/SourceFiles/tele/tele_ignored.h
+@@ -46,6 +46,7 @@ void RegisterView(not_null<HistoryView::Element*> view);
+ void UnregisterView(not_null<HistoryView::Element*> view);
+ void EnumerateViews(Fn<void(not_null<HistoryView::Element*>)> callback);
+ [[nodiscard]] bool IgnoredHidden(not_null<const HistoryView::Element*> view);
++[[nodiscard]] bool IgnoredUserpic(not_null<const HistoryView::Element*> view);
+ [[nodiscard]] bool IgnoredItem(const HistoryItem *item);
+ [[nodiscard]] bool MutedIgnored(not_null<const HistoryItem*> item);
+ [[nodiscard]] HistoryItem *ShownChatListMessage(

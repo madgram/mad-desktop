@@ -1,0 +1,147 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 06:59:27 +0300
+Subject: [PATCH] fix: show seen and reacted counts separately
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/SourceFiles/tele/tele_who_read.cpp   | 65 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_who_read.h     | 12 ++++
+ .../controls/who_reacted_context_action.cpp   |  6 ++
+ 4 files changed, 85 insertions(+)
+ create mode 100644 Telegram/SourceFiles/tele/tele_who_read.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_who_read.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 0c75914f5eeb5ed34a5bc5bc8e4b49c518d9d815..af2e2c5154091798af4bdf112f67b1a4e5924895 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2933,6 +2933,8 @@ PRIVATE
+     tele/tele_verify_details.h
+     tele/tele_view_tl.cpp
+     tele/tele_view_tl.h
++    tele/tele_who_read.cpp
++    tele/tele_who_read.h
+ )
+ set_source_files_properties(${src_loc}/tele/tele_build.cpp
+ PROPERTIES
+diff --git a/Telegram/SourceFiles/tele/tele_who_read.cpp b/Telegram/SourceFiles/tele/tele_who_read.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d79e8b10b27f5890eecd11cba055342cfcb31d21
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_who_read.cpp
+@@ -0,0 +1,65 @@
++#include "tele/tele_who_read.h"
++
++#include "lang/lang_keys.h"
++#include "ui/controls/who_reacted_context_action.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] bool WithReadReceipts(Ui::WhoReadType type) {
++	return (type == Ui::WhoReadType::Seen)
++		|| (type == Ui::WhoReadType::Listened)
++		|| (type == Ui::WhoReadType::Watched);
++}
++
++[[nodiscard]] QString SeenPart(Ui::WhoReadType type, int count) {
++	return (type == Ui::WhoReadType::Listened)
++		? tr::lng_context_seen_listened(tr::now, lt_count, count)
++		: (type == Ui::WhoReadType::Watched)
++		? tr::lng_context_seen_watched(tr::now, lt_count, count)
++		: tr::lng_context_seen_text(tr::now, lt_count, count);
++}
++
++[[nodiscard]] QString Join(Ui::WhoReadType type, int seen, int reacted) {
++	return SeenPart(type, seen)
++		+ QString::fromUtf8(" \xC2\xB7 ")
++		+ tr::lng_context_seen_reacted(tr::now, lt_count_short, reacted);
++}
++
++} // namespace
++
++QString SeenReactedText(const Ui::WhoReadContent &content) {
++	if (content.state == Ui::WhoReadState::Unknown
++		|| !WithReadReceipts(content.type)) {
++		return QString();
++	}
++	auto reactors = base::flat_set<uint64>();
++	auto readers = base::flat_set<uint64>();
++	auto entries = 0;
++	for (const auto &participant : content.participants) {
++		if (participant.reaction.empty()) {
++			readers.emplace(participant.id);
++		} else {
++			reactors.emplace(participant.id);
++			++entries;
++		}
++	}
++	for (const auto id : reactors) {
++		readers.remove(id);
++	}
++	const auto reacted = (entries < content.fullReactionsCount)
++		? std::max(int(reactors.size()), content.fullReactionsCount)
++		: int(reactors.size());
++	const auto seenOnly = int(readers.size());
++	return (reacted > 0 && seenOnly > 0)
++		? Join(content.type, reacted + seenOnly, reacted)
++		: QString();
++}
++
++QString SeenReactedMaxText(const Ui::WhoReadContent &content) {
++	return (WithReadReceipts(content.type) && content.fullReactionsCount > 0)
++		? Join(content.type, 999, content.fullReactionsCount)
++		: QString();
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_who_read.h b/Telegram/SourceFiles/tele/tele_who_read.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..42af2e179631dc94d2c1d80d904aee878f04cc38
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_who_read.h
+@@ -0,0 +1,12 @@
++#pragma once
++
++namespace Ui {
++struct WhoReadContent;
++} // namespace Ui
++
++namespace Tele {
++
++[[nodiscard]] QString SeenReactedText(const Ui::WhoReadContent &content);
++[[nodiscard]] QString SeenReactedMaxText(const Ui::WhoReadContent &content);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/ui/controls/who_reacted_context_action.cpp b/Telegram/SourceFiles/ui/controls/who_reacted_context_action.cpp
+index 3ae0c44abfaa971ca93b19ecb40dcff802a3533a..3bebbae074bc21be5c71523990e8a5aa9e32d669 100644
+--- a/Telegram/SourceFiles/ui/controls/who_reacted_context_action.cpp
++++ b/Telegram/SourceFiles/ui/controls/who_reacted_context_action.cpp
+@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "styles/style_chat_helpers.h"
+ #include "styles/style_menu_icons.h"
+ #include "styles/style_widgets.h"
++#include "tele/tele_who_read.h"
+ 
+ #include <QtCore/QLocale>
+ 
+@@ -400,6 +401,7 @@ void Action::resolveMinWidth() {
+ 		width(maxText),
+ 		width(maxReacted),
+ 		width(maxReactionsCount),
++		width(Tele::SeenReactedMaxText(_content)),
+ 	});
+ 	const auto maxWidth = st::defaultWhoRead.itemPadding.left()
+ 		+ maxIconWidth
+@@ -521,6 +523,10 @@ void Action::paint(Painter &p) {
+ }
+ 
+ void Action::refreshText() {
++	if (const auto text = Tele::SeenReactedText(_content); !text.isEmpty()) {
++		_text.setMarkedText(_st.itemStyle, { text }, MenuTextOptions);
++		return;
++	}
+ 	const auto usersCount = int(_content.participants.size());
+ 	const auto onlySeenCount = ranges::count(
+ 		_content.participants,

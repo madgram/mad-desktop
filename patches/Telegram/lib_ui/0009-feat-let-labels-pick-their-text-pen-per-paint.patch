@@ -9,10 +9,10 @@ Subject: [PATCH] feat: let labels pick their text pen per paint
  2 files changed, 14 insertions(+)
 
 diff --git a/ui/widgets/labels.cpp b/ui/widgets/labels.cpp
-index 000ec99845343f0ae3dc559bd274fb1a37c1f19b..04bfaf297535a4b5e6e5e320f9db26c28dc7c3d6 100644
+index a790e460a4cedafb11db5cbe8ec0325f2f2c205f..9cbcea0d91313d179eb66413162516ade59ca273 100644
 --- a/ui/widgets/labels.cpp
 +++ b/ui/widgets/labels.cpp
-@@ -1081,6 +1081,11 @@ void FlatLabel::setTextColorOverride(std::optional<QColor> color) {
+@@ -1088,6 +1088,11 @@ void FlatLabel::setTextColorOverride(std::optional<QColor> color) {
  	update();
  }
  
@@ -24,7 +24,7 @@ index 000ec99845343f0ae3dc559bd274fb1a37c1f19b..04bfaf297535a4b5e6e5e320f9db26c2
  void FlatLabel::paintEvent(QPaintEvent *e) {
  	if (_opacity == 0.) {
  		return;
-@@ -1124,6 +1129,13 @@ void FlatLabel::paintEvent(QPaintEvent *e) {
+@@ -1131,6 +1136,13 @@ void FlatLabel::paintEvent(QPaintEvent *e) {
  	const auto paused = _animationsPausedCallback
  		? _animationsPausedCallback()
  		: WhichAnimationsPaused::None;

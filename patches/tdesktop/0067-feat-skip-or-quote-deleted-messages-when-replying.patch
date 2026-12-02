@@ -1,0 +1,933 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 23:14:02 +0300
+Subject: [PATCH] feat: skip or quote deleted messages when replying
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/SourceFiles/api/api_sending.cpp      |   5 +
+ Telegram/SourceFiles/apiwrap.cpp              |  11 +-
+ .../history/history_inner_widget.cpp          |   4 +-
+ Telegram/SourceFiles/history/history_item.cpp |   2 +
+ .../SourceFiles/history/history_widget.cpp    |  17 +-
+ .../history_view_compose_controls.cpp         |   4 +
+ .../view/history_view_chat_section.cpp        |   4 +
+ .../view/history_view_context_menu.cpp        |   4 +-
+ .../history/view/history_view_list_widget.cpp |   6 +-
+ .../history/view/history_view_message.cpp     |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |  60 ++--
+ .../SourceFiles/tele/tele_deleted_reply.cpp   | 294 ++++++++++++++++++
+ .../SourceFiles/tele/tele_deleted_reply.h     |  43 +++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  26 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   4 +
+ Telegram/SourceFiles/tele/tele_shortcuts.cpp  |   2 +
+ .../window/session/window_session_media.cpp   |   5 +-
+ 18 files changed, 460 insertions(+), 35 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_deleted_reply.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_deleted_reply.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 8f38898ddfa6ec53d32fa56766c4ef5e49c2e9ca..1033eae2781adde6b48243f4c5c9916c5f1f181d 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2816,6 +2816,8 @@ PRIVATE
+     tele/tele_crash.h
+     tele/tele_deleted.cpp
+     tele/tele_deleted.h
++    tele/tele_deleted_reply.cpp
++    tele/tele_deleted_reply.h
+     tele/tele_deleted_section.cpp
+     tele/tele_deleted_section.h
+     tele/tele_edit_history.cpp
+diff --git a/Telegram/SourceFiles/api/api_sending.cpp b/Telegram/SourceFiles/api/api_sending.cpp
+index 3a88f6b6d49707f92b15abba266e9c17934d24dc..f077f4008e4ee47707dbefc8869aad5479669514 100644
+--- a/Telegram/SourceFiles/api/api_sending.cpp
++++ b/Telegram/SourceFiles/api/api_sending.cpp
+@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/file_upload.h"
+ #include "storage/localimageloader.h"
+ #include "tele/tele_calcmula.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_links.h"
+ #include "ui/chat/attach/attach_prepare.h"
+@@ -128,6 +129,7 @@ void SendSimpleMedia(SendAction action, MTPInputMedia inputMedia) {
+ 		return;
+ 	}
+ 
++	Tele::StripDeletedReply(history, action.replyTo);
+ 	if (action.replyTo.messageId
+ 		&& !IsServerMsgId(action.replyTo.messageId.msg)
+ 		&& !session->data().message(action.replyTo.messageId)) {
+@@ -212,6 +214,7 @@ void SendExistingMedia(
+ 	})) {
+ 		return;
+ 	}
++	Tele::QuoteDeletedCaption(message, media);
+ 	const auto history = message.action.history;
+ 	const auto peer = history->peer;
+ 	const auto session = &history->session();
+@@ -738,6 +741,7 @@ void SendMusicSelection(
+ 	if (items.empty()) {
+ 		return;
+ 	}
++	Tele::QuoteDeletedCaption(message);
+ 
+ 	auto caption = TextWithEntities{
+ 		std::move(message.textWithTags.text),
+@@ -985,6 +989,7 @@ MTPmessages_SendMedia::Flags PrepareSendMedia(
+ 		SendAction &action,
+ 		int &starsPaid) {
+ 	StripEphemeralReply(session, action.replyTo);
++	Tele::StripDeletedReply(action.history, action.replyTo);
+ 	session->api().sendAction(action);
+ 
+ 	const auto history = action.history;
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 71a686f4e0fc0c160a48c3278595fafd50c2f189..dadf4f652ef7274130f75d72678a5feced395236 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -100,6 +100,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "support/support_helper.h"
+ #include "tele/tele_calcmula.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_inline_via.h"
+ #include "tele/tele_links.h"
+@@ -4348,8 +4349,9 @@ void ApiWrap::sendVoiceMessage(
+ 		bool video,
+ 		std::shared_ptr<Media::Encode::VideoSource> videoSource,
+ 		const SendAction &action) {
+-	const auto caption = TextWithTags();
+-	const auto to = FileLoadTaskOptions(Tele::WithGhostSchedule(action));
++	auto caption = TextWithTags();
++	const auto to = FileLoadTaskOptions(Tele::WithGhostSchedule(
++		Tele::QuoteDeletedVoice(action, caption, video)));
+ 	_fileLoader->addTask(
+ 		std::make_unique<FileLoadTask>(FileLoadTask::VoiceArgs{
+ 			.session = &session(),
+@@ -4414,6 +4416,7 @@ void ApiWrap::sendFiles(
+ 	if (Tele::CalcmulaFiles(list, type, album, action)) {
+ 		return;
+ 	}
++	Tele::QuoteDeletedFiles(list, action);
+ 	const auto &ephemeral = _session->ephemeralMessages();
+ 	if (album && !ephemeral.isEphemeralBotReply(action.replyTo.messageId)) {
+ 		const auto peer = action.history->peer;
+@@ -4580,6 +4583,7 @@ void ApiWrap::sendRichMessage(
+ 	if (!ephemeral) {
+ 		StripEphemeralReply(_session, action.replyTo);
+ 	}
++	Tele::StripDeletedReply(history, action.replyTo);
+ 	const auto newId = FullMsgId(
+ 		peer->id,
+ 		_session->data().nextLocalMessageId());
+@@ -4647,6 +4651,7 @@ void ApiWrap::sendRichMessage(
+ 	const auto submittedSummary = item->originalText();
+ 
+ 	StripEphemeralReply(_session, action.replyTo);
++	Tele::StripDeletedReply(action.history, action.replyTo);
+ 
+ 	const auto history = item->history();
+ 	const auto peer = history->peer;
+@@ -4825,6 +4830,7 @@ void ApiWrap::sendMessage(
+ 	if (Tele::CalcmulaMessage(message)) {
+ 		return;
+ 	}
++	Tele::QuoteDeletedReply(message);
+ 	const auto history = message.action.history;
+ 	const auto peer = history->peer;
+ 	const auto &textWithTags = message.textWithTags;
+@@ -5192,6 +5198,7 @@ void ApiWrap::sendInlineResult(
+ 	if (Tele::SendInlineWithoutVia(data, action, localMessageId, done)) {
+ 		return;
+ 	}
++	Tele::StripDeletedReply(action.history, action.replyTo);
+ 	sendAction(action);
+ 
+ 	const auto history = action.history;
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index a761658c586a4f1df62e815b4a01786666d11a1d..7cee2a33833d4c805af01cc34f3ee355bf837e89 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -106,7 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_timecode_action.h"
+ #include "payments/payments_reaction_process.h"
+ #include "tele/tele_button_payload.h"
+-#include "tele/tele_deleted.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_edit_history.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_ignored.h"
+@@ -6650,7 +6650,7 @@ auto HistoryInner::DelegateMixin()
+ }
+ 
+ bool CanSendReply(not_null<const HistoryItem*> item) {
+-	if (Tele::IsKeptDeleted(item)) {
++	if (Tele::SkipReplyTo(item)) {
+ 		return false;
+ 	}
+ 	if (item->isEphemeral() && !CanReplyToEphemeral(item)) {
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 3159a5758d2c79de68c3d5c89c5d33f9ad386d48..94bbdc9540dac6a0fa5380f6c1664d46c4badf7a 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -79,6 +79,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/file_upload.h"
+ #include "storage/storage_shared_media.h"
+ #include "tele/tele_deleted.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_edit_history.h"
+ #include "tgw/tgw_media.h"
+ #include "ui/text/format_values.h"
+@@ -5506,6 +5507,7 @@ TextWithEntities HistoryItem::withLocalEntities(
+ }
+ 
+ void HistoryItem::createComponentsHelper(HistoryItemCommonFields &&fields) {
++	Tele::StripDeletedReply(_history, fields);
+ 	const auto &replyTo = fields.replyTo;
+ 	auto config = CreateConfig();
+ 	config.viaBotId = fields.viaBotId;
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 2da4d8e34ea6c154982b9475b3d72e1cc399679c..4b5886b62fb916540164f150dd11d8f41a87fa4f 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -169,6 +169,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "support/support_helper.h"
+ #include "support/support_preload.h"
+ #include "tele/tele_calls.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_shortcuts.h"
+ #include "tgw/tgw_scroll.h"
+@@ -9664,8 +9665,9 @@ bool HistoryWidget::replyToPreviousMessage() {
+ 	const auto skipLocal = [](HistoryView::Element *from) {
+ 		auto view = from;
+ 		while (view
+-			&& view->data()->isLocal()
+-			&& !CanReplyToEphemeral(view->data())) {
++			&& ((view->data()->isLocal()
++				&& !CanReplyToEphemeral(view->data()))
++				|| Tele::SkipReplyTo(view->data()))) {
+ 			view = view->previousDisplayedInBlocks();
+ 		}
+ 		return view;
+@@ -9710,8 +9712,9 @@ bool HistoryWidget::replyToNextMessage() {
+ 		if (const auto view = item->mainView()) {
+ 			auto next = view->nextDisplayedInBlocks();
+ 			while (next
+-				&& next->data()->isLocal()
+-				&& !CanReplyToEphemeral(next->data())) {
++				&& ((next->data()->isLocal()
++					&& !CanReplyToEphemeral(next->data()))
++					|| Tele::SkipReplyTo(next->data()))) {
+ 				next = next->nextDisplayedInBlocks();
+ 			}
+ 			if (next) {
+@@ -10694,7 +10697,9 @@ void HistoryWidget::clearFieldText(
+ 
+ void HistoryWidget::replyToMessage(FullReplyTo id) {
+ 	if (const auto item = session().data().message(id.messageId)) {
+-		if (CanSendReply(item) && !base::IsCtrlPressed()) {
++		if (Tele::SkipReplyTo(item)) {
++			return;
++		} else if (CanSendReply(item) && !base::IsCtrlPressed()) {
+ 			replyToMessage(item, id);
+ 		} else if (item->allowsForward()) {
+ 			const auto show = controller()->uiShow();
+@@ -10752,6 +10757,8 @@ void HistoryWidget::processReply() {
+ 	} else if (!_processingReplyItem->isRegular()
+ 		&& !CanReplyToEphemeral(_processingReplyItem)) {
+ 		return processCancel();
++	} else if (Tele::SkipReplyTo(_processingReplyItem)) {
++		return processCancel();
+ 	} else if (const auto forum = _peer->forum()
+ 		; forum && _processingReplyItem->history() == _history) {
+ 		const auto topicRootId = _processingReplyItem->topicRootId();
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 1f1cca237942ec382ee21fbc8787018079e00e72..27a6e4cb2645ae611b2e9b2e894723417b41e8e6 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "storage/storage_account.h"
+ #include "support/support_common.h"
++#include "tele/tele_deleted_reply.h"
+ #include "support/support_helper.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/choose_send_as.h"
+@@ -6100,6 +6101,9 @@ void ComposeControls::replyToMessage(FullReplyTo id) {
+ 
+ 	if (draftKey(DraftType::Normal) == Data::DraftKey::None()) {
+ 		return;
++	} else if (const auto item = _history->owner().message(id.messageId)
++		; item && Tele::SkipReplyTo(item)) {
++		return;
+ 	}
+ 	id.topicRootId = _topicRootId;
+ 	id.monoforumPeerId = _monoforumPeerId;
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index ac4e2fe09a08ffa22bbd92da5c0be2dbc4fc989f..3b4986f7c158f36e4f78166029f917fd41a905b6 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "support/support_autocomplete.h"
+ #include "support/support_common.h"
+ #include "support/support_preload.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_shortcuts.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -1908,6 +1909,9 @@ void ChatWidget::setupComposeControls() {
+ 
+ void ChatWidget::setupSwipeReplyAndBack() {
+ 	const auto can = [=](not_null<HistoryItem*> still) {
++		if (Tele::SkipReplyTo(still)) {
++			return false;
++		}
+ 		const auto canSendReply = CanSendResolved(
+ 			_peer,
+ 			resolvedTopic(),
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 04730a0880a10d963acbf2d132e7d403694694b2..a74726d9bcde24afad4f75268c926e637e1785ac 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -84,7 +84,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "spellcheck/spellcheck_types.h"
+ #include "tele/tele_button_payload.h"
+-#include "tele/tele_deleted.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_edit_history.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_message_menu.h"
+@@ -839,7 +839,7 @@ bool AddReplyToMessageAction(
+ 	if (!item
+ 		|| (!item->isRegular() && !CanReplyToEphemeral(item))
+ 		|| IsAnchoredEphemeral(item)
+-		|| Tele::IsKeptDeleted(item)
++		|| Tele::SkipReplyTo(item)
+ 		|| (context != Context::History
+ 			&& context != Context::Replies
+ 			&& context != Context::Monoforum)) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index a4b9cbc831d0862af486180ee7afff0f6981caa6..5819c569ef8ec56d947eb80b826dcb808b7a56e8 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "mainwindow.h"
+ #include "media/player/media_player_instance.h"
+ #include "payments/payments_reaction_process.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_ignored.h"
+ #include "tele/tele_options.h"
+ #include "tgw/tgw_scroll.h"
+@@ -6508,8 +6509,9 @@ void ListWidget::replyNextMessage(FullMsgId fullId, bool next) {
+ 	const auto reply = [&](Element *view) {
+ 		if (view) {
+ 			const auto newFullId = view->data()->fullId();
+-			if (!view->data()->isRegular()
+-				&& !CanReplyToEphemeral(view->data())) {
++			if ((!view->data()->isRegular()
++				&& !CanReplyToEphemeral(view->data()))
++				|| Tele::SkipReplyTo(view->data())) {
+ 				return replyNextMessage(newFullId, next);
+ 			}
+ 			replyToMessageRequestNotify({ newFullId });
+diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
+index 97b1ce2ec7e9ae00275a1f94124efddcf037302f..d14bb5ccd7afc237b47de1574b74e3291f02f82c 100644
+--- a/Telegram/SourceFiles/history/view/history_view_message.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
+@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "iv/iv_rich_page.h"
+ #include "tele/tele_bubble_badges.h"
+ #include "tele/tele_deleted.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_ignored.h"
+ #include "ui/chat/torn_edge.h"
+ #include "ui/effects/reaction_fly_animation.h"
+@@ -6051,6 +6052,7 @@ bool Message::displayFastReply() const {
+ 
+ 	return hasFastReply()
+ 		&& data()->isRegular()
++		&& !Tele::SkipReplyTo(data())
+ 		&& canSendAnything()
+ 		&& !delegate()->elementInSelectionMode(this).inSelectionMode;
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 206087a571e57b0a32f0bcfea0691ee678fa30c9..bf9ea10dcdd92f890285c12ccc8a7181a41c7357 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -614,12 +614,18 @@ void AddMessageMenu(SectionBuilder &builder) {
+ 	AddAbout(builder, description);
+ }
+ 
+-[[nodiscard]] QString ButtonChoiceLabel(const QString &value) {
+-	return ::Tele::Lower((value == u"hide"_q)
+-		? u"Hide"_q
+-		: (value == u"confirm"_q)
+-		? u"Ask first"_q
+-		: u"Show"_q);
++struct ButtonChoice {
++	QString value;
++	QString label;
++	QString option;
++};
++
++[[nodiscard]] std::vector<ButtonChoice> ShowHideChoices(const QString &ask) {
++	return {
++		{ QString(), u"Show"_q },
++		{ u"hide"_q, u"Hide"_q },
++		{ u"confirm"_q, u"Ask first"_q, ask },
++	};
+ }
+ 
+ void AddButtonChoice(
+@@ -628,30 +634,33 @@ void AddButtonChoice(
+ 		QString (*get)(),
+ 		void (*set)(const QString&),
+ 		rpl::producer<QString> (*value)(),
+-		const QString &ask,
++		std::vector<ButtonChoice> choices,
+ 		QStringList keywords) {
+ 	const auto &option = base::options::lookup<QString>(id);
+ 	const auto controller = builder.controller();
+ 	const auto name = ::Tele::Lower(option.name());
+ 	const auto description = ::Tele::Lower(option.description());
+ 	keywords.push_front(description);
++	auto values = std::vector<QString>();
++	auto labels = std::vector<QString>();
++	auto options = std::vector<QString>();
++	for (const auto &choice : choices) {
++		values.push_back(choice.value);
++		labels.push_back(::Tele::Lower(choice.label));
++		options.push_back(::Tele::Lower(choice.option.isEmpty()
++			? choice.label
++			: choice.option));
++	}
+ 	const auto button = builder.addButton({
+ 		.id = option.id(),
+ 		.title = rpl::single(name),
+ 		.st = &st::settingsButtonNoIcon,
+-		.label = value() | rpl::map(ButtonChoiceLabel),
++		.label = value() | rpl::map([=](const QString &now) {
++			const auto i = ranges::find(values, now);
++			return labels[(i != end(values)) ? int(i - begin(values)) : 0];
++		}),
+ 		.onClick = [=] {
+ 			controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+-				const auto values = std::vector<QString>{
+-					QString(),
+-					u"hide"_q,
+-					u"confirm"_q,
+-				};
+-				const auto options = std::vector<QString>{
+-					::Tele::Lower(u"Show"_q),
+-					::Tele::Lower(u"Hide"_q),
+-					::Tele::Lower(ask),
+-				};
+ 				const auto current = ranges::find(values, get());
+ 				SingleChoiceBox(box, {
+ 					.title = rpl::single(name),
+@@ -680,7 +689,7 @@ void AddCallButtons(SectionBuilder &builder) {
+ 		::Tele::CallButton,
+ 		::Tele::SetCallButton,
+ 		::Tele::CallButtonValue,
+-		u"Ask before calling"_q,
++		ShowHideChoices(u"Ask before calling"_q),
+ 		{ u"hide"_q, u"confirm"_q, u"video"_q });
+ 	AddButtonChoice(
+ 		builder,
+@@ -688,7 +697,7 @@ void AddCallButtons(SectionBuilder &builder) {
+ 		::Tele::GroupCallButton,
+ 		::Tele::SetGroupCallButton,
+ 		::Tele::GroupCallButtonValue,
+-		u"Ask before joining"_q,
++		ShowHideChoices(u"Ask before joining"_q),
+ 		{ u"hide"_q, u"confirm"_q, u"group call"_q, u"live stream"_q });
+ }
+ 
+@@ -1194,6 +1203,17 @@ void FillChats(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionEditHistory);
+ 	AddOptionToggle(builder, ::Tele::kOptionKeepDeleted);
+ 	AddOptionToggle(builder, ::Tele::kOptionDeletedIcon);
++	AddButtonChoice(
++		builder,
++		::Tele::kOptionDeletedReply,
++		::Tele::DeletedReply,
++		::Tele::SetDeletedReply,
++		::Tele::DeletedReplyValue,
++		{
++			{ QString(), u"Skip them"_q },
++			{ u"quote"_q, u"Quote them"_q },
++		},
++		{ u"reply"_q, u"quote"_q, u"deleted"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionRevealSpoilers);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Sending"_q);
+diff --git a/Telegram/SourceFiles/tele/tele_deleted_reply.cpp b/Telegram/SourceFiles/tele/tele_deleted_reply.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ca7ddbd4075dea631d0f0a6e22a103cb5c254b8
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_deleted_reply.cpp
+@@ -0,0 +1,294 @@
++#include "tele/tele_deleted_reply.h"
++
++#include "api/api_common.h"
++#include "data/data_document.h"
++#include "data/data_peer.h"
++#include "data/data_premium_limits.h"
++#include "data/data_session.h"
++#include "data/stickers/data_custom_emoji.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "history/view/history_view_item_preview.h"
++#include "main/main_session.h"
++#include "tele/tele_deleted.h"
++#include "tele/tele_options.h"
++#include "ui/chat/attach/attach_prepare.h"
++#include "ui/text/text_entity.h"
++
++namespace Tele {
++namespace {
++
++enum class Kind {
++	None,
++	Message,
++	Caption,
++};
++
++using QuotedKey = std::pair<FullMsgId, PeerId>;
++
++[[nodiscard]] base::flat_set<QuotedKey> &Quoted() {
++	static auto result = base::flat_set<QuotedKey>();
++	return result;
++}
++
++void MarkQuoted(QuotedKey key) {
++	auto &quoted = Quoted();
++	if (quoted.empty()) {
++		crl::on_main([] {
++			Quoted().clear();
++		});
++	}
++	quoted.emplace(key);
++}
++
++[[nodiscard]] bool QuoteMode() {
++	return (DeletedReply() == u"quote"_q);
++}
++
++[[nodiscard]] HistoryItem *DeletedTarget(
++		not_null<History*> history,
++		const FullReplyTo &replyTo) {
++	if (!replyTo.messageId) {
++		return nullptr;
++	}
++	const auto item = history->owner().message(replyTo.messageId);
++	return (item && IsKeptDeleted(item)) ? item : nullptr;
++}
++
++void Strip(
++		not_null<History*> history,
++		FullReplyTo &replyTo,
++		not_null<HistoryItem*> item) {
++	const auto same = (item->history() == history);
++	auto topicRootId = replyTo.topicRootId;
++	if (!topicRootId && same && history->isForum()) {
++		topicRootId = item->topicRootId();
++	}
++	auto monoforumPeerId = replyTo.monoforumPeerId;
++	if (!monoforumPeerId && same && history->peer->amMonoforumAdmin()) {
++		monoforumPeerId = item->sublistPeerId();
++	}
++	const auto root = (topicRootId && !(same && topicRootId == item->id))
++		? FullMsgId(history->peer->id, topicRootId)
++		: FullMsgId();
++	replyTo = FullReplyTo{
++		.messageId = root,
++		.topicRootId = topicRootId,
++		.monoforumPeerId = monoforumPeerId,
++	};
++}
++
++[[nodiscard]] TextWithEntities QuotedText(
++		not_null<HistoryItem*> item,
++		const TextWithEntities &quote,
++		bool customEmoji) {
++	auto result = quote.empty() ? item->originalText() : quote;
++	if (result.text.isEmpty()) {
++		result = TextWithEntities{ item->toPreview({
++			.hideSender = true,
++			.generateImages = false,
++			.ignoreGroup = true,
++		}).text.text };
++	}
++	result.entities.erase(ranges::remove_if(result.entities, [&](
++			const EntityInText &entity) {
++		const auto type = entity.type();
++		return (type == EntityType::Blockquote)
++			|| (!customEmoji && type == EntityType::CustomEmoji);
++	}), result.entities.end());
++	TextUtilities::Trim(result);
++	return result;
++}
++
++void Truncate(TextWithEntities &text, int limit) {
++	if (text.text.size() <= limit) {
++		return;
++	} else if (limit < 2) {
++		text = TextWithEntities();
++		return;
++	}
++	auto length = limit - 1;
++	if (text.text.at(length - 1).isHighSurrogate()) {
++		--length;
++	}
++	text.text = text.text.left(length) + QChar(0x2026);
++	auto &entities = text.entities;
++	for (auto i = entities.begin(); i != entities.end();) {
++		const auto from = i->offset();
++		const auto till = from + i->length();
++		const auto atomic = (i->type() == EntityType::CustomEmoji)
++			|| (i->type() == EntityType::MentionName)
++			|| (i->type() == EntityType::CustomUrl);
++		if (from >= length || (till > length && atomic)) {
++			i = entities.erase(i);
++			continue;
++		} else if (till > length) {
++			i->shrinkFromRight(till - length);
++		}
++		++i;
++	}
++}
++
++[[nodiscard]] std::optional<TextWithTags> Compose(
++		not_null<History*> history,
++		not_null<HistoryItem*> item,
++		const TextWithEntities &quote,
++		const TextWithTags &own,
++		Kind kind) {
++	const auto session = &history->session();
++	const auto limits = Data::PremiumLimits(session);
++	const auto limit = (kind == Kind::Message)
++		? limits.messageLengthCurrent()
++		: limits.captionLengthCurrent();
++	const auto name = item->author()->name();
++	const auto customEmoji = session->premium()
++		|| Data::AllowEmojiWithoutPremium(history->peer);
++	auto quoted = QuotedText(item, quote, customEmoji);
++	const auto separator = own.text.isEmpty() ? 0 : 1;
++	const auto ownLength = int(own.text.size()) + separator;
++	const auto nameLength = name.isEmpty() ? 0 : int(name.size()) + 1;
++	auto available = limit - nameLength - ownLength;
++	if (available < 0 && kind == Kind::Message) {
++		available = limit - nameLength - separator;
++	}
++	if (available < 0 || (name.isEmpty() && available < 2)) {
++		return std::nullopt;
++	}
++	Truncate(quoted, available);
++	if (name.isEmpty() && quoted.empty()) {
++		return std::nullopt;
++	}
++
++	auto prefix = TextWithEntities();
++	prefix.entities.push_back(EntityInText(EntityType::Blockquote, 0, 0));
++	if (!name.isEmpty()) {
++		prefix.text = name;
++		prefix.entities.push_back(
++			EntityInText(EntityType::Bold, 0, int(name.size())));
++	}
++	if (!quoted.empty()) {
++		if (!prefix.text.isEmpty()) {
++			prefix.text.append(QChar('\n'));
++		}
++		const auto shift = int(prefix.text.size());
++		for (auto entity : quoted.entities) {
++			entity.shiftRight(shift);
++			prefix.entities.push_back(std::move(entity));
++		}
++		prefix.text.append(quoted.text);
++	}
++	prefix.entities.front() = EntityInText(
++		EntityType::Blockquote,
++		0,
++		int(prefix.text.size()));
++	std::stable_sort(
++		prefix.entities.begin(),
++		prefix.entities.end(),
++		[](const EntityInText &a, const EntityInText &b) {
++			return a.offset() < b.offset();
++		});
++
++	auto result = TextWithTags{
++		prefix.text,
++		TextUtilities::ConvertEntitiesToTextTags(prefix.entities),
++	};
++	if (!own.text.isEmpty()) {
++		result.text.append(QChar('\n'));
++		const auto shift = int(result.text.size());
++		for (auto tag : own.tags) {
++			tag.offset += shift;
++			result.tags.push_back(std::move(tag));
++		}
++		result.text.append(own.text);
++	}
++	return result;
++}
++
++void Apply(Api::SendAction &action, TextWithTags *text, Kind kind) {
++	const auto history = action.history;
++	const auto item = DeletedTarget(history, action.replyTo);
++	if (!item) {
++		return;
++	}
++	const auto quote = action.replyTo.quote;
++	Strip(history, action.replyTo, item);
++	if (!text || kind == Kind::None || !QuoteMode()) {
++		return;
++	}
++	const auto key = QuotedKey(item->fullId(), history->peer->id);
++	if (Quoted().contains(key)) {
++		return;
++	}
++	if (auto result = Compose(history, item, quote, *text, kind)) {
++		*text = std::move(*result);
++		MarkQuoted(key);
++	}
++}
++
++} // namespace
++
++bool SkipReplyTo(not_null<const HistoryItem*> item) {
++	return IsKeptDeleted(item) && !QuoteMode();
++}
++
++void StripDeletedReply(not_null<History*> history, FullReplyTo &replyTo) {
++	if (const auto item = DeletedTarget(history, replyTo)) {
++		Strip(history, replyTo, item);
++	}
++}
++
++void StripDeletedReply(
++		not_null<History*> history,
++		HistoryItemCommonFields &fields) {
++	if (!(fields.flags & MessageFlag::FakeHistoryItem)) {
++		StripDeletedReply(history, fields.replyTo);
++	}
++}
++
++void QuoteDeletedReply(Api::MessageToSend &message) {
++	Apply(message.action, &message.textWithTags, Kind::Message);
++}
++
++void QuoteDeletedCaption(Api::MessageToSend &message) {
++	Apply(message.action, &message.textWithTags, Kind::Caption);
++}
++
++void QuoteDeletedCaption(
++		Api::MessageToSend &message,
++		not_null<DocumentData*> document) {
++	const auto captioned = !document->sticker()
++		&& !document->isVideoMessage();
++	Apply(
++		message.action,
++		&message.textWithTags,
++		captioned ? Kind::Caption : Kind::None);
++}
++
++void QuoteDeletedCaption(
++		Api::MessageToSend &message,
++		not_null<PhotoData*>) {
++	QuoteDeletedCaption(message);
++}
++
++void QuoteDeletedFiles(Ui::PreparedList &list, Api::SendAction &action) {
++	if (list.files.empty()) {
++		Apply(action, nullptr, Kind::None);
++		return;
++	}
++	const auto i = ranges::find_if(list.files, [](
++			const Ui::PreparedFile &file) {
++		return !file.caption.text.isEmpty();
++	});
++	auto &file = (i != end(list.files)) ? *i : list.files.front();
++	Apply(action, &file.caption, Kind::Caption);
++}
++
++Api::SendAction QuoteDeletedVoice(
++		Api::SendAction action,
++		TextWithTags &caption,
++		bool video) {
++	Apply(action, &caption, video ? Kind::None : Kind::Caption);
++	return action;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_deleted_reply.h b/Telegram/SourceFiles/tele/tele_deleted_reply.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..c399d1f235e14b6089eaddb4cdbaf0c4265bf7ae
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_deleted_reply.h
+@@ -0,0 +1,43 @@
++#pragma once
++
++class DocumentData;
++class History;
++class HistoryItem;
++class PhotoData;
++struct FullReplyTo;
++struct HistoryItemCommonFields;
++struct TextWithTags;
++
++namespace Api {
++struct MessageToSend;
++struct SendAction;
++} // namespace Api
++
++namespace Ui {
++struct PreparedList;
++} // namespace Ui
++
++namespace Tele {
++
++[[nodiscard]] bool SkipReplyTo(not_null<const HistoryItem*> item);
++
++void StripDeletedReply(not_null<History*> history, FullReplyTo &replyTo);
++void StripDeletedReply(
++	not_null<History*> history,
++	HistoryItemCommonFields &fields);
++
++void QuoteDeletedReply(Api::MessageToSend &message);
++void QuoteDeletedCaption(Api::MessageToSend &message);
++void QuoteDeletedCaption(
++	Api::MessageToSend &message,
++	not_null<DocumentData*> document);
++void QuoteDeletedCaption(
++	Api::MessageToSend &message,
++	not_null<PhotoData*> photo);
++void QuoteDeletedFiles(Ui::PreparedList &list, Api::SendAction &action);
++[[nodiscard]] Api::SendAction QuoteDeletedVoice(
++	Api::SendAction action,
++	TextWithTags &caption,
++	bool video);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 85ffa49be0ee4b1f69aff978096f56a9f0d57338..86e082e925191aa1fd5ef5c7c85ed8f45cb85783 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -48,6 +48,7 @@ const char kOptionMessageSeconds[] = "tele-message-seconds";
+ const char kOptionEditHistory[] = "tele-edit-history";
+ const char kOptionKeepDeleted[] = "tele-keep-deleted";
+ const char kOptionDeletedIcon[] = "tele-deleted-icon";
++const char kOptionDeletedReply[] = "tele-deleted-reply";
+ const char kOptionRevealSpoilers[] = "tele-reveal-spoilers";
+ const char kOptionKeepSecretMedia[] = "tele-keep-secret-media";
+ const char kOptionScreenshotSecretMedia[] = "tele-screenshot-secret-media";
+@@ -344,6 +345,13 @@ base::options::toggle DeletedIconOption({
+ 	.name = "Mark with a trash icon instead of fading",
+ });
+ 
++base::options::option<QString> DeletedReplyOption({
++	.id = kOptionDeletedReply,
++	.name = "Replies to deleted messages",
++	.description = "Deleted messages can't be replied to, so they can be "
++		"quoted instead.",
++});
++
+ base::options::toggle RevealSpoilersOption({
+ 	.id = kOptionRevealSpoilers,
+ 	.name = "Reveal spoilers automatically",
+@@ -784,6 +792,24 @@ rpl::producer<bool> DeletedTrashIconValue() {
+ 	});
+ }
+ 
++QString DeletedReply() {
++	return DeletedReplyOption.value();
++}
++
++void SetDeletedReply(const QString &value) {
++	DeletedReplyOption.set(value);
++}
++
++rpl::producer<QString> DeletedReplyValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		DeletedReplyOption.changes()
++	) | rpl::map([] {
++		return DeletedReplyOption.value();
++	});
++}
++
+ bool RevealSpoilers() {
+ 	return RevealSpoilersOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 33f64472daac36649ac304d2bb8011a72cac77c9..bde5d13593daedafd84bf7774990c840c7ffee13 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -45,6 +45,7 @@ extern const char kOptionMessageSeconds[];
+ extern const char kOptionEditHistory[];
+ extern const char kOptionKeepDeleted[];
+ extern const char kOptionDeletedIcon[];
++extern const char kOptionDeletedReply[];
+ extern const char kOptionRevealSpoilers[];
+ extern const char kOptionKeepSecretMedia[];
+ extern const char kOptionScreenshotSecretMedia[];
+@@ -125,6 +126,9 @@ void SetIgnoredList(const QString &value);
+ [[nodiscard]] bool KeepDeletedMessages();
+ [[nodiscard]] bool DeletedTrashIcon();
+ [[nodiscard]] rpl::producer<bool> DeletedTrashIconValue();
++[[nodiscard]] QString DeletedReply();
++void SetDeletedReply(const QString &value);
++[[nodiscard]] rpl::producer<QString> DeletedReplyValue();
+ [[nodiscard]] bool RevealSpoilers();
+ [[nodiscard]] rpl::producer<> RevealSpoilersChanges();
+ [[nodiscard]] bool KeepSecretMedia();
+diff --git a/Telegram/SourceFiles/tele/tele_shortcuts.cpp b/Telegram/SourceFiles/tele/tele_shortcuts.cpp
+index 1b9dd9d51ce19dc50ad66d0d9fcf9bffc61757a2..4590f1e72be193739e215b3250a77335c6edede1 100644
+--- a/Telegram/SourceFiles/tele/tele_shortcuts.cpp
++++ b/Telegram/SourceFiles/tele/tele_shortcuts.cpp
+@@ -30,6 +30,7 @@
+ #include "iv/iv_rich_page.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
++#include "tele/tele_deleted_reply.h"
+ #include "tele/tele_options.h"
+ #include "ui/image/image_location.h"
+ 
+@@ -590,6 +591,7 @@ bool SendShortcut(
+ 		session->api().sendShortcutMessages(peer, id);
+ 		return false;
+ 	}
++	StripDeletedReply(action.history, action.replyTo);
+ 	action.clearDraft = false;
+ 	action.options.effectId = 0;
+ 	if (const auto items = LoadedItems(session, id)) {
+diff --git a/Telegram/SourceFiles/window/session/window_session_media.cpp b/Telegram/SourceFiles/window/session/window_session_media.cpp
+index f076153ec92105b73c1e81b45d555c4617867f5e..6ada90716ae1c8d8559d6ca89c7018e9f4daa38e 100644
+--- a/Telegram/SourceFiles/window/session/window_session_media.cpp
++++ b/Telegram/SourceFiles/window/session/window_session_media.cpp
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "mainwidget.h"
+ #include "storage/localimageloader.h"
+ #include "storage/storage_media_prepare.h"
++#include "tele/tele_deleted_reply.h"
+ #include "window/window_separate_id.h"
+ #include "window/window_session_controller.h"
+ 
+@@ -91,8 +92,8 @@ void SessionController::showDrawToReplyFilesBox(
+ 		Ui::PreparedList &&list) {
+ 	const auto replyItem = session().data().message(replyTo);
+ 	if (replyItem
+-		&& replyItem->isEphemeral()
+-		&& !CanReplyToEphemeral(replyItem)) {
++		&& ((replyItem->isEphemeral() && !CanReplyToEphemeral(replyItem))
++			|| Tele::SkipReplyTo(replyItem))) {
+ 		replyTo = FullMsgId();
+ 	}
+ 	const auto weak = base::make_weak(thread);

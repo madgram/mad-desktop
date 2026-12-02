@@ -1,0 +1,1842 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 08:26:18 +0300
+Subject: [PATCH] feat: export and import tele settings
+
+---
+ Telegram/CMakeLists.txt                       |   4 +
+ .../SourceFiles/settings/settings_tele.cpp    |  39 +
+ Telegram/SourceFiles/tele/tele_app_icons.cpp  |   5 +
+ Telegram/SourceFiles/tele/tele_app_icons.h    |   1 +
+ Telegram/SourceFiles/tele/tele_app_links.cpp  |  68 +-
+ Telegram/SourceFiles/tele/tele_app_links.h    |   2 +
+ .../tele/tele_chat_backgrounds.cpp            |  35 +-
+ .../SourceFiles/tele/tele_chat_backgrounds.h  |   5 +
+ Telegram/SourceFiles/tele/tele_ghost.cpp      |   4 +
+ Telegram/SourceFiles/tele/tele_ghost.h        |   1 +
+ Telegram/SourceFiles/tele/tele_ignored.cpp    |   4 +
+ Telegram/SourceFiles/tele/tele_ignored.h      |   1 +
+ .../SourceFiles/tele/tele_local_names.cpp     |   4 +
+ Telegram/SourceFiles/tele/tele_local_names.h  |   1 +
+ Telegram/SourceFiles/tele/tele_menu_order.cpp |  17 +
+ Telegram/SourceFiles/tele/tele_menu_order.h   |   2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     | 896 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_settings_io.h  |  58 ++
+ .../SourceFiles/tele/tele_settings_io_box.cpp | 383 ++++++++
+ .../SourceFiles/tele/tele_settings_io_box.h   |  12 +
+ .../tele/tele_username_aliases.cpp            |   7 +
+ .../SourceFiles/tele/tele_username_aliases.h  |   1 +
+ 22 files changed, 1514 insertions(+), 36 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_settings_io.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_settings_io.h
+ create mode 100644 Telegram/SourceFiles/tele/tele_settings_io_box.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_settings_io_box.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 30369964d53ca752f62130ca17c0bd61d2739faa..3deb58263f1bd7fcaffdc9a059c60c8d7ac8dc69 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2914,6 +2914,10 @@ PRIVATE
+     tele/tele_send_files.h
+     tele/tele_send_order.cpp
+     tele/tele_send_order.h
++    tele/tele_settings_io.cpp
++    tele/tele_settings_io.h
++    tele/tele_settings_io_box.cpp
++    tele/tele_settings_io_box.h
+     tele/tele_shortcuts.cpp
+     tele/tele_shortcuts.h
+     tele/tele_shot.cpp
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 8fc79f81e2518a1570593b9890389363be8e5389..3e4f50b6a3793df8eb09a607d716df0289a2e970 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -40,6 +40,7 @@
+ #include "tele/tele_mtp_inspector.h"
+ #include "tele/tele_mtp_log.h"
+ #include "tele/tele_options.h"
++#include "tele/tele_settings_io_box.h"
+ #include "tele/tele_title_box.h"
+ #include "tele/tele_updater.h"
+ #include "tele/tele_username_aliases.h"
+@@ -1906,6 +1907,40 @@ void FillDebug(SectionBuilder &builder) {
+ 	builder.addSkip();
+ }
+ 
++void AddBackup(SectionBuilder &builder) {
++	const auto controller = builder.controller();
++	const auto add = [&](
++			const QString &id,
++			const QString &title,
++			void (*box)(not_null<Ui::GenericBox*>),
++			QStringList keywords) {
++		const auto button = builder.addButton({
++			.id = id,
++			.title = rpl::single(::Tele::Lower(title)),
++			.st = &st::settingsButtonNoIcon,
++			.onClick = [=] {
++				controller->show(Box(box));
++			},
++			.keywords = std::move(keywords),
++		});
++		if (button) {
++			SetupLink(button, id);
++		}
++	};
++	add(
++		u"tele-export-settings"_q,
++		u"Export settings..."_q,
++		::Tele::ExportSettingsBox,
++		{ u"backup"_q, u"share"_q, u"save"_q, u"file"_q });
++	add(
++		u"tele-import-settings"_q,
++		u"Import settings..."_q,
++		::Tele::ImportSettingsBox,
++		{ u"backup"_q, u"restore"_q, u"load"_q, u"file"_q });
++	AddAbout(builder, ::Tele::Lower(u"Move tele settings to another "
++		"computer or share them with friends as a file or text."_q));
++}
++
+ void FillRoot(SectionBuilder &builder) {
+ 	builder.addSkip();
+ 	for (const auto &category : Categories()) {
+@@ -1924,6 +1959,9 @@ void FillRoot(SectionBuilder &builder) {
+ 	AddServer(builder);
+ 	AddOptionToggle(builder, ::Tele::kOptionServerUsernames);
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Backup"_q);
++	AddBackup(builder);
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Updates"_q);
+ 	AddUpdates(builder);
+ }
+@@ -2222,6 +2260,7 @@ std::vector<std::pair<QString, Type>> TeleSettingsPaths() {
+ 		result.emplace_back(u"tele/"_q + category.path, category.id);
+ 	}
+ 	result.emplace_back(u"tele/server"_q, TeleSection::Id());
++	result.emplace_back(u"tele/backup"_q, TeleSection::Id());
+ 	result.emplace_back(u"tele/updates"_q, TeleSection::Id());
+ 	return result;
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_app_icons.cpp b/Telegram/SourceFiles/tele/tele_app_icons.cpp
+index 41dc1871539a668d592bffdba4a8b7968a4c454e..b0e111f310e8f5dad3cc6c7159e13fd81f496344 100644
+--- a/Telegram/SourceFiles/tele/tele_app_icons.cpp
++++ b/Telegram/SourceFiles/tele/tele_app_icons.cpp
+@@ -202,4 +202,9 @@ void ResetIcon(IconSlot slot) {
+ 	Apply();
+ }
+ 
++QByteArray CustomIconContent(IconSlot slot) {
++	auto file = QFile(IconPath(slot));
++	return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_app_icons.h b/Telegram/SourceFiles/tele/tele_app_icons.h
+index dd564006dbeabc32edf43dfeba6f157ab91d4e8d..80dc02e79c9b218b902f08050700c79d59a02103 100644
+--- a/Telegram/SourceFiles/tele/tele_app_icons.h
++++ b/Telegram/SourceFiles/tele/tele_app_icons.h
+@@ -32,5 +32,6 @@ void ValidateLogoCaches(
+ 	const QByteArray &content);
+ void SetTraySameAsApp();
+ void ResetIcon(IconSlot slot);
++[[nodiscard]] QByteArray CustomIconContent(IconSlot slot);
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_app_links.cpp b/Telegram/SourceFiles/tele/tele_app_links.cpp
+index 5973f8c356b0af7dfcc567cb9586ce7e8ecae76c..8d92e167a0fa9b47b8545d3a538ad2258bdf680f 100644
+--- a/Telegram/SourceFiles/tele/tele_app_links.cpp
++++ b/Telegram/SourceFiles/tele/tele_app_links.cpp
+@@ -210,37 +210,6 @@ namespace {
+ 	return (i != end(services)) ? &*i : nullptr;
+ }
+ 
+-[[nodiscard]] AppLinkChoice ParseChoice(const QString &value) {
+-	if (value == u"official"_q) {
+-		return { .mode = AppLinkMode::Default };
+-	} else if (value.startsWith(u"alt:"_q) && value.size() > 4) {
+-		return { .mode = AppLinkMode::App, .app = value.mid(4) };
+-	} else if (value.startsWith(u"custom:"_q)) {
+-		const auto rest = value.mid(7);
+-		const auto separator = rest.indexOf('|');
+-		const auto path = (separator < 0) ? rest : rest.left(separator);
+-		if (!path.isEmpty()) {
+-			return {
+-				.mode = AppLinkMode::Custom,
+-				.path = path,
+-				.command = (separator < 0) ? QString() : rest.mid(separator + 1),
+-			};
+-		}
+-	}
+-	return {};
+-}
+-
+-[[nodiscard]] QString SerializeChoice(const AppLinkChoice &choice) {
+-	switch (choice.mode) {
+-	case AppLinkMode::Default: return u"official"_q;
+-	case AppLinkMode::App: return u"alt:"_q + choice.app;
+-	case AppLinkMode::Custom:
+-		return u"custom:"_q + choice.path + '|' + choice.command;
+-	case AppLinkMode::Browser: break;
+-	}
+-	return QString();
+-}
+-
+ [[nodiscard]] QString Compact(const QJsonObject &object) {
+ 	return object.isEmpty()
+ 		? QString()
+@@ -851,8 +820,39 @@ QString AppLinkDefaultCommand() {
+ #endif
+ }
+ 
++AppLinkChoice ParseAppLinkChoice(const QString &value) {
++	if (value == u"official"_q) {
++		return { .mode = AppLinkMode::Default };
++	} else if (value.startsWith(u"alt:"_q) && value.size() > 4) {
++		return { .mode = AppLinkMode::App, .app = value.mid(4) };
++	} else if (value.startsWith(u"custom:"_q)) {
++		const auto rest = value.mid(7);
++		const auto separator = rest.indexOf('|');
++		const auto path = (separator < 0) ? rest : rest.left(separator);
++		if (!path.isEmpty()) {
++			return {
++				.mode = AppLinkMode::Custom,
++				.path = path,
++				.command = (separator < 0) ? QString() : rest.mid(separator + 1),
++			};
++		}
++	}
++	return {};
++}
++
++QString SerializeAppLinkChoice(const AppLinkChoice &choice) {
++	switch (choice.mode) {
++	case AppLinkMode::Default: return u"official"_q;
++	case AppLinkMode::App: return u"alt:"_q + choice.app;
++	case AppLinkMode::Custom:
++		return u"custom:"_q + choice.path + '|' + choice.command;
++	case AppLinkMode::Browser: break;
++	}
++	return QString();
++}
++
+ AppLinkChoice AppLinkChoiceFor(const QString &service) {
+-	return ParseChoice(ReadChoices().value(service).toString());
++	return ParseAppLinkChoice(ReadChoices().value(service).toString());
+ }
+ 
+ QString AppLinkChoiceLabel(
+@@ -873,7 +873,7 @@ QString AppLinkChoiceLabel(
+ 
+ void SetAppLinkChoice(const QString &service, const AppLinkChoice &choice) {
+ 	auto object = ReadChoices();
+-	const auto value = SerializeChoice(choice);
++	const auto value = SerializeAppLinkChoice(choice);
+ 	if (value.isEmpty()) {
+ 		object.remove(service);
+ 	} else {
+@@ -891,7 +891,7 @@ rpl::producer<int> AppLinksCountValue() {
+ 		const auto object = ReadChoices();
+ 		return int(ranges::count_if(AppLinkServices(), [&](
+ 				const AppLinkService &service) {
+-			return ParseChoice(object.value(service.id).toString()).mode
++			return ParseAppLinkChoice(object.value(service.id).toString()).mode
+ 				!= AppLinkMode::Browser;
+ 		}));
+ 	});
+diff --git a/Telegram/SourceFiles/tele/tele_app_links.h b/Telegram/SourceFiles/tele/tele_app_links.h
+index 6b7d51058d1d4047996f64bd7272ed6980e541c6..230100ac7009cfa87298ff6b00b0905d1db3e9b7 100644
+--- a/Telegram/SourceFiles/tele/tele_app_links.h
++++ b/Telegram/SourceFiles/tele/tele_app_links.h
+@@ -33,6 +33,8 @@ struct AppLinkChoice {
+ [[nodiscard]] std::vector<AppLinkHandler> AppLinkHandlers(
+ 	const AppLinkService &service);
+ [[nodiscard]] QString AppLinkDefaultCommand();
++[[nodiscard]] AppLinkChoice ParseAppLinkChoice(const QString &value);
++[[nodiscard]] QString SerializeAppLinkChoice(const AppLinkChoice &choice);
+ [[nodiscard]] AppLinkChoice AppLinkChoiceFor(const QString &service);
+ [[nodiscard]] QString AppLinkChoiceLabel(
+ 	const AppLinkService &service,
+diff --git a/Telegram/SourceFiles/tele/tele_chat_backgrounds.cpp b/Telegram/SourceFiles/tele/tele_chat_backgrounds.cpp
+index d3f0268725427373751c7f5b56b3ab463f35c648..03956bfae11a1c29279e403c6e7979ef77de35ac 100644
+--- a/Telegram/SourceFiles/tele/tele_chat_backgrounds.cpp
++++ b/Telegram/SourceFiles/tele/tele_chat_backgrounds.cpp
+@@ -114,7 +114,9 @@ struct State {
+ 	return file.isEmpty() ? encoded : (encoded + '@' + file);
+ }
+ 
+-[[nodiscard]] std::optional<Custom> ParseCustom(const QString &spec) {
++[[nodiscard]] std::optional<Custom> ParseCustom(
++		const QString &spec,
++		Fn<bool(const QString&)> hasFile = nullptr) {
+ 	if (spec.isEmpty() || spec == NoneSpec()) {
+ 		return std::nullopt;
+ 	}
+@@ -133,7 +135,7 @@ struct State {
+ 		if (paper->isPattern() || paper->backgroundColors().empty()) {
+ 			return std::nullopt;
+ 		}
+-	} else if (!QFile::exists(Folder() + file)) {
++	} else if (hasFile ? !hasFile(file) : !QFile::exists(Folder() + file)) {
+ 		return std::nullopt;
+ 	}
+ 	return Custom{ *paper, file };
+@@ -526,4 +528,33 @@ void ResetChatBackground(not_null<PeerData*> peer) {
+ 	SetPeerSpec(peer, QString());
+ }
+ 
++QString NormalizeChatBackgrounds(
++		const QString &value,
++		Fn<bool(const QString &file)> hasFile) {
++	auto specs = Parse(value);
++	for (auto i = begin(specs); i != end(specs);) {
++		if (i->second == NoneSpec() || ParseCustom(i->second, hasFile)) {
++			++i;
++		} else {
++			i = specs.erase(i);
++		}
++	}
++	return Serialize(specs);
++}
++
++QStringList ChatBackgroundFiles(const QString &value) {
++	auto result = QStringList();
++	for (const auto &[key, spec] : Parse(value)) {
++		const auto file = SpecFile(spec);
++		if (!file.isEmpty() && !result.contains(file)) {
++			result.push_back(file);
++		}
++	}
++	return result;
++}
++
++QString ChatBackgroundFilePath(const QString &file) {
++	return Folder() + file;
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_chat_backgrounds.h b/Telegram/SourceFiles/tele/tele_chat_backgrounds.h
+index 3cb9def2e64c782895ac2c12ba49578d85e77840..4a1de746963ee0c57d0cacdd10a010c930b92eab 100644
+--- a/Telegram/SourceFiles/tele/tele_chat_backgrounds.h
++++ b/Telegram/SourceFiles/tele/tele_chat_backgrounds.h
+@@ -41,5 +41,10 @@ void AddChatBackgroundAction(
+ [[nodiscard]] rpl::producer<int> ChatBackgroundsCountValue(
+ 	not_null<Main::Session*> session);
+ void ResetChatBackground(not_null<PeerData*> peer);
++[[nodiscard]] QString NormalizeChatBackgrounds(
++	const QString &value,
++	Fn<bool(const QString &file)> hasFile);
++[[nodiscard]] QStringList ChatBackgroundFiles(const QString &value);
++[[nodiscard]] QString ChatBackgroundFilePath(const QString &file);
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_ghost.cpp b/Telegram/SourceFiles/tele/tele_ghost.cpp
+index 4ded39f88b977f452e55a695b80298548017a1d0..fcfa48c504e30df6ce4ef9f7b0b41af493902c36 100644
+--- a/Telegram/SourceFiles/tele/tele_ghost.cpp
++++ b/Telegram/SourceFiles/tele/tele_ghost.cpp
+@@ -651,4 +651,8 @@ void AddGhostChatAction(
+ 	});
+ }
+ 
++QString NormalizeGhostChats(const QString &value) {
++	return Serialize(Parse(value));
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_ghost.h b/Telegram/SourceFiles/tele/tele_ghost.h
+index 8df5f81d9f4fee9bc7c677cb765e32f702e1514c..4a9c6b14344d3fd622ef1baf26c95ae2b508a27e 100644
+--- a/Telegram/SourceFiles/tele/tele_ghost.h
++++ b/Telegram/SourceFiles/tele/tele_ghost.h
+@@ -90,5 +90,6 @@ void SetChatsGhostOverride(
+ void AddGhostChatAction(
+ 	PeerData *peer,
+ 	const Ui::Menu::MenuCallback &addAction);
++[[nodiscard]] QString NormalizeGhostChats(const QString &value);
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_ignored.cpp b/Telegram/SourceFiles/tele/tele_ignored.cpp
+index 2ceea8996ce607d341bd875c16c0c69c0d8f704c..f65af3dedeebac6ba2cb6ebfb1d66775c8b394b3 100644
+--- a/Telegram/SourceFiles/tele/tele_ignored.cpp
++++ b/Telegram/SourceFiles/tele/tele_ignored.cpp
+@@ -293,4 +293,8 @@ base::unique_qptr<Ui::PopupMenu> IgnoreMenu(
+ 	return result;
+ }
+ 
++QString NormalizeIgnoredUsers(const QString &value) {
++	return Serialize(Parse(value));
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_ignored.h b/Telegram/SourceFiles/tele/tele_ignored.h
+index 7ac6959d567e74429640eb02c2837016a66dccec..347745235dbc53949b5eb39e9eb0689d7de276e2 100644
+--- a/Telegram/SourceFiles/tele/tele_ignored.h
++++ b/Telegram/SourceFiles/tele/tele_ignored.h
+@@ -56,5 +56,6 @@ void AddIgnoreAction(
+ [[nodiscard]] base::unique_qptr<Ui::PopupMenu> IgnoreMenu(
+ 	not_null<QWidget*> parent,
+ 	not_null<PeerData*> peer);
++[[nodiscard]] QString NormalizeIgnoredUsers(const QString &value);
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_local_names.cpp b/Telegram/SourceFiles/tele/tele_local_names.cpp
+index 81aa43713cf94edaf89b64a67431adfdbc29d37c..473b595016d8cdcd4730ccf573dada177719020a 100644
+--- a/Telegram/SourceFiles/tele/tele_local_names.cpp
++++ b/Telegram/SourceFiles/tele/tele_local_names.cpp
+@@ -322,4 +322,8 @@ void AddLocalNameAction(
+ 	}, &st::menuIconEdit);
+ }
+ 
++QString NormalizeLocalNames(const QString &value) {
++	return Serialize(Parse(value));
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_local_names.h b/Telegram/SourceFiles/tele/tele_local_names.h
+index 365b03019571965fbef00397e655b51eb28ef26a..48bb218825bff8fe4a28aa196c3d5d720054871f 100644
+--- a/Telegram/SourceFiles/tele/tele_local_names.h
++++ b/Telegram/SourceFiles/tele/tele_local_names.h
+@@ -39,5 +39,6 @@ void AddLocalNameAction(
+ 	not_null<Window::SessionController*> controller,
+ 	PeerData *peer,
+ 	const Ui::Menu::MenuCallback &addAction);
++[[nodiscard]] QString NormalizeLocalNames(const QString &value);
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_menu_order.cpp b/Telegram/SourceFiles/tele/tele_menu_order.cpp
+index ff14c692824e351433c0c8bdbda0b8e5cf1733ae..47b5d8ef051d732dfac00ed6801a1bc45295bfa3 100644
+--- a/Telegram/SourceFiles/tele/tele_menu_order.cpp
++++ b/Telegram/SourceFiles/tele/tele_menu_order.cpp
+@@ -703,4 +703,21 @@ void MessageMenuBox(not_null<Ui::GenericBox*> box) {
+ 	});
+ }
+ 
++std::optional<QString> NormalizeMessageMenuLayout(const QString &value) {
++	const auto &registry = Registry();
++	const auto known = ranges::any_of(
++		value.split(',', Qt::SkipEmptyParts),
++		[&](const QString &part) {
++			const auto trimmed = part.trimmed();
++			const auto key = trimmed.startsWith('-')
++				? trimmed.mid(1)
++				: trimmed;
++			return ranges::contains(registry, key, &Known::key);
++		});
++	if (!known && !value.trimmed().isEmpty()) {
++		return std::nullopt;
++	}
++	return SerializeLayout(ResolveLayout(value));
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_menu_order.h b/Telegram/SourceFiles/tele/tele_menu_order.h
+index 73378356c54d3ccf237cfade13bd6f594e8baaf1..a2f3d4a35844c98302c3d28c8c5156a77debb7b5 100644
+--- a/Telegram/SourceFiles/tele/tele_menu_order.h
++++ b/Telegram/SourceFiles/tele/tele_menu_order.h
+@@ -9,5 +9,7 @@ namespace Tele {
+ 
+ void ApplyMessageMenuLayout(not_null<Ui::PopupMenu*> menu);
+ void MessageMenuBox(not_null<Ui::GenericBox*> box);
++[[nodiscard]] std::optional<QString> NormalizeMessageMenuLayout(
++	const QString &value);
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..a09a5df4bb0bb6f601b5cfa1010d15159b932309
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -0,0 +1,896 @@
++#include "tele/tele_settings_io.h"
++
++#include "base/options.h"
++#include "core/version.h"
++#include "info/profile/info_profile_actions.h"
++#include "tele/tele_app_icons.h"
++#include "tele/tele_app_links.h"
++#include "tele/tele_badges.h"
++#include "tele/tele_build.h"
++#include "tele/tele_chat_backgrounds.h"
++#include "tele/tele_ghost.h"
++#include "tele/tele_ignored.h"
++#include "tele/tele_link_rewrites.h"
++#include "tele/tele_local_drafts.h"
++#include "tele/tele_local_names.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_menu_order.h"
++#include "tele/tele_options.h"
++#include "tele/tele_title_template.h"
++#include "tele/tele_username_aliases.h"
++
++#include <QtCore/QJsonArray>
++#include <QtCore/QJsonDocument>
++#include <QtCore/QJsonObject>
++
++namespace Tele {
++namespace {
++
++constexpr auto kFormat = "tele-settings";
++constexpr auto kVersion = 1;
++constexpr auto kMaxSize = 64 * 1024 * 1024;
++
++enum class Kind : uchar {
++	Toggle,
++	Choice,
++	Title,
++	WindowTitle,
++	MessageMenu,
++	LinkRewrites,
++	ServerUrl,
++	AppLinks,
++	AppIcon,
++	TrayIcon,
++	List,
++	Backgrounds,
++	Internal,
++};
++
++struct Spec {
++	const char *id = nullptr;
++	SettingsGroup group = SettingsGroup::Settings;
++	Kind kind = Kind::Toggle;
++	QStringList choices;
++	QString (*normalize)(const QString &value) = nullptr;
++	QString (*get)() = nullptr;
++	void (*set)(const QString &value) = nullptr;
++};
++
++[[nodiscard]] Spec Toggle(const char *id) {
++	return { .id = id };
++}
++
++[[nodiscard]] Spec Text(const char *id, Kind kind) {
++	return { .id = id, .kind = kind };
++}
++
++[[nodiscard]] Spec Choice(const char *id, QStringList choices) {
++	return { .id = id, .kind = Kind::Choice, .choices = std::move(choices) };
++}
++
++[[nodiscard]] Spec People(
++		const char *id,
++		Kind kind,
++		QString (*normalize)(const QString &value) = nullptr) {
++	return {
++		.id = id,
++		.group = SettingsGroup::People,
++		.kind = kind,
++		.normalize = normalize,
++	};
++}
++
++[[nodiscard]] Spec Device(const char *id, Kind kind) {
++	return { .id = id, .group = SettingsGroup::Device, .kind = kind };
++}
++
++[[nodiscard]] Spec Internal(const char *id) {
++	return { .id = id, .kind = Kind::Internal };
++}
++
++[[nodiscard]] const std::vector<Spec> &Specs() {
++	static const auto result = std::vector<Spec>{
++		Toggle(kOptionHideStories),
++		Toggle(kOptionInvisibleStories),
++		Toggle(kOptionGhost),
++		Toggle(kOptionGhostInMenu),
++		Toggle(kOptionGhostRead),
++		Toggle(kOptionGhostReadOnReply),
++		Toggle(kOptionGhostTyping),
++		Toggle(kOptionGhostOnline),
++		Toggle(kOptionGhostSchedule),
++		Toggle(kOptionGhostStories),
++		Toggle(kOptionButtonPayloads),
++		Toggle(kOptionAutoUpdate),
++		Toggle(kOptionShowChangelog),
++		Toggle(kOptionGroupQuickReplies),
++		Toggle(kOptionBubbleBadges),
++		Toggle(kOptionLowercase),
++		Toggle(kOptionHideSponsored),
++		Toggle(kOptionHideProxySponsor),
++		Toggle(kOptionNoLinkWarning),
++		Toggle(kOptionCleanOpenedLinks),
++		Toggle(kOptionCleanSentLinks),
++		Toggle(kOptionHideAllChats),
++		Toggle(kOptionJumpToFirst),
++		Toggle(kOptionStaticUserpicsList),
++		Toggle(kOptionChatListNoReorderAnimation),
++		Toggle(kOptionStaticUserpicsChats),
++		Toggle(kOptionHideMentionsButton),
++		Toggle(kOptionHideReactionsButton),
++		Toggle(kOptionEmojiPanelClick),
++		Toggle(kOptionAttachMenuClick),
++		Toggle(kOptionShowGiftIds),
++		Toggle(kOptionShowRegularGiftIds),
++		Toggle(kOptionSeeTgButton),
++		Toggle(Info::Profile::kOptionShowPeerIdBelowAbout),
++		Toggle(kOptionPeerIdsWithoutSpaces),
++		Toggle(kOptionBotApiPeerIds),
++		Toggle(kOptionShowDc),
++		Toggle(kOptionMergeIdDc),
++		Toggle(kOptionMessageIdMenu),
++		Toggle(kOptionHideIgnored),
++		Toggle(kOptionMessageSeconds),
++		Toggle(kOptionEditHistory),
++		Toggle(kOptionKeepDeleted),
++		Toggle(kOptionDeletedIcon),
++		Toggle(kOptionRevealSpoilers),
++		Toggle(kOptionKeepSecretMedia),
++		Toggle(kOptionScreenshotSecretMedia),
++		Toggle(kOptionViewAsTl),
++		Toggle(kOptionParallelUploads),
++		Toggle(kOptionCalcmula),
++		Toggle(kOptionCalcmulaPreview),
++		Toggle(kOptionCopyEmojiId),
++		Toggle(kOptionShot),
++		Toggle(kOptionServerUsernames),
++		Toggle(kOptionSentToBottom),
++		Toggle(kOptionQueueBehindMedia),
++		Toggle(kOptionInlineWithoutVia),
++		Toggle(kOptionNoRichPastePrompt),
++		Toggle(kOptionPunctualScheduled),
++		Toggle(kOptionHdPhotos),
++		Toggle(kOptionNoPhoneInHeader),
++		Toggle(kOptionNftPurchasePrice),
++		Toggle(kOptionLocalDrafts),
++		Spec{
++			.id = kOptionCallButton,
++			.kind = Kind::Choice,
++			.choices = { QString(), u"hide"_q, u"confirm"_q },
++			.get = CallButton,
++			.set = SetCallButton,
++		},
++		Choice(
++			kOptionGroupCallButton,
++			{ QString(), u"hide"_q, u"confirm"_q }),
++		Choice(kOptionDeletedReply, { QString(), u"quote"_q }),
++		Choice(
++			kOptionLinkPreviews,
++			{ QString(), u"pasted"_q, u"added"_q }),
++		Text(kOptionServerUrl, Kind::ServerUrl),
++		Text(kOptionTitleTemplate, Kind::Title),
++		Text(kOptionWindowTitleTemplate, Kind::WindowTitle),
++		Text(kOptionMessageMenuLayout, Kind::MessageMenu),
++		Text(kOptionLinkRewrites, Kind::LinkRewrites),
++		Text(kOptionAppLinks, Kind::AppLinks),
++		People(kOptionGhostChats, Kind::List, NormalizeGhostChats),
++		People(kOptionIgnoredUsers, Kind::List, NormalizeIgnoredUsers),
++		People(kOptionUsernameAliases, Kind::List, NormalizeUsernameAliases),
++		People(kOptionLocalNames, Kind::List, NormalizeLocalNames),
++		People(kOptionChatBackgrounds, Kind::Backgrounds),
++		Device(kOptionAppIcon, Kind::AppIcon),
++		Device(kOptionTrayIcon, Kind::TrayIcon),
++		Internal(kOptionChangelogShown),
++		Internal(kOptionChangelogAccounts),
++		Internal("tele-hide-calls"),
++		Internal("tele-open-links-in-apps"),
++	};
++	return result;
++}
++
++[[nodiscard]] const Spec *FindSpec(const QString &id) {
++	const auto &specs = Specs();
++	const auto i = ranges::find_if(specs, [&](const Spec &spec) {
++		return (id == QLatin1String(spec.id));
++	});
++	return (i != end(specs)) ? &*i : nullptr;
++}
++
++[[nodiscard]] QString GroupKey(SettingsGroup group) {
++	switch (group) {
++	case SettingsGroup::Settings: return u"settings"_q;
++	case SettingsGroup::People: return u"people"_q;
++	case SettingsGroup::Device: return u"device"_q;
++	}
++	Unexpected("Group in Tele::GroupKey.");
++}
++
++[[nodiscard]] bool CurrentFlag(const Spec &spec) {
++	return base::options::lookup<bool>(spec.id).value();
++}
++
++[[nodiscard]] QString CurrentText(const Spec &spec) {
++	return spec.get
++		? spec.get()
++		: base::options::lookup<QString>(spec.id).value();
++}
++
++void SetText(const Spec &spec, const QString &value) {
++	if (spec.set) {
++		spec.set(value);
++	} else {
++		base::options::lookup<QString>(spec.id).set(value);
++	}
++}
++
++[[nodiscard]] bool RestartRequired(const Spec &spec) {
++	return base::options::details::Lookup(spec.id).restartRequired();
++}
++
++[[nodiscard]] QString Compact(const QJsonObject &object) {
++	return object.isEmpty()
++		? QString()
++		: QString::fromUtf8(
++			QJsonDocument(object).toJson(QJsonDocument::Compact));
++}
++
++[[nodiscard]] QJsonObject ParseObject(const QString &value) {
++	const auto document = QJsonDocument::fromJson(value.toUtf8());
++	return document.isObject() ? document.object() : QJsonObject();
++}
++
++[[nodiscard]] QString Encode(const QByteArray &bytes) {
++	return QString::fromLatin1(bytes.toBase64());
++}
++
++[[nodiscard]] QByteArray DecodeImage(const QJsonValue &value) {
++	if (!value.isString()) {
++		return QByteArray();
++	}
++	const auto decoded = QByteArray::fromBase64Encoding(
++		value.toString().toLatin1(),
++		QByteArray::AbortOnBase64DecodingErrors);
++	return (decoded && !QImage::fromData(decoded.decoded).isNull())
++		? decoded.decoded
++		: QByteArray();
++}
++
++[[nodiscard]] QByteArray ReadFile(const QString &path) {
++	auto file = QFile(path);
++	return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
++}
++
++[[nodiscard]] bool SafeFileName(const QString &name) {
++	static const auto Regex = QRegularExpression(
++		u"^[A-Za-z0-9_\\-]{1,128}\\.(png|jpg)$"_q);
++	return Regex.match(name).hasMatch();
++}
++
++[[nodiscard]] int CountParts(const QString &value) {
++	return int(ranges::count_if(
++		value.split(QChar(','), Qt::SkipEmptyParts),
++		[](const QString &part) { return !part.trimmed().isEmpty(); }));
++}
++
++[[nodiscard]] Fn<bool(const QString&)> HasFile(
++		base::flat_map<QString, QByteArray> files) {
++	return [files = std::move(files)](const QString &name) {
++		return SafeFileName(name)
++			&& (files.contains(name)
++				|| QFile::exists(ChatBackgroundFilePath(name)));
++	};
++}
++
++[[nodiscard]] const QString &BrowserChoice() {
++	static const auto result = u"browser"_q;
++	return result;
++}
++
++[[nodiscard]] std::optional<SettingsGroup> AppLinkGroup(
++		const QString &value) {
++	if (value == BrowserChoice()) {
++		return SettingsGroup::Settings;
++	}
++	switch (ParseAppLinkChoice(value).mode) {
++	case AppLinkMode::Default: return SettingsGroup::Settings;
++	case AppLinkMode::App:
++	case AppLinkMode::Custom: return SettingsGroup::Device;
++	case AppLinkMode::Browser: break;
++	}
++	return std::nullopt;
++}
++
++[[nodiscard]] QString ExportAppLinks(SettingsGroups groups) {
++	auto object = QJsonObject();
++	for (const auto &service : AppLinkServices()) {
++		const auto choice = AppLinkChoiceFor(service.id);
++		const auto value = (choice.mode == AppLinkMode::Browser)
++			? BrowserChoice()
++			: SerializeAppLinkChoice(choice);
++		const auto group = AppLinkGroup(value);
++		if (group && (groups & *group)) {
++			object.insert(service.id, value);
++		}
++	}
++	return Compact(object);
++}
++
++[[nodiscard]] QString MergeAppLinks(
++		const QString &current,
++		const QString &imported) {
++	auto object = ParseObject(current);
++	const auto incoming = ParseObject(imported);
++	for (auto i = incoming.begin(); i != incoming.end(); ++i) {
++		const auto value = i.value().toString();
++		const auto group = AppLinkGroup(value);
++		if (!group) {
++			continue;
++		} else if (*group == SettingsGroup::Device) {
++			object.insert(i.key(), value);
++			continue;
++		}
++		const auto now = object.value(i.key()).toString();
++		if (AppLinkGroup(now) == SettingsGroup::Device) {
++			continue;
++		} else if (value == BrowserChoice()) {
++			object.remove(i.key());
++		} else {
++			object.insert(i.key(), value);
++		}
++	}
++	return Compact(object);
++}
++
++[[nodiscard]] QString NextText(
++		const Spec &spec,
++		const SettingsImportEntry &entry,
++		const QString &current) {
++	switch (spec.kind) {
++	case Kind::List:
++		return spec.normalize(current + QChar(',') + entry.text);
++	case Kind::Backgrounds:
++		return NormalizeChatBackgrounds(
++			current + QChar(',') + entry.text,
++			HasFile(entry.files));
++	case Kind::AppLinks:
++		return MergeAppLinks(current, entry.text);
++	default:
++		return entry.text;
++	}
++}
++
++[[nodiscard]] IconSlot Slot(const Spec &spec) {
++	return (spec.kind == Kind::AppIcon) ? IconSlot::App : IconSlot::Tray;
++}
++
++[[nodiscard]] bool IconChanges(
++		const Spec &spec,
++		const SettingsImportEntry &entry) {
++	return (entry.text != CurrentText(spec))
++		|| (entry.text == u"custom"_q
++			&& entry.image != CustomIconContent(Slot(spec)));
++}
++
++void ApplyIcon(const Spec &spec, const SettingsImportEntry &entry) {
++	const auto slot = Slot(spec);
++	const auto current = CurrentText(spec);
++	if (entry.text == u"custom"_q) {
++		SetCustomIcon(slot, QString(), entry.image);
++	} else if (slot == IconSlot::App) {
++		if (!current.isEmpty()) {
++			ResetIcon(slot);
++		}
++	} else if (entry.text.isEmpty()) {
++		if (!current.isEmpty()) {
++			SetTraySameAsApp();
++		}
++	} else if (current != entry.text) {
++		ResetIcon(slot);
++	}
++}
++
++void WriteFiles(const base::flat_map<QString, QByteArray> &files) {
++	for (const auto &[name, bytes] : files) {
++		const auto path = ChatBackgroundFilePath(name);
++		if (ReadFile(path) == bytes) {
++			continue;
++		}
++		QDir().mkpath(QFileInfo(path).absolutePath());
++		auto file = QFile(path);
++		if (!file.open(QIODevice::WriteOnly)
++			|| file.write(bytes) != bytes.size()) {
++			LOG(("Tele Settings Error: Could not write '%1'.").arg(path));
++		}
++	}
++}
++
++void LogUnclassified() {
++	const auto changed = QJsonDocument::fromJson(
++		base::options::serialize().toUtf8()).object();
++	for (auto i = changed.begin(); i != changed.end(); ++i) {
++		if (i.key().startsWith(u"tele-"_q) && !FindSpec(i.key())) {
++			LOG(("Tele Settings: '%1' is not classified for export."
++				).arg(i.key()));
++		}
++	}
++}
++
++void ExportBackgrounds(const QString &value, QJsonObject &files) {
++	for (const auto &name : ChatBackgroundFiles(value)) {
++		if (!SafeFileName(name)) {
++			continue;
++		}
++		const auto bytes = ReadFile(ChatBackgroundFilePath(name));
++		if (!bytes.isEmpty()) {
++			files.insert(name, Encode(bytes));
++		}
++	}
++}
++
++class Parser final {
++public:
++	Parser(
++		SettingsImport &result,
++		const QJsonObject &icons,
++		const QJsonObject &backgrounds);
++
++	void parse(const Spec &spec, const QJsonValue &value);
++
++private:
++	void skip(const Spec &spec, const QString &reason);
++	void add(const Spec &spec, SettingsImportEntry entry);
++	void parseText(const Spec &spec, const QString &value);
++	void parseList(const Spec &spec, const QString &value);
++	void parseBackgrounds(const Spec &spec, const QString &value);
++	void parseLinkRewrites(const Spec &spec, const QString &value);
++	void parseAppLinks(const Spec &spec, const QString &value);
++	void parseIcon(const Spec &spec, const QString &value);
++	void checkCount(const Spec &spec, int was, int now, QString what);
++
++	SettingsImport &_result;
++	const QJsonObject &_icons;
++	const QJsonObject &_backgrounds;
++
++};
++
++Parser::Parser(
++	SettingsImport &result,
++	const QJsonObject &icons,
++	const QJsonObject &backgrounds)
++: _result(result)
++, _icons(icons)
++, _backgrounds(backgrounds) {
++}
++
++void Parser::skip(const Spec &spec, const QString &reason) {
++	_result.skipped.push_back({ QString::fromLatin1(spec.id), reason });
++}
++
++void Parser::add(const Spec &spec, SettingsImportEntry entry) {
++	entry.id = QString::fromLatin1(spec.id);
++	_result.entries.push_back(std::move(entry));
++}
++
++void Parser::parse(const Spec &spec, const QJsonValue &value) {
++	if (spec.kind == Kind::Internal) {
++		skip(spec, u"Internal state, never imported."_q);
++	} else if (spec.kind == Kind::Toggle) {
++		if (!value.isBool()) {
++			skip(spec, u"Expected on or off."_q);
++		} else {
++			add(spec, { .group = spec.group, .flag = value.toBool() });
++		}
++	} else if (!value.isString()) {
++		skip(spec, u"Expected text."_q);
++	} else {
++		parseText(spec, value.toString());
++	}
++}
++
++void Parser::parseText(const Spec &spec, const QString &value) {
++	const auto text = [&](QString text) {
++		add(spec, { .group = spec.group, .text = std::move(text) });
++	};
++	switch (spec.kind) {
++	case Kind::Choice:
++		if (spec.choices.contains(value)) {
++			text(value);
++		} else {
++			skip(spec, u"Unknown value \"%1\"."_q.arg(value));
++		}
++		return;
++	case Kind::Title:
++	case Kind::WindowTitle: {
++		const auto errors = Titles::Parse(
++			value,
++			(spec.kind == Kind::WindowTitle)).errors;
++		if (errors.isEmpty()) {
++			text(value);
++		} else {
++			skip(spec, errors.front());
++		}
++	} return;
++	case Kind::MessageMenu:
++		if (const auto layout = NormalizeMessageMenuLayout(value)) {
++			text(*layout);
++		} else {
++			skip(spec, u"No known menu items."_q);
++		}
++		return;
++	case Kind::ServerUrl:
++		if (const auto url = NormalizeServerUrl(value)) {
++			text(*url);
++		} else {
++			skip(spec, u"Not an https address."_q);
++		}
++		return;
++	case Kind::LinkRewrites: parseLinkRewrites(spec, value); return;
++	case Kind::AppLinks: parseAppLinks(spec, value); return;
++	case Kind::AppIcon:
++	case Kind::TrayIcon: parseIcon(spec, value); return;
++	case Kind::List: parseList(spec, value); return;
++	case Kind::Backgrounds: parseBackgrounds(spec, value); return;
++	case Kind::Toggle:
++	case Kind::Internal: break;
++	}
++	Unexpected("Kind in Tele::Parser::parseText.");
++}
++
++void Parser::checkCount(const Spec &spec, int was, int now, QString what) {
++	if (now < was) {
++		skip(spec, u"%1 of %2 %3 were invalid or repeated and were dropped."_q
++			.arg(was - now)
++			.arg(was)
++			.arg(what));
++	}
++}
++
++void Parser::parseList(const Spec &spec, const QString &value) {
++	const auto normalized = spec.normalize(value);
++	const auto was = CountParts(value);
++	const auto now = CountParts(normalized);
++	if (was > 0 && !now) {
++		skip(spec, u"No valid entries."_q);
++		return;
++	}
++	checkCount(spec, was, now, u"entries"_q);
++	add(spec, { .group = spec.group, .text = normalized });
++}
++
++void Parser::parseBackgrounds(const Spec &spec, const QString &value) {
++	auto files = base::flat_map<QString, QByteArray>();
++	for (const auto &name : ChatBackgroundFiles(value)) {
++		if (SafeFileName(name)) {
++			auto image = DecodeImage(_backgrounds.value(name));
++			if (!image.isEmpty()) {
++				files.emplace(name, std::move(image));
++			}
++		}
++	}
++	const auto normalized = NormalizeChatBackgrounds(value, HasFile(files));
++	const auto was = CountParts(value);
++	const auto now = CountParts(normalized);
++	if (was > 0 && !now) {
++		skip(spec, u"No valid backgrounds, images may be missing."_q);
++		return;
++	}
++	checkCount(spec, was, now, u"backgrounds"_q);
++	const auto used = ChatBackgroundFiles(normalized);
++	for (auto i = begin(files); i != end(files);) {
++		if (used.contains(i->first)) {
++			++i;
++		} else {
++			i = files.erase(i);
++		}
++	}
++	add(spec, {
++		.group = spec.group,
++		.text = normalized,
++		.files = std::move(files),
++	});
++}
++
++void Parser::parseLinkRewrites(const Spec &spec, const QString &value) {
++	if (value.trimmed().isEmpty()) {
++		add(spec, { .group = spec.group });
++		return;
++	}
++	const auto document = QJsonDocument::fromJson(value.toUtf8());
++	if (!document.isArray()) {
++		skip(spec, u"Not a list of rules."_q);
++		return;
++	}
++	const auto rules = ParseLinkRewrites(value);
++	if (rules.empty()) {
++		skip(spec, u"No valid rules."_q);
++		return;
++	}
++	checkCount(spec, document.array().size(), int(rules.size()), u"rules"_q);
++	add(spec, { .group = spec.group, .text = SerializeLinkRewrites(rules) });
++}
++
++void Parser::parseAppLinks(const Spec &spec, const QString &value) {
++	if (value.trimmed().isEmpty()) {
++		return;
++	}
++	const auto document = QJsonDocument::fromJson(value.toUtf8());
++	if (!document.isObject()) {
++		skip(spec, u"Not a list of link apps."_q);
++		return;
++	}
++	auto settings = QJsonObject();
++	auto device = QJsonObject();
++	const auto object = document.object();
++	const auto &services = AppLinkServices();
++	for (auto i = object.begin(); i != object.end(); ++i) {
++		if (!ranges::contains(services, i.key(), &AppLinkService::id)) {
++			++_result.unknown;
++			continue;
++		}
++		const auto choice = i.value().toString();
++		const auto group = AppLinkGroup(choice);
++		if (!group) {
++			skip(spec, u"Unknown choice for %1."_q.arg(i.key()));
++		} else {
++			((*group == SettingsGroup::Device) ? device : settings).insert(
++				i.key(),
++				choice);
++		}
++	}
++	if (!settings.isEmpty()) {
++		add(spec, {
++			.group = SettingsGroup::Settings,
++			.text = Compact(settings),
++		});
++	}
++	if (!device.isEmpty()) {
++		add(spec, { .group = SettingsGroup::Device, .text = Compact(device) });
++	}
++}
++
++void Parser::parseIcon(const Spec &spec, const QString &value) {
++	const auto custom = u"custom"_q;
++	const auto allowed = (spec.kind == Kind::AppIcon)
++		? QStringList{ QString(), custom }
++		: QStringList{ QString(), custom, u"default"_q };
++	if (!allowed.contains(value)) {
++		skip(spec, u"Unknown value \"%1\"."_q.arg(value));
++		return;
++	}
++	auto image = QByteArray();
++	if (value == custom) {
++		image = DecodeImage(_icons.value((spec.kind == Kind::AppIcon)
++			? u"app"_q
++			: u"tray"_q));
++		if (image.isEmpty()) {
++			skip(spec, u"The image is missing or broken."_q);
++			return;
++		}
++	}
++	add(spec, {
++		.group = spec.group,
++		.text = value,
++		.image = std::move(image),
++	});
++}
++
++} // namespace
++
++QByteArray ExportSettings(SettingsGroups groups) {
++	LogUnclassified();
++	auto options = QJsonObject();
++	auto icons = QJsonObject();
++	auto backgrounds = QJsonObject();
++	for (const auto &spec : Specs()) {
++		const auto id = QString::fromLatin1(spec.id);
++		if (spec.kind == Kind::Internal) {
++			continue;
++		} else if (spec.kind == Kind::AppLinks) {
++			const auto value = ExportAppLinks(groups);
++			if (!value.isEmpty()) {
++				options.insert(id, value);
++			}
++			continue;
++		} else if (!(groups & spec.group)) {
++			continue;
++		} else if (spec.kind == Kind::Toggle) {
++			options.insert(id, CurrentFlag(spec));
++			continue;
++		}
++		auto value = CurrentText(spec);
++		if (spec.kind == Kind::AppIcon || spec.kind == Kind::TrayIcon) {
++			if (value == u"custom"_q) {
++				const auto bytes = CustomIconContent(Slot(spec));
++				if (bytes.isEmpty()) {
++					value = QString();
++				} else {
++					icons.insert(
++						(spec.kind == Kind::AppIcon) ? u"app"_q : u"tray"_q,
++						Encode(bytes));
++				}
++			}
++		} else if (spec.kind == Kind::List) {
++			value = spec.normalize(value);
++		} else if (spec.kind == Kind::Backgrounds) {
++			value = NormalizeChatBackgrounds(value, HasFile({}));
++			ExportBackgrounds(value, backgrounds);
++		}
++		if (spec.group == SettingsGroup::People && value.isEmpty()) {
++			continue;
++		}
++		options.insert(id, value);
++	}
++	auto names = QJsonArray();
++	for (const auto group : {
++			SettingsGroup::Settings,
++			SettingsGroup::People,
++			SettingsGroup::Device }) {
++		if (groups & group) {
++			names.push_back(GroupKey(group));
++		}
++	}
++	auto root = QJsonObject();
++	root.insert(u"format"_q, QString::fromLatin1(kFormat));
++	root.insert(u"version"_q, kVersion);
++	root.insert(u"tele"_q, u"%1 (Telegram Desktop %2)"_q.arg(
++		TitleLabel(),
++		QString::fromLatin1(AppVersionStr)));
++	root.insert(u"build"_q, BuildNumber());
++	root.insert(u"exported"_q, QDateTime::currentSecsSinceEpoch());
++	root.insert(u"groups"_q, names);
++	root.insert(u"options"_q, options);
++	if (!icons.isEmpty()) {
++		root.insert(u"icons"_q, icons);
++	}
++	if (!backgrounds.isEmpty()) {
++		root.insert(u"backgrounds"_q, backgrounds);
++	}
++	return QJsonDocument(root).toJson(QJsonDocument::Indented);
++}
++
++SettingsImport ParseSettings(const QByteArray &data) {
++	auto result = SettingsImport();
++	const auto fail = [&](const QString &error) {
++		result.error = Lower(error);
++		return std::move(result);
++	};
++	if (data.size() > kMaxSize) {
++		return fail(u"The file is too big."_q);
++	}
++	auto bytes = data.trimmed();
++	if (bytes.startsWith("\xEF\xBB\xBF")) {
++		bytes = bytes.mid(3);
++	}
++	auto error = QJsonParseError();
++	const auto document = QJsonDocument::fromJson(bytes, &error);
++	const auto root = document.object();
++	if (error.error != QJsonParseError::NoError
++		|| !document.isObject()
++		|| root.value(u"format"_q).toString() != QLatin1String(kFormat)) {
++		return fail(u"This isn't a tele settings file."_q);
++	}
++	result.version = root.value(u"version"_q).toInt();
++	if (result.version < 1) {
++		return fail(u"Unknown settings file version."_q);
++	}
++	result.newer = (result.version > kVersion);
++	result.tele = root.value(u"tele"_q).toString();
++	result.exported = qint64(root.value(u"exported"_q).toDouble());
++	const auto options = root.value(u"options"_q).toObject();
++	const auto icons = root.value(u"icons"_q).toObject();
++	const auto backgrounds = root.value(u"backgrounds"_q).toObject();
++	auto parser = Parser(result, icons, backgrounds);
++	for (const auto &spec : Specs()) {
++		const auto i = options.find(QString::fromLatin1(spec.id));
++		if (i != options.end()) {
++			parser.parse(spec, *i);
++		}
++	}
++	for (auto i = options.begin(); i != options.end(); ++i) {
++		if (!FindSpec(i.key())) {
++			++result.unknown;
++		}
++	}
++	if (result.entries.empty()
++		&& result.skipped.empty()
++		&& !result.unknown) {
++		return fail(u"There are no settings in this file."_q);
++	}
++	return result;
++}
++
++int CountImportEntries(const SettingsImport &data, SettingsGroup group) {
++	return int(ranges::count(
++		data.entries,
++		group,
++		&SettingsImportEntry::group));
++}
++
++SettingsChanges CountSettingsChanges(
++		const SettingsImport &data,
++		SettingsGroups groups) {
++	auto result = SettingsChanges();
++	auto texts = base::flat_map<QString, QString>();
++	for (const auto &entry : data.entries) {
++		const auto spec = FindSpec(entry.id);
++		if (!spec || !(groups & entry.group)) {
++			continue;
++		}
++		auto changed = false;
++		if (spec->kind == Kind::Toggle) {
++			changed = (entry.flag != CurrentFlag(*spec));
++		} else if (spec->kind == Kind::AppIcon
++			|| spec->kind == Kind::TrayIcon) {
++			changed = IconChanges(*spec, entry);
++		} else {
++			const auto i = texts.find(entry.id);
++			const auto current = (i != end(texts))
++				? i->second
++				: CurrentText(*spec);
++			const auto next = NextText(*spec, entry, current);
++			texts[entry.id] = next;
++			changed = (next != current);
++		}
++		if (changed) {
++			++result.count;
++			result.restart = result.restart || RestartRequired(*spec);
++		}
++	}
++	return result;
++}
++
++SettingsChanges ApplySettings(
++		const SettingsImport &data,
++		SettingsGroups groups) {
++	auto result = SettingsChanges();
++	const auto draftsBefore = LocalDrafts();
++	for (const auto &entry : data.entries) {
++		const auto spec = FindSpec(entry.id);
++		if (!spec || !(groups & entry.group)) {
++			continue;
++		}
++		auto changed = false;
++		if (spec->kind == Kind::Toggle) {
++			auto &option = base::options::lookup<bool>(spec->id);
++			changed = (option.value() != entry.flag);
++			if (changed) {
++				option.set(entry.flag);
++			}
++		} else if (spec->kind == Kind::AppIcon
++			|| spec->kind == Kind::TrayIcon) {
++			changed = IconChanges(*spec, entry);
++			if (changed) {
++				ApplyIcon(*spec, entry);
++			}
++		} else {
++			if (spec->kind == Kind::Backgrounds) {
++				WriteFiles(entry.files);
++			}
++			const auto current = CurrentText(*spec);
++			const auto next = NextText(*spec, entry, current);
++			changed = (next != current);
++			if (changed) {
++				SetText(*spec, next);
++			}
++		}
++		if (changed) {
++			++result.count;
++			result.restart = result.restart || RestartRequired(*spec);
++		}
++	}
++	if (!draftsBefore && LocalDrafts()) {
++		PersistLocalDrafts();
++	}
++	return result;
++}
++
++QString SettingName(const QString &id) {
++	const auto spec = FindSpec(id);
++	if (!spec || spec->kind == Kind::Internal) {
++		return id;
++	}
++	const auto &name = base::options::details::Lookup(spec->id).name();
++	return name.isEmpty() ? id : Lower(name);
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.h b/Telegram/SourceFiles/tele/tele_settings_io.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..69bef6a50cb9d32f687d612d65da88427794704e
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_settings_io.h
+@@ -0,0 +1,58 @@
++#pragma once
++
++#include "base/flags.h"
++
++namespace Tele {
++
++enum class SettingsGroup : uchar {
++	Settings = (1 << 0),
++	People = (1 << 1),
++	Device = (1 << 2),
++};
++inline constexpr bool is_flag_type(SettingsGroup) { return true; }
++using SettingsGroups = base::flags<SettingsGroup>;
++
++struct SettingsIssue {
++	QString key;
++	QString reason;
++};
++
++struct SettingsImportEntry {
++	QString id;
++	SettingsGroup group = SettingsGroup::Settings;
++	bool flag = false;
++	QString text;
++	QByteArray image;
++	base::flat_map<QString, QByteArray> files;
++};
++
++struct SettingsImport {
++	QString error;
++	QString tele;
++	qint64 exported = 0;
++	int version = 0;
++	bool newer = false;
++	std::vector<SettingsImportEntry> entries;
++	std::vector<SettingsIssue> skipped;
++	int unknown = 0;
++};
++
++struct SettingsChanges {
++	int count = 0;
++	bool restart = false;
++};
++
++[[nodiscard]] QByteArray ExportSettings(SettingsGroups groups);
++[[nodiscard]] SettingsImport ParseSettings(const QByteArray &data);
++[[nodiscard]] int CountImportEntries(
++	const SettingsImport &data,
++	SettingsGroup group);
++[[nodiscard]] SettingsChanges CountSettingsChanges(
++	const SettingsImport &data,
++	SettingsGroups groups);
++SettingsChanges ApplySettings(
++	const SettingsImport &data,
++	SettingsGroups groups);
++[[nodiscard]] QString SettingName(const QString &id);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io_box.cpp b/Telegram/SourceFiles/tele/tele_settings_io_box.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..e32927e7780bfd981c5cd711c63f6fa9be0e5a10
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_settings_io_box.cpp
+@@ -0,0 +1,383 @@
++#include "tele/tele_settings_io_box.h"
++
++#include "core/application.h"
++#include "core/file_utilities.h"
++#include "lang/lang_keys.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_settings_io.h"
++#include "ui/boxes/confirm_box.h"
++#include "ui/layers/generic_box.h"
++#include "ui/layers/show.h"
++#include "ui/vertical_list.h"
++#include "ui/widgets/checkbox.h"
++#include "ui/widgets/fields/input_field.h"
++#include "ui/widgets/labels.h"
++#include "ui/wrap/vertical_layout.h"
++#include "styles/style_boxes.h"
++#include "styles/style_layers.h"
++#include "styles/style_widgets.h"
++
++#include <QtGui/QClipboard>
++#include <QtGui/QGuiApplication>
++
++namespace Tele {
++namespace {
++
++constexpr auto kMaxFileSize = 64 * 1024 * 1024;
++constexpr auto kMaxSkippedShown = 20;
++
++struct GroupInfo {
++	SettingsGroup group;
++	QString title;
++	QString exportAbout;
++	QString importAbout;
++	bool exportChecked = false;
++};
++
++[[nodiscard]] const std::vector<GroupInfo> &Groups() {
++	static const auto result = std::vector<GroupInfo>{
++		{
++			.group = SettingsGroup::Settings,
++			.title = u"Settings"_q,
++			.exportAbout = u"All toggles and choices, title templates, the "
++				"message menu, link rewrite rules, link previews and the "
++				"links opened in default apps."_q,
++			.importAbout = u"They replace yours. Links you open in a chosen "
++				"program stay as they are."_q,
++			.exportChecked = true,
++		},
++		{
++			.group = SettingsGroup::People,
++			.title = u"People"_q,
++			.exportAbout = u"Username aliases, custom names, ignored users, "
++				"ghost mode in chats and chat backgrounds. They point to "
++				"specific chats, so they only make sense for someone who "
++				"has the same people."_q,
++			.importAbout = u"Added to yours, the file wins for chats you "
++				"both have. They only work for the same people."_q,
++		},
++		{
++			.group = SettingsGroup::Device,
++			.title = u"This device"_q,
++			.exportAbout = u"Custom app and tray icons, and programs picked "
++				"to open links. Program paths may not exist on another "
++				"computer."_q,
++			.importAbout = u"Icons and programs that open links. A program "
++				"that isn't on this computer won't open anything."_q,
++		},
++	};
++	return result;
++}
++
++[[nodiscard]] QString SettingsFilter() {
++	return u"tele settings (*.tele-settings.json);;"_q
++		+ FileDialog::AllFilesFilter();
++}
++
++[[nodiscard]] QString SuggestedName() {
++	return u"tele-%1.tele-settings.json"_q.arg(
++		QDate::currentDate().toString(u"yyyy-MM-dd"_q));
++}
++
++[[nodiscard]] QString Plural(int count, const QString &one) {
++	return (count == 1) ? one : (one + 's');
++}
++
++[[nodiscard]] not_null<Ui::Checkbox*> AddGroup(
++		not_null<Ui::GenericBox*> box,
++		const QString &title,
++		const QString &about,
++		bool checked) {
++	const auto checkbox = box->addRow(object_ptr<Ui::Checkbox>(
++		box,
++		title,
++		checked,
++		st::defaultBoxCheckbox));
++	const auto rect = checkbox->checkRect();
++	const auto left = rect.x()
++		+ rect.width()
++		+ st::defaultBoxCheckbox.textPosition.x();
++	box->addRow(
++		object_ptr<Ui::FlatLabel>(box, about, st::boxDividerLabel),
++		st::boxRowPadding + style::margins(left, 0, 0, 0));
++	Ui::AddSkip(box->verticalLayout());
++	return checkbox;
++}
++
++[[nodiscard]] rpl::producer<QString> ChangesText(
++		std::shared_ptr<SettingsImport> data,
++		rpl::producer<SettingsGroups> groups) {
++	return std::move(groups) | rpl::map([=](SettingsGroups groups) {
++		const auto changes = CountSettingsChanges(*data, groups);
++		if (!changes.count) {
++			return Lower(u"Nothing will change."_q);
++		}
++		return Lower(u"Will change %1 %2.%3"_q
++			.arg(changes.count)
++			.arg(Plural(changes.count, u"setting"_q))
++			.arg(changes.restart
++				? u" Some of them need a restart."_q
++				: QString()));
++	});
++}
++
++[[nodiscard]] QString SkippedText(const SettingsImport &data) {
++	auto lines = QStringList();
++	const auto shown = std::min(int(data.skipped.size()), kMaxSkippedShown);
++	for (auto i = 0; i != shown; ++i) {
++		const auto &issue = data.skipped[i];
++		lines.push_back(u"- %1: %2"_q.arg(
++			SettingName(issue.key),
++			Lower(issue.reason)));
++	}
++	if (const auto more = int(data.skipped.size()) - shown; more > 0) {
++		lines.push_back(Lower(u"And %1 more."_q.arg(more)));
++	}
++	if (data.unknown > 0) {
++		lines.push_back(Lower(u"%1 %2 this tele doesn't know, skipped."_q
++			.arg(data.unknown)
++			.arg(Plural(data.unknown, u"setting"_q))));
++	}
++	return lines.join('\n');
++}
++
++void ImportPreviewBox(
++		not_null<Ui::GenericBox*> box,
++		std::shared_ptr<SettingsImport> data) {
++	const auto show = box->uiShow();
++	box->setWidth(st::boxWideWidth);
++	box->setTitle(rpl::single(Lower(u"Import settings"_q)));
++
++	auto about = data->tele.isEmpty()
++		? Lower(u"Exported from tele"_q)
++		: (Lower(u"Exported from "_q) + data->tele);
++	if (data->exported > 0) {
++		about += Lower(u", %1"_q).arg(QDateTime::fromSecsSinceEpoch(
++			data->exported).toString(u"yyyy-MM-dd HH:mm"_q));
++	}
++	about += '.';
++	if (data->newer) {
++		about += ' ' + Lower(u"The file is from a newer tele, what this "
++			"version doesn't know is skipped."_q);
++	}
++	box->addRow(object_ptr<Ui::FlatLabel>(box, about, st::boxDividerLabel));
++	Ui::AddSkip(box->verticalLayout());
++
++	const auto selected = box->lifetime().make_state<
++		rpl::variable<SettingsGroups>>();
++	for (const auto &info : Groups()) {
++		const auto count = CountImportEntries(*data, info.group);
++		if (!count) {
++			continue;
++		}
++		const auto group = info.group;
++		*selected = (selected->current() | group);
++		const auto checkbox = AddGroup(
++			box,
++			Lower(u"%1, %2 in the file"_q.arg(info.title).arg(count)),
++			Lower(info.importAbout),
++			true);
++		checkbox->checkedChanges(
++		) | rpl::on_next([=](bool checked) {
++			const auto now = selected->current();
++			*selected = checked ? (now | group) : (now & ~group);
++		}, checkbox->lifetime());
++	}
++
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		ChangesText(data, selected->value()),
++		st::boxLabel));
++
++	if (const auto skipped = SkippedText(*data); !skipped.isEmpty()) {
++		Ui::AddSkip(box->verticalLayout());
++		Ui::AddDivider(box->verticalLayout());
++		Ui::AddSkip(box->verticalLayout());
++		box->addRow(object_ptr<Ui::FlatLabel>(
++			box,
++			Lower(u"Skipped:"_q) + '\n' + skipped,
++			st::boxDividerLabel));
++	}
++
++	box->addButton(rpl::single(Lower(u"Import"_q)), [=] {
++		const auto groups = selected->current();
++		if (!groups || !CountSettingsChanges(*data, groups).count) {
++			show->showToast(Lower(u"Nothing to import."_q));
++			return;
++		}
++		const auto result = ApplySettings(*data, groups);
++		box->closeBox();
++		const auto text = Lower(u"Imported, %1 %2 changed."_q
++			.arg(result.count)
++			.arg(Plural(result.count, u"setting"_q)));
++		if (result.restart) {
++			show->showBox(Ui::MakeConfirmBox({
++				.text = text + ' ' + Lower(u"Some of them need a restart."_q),
++				.confirmed = [] { Core::Restart(); },
++				.confirmText = tr::lng_settings_restart_now(),
++				.cancelText = tr::lng_settings_restart_later(),
++			}));
++		} else {
++			show->showToast(text);
++		}
++	});
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++}
++
++void OpenPreview(
++		not_null<Ui::GenericBox*> box,
++		const QByteArray &bytes,
++		Fn<void(QString)> fail) {
++	auto data = std::make_shared<SettingsImport>(ParseSettings(bytes));
++	if (!data->error.isEmpty()) {
++		fail(data->error);
++		return;
++	}
++	box->uiShow()->showBox(Box(ImportPreviewBox, std::move(data)));
++	box->closeBox();
++}
++
++} // namespace
++
++void ExportSettingsBox(not_null<Ui::GenericBox*> box) {
++	const auto show = box->uiShow();
++	box->setWidth(st::boxWideWidth);
++	box->setTitle(rpl::single(Lower(u"Export settings"_q)));
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Lower(u"Save your tele settings to a file or copy them as text. "
++			"They can be imported in any tele, on any account."_q),
++		st::boxDividerLabel));
++	Ui::AddSkip(box->verticalLayout());
++
++	const auto checkboxes = box->lifetime().make_state<
++		std::vector<std::pair<SettingsGroup, not_null<Ui::Checkbox*>>>>();
++	for (const auto &info : Groups()) {
++		checkboxes->emplace_back(info.group, AddGroup(
++			box,
++			Lower(info.title),
++			Lower(info.exportAbout),
++			info.exportChecked));
++	}
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Lower(u"Accounts, sessions, drafts and cached tele server data are "
++			"never exported."_q),
++		st::boxDividerLabel));
++
++	const auto content = [=]() -> std::optional<QByteArray> {
++		auto groups = SettingsGroups();
++		for (const auto &[group, checkbox] : *checkboxes) {
++			if (checkbox->checked()) {
++				groups |= group;
++			}
++		}
++		if (!groups) {
++			show->showToast(Lower(u"Choose what to export."_q));
++			return std::nullopt;
++		}
++		return ExportSettings(groups);
++	};
++	box->addButton(rpl::single(Lower(u"Save..."_q)), [=] {
++		const auto data = content();
++		if (!data) {
++			return;
++		}
++		FileDialog::GetWritePath(
++			box.get(),
++			Lower(u"Export settings"_q),
++			SettingsFilter(),
++			SuggestedName(),
++			crl::guard(box, [=](QString &&path) {
++				auto file = QFile(path);
++				if (!file.open(QIODevice::WriteOnly)
++					|| file.write(*data) != data->size()) {
++					show->showToast(Lower(u"Couldn't write the file."_q));
++					return;
++				}
++				file.close();
++				show->showToast(Lower(u"Saved to %1."_q).arg(
++					QFileInfo(path).fileName()));
++				box->closeBox();
++			}));
++	});
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++	box->addLeftButton(rpl::single(Lower(u"Copy"_q)), [=] {
++		const auto data = content();
++		if (!data) {
++			return;
++		}
++		QGuiApplication::clipboard()->setText(QString::fromUtf8(*data));
++		show->showToast(Lower(u"Copied. Paste it into Import settings in "
++			"any tele."_q));
++		box->closeBox();
++	});
++}
++
++void ImportSettingsBox(not_null<Ui::GenericBox*> box) {
++	const auto show = box->uiShow();
++	box->setWidth(st::boxWideWidth);
++	box->setTitle(rpl::single(Lower(u"Import settings"_q)));
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Lower(u"Choose a .tele-settings.json file or paste the text someone "
++			"shared. You'll see what changes before anything is applied, "
++			"and your accounts are never touched."_q),
++		st::boxDividerLabel));
++	Ui::AddSkip(box->verticalLayout());
++	const auto field = box->addRow(object_ptr<Ui::InputField>(
++		box,
++		st::newGroupDescription,
++		Ui::InputField::Mode::MultiLine,
++		rpl::single(Lower(u"Paste settings here"_q))));
++	Ui::AddSkip(box->verticalLayout());
++
++	const auto fail = [=](QString error) {
++		show->showToast(error);
++	};
++	const auto submit = [=] {
++		const auto text = field->getLastText().trimmed();
++		if (text.isEmpty()) {
++			field->showError();
++			return;
++		}
++		OpenPreview(box, text.toUtf8(), fail);
++	};
++	box->setFocusCallback([=] {
++		field->setFocusFast();
++	});
++	box->addButton(rpl::single(Lower(u"Continue"_q)), submit);
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++	box->addLeftButton(rpl::single(Lower(u"Choose a file..."_q)), [=] {
++		FileDialog::GetOpenPath(
++			box.get(),
++			Lower(u"Import settings"_q),
++			u"tele settings (*.tele-settings.json *.json);;"_q
++				+ FileDialog::AllFilesFilter(),
++			crl::guard(box, [=](FileDialog::OpenResult &&result) {
++				auto bytes = result.remoteContent;
++				if (!result.paths.isEmpty()) {
++					auto file = QFile(result.paths.front());
++					if (file.size() > kMaxFileSize) {
++						fail(Lower(u"The file is too big."_q));
++						return;
++					} else if (!file.open(QIODevice::ReadOnly)) {
++						fail(Lower(u"Couldn't read the file."_q));
++						return;
++					}
++					bytes = file.readAll();
++				}
++				if (!bytes.isEmpty()) {
++					OpenPreview(box, bytes, fail);
++				}
++			}));
++	});
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io_box.h b/Telegram/SourceFiles/tele/tele_settings_io_box.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..fe6ed026cf15623c741ecbf446014bf616cfe108
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_settings_io_box.h
+@@ -0,0 +1,12 @@
++#pragma once
++
++namespace Ui {
++class GenericBox;
++} // namespace Ui
++
++namespace Tele {
++
++void ExportSettingsBox(not_null<Ui::GenericBox*> box);
++void ImportSettingsBox(not_null<Ui::GenericBox*> box);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_username_aliases.cpp b/Telegram/SourceFiles/tele/tele_username_aliases.cpp
+index d46abe592c6df058761e1816593b8ff40ca3a2b2..9665b9c492ec05bb376bb8f7980abcbde7b8821f 100644
+--- a/Telegram/SourceFiles/tele/tele_username_aliases.cpp
++++ b/Telegram/SourceFiles/tele/tele_username_aliases.cpp
+@@ -961,4 +961,11 @@ void ReplaceUsernameAliases(
+ 	}
+ }
+ 
++QString NormalizeUsernameAliases(const QString &value) {
++	auto production = Map();
++	auto test = Map();
++	Parse(value, production, test);
++	return Serialize(production, test);
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_username_aliases.h b/Telegram/SourceFiles/tele/tele_username_aliases.h
+index c27c4df9c307211056997332e4d7e3cd48754470..8530b672d611af30ab2628d223362d7f0ef42266 100644
+--- a/Telegram/SourceFiles/tele/tele_username_aliases.h
++++ b/Telegram/SourceFiles/tele/tele_username_aliases.h
+@@ -80,5 +80,6 @@ void AddOpenRealUsernameAction(
+ void ReplaceUsernameAliases(
+ 	not_null<History*> history,
+ 	TextWithEntities &text);
++[[nodiscard]] QString NormalizeUsernameAliases(const QString &value);
+ 
+ } // namespace Tele

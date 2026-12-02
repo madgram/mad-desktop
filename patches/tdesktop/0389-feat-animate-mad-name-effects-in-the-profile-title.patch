@@ -1,0 +1,112 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yar2slav <191513735+yar2slav@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 22:00:35 +0200
+Subject: [PATCH] feat: animate mad name effects in the profile title
+
+---
+ .../info/profile/info_profile_top_bar.cpp     | 11 +++++++--
+ .../SourceFiles/ui/widgets/marquee_label.cpp  | 24 +++++++++++++++++++
+ .../SourceFiles/ui/widgets/marquee_label.h    |  2 ++
+ 3 files changed, 35 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index dd8e06724a17a59e43b19e1bafc358d59c4fdc5f..762beb6785e73cdf2d694d50971a5822c803cc41 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -716,11 +716,18 @@ void TopBar::adjustColors(const std::optional<QColor> &edgeColor) {
+ 	const auto shouldOverrideTitle = shouldOverride(_title->st().textFg);
+ 	const auto shouldOverrideStatus = shouldOverrideTitle
+ 		|| shouldOverride(_status->st().textFg);
+-	_title->setTextColorOverride(::Tele::MadTitleColor(_peer, collectible
++	const auto titleColor = collectible
+ 		? collectible->textColor
+ 		: shouldOverrideTitle
+ 		? std::optional<QColor>(st::groupCallMembersFg->c)
+-		: std::nullopt));
++		: std::nullopt;
++	_title->setTextColorOverride(::Tele::MadTitleColor(_peer, titleColor));
++	const auto peer = _peer.get();
++	_title->setTextPenCallback(titleColor
++		? Fn<void(QPainter&, QRect)>()
++		: Fn<void(QPainter&, QRect)>([=](QPainter &p, QRect rect) {
++			::Tele::ApplyMadNameColor(p, peer, rect);
++		}));
+ 	_tabSubtitleOverride = collectible
+ 		? collectible->textColor
+ 		: shouldOverrideStatus
+diff --git a/Telegram/SourceFiles/ui/widgets/marquee_label.cpp b/Telegram/SourceFiles/ui/widgets/marquee_label.cpp
+index ac3ec0db64efd7acec48affe19f86f14a0983591..c9c7bc81adc3a223983b44794e5973809ef81172 100644
+--- a/Telegram/SourceFiles/ui/widgets/marquee_label.cpp
++++ b/Telegram/SourceFiles/ui/widgets/marquee_label.cpp
+@@ -69,6 +69,13 @@ void MarqueeLabel::setTextColorOverride(std::optional<QColor> color) {
+ 	update();
+ }
+ 
++void MarqueeLabel::setTextPenCallback(
++		Fn<void(QPainter&, QRect)> callback) {
++	_textPenCallback = std::move(callback);
++	invalidateCache();
++	update();
++}
++
+ void MarqueeLabel::setContextCopyText(const QString &copyText) {
+ 	_contextCopyText = copyText;
+ }
+@@ -266,6 +273,15 @@ void MarqueeLabel::paintEvent(QPaintEvent *e) {
+ 	} else {
+ 		p.setPen(_st.textFg);
+ 	}
++	if (_textPenCallback) {
++		const auto textWidth = std::min(width(), _text.maxWidth());
++		const auto textLeft = _st.align.testFlag(Qt::AlignHCenter)
++			? (width() - textWidth) / 2
++			: _st.align.testFlag(Qt::AlignRight)
++			? (width() - textWidth)
++			: 0;
++		_textPenCallback(p, QRect(textLeft, 0, textWidth, height()));
++	}
+ 	p.setTextPalette(_st.palette);
+ 	_text.draw(p, {
+ 		.position = { 0, 0 },
+@@ -300,6 +316,9 @@ void MarqueeLabel::validateTape() {
+ 	} else {
+ 		q.setPen(_st.textFg);
+ 	}
++	if (_textPenCallback) {
++		_textPenCallback(q, QRect(0, 0, natural, height()));
++	}
+ 	q.setTextPalette(_st.palette);
+ 	_text.draw(q, {
+ 		.position = { 0, 0 },
+@@ -378,6 +397,11 @@ void MarqueeLabel::validateFrame(float64 offset, TextSelection selection) {
+ 		} else {
+ 			q.setPen(_st.textFg);
+ 		}
++		if (_textPenCallback) {
++			_textPenCallback(
++				q,
++				QRect(int(-offset), 0, int(natural), height()));
++		}
+ 		q.setTextPalette(_st.palette);
+ 		const auto drawText = [&](float64 left) {
+ 			q.translate(left, 0);
+diff --git a/Telegram/SourceFiles/ui/widgets/marquee_label.h b/Telegram/SourceFiles/ui/widgets/marquee_label.h
+index 43748b533869d71935d80f0769b92ee94cffd41f..43568673c6f3578546fd4f0105ba5f2bf12cdb46 100644
+--- a/Telegram/SourceFiles/ui/widgets/marquee_label.h
++++ b/Telegram/SourceFiles/ui/widgets/marquee_label.h
+@@ -35,6 +35,7 @@ public:
+ 	}
+ 
+ 	void setTextColorOverride(std::optional<QColor> color);
++	void setTextPenCallback(Fn<void(QPainter&, QRect)> callback);
+ 	void setContextCopyText(const QString &copyText);
+ 	void setSelectable(bool selectable);
+ 
+@@ -87,6 +88,7 @@ private:
+ 	const style::FlatLabel &_st;
+ 	Text::String _text;
+ 	std::optional<QColor> _textColorOverride;
++	Fn<void(QPainter&, QRect)> _textPenCallback;
+ 	QString _contextCopyText;
+ 	base::unique_qptr<PopupMenu> _menu;
+ 

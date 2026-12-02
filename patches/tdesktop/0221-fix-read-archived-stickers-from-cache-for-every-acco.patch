@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 4 Oct 2026 11:18:19 +0300
+Subject: [PATCH] fix: read archived stickers from cache for every account
+
+---
+ Telegram/SourceFiles/storage/storage_account.cpp | 12 ++++--------
+ Telegram/SourceFiles/storage/storage_account.h   |  2 ++
+ 2 files changed, 6 insertions(+), 8 deletions(-)
+
+diff --git a/Telegram/SourceFiles/storage/storage_account.cpp b/Telegram/SourceFiles/storage/storage_account.cpp
+index 8ecec3751a001bfb90bb1f905a1b96b886f611a1..f349e6fc3ffe240b3f839f3b1e851455cbc18ec1 100644
+--- a/Telegram/SourceFiles/storage/storage_account.cpp
++++ b/Telegram/SourceFiles/storage/storage_account.cpp
+@@ -2711,26 +2711,22 @@ void Account::readFavedStickers() {
+ void Account::readArchivedStickers() {
+ 	DEBUG_LOG(("Init: Read archived stickers."));
+ 
+-	// TODO: refactor to support for multiple accounts.
+-	static bool archivedStickersRead = false;
+-	if (!archivedStickersRead) {
++	if (!_archivedStickersRead) {
+ 		readStickerSets(
+ 			_archivedStickersKey,
+ 			&_owner->session().data().stickers().archivedSetsOrderRef());
+-		archivedStickersRead = true;
++		_archivedStickersRead = true;
+ 	}
+ }
+ 
+ void Account::readArchivedMasks() {
+ 	DEBUG_LOG(("Init: Read archived masks."));
+ 
+-	// TODO: refactor to support for multiple accounts.
+-	static bool archivedMasksRead = false;
+-	if (!archivedMasksRead) {
++	if (!_archivedMasksRead) {
+ 		readStickerSets(
+ 			_archivedMasksKey,
+ 			&_owner->session().data().stickers().archivedMaskSetsOrderRef());
+-		archivedMasksRead = true;
++		_archivedMasksRead = true;
+ 	}
+ }
+ 
+diff --git a/Telegram/SourceFiles/storage/storage_account.h b/Telegram/SourceFiles/storage/storage_account.h
+index 93aab6822c84e70597e782be76dd965ae57b6e45..4ffd8bd1b57bbd8f18d49179fec0c2cc796004fe 100644
+--- a/Telegram/SourceFiles/storage/storage_account.h
++++ b/Telegram/SourceFiles/storage/storage_account.h
+@@ -402,6 +402,8 @@ private:
+ 	bool _searchSuggestionsRead = false;
+ 	bool _inlineBotsDownloadsRead = false;
+ 	bool _mediaLastPlaybackPositionsRead = false;
++	bool _archivedStickersRead = false;
++	bool _archivedMasksRead = false;
+ 
+ 	std::vector<std::pair<DocumentId, crl::time>> _mediaLastPlaybackPosition;
+ 

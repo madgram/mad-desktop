@@ -1,0 +1,607 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 05:05:30 +0300
+Subject: [PATCH] feat: hide the all chats folder
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ .../SourceFiles/data/data_chat_filters.cpp    |   4 +
+ .../SourceFiles/dialogs/dialogs_widget.cpp    |   4 +-
+ .../SourceFiles/settings/settings_tele.cpp    |   1 +
+ Telegram/SourceFiles/tele/tele_folders.cpp    | 128 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_folders.h      |  30 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  16 +++
+ Telegram/SourceFiles/tele/tele_options.h      |   3 +
+ .../ui/widgets/chat_filters_tabs_strip.cpp    |  37 +++--
+ .../window/window_filters_menu.cpp            |  24 ++--
+ .../window/window_session_controller.cpp      |   7 +-
+ 11 files changed, 227 insertions(+), 29 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_folders.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_folders.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index fc5b4cb7b9906075a49c114b72809ff7aa5bad47..1105ba5867943e7eb6b66b6ce1b9d9f6880c4c37 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2806,6 +2806,8 @@ PRIVATE
+     tele/tele_deleted_section.h
+     tele/tele_edit_history.cpp
+     tele/tele_edit_history.h
++    tele/tele_folders.cpp
++    tele/tele_folders.h
+     tele/tele_gifts.cpp
+     tele/tele_gifts.h
+     tele/tele_ignored.cpp
+diff --git a/Telegram/SourceFiles/data/data_chat_filters.cpp b/Telegram/SourceFiles/data/data_chat_filters.cpp
+index 2b86fa49831f93cc65b5cbc0b2675106e681727e..29ef9eb3d693b521762f1baeabf94259da481207 100644
+--- a/Telegram/SourceFiles/data/data_chat_filters.cpp
++++ b/Telegram/SourceFiles/data/data_chat_filters.cpp
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history_unread_things.h"
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
++#include "tele/tele_folders.h"
+ #include "ui/chat/more_chats_bar.h"
+ #include "ui/ui_utility.h"
+ 
+@@ -908,6 +909,9 @@ FilterId ChatFilters::defaultId() const {
+ FilterId ChatFilters::lookupId(int index) const {
+ 	Expects(index >= 0 && index < _list.size());
+ 
++	if (const auto id = Tele::FolderTabId(&_owner->session(), index)) {
++		return *id;
++	}
+ 	if (_owner->session().user()->isPremium() || !_list.front().id()) {
+ 		return _list[index].id();
+ 	}
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+index 1afec36a2eb02b9ef86aaa2b38990c2751e4ff5a..50e6349439c560c4eb6a75ca96a295dbb9d9337d 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "storage/storage_domain.h"
+ #include "storage/storage_media_prepare.h"
++#include "tele/tele_folders.h"
+ #include "tele/tele_updater.h"
+ #include "ui/chat/group_call_bar.h"
+ #include "ui/chat/more_chats_bar.h"
+@@ -3031,8 +3032,7 @@ void Widget::escape(CancelSearchOptions options) {
+ 		} else if (controller()->activeChatEntryCurrent().key) {
+ 			controller()->content()->dialogsCancelled();
+ 		} else if (controller()->isPrimary()) {
+-			const auto filters = &session().data().chatsFilters();
+-			const auto &list = filters->list();
++			const auto &list = Tele::FolderTabs(&session());
+ 			const auto first = list.empty() ? FilterId() : list.front().id();
+ 			if (controller()->activeChatsFilterCurrent() != first) {
+ 				controller()->setActiveChatsFilter(first);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 1a02580fcfd7bd251d05f48bdcb862b0fa840106..7136a0f8bf59556a44ee02d0fc6dbb46a8c68378 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -628,6 +628,7 @@ void TeleSection::setupContent() {
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionHideCalls);
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionHideSponsored);
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionNoLinkWarning);
++	AddOptionToggle(content, controller(), ::Tele::kOptionHideAllChats);
+ 	Ui::AddSkip(content);
+ 	Ui::AddDivider(content);
+ 	Ui::AddSkip(content);
+diff --git a/Telegram/SourceFiles/tele/tele_folders.cpp b/Telegram/SourceFiles/tele/tele_folders.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef9d0e1c1f667446feed9769f89a4816a26f3c29
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_folders.cpp
+@@ -0,0 +1,128 @@
++#include "tele/tele_folders.h"
++
++#include "data/data_chat_filters.h"
++#include "data/data_session.h"
++#include "main/main_session.h"
++#include "tele/tele_options.h"
++#include "window/window_session_controller.h"
++
++namespace Tele {
++namespace {
++
++using Tabs = std::vector<Data::ChatFilter>;
++
++[[nodiscard]] std::map<not_null<Main::Session*>, Tabs> &TabsCache() {
++	static auto result = std::map<not_null<Main::Session*>, Tabs>();
++	return result;
++}
++
++[[nodiscard]] bool SameTabs(const Tabs &tabs, const Tabs &list) {
++	auto i = begin(tabs);
++	for (const auto &filter : list) {
++		if (!filter.id()) {
++			continue;
++		} else if (i == end(tabs)
++			|| i->id() != filter.id()
++			|| *i != filter
++			|| i->pinned() != filter.pinned()) {
++			return false;
++		}
++		++i;
++	}
++	return (i == end(tabs));
++}
++
++} // namespace
++
++int HiddenFolderTabs(not_null<Main::Session*> session) {
++	const auto &list = session->data().chatsFilters().list();
++	return (HideAllChats()
++		&& list.size() > 1
++		&& ranges::contains(list, FilterId(), &Data::ChatFilter::id))
++		? 1
++		: 0;
++}
++
++const std::vector<Data::ChatFilter> &FolderTabs(
++		not_null<Main::Session*> session) {
++	const auto &list = session->data().chatsFilters().list();
++	if (!HiddenFolderTabs(session)) {
++		return list;
++	}
++	auto &cache = TabsCache();
++	auto i = cache.find(session);
++	if (i == end(cache)) {
++		i = cache.emplace(session, Tabs()).first;
++		session->lifetime().add([=] {
++			TabsCache().erase(session);
++		});
++	}
++	auto &tabs = i->second;
++	if (!SameTabs(tabs, list)) {
++		tabs.clear();
++		for (const auto &filter : list) {
++			if (filter.id()) {
++				tabs.push_back(filter);
++			}
++		}
++	}
++	return tabs;
++}
++
++std::optional<FilterId> FolderTabId(
++		not_null<Main::Session*> session,
++		int index) {
++	if (!HiddenFolderTabs(session)) {
++		return std::nullopt;
++	}
++	const auto &tabs = FolderTabs(session);
++	return tabs[std::clamp(index, 0, int(tabs.size()) - 1)].id();
++}
++
++void RestoreHiddenFolderTabs(
++		not_null<Main::Session*> session,
++		std::vector<FilterId> &order) {
++	if (ranges::contains(order, FilterId())) {
++		return;
++	}
++	const auto &list = session->data().chatsFilters().list();
++	const auto i = ranges::find(list, FilterId(), &Data::ChatFilter::id);
++	if (i == end(list)) {
++		return;
++	}
++	const auto position = std::min(
++		int(i - begin(list)),
++		int(order.size()));
++	order.insert(begin(order) + position, FilterId());
++}
++
++rpl::producer<> FolderTabsChanges(not_null<Main::Session*> session) {
++	return rpl::merge(
++		session->data().chatsFilters().changed(),
++		HideAllChatsChanges());
++}
++
++void SetupFolderTabs(not_null<Window::SessionController*> controller) {
++	const auto session = &controller->session();
++	const auto check = [=] {
++		const auto filters = &session->data().chatsFilters();
++		if (controller->isPrimary()
++			&& filters->loaded()
++			&& !controller->activeChatsFilterCurrent()
++			&& !controller->openedFolder().current()
++			&& !controller->openedCommunity().current()
++			&& HiddenFolderTabs(session)) {
++			controller->setActiveChatsFilter(filters->defaultId());
++		}
++	};
++	rpl::merge(
++		FolderTabsChanges(session),
++		controller->activeChatsFilter() | rpl::to_empty,
++		controller->openedFolder().changes() | rpl::to_empty,
++		controller->openedCommunity().changes() | rpl::to_empty
++	) | rpl::on_next([=] {
++		crl::on_main(controller, check);
++	}, controller->lifetime());
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_folders.h b/Telegram/SourceFiles/tele/tele_folders.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3b96761b106c72a0a024802d0d11190d804d8f8
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_folders.h
+@@ -0,0 +1,30 @@
++#pragma once
++
++namespace Data {
++class ChatFilter;
++} // namespace Data
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++[[nodiscard]] int HiddenFolderTabs(not_null<Main::Session*> session);
++[[nodiscard]] const std::vector<Data::ChatFilter> &FolderTabs(
++	not_null<Main::Session*> session);
++[[nodiscard]] std::optional<FilterId> FolderTabId(
++	not_null<Main::Session*> session,
++	int index);
++void RestoreHiddenFolderTabs(
++	not_null<Main::Session*> session,
++	std::vector<FilterId> &order);
++[[nodiscard]] rpl::producer<> FolderTabsChanges(
++	not_null<Main::Session*> session);
++void SetupFolderTabs(not_null<Window::SessionController*> controller);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 145bcbae00517c6448d35466758e502f7301cbfd..3a4eb6d5f95efed66d63d4af07073b496cb82fc7 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -14,6 +14,7 @@ const char kOptionHideCalls[] = "tele-hide-calls";
+ const char kOptionLowercase[] = "tele-lowercase";
+ const char kOptionHideSponsored[] = "tele-hide-sponsored";
+ const char kOptionNoLinkWarning[] = "tele-no-link-warning";
++const char kOptionHideAllChats[] = "tele-hide-all-chats";
+ const char kOptionShowGiftIds[] = "tele-show-gift-ids";
+ const char kOptionPeerIdsWithoutSpaces[] = "tele-peer-ids-without-spaces";
+ const char kOptionBotApiPeerIds[] = "tele-bot-api-peer-ids";
+@@ -113,6 +114,13 @@ base::options::toggle NoLinkWarningOption({
+ 		"prompts still ask.",
+ });
+ 
++base::options::toggle HideAllChatsOption({
++	.id = kOptionHideAllChats,
++	.name = "Hide the All chats folder",
++	.description = "When you have folders, All chats disappears from "
++		"the folder tabs and the chat list opens on your first folder.",
++});
++
+ base::options::toggle ShowGiftIdsOption({
+ 	.id = kOptionShowGiftIds,
+ 	.name = "Show gift IDs",
+@@ -293,6 +301,14 @@ bool NoLinkWarning() {
+ 	return NoLinkWarningOption.value();
+ }
+ 
++bool HideAllChats() {
++	return HideAllChatsOption.value();
++}
++
++rpl::producer<> HideAllChatsChanges() {
++	return HideAllChatsOption.changes();
++}
++
+ bool ShowGiftIds() {
+ 	return ShowGiftIdsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 6a986a4c16f4589ea75fefbcb3894984b1d7ebdf..eaf058704d83cdd7117c6ddd98b0de88bc418e1e 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -12,6 +12,7 @@ extern const char kOptionHideCalls[];
+ extern const char kOptionLowercase[];
+ extern const char kOptionHideSponsored[];
+ extern const char kOptionNoLinkWarning[];
++extern const char kOptionHideAllChats[];
+ extern const char kOptionShowGiftIds[];
+ extern const char kOptionPeerIdsWithoutSpaces[];
+ extern const char kOptionBotApiPeerIds[];
+@@ -41,6 +42,8 @@ extern const char kOptionTitleTemplate[];
+ [[nodiscard]] bool HideSponsored();
+ [[nodiscard]] rpl::producer<bool> HideSponsoredValue();
+ [[nodiscard]] bool NoLinkWarning();
++[[nodiscard]] bool HideAllChats();
++[[nodiscard]] rpl::producer<> HideAllChatsChanges();
+ [[nodiscard]] bool ShowGiftIds();
+ [[nodiscard]] bool PeerIdsWithoutSpaces();
+ [[nodiscard]] bool BotApiPeerIds();
+diff --git a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
+index 67dc7f6526979d4793f4438408d9a2353403e36d..3f1e1975682f2e12680213cd7ac124f72dd8c634 100644
+--- a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
++++ b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_session.h"
+ #include "menu/menu_mark_as_read.h"
+ #include "settings/sections/settings_folders.h"
++#include "tele/tele_folders.h"
+ #include "ui/widgets/menu/menu_action.h"
+ #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+ #include "ui/widgets/chat_filters_tabs_slider_reorder.h"
+@@ -72,7 +73,7 @@ void ShowMenu(
+ 
+ 	auto id = FilterId(0);
+ 	{
+-		const auto &list = session->data().chatsFilters().list();
++		const auto &list = Tele::FolderTabs(session);
+ 		if (index < 0 || index >= list.size()) {
+ 			return;
+ 		}
+@@ -143,7 +144,7 @@ void ShowFiltersListMenu(
+ 		not_null<State*> state,
+ 		int active,
+ 		Fn<void(int)> changeActive) {
+-	const auto &list = session->data().chatsFilters().list();
++	const auto &list = Tele::FolderTabs(session);
+ 
+ 	state->menu = base::make_unique_q<Ui::PopupMenu>(
+ 		parent,
+@@ -152,7 +153,8 @@ void ShowFiltersListMenu(
+ 	const auto reorderAll = session->user()->isPremium();
+ 	const auto maxLimit = (reorderAll ? 1 : 0)
+ 		+ Data::PremiumLimits(session).dialogFiltersCurrent();
+-	const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit;
++	const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit
++		- Tele::HiddenFolderTabs(session);
+ 
+ 	for (auto i = 0; i < list.size(); ++i) {
+ 		const auto title = list[i].title();
+@@ -234,7 +236,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 	const auto state = wrap->lifetime().make_state<State>();
+ 	const auto reassignUnreadValue = [=] {
+ 		state->reorderLifetime.destroy();
+-		const auto &list = session->data().chatsFilters().list();
++		const auto &list = Tele::FolderTabs(session);
+ 		auto includeMuted = Data::IncludeMutedCounterFoldersValue();
+ 		for (auto i = 0; i < list.size(); i++) {
+ 			rpl::combine(
+@@ -265,7 +267,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 			}
+ 
+ 			const auto filters = &session->data().chatsFilters();
+-			const auto &list = filters->list();
++			const auto &list = Tele::FolderTabs(session);
+ 			if (!session->user()->isPremium()) {
+ 				if (list[0].id() != FilterId()) {
+ 					filters->moveAllToFront();
+@@ -280,6 +282,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 				&Data::ChatFilter::id
+ 			) | ranges::to_vector;
+ 			base::reorder(order, oldPosition, newPosition);
++			Tele::RestoreHiddenFolderTabs(session, order);
+ 
+ 			state->ignoreRefresh = true;
+ 			filters->saveOrder(order);
+@@ -315,7 +318,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 						: slider->width();
+ 					if (x >= left && x < right) {
+ 						const auto &list
+-							= session->data().chatsFilters().list();
++							= Tele::FolderTabs(session);
+ 						return (i < list.size())
+ 							? list[i].id()
+ 							: FilterId();
+@@ -325,7 +328,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 			},
+ 			[=] { return state->lastFilterId.value_or(FilterId()); },
+ 			[=](FilterId id) {
+-				const auto &list = session->data().chatsFilters().list();
++				const auto &list = Tele::FolderTabs(session);
+ 				for (auto i = 0; i < list.size(); i++) {
+ 					if (list[i].id() == id) {
+ 						slider->selectSection(i);
+@@ -373,14 +376,15 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 	};
+ 
+ 	const auto filterByIndex = [=](int index) -> const Data::ChatFilter& {
+-		const auto &list = session->data().chatsFilters().list();
++		const auto &list = Tele::FolderTabs(session);
+ 		Assert(index >= 0 && index < list.size());
+ 		return list[index];
+ 	};
+ 
+ 	const auto rebuild = [=] {
+-		const auto &list = session->data().chatsFilters().list();
+-		if ((list.size() <= 1 && !slider->width()) || state->ignoreRefresh) {
++		const auto &list = Tele::FolderTabs(session);
++		if ((!session->data().chatsFilters().has() && !slider->width())
++			|| state->ignoreRefresh) {
+ 			return;
+ 		}
+ 		const auto context = Core::TextContext({ .session = session });
+@@ -447,7 +451,8 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 			const auto reorderAll = session->user()->isPremium();
+ 			const auto maxLimit = (reorderAll ? 1 : 0)
+ 				+ Data::PremiumLimits(session).dialogFiltersCurrent();
+-			const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit;
++			const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit
++				- Tele::HiddenFolderTabs(session);
+ 			slider->setLockedFrom((premiumFrom >= list.size())
+ 				? 0
+ 				: premiumFrom);
+@@ -457,7 +462,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 			if (state->reorder) {
+ 				state->reorder->cancel();
+ 				state->reorder->clearPinnedIntervals();
+-				if (!reorderAll) {
++				if (!reorderAll && !Tele::HiddenFolderTabs(session)) {
+ 					state->reorder->addPinnedInterval(0, 1);
+ 				}
+ 				state->reorder->addPinnedInterval(
+@@ -500,7 +505,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 		if (trackActiveFilterAndUnreadAndReorder) {
+ 			controller->activeChatsFilter(
+ 			) | rpl::on_next([=](FilterId id) {
+-				const auto &list = session->data().chatsFilters().list();
++				const auto &list = Tele::FolderTabs(session);
+ 				for (auto i = 0; i < list.size(); ++i) {
+ 					if (list[i].id() == id) {
+ 						state->ignoreActivation = true;
+@@ -541,14 +546,16 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 					[=](int i) { slider->setActiveSection(i); });
+ 			}
+ 		}, state->rebuildLifetime);
+-		wrap->toggle((list.size() > 1), anim::type::instant);
++		wrap->toggle(
++			session->data().chatsFilters().has(),
++			anim::type::instant);
+ 
+ 		if (state->reorder) {
+ 			state->reorder->start();
+ 		}
+ 	};
+ 	rpl::combine(
+-		session->data().chatsFilters().changed(),
++		Tele::FolderTabsChanges(session),
+ 		Data::AmPremiumValue(session) | rpl::to_empty
+ 	) | rpl::on_next(rebuild, wrap->lifetime());
+ 	state->titleIconResolved.events(
+diff --git a/Telegram/SourceFiles/window/window_filters_menu.cpp b/Telegram/SourceFiles/window/window_filters_menu.cpp
+index 992b466c5766235113ac44c565900e53a3b320b3..8c84f9365faf6e1137643515be48be01abe64d54 100644
+--- a/Telegram/SourceFiles/window/window_filters_menu.cpp
++++ b/Telegram/SourceFiles/window/window_filters_menu.cpp
+@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_mark_as_read.h"
+ #include "settings/sections/settings_folders.h"
+ #include "storage/storage_media_prepare.h"
++#include "tele/tele_folders.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+ #include "ui/widgets/popup_menu.h"
+@@ -156,9 +157,9 @@ void FiltersMenu::setup() {
+ 
+ 	auto premium = Data::AmPremiumValue(&_session->session());
+ 
+-	const auto filters = &_session->session().data().chatsFilters();
+ 	rpl::combine(
+-		rpl::single(rpl::empty) | rpl::then(filters->changed()),
++		rpl::single(rpl::empty) | rpl::then(
++			Tele::FolderTabsChanges(&_session->session())),
+ 		std::move(premium)
+ 	) | rpl::on_next([=] {
+ 		refresh();
+@@ -274,7 +275,7 @@ void FiltersMenu::scrollToButton(not_null<Ui::RpWidget*> widget) {
+ }
+ 
+ void FiltersMenu::applyFilterAt(int start, int delta) {
+-	const auto &list = _session->session().data().chatsFilters().list();
++	const auto &list = Tele::FolderTabs(&_session->session());
+ 	const auto count = int(list.size());
+ 	// Move focus to the folder at `start`, then in the `delta` direction,
+ 	// stopping at the bounds (no wrap). Arrow keys only move focus; activation
+@@ -296,7 +297,7 @@ void FiltersMenu::applyFilterAt(int start, int delta) {
+ }
+ 
+ void FiltersMenu::moveToFilter(int delta) {
+-	const auto &list = _session->session().data().chatsFilters().list();
++	const auto &list = Tele::FolderTabs(&_session->session());
+ 	const auto count = int(list.size());
+ 	// Move relative to the currently focused folder, so navigation continues
+ 	// from a locked one (which only takes focus, without becoming active); fall
+@@ -316,7 +317,7 @@ void FiltersMenu::moveToFilter(int delta) {
+ 
+ void FiltersMenu::moveToFilterEdge(int delta) {
+ 	const auto count = int(
+-		_session->session().data().chatsFilters().list().size());
++		Tele::FolderTabs(&_session->session()).size());
+ 	applyFilterAt((delta > 0) ? 0 : (count - 1), delta);
+ }
+ 
+@@ -362,13 +363,15 @@ void FiltersMenu::refresh() {
+ 	_reorder->clearPinnedIntervals();
+ 	const auto maxLimit = (reorderAll ? 1 : 0)
+ 		+ Data::PremiumLimits(&_session->session()).dialogFiltersCurrent();
+-	const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit;
+-	if (!reorderAll) {
++	const auto hidden = Tele::HiddenFolderTabs(&_session->session());
++	const auto &list = Tele::FolderTabs(&_session->session());
++	const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit - hidden;
++	if (!reorderAll && !hidden) {
+ 		_reorder->addPinnedInterval(0, 1);
+ 	}
+ 	_reorder->addPinnedInterval(
+ 		premiumFrom,
+-		std::max(1, int(filters->list().size()) - maxLimit));
++		std::max(1, int(list.size()) - maxLimit));
+ 
+ 	// Remember which folder holds keyboard focus so the roving Tab-stop can be
+ 	// re-established on its replacement after the rebuild: the new buttons are
+@@ -387,7 +390,7 @@ void FiltersMenu::refresh() {
+ 	using Mode = Ui::ChatsFiltersTabsMode;
+ 	const auto withIcons = (tabsMode() != Mode::TextOnly);
+ 	_titleIconsLifetime.destroy();
+-	for (const auto &filter : filters->list()) {
++	for (const auto &filter : list) {
+ 		const auto nextIsLocked = (now.size() >= premiumFrom);
+ 		if (nextIsLocked && (currentFilter == filter.id())) {
+ 			_session->setActiveChatsFilter(FilterId(0));
+@@ -827,7 +830,7 @@ void FiltersMenu::applyReorder(
+ 	}
+ 
+ 	const auto filters = &_session->session().data().chatsFilters();
+-	const auto &list = filters->list();
++	const auto &list = Tele::FolderTabs(&_session->session());
+ 	if (!premium()) {
+ 		if (list[0].id() != FilterId()) {
+ 			filters->moveAllToFront();
+@@ -846,6 +849,7 @@ void FiltersMenu::applyReorder(
+ 		&Data::ChatFilter::id
+ 	) | ranges::to_vector;
+ 	base::reorder(order, oldPosition, newPosition);
++	Tele::RestoreHiddenFolderTabs(&_session->session(), order);
+ 
+ 	_ignoreRefresh = true;
+ 	filters->saveOrder(order);
+diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
+index 7f53fcd1903c259b239c63d318be6e67a5e5e9b5..846e542dbd01f74e1fe9ac2ba832ce18cbb1ca35 100644
+--- a/Telegram/SourceFiles/window/window_session_controller.cpp
++++ b/Telegram/SourceFiles/window/window_session_controller.cpp
+@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/file_upload.h"
+ #include "storage/storage_account.h"
+ #include "support/support_helper.h"
++#include "tele/tele_folders.h"
+ #include "ui/boxes/boost_box.h"
+ #include "ui/boxes/calendar_box.h"
+ #include "ui/boxes/collectible_info_box.h"
+@@ -1863,6 +1864,7 @@ SessionController::SessionController(
+ 		checkOpenedFilter();
+ 		crl::on_main(this, processFiltersMenu);
+ 	}, lifetime());
++	Tele::SetupFolderTabs(this);
+ 
+ 	session->data().itemIdChanged(
+ 	) | rpl::on_next([=](Data::Session::IdChange change) {
+@@ -4356,7 +4358,7 @@ bool CheckAndJumpToNearChatsFilter(
+ 		bool jump) {
+ 	const auto id = controller->activeChatsFilterCurrent();
+ 	const auto session = &controller->session();
+-	const auto list = &session->data().chatsFilters().list();
++	const auto list = &Tele::FolderTabs(session);
+ 	const auto index = int(ranges::find(
+ 		*list,
+ 		id,
+@@ -4369,7 +4371,8 @@ bool CheckAndJumpToNearChatsFilter(
+ 	if (changed >= int(list->size()) || changed < 0) {
+ 		return false;
+ 	}
+-	if (changed > Data::PremiumLimits(session).dialogFiltersCurrent()) {
++	if (changed > Data::PremiumLimits(session).dialogFiltersCurrent()
++			- Tele::HiddenFolderTabs(session)) {
+ 		return false;
+ 	}
+ 	if (jump) {

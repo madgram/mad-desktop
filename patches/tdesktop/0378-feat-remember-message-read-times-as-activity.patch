@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Wed, 11 Nov 2026 21:13:29 +0300
+Subject: [PATCH] feat: remember message read times as activity
+
+---
+ Telegram/SourceFiles/api/api_who_reacted.cpp | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/Telegram/SourceFiles/api/api_who_reacted.cpp b/Telegram/SourceFiles/api/api_who_reacted.cpp
+index 4b3af4968688e5e4bf30bc8f966225be31597668..12986790a3ea536a6430bd012cb9c89c6856000a 100644
+--- a/Telegram/SourceFiles/api/api_who_reacted.cpp
++++ b/Telegram/SourceFiles/api/api_who_reacted.cpp
+@@ -27,6 +27,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
++#include "tele/tele_observed_activity.h"
++#include "tele/tele_options.h"
+ #include "tele/tele_who_reacted.h"
+ #include "ui/controls/who_reacted_context_action.h"
+ 
+@@ -671,6 +673,16 @@ rpl::producer<Ui::WhoReadContent> WhoReacted(
+ 			state->current.state = peers.state;
+ 			state->current.fullReadCount = int(peers.read.size());
+ 			state->current.fullReactionsCount = peers.fullReactionsCount;
++			if (Tele::ObservedActivity()) {
++				const auto &owner = item->history()->owner();
++				for (const auto &read : peers.read) {
++					if (const auto peer = owner.peerLoaded(read.peer)) {
++						if (const auto user = peer->asUser()) {
++							Tele::NoteActivity(user, read.date);
++						}
++					}
++				}
++			}
+ 			if (whoReadIds) {
+ 				const auto reacted = peers.list.size() - ranges::count(
+ 					peers.list,

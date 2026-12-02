@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 19 Oct 2026 05:56:49 +0300
+Subject: [PATCH] fix: code blocks keep the indent of their first line
+
+---
+ .../iv/markdown/iv_markdown_article_layout_blocks.cpp      | 7 ++++++-
+ .../iv/markdown/iv_markdown_article_selection.cpp          | 3 +++
+ 2 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_layout_blocks.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_layout_blocks.cpp
+index b28eb2835cd59c8e53febb1241d7b774a71ae797..99e286331bfda63e2aedcc01a8a41b83581caf4b 100644
+--- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_layout_blocks.cpp
++++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_layout_blocks.cpp
+@@ -1250,6 +1250,9 @@ bool LayoutMediaCaptionGeometry(
+ QString CodeBlockDisplayText(const QString &text) {
+ 	auto result = QString();
+ 	result.reserve(text.size());
++	if (!text.isEmpty() && Ui::Text::IsTrimmed(text.front())) {
++		result.append(QChar(kCodeTrailingGuard));
++	}
+ 	EnumerateCodeBlockDisplayChars(text, [&](QChar ch, int width) {
+ 		if (ch != QChar::Tabulation) {
+ 			result.append(ch);
+@@ -1268,7 +1271,9 @@ QString CodeBlockDisplayText(const QString &text) {
+ std::vector<int> CodeBlockDisplayOffsets(const QString &text) {
+ 	auto result = std::vector<int>();
+ 	result.reserve(text.size() + 1);
+-	auto position = 0;
++	auto position = (!text.isEmpty() && Ui::Text::IsTrimmed(text.front()))
++		? 1
++		: 0;
+ 	EnumerateCodeBlockDisplayChars(text, [&](QChar, int width) {
+ 		result.push_back(position);
+ 		position += width;
+diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp
+index 6ec91017564341e7fd0bf7c38b2d892aa43a1dab..76a76043d01fc39095bc49e03eeec7be025337dc 100644
+--- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp
++++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp
+@@ -177,6 +177,9 @@ void RefreshBlockSegmentRect(
+ 	auto column = 0;
+ 	auto found = false;
+ 	const auto &text = block.codeText.text;
++	if (!text.isEmpty() && Ui::Text::IsTrimmed(text.front())) {
++		displayPosition = 1;
++	}
+ 	for (auto i = 0, count = int(text.size()); i != count; ++i) {
+ 		const auto ch = text[i];
+ 		const auto width = (ch == QChar::Tabulation)

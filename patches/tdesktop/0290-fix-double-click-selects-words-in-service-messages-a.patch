@@ -1,0 +1,84 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 10 Oct 2026 14:42:02 +0300
+Subject: [PATCH] fix: double-click selects words in service messages and
+ transfer comments
+
+---
+ .../history/view/history_view_element.cpp     | 14 +++++++-----
+ .../view/media/history_view_media_generic.cpp | 22 +++++++++++++++++++
+ .../SourceFiles/wallet/wallet_content.cpp     |  3 +++
+ 3 files changed, 34 insertions(+), 5 deletions(-)
+
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index 19fe5a511ddb1297f72e01b9eb52f0311a336ee7..5def888e5fcf8972ffc2f9065eadadce43db736c 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -3293,11 +3293,15 @@ MessageSelection Element::selectionFromStates(
+ 		|| current.selectionCursor.isRichPage()) {
+ 		return {};
+ 	}
+-	return adjustSelection(
+-		MessageSelection::Flat(
+-			FlatSelectionEndpointFromState(anchor),
+-			FlatSelectionEndpointFromState(current)),
+-		type);
++	const auto anchorEndpoint = FlatSelectionEndpointFromState(anchor);
++	const auto currentEndpoint = FlatSelectionEndpointFromState(current);
++	auto selection = TextSelection(
++		uint16(std::min(anchorEndpoint.offset(), currentEndpoint.offset())),
++		uint16(std::max(anchorEndpoint.offset(), currentEndpoint.offset())));
++	if (type != TextSelectType::Letters) {
++		selection = adjustSelection(selection, type);
++	}
++	return MessageSelection::Flat(selection, anchorEndpoint, currentEndpoint);
+ }
+ 
+ TextForMimeData Element::selectedText(
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp b/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
+index 342568e45e3c10def563960993d4cbfebd338cad..e4785e26bebce45a21388bb59f01ecec4ca258db 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
+@@ -297,6 +297,28 @@ TextSelection MediaGeneric::adjustSelection(
+ 		TextSelectType type) const {
+ 	if (selection == FullSelection) {
+ 		return selection;
++	} else if (selection.empty() && type != TextSelectType::Letters) {
++		// A double click selects around one point, which can sit right at
++		// the start or the end of a part: find the part that holds it.
++		auto offset = uint16(0);
++		for (const auto &entry : _entries) {
++			const auto length = entry.object->fullSelectionLength();
++			const auto end = uint16(offset + length);
++			if (length > 0
++				&& selection.from >= offset
++				&& selection.from <= end) {
++				const auto local = uint16(selection.from - offset);
++				const auto result = entry.object->adjustSelection(
++					{ local, local },
++					type);
++				return {
++					uint16(offset + result.from),
++					uint16(offset + result.to),
++				};
++			}
++			offset = end;
++		}
++		return selection;
+ 	}
+ 	auto offset = uint16(0);
+ 	auto firstFrom = std::optional<uint16>();
+diff --git a/Telegram/SourceFiles/wallet/wallet_content.cpp b/Telegram/SourceFiles/wallet/wallet_content.cpp
+index bc36e8c5f2bc0555db0d3af9bc4c4f49e6344c97..891e8ec6317a6847ebab2012c5133e79ea417d50 100644
+--- a/Telegram/SourceFiles/wallet/wallet_content.cpp
++++ b/Telegram/SourceFiles/wallet/wallet_content.cpp
+@@ -3859,6 +3859,9 @@ void AddDetailsComment(
+ 			item,
+ 			std::move(originCurrent)))
+ 		: object_ptr<Ui::FlatLabel>(layout, comment, st::walletCommentLabel);
++	if (!item.commentEncrypted) {
++		label->setSelectable(true);
++	}
+ 	// The bubble stands inside the gap between the amount and the table
+ 	// rather than under the amount: the header leaves half of that gap and
+ 	// the bubble takes the other half, so it reads as its own line.

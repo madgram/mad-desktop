@@ -16,10 +16,10 @@ Subject: [PATCH] feat: add an option to hide stories everywhere
  create mode 100644 Telegram/SourceFiles/tele/tele_options.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 2098a465bea4670b1d6253ea1e08099dda309709..bf17e6626afa109478017cc58edd77c94201d6d9 100644
+index b180e1d7701900206b4e27baf6abd7c0339349c1..e4327e73e0a1043d8c54e198a0917927b1fb7e2a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2644,6 +2644,8 @@ PRIVATE
+@@ -2792,6 +2792,8 @@ PRIVATE
      settings/settings_tele.h
      tele/tele_build.cpp
      tele/tele_build.h
@@ -29,18 +29,18 @@ index 2098a465bea4670b1d6253ea1e08099dda309709..bf17e6626afa109478017cc58edd77c9
  set_source_files_properties(${src_loc}/tele/tele_build.cpp
  PROPERTIES
 diff --git a/Telegram/SourceFiles/data/data_media_types.cpp b/Telegram/SourceFiles/data/data_media_types.cpp
-index 28a481c9b23d3a245c7b6bf402d08341ed99ae1a..e04449e6e2c60413d3d40c5b9fb1604629c11bd1 100644
+index e413e0a1f72fbd5a728e74c5bb265a3fad152948..5a883b0c441e8b9367894f2912e2f0d3bbe03a15 100644
 --- a/Telegram/SourceFiles/data/data_media_types.cpp
 +++ b/Telegram/SourceFiles/data/data_media_types.cpp
-@@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/file_upload.h"
- #include "window/window_session_controller.h" // SessionController::uiShow.
- #include "apiwrap.h"
+ #include "storage/localstorage.h"
+ #include "storage/storage_shared_media.h"
 +#include "tele/tele_options.h"
- #include "styles/style_chat.h"
- #include "styles/style_dialogs.h"
- 
-@@ -2988,6 +2989,9 @@ FullStoryId MediaStory::storyId() const {
+ #include "ui/boxes/emoji_stake_box.h"
+ #include "ui/controls/ton_common.h"
+ #include "ui/effects/spoiler_mess.h"
+@@ -2990,6 +2991,9 @@ FullStoryId MediaStory::storyId() const {
  }
  
  bool MediaStory::storyExpired(bool revalidate) {
@@ -50,7 +50,7 @@ index 28a481c9b23d3a245c7b6bf402d08341ed99ae1a..e04449e6e2c60413d3d40c5b9fb16046
  	if (revalidate) {
  		const auto stories = &parent()->history()->owner().stories();
  		if (const auto maybeStory = stories->lookup(_storyId)) {
-@@ -3065,6 +3069,13 @@ std::unique_ptr<HistoryView::Media> MediaStory::createView(
+@@ -3067,6 +3071,13 @@ std::unique_ptr<HistoryView::Media> MediaStory::createView(
  		not_null<HistoryView::Element*> message,
  		not_null<HistoryItem*> realParent,
  		HistoryView::Element *replacing) {
@@ -65,18 +65,18 @@ index 28a481c9b23d3a245c7b6bf402d08341ed99ae1a..e04449e6e2c60413d3d40c5b9fb16046
  	const auto stories = &parent()->history()->owner().stories();
  	const auto maybeStory = stories->lookup(_storyId);
 diff --git a/Telegram/SourceFiles/data/data_stories.cpp b/Telegram/SourceFiles/data/data_stories.cpp
-index f86dda53c0cd284b2751590b5623591a257da0df..fe383a63ef6ae699c9c393a3969a7407137979b8 100644
+index 8231c64c2ee11b920d961910816ab0901bed391f..5b9434b2a93dcdffcc7dff3614ba108cace647a6 100644
 --- a/Telegram/SourceFiles/data/data_stories.cpp
 +++ b/Telegram/SourceFiles/data/data_stories.cpp
-@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "main/main_session.h"
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
  #include "ui/layers/show.h"
  #include "ui/text/text_utilities.h"
 +#include "tele/tele_options.h"
  
  namespace Data {
  namespace {
-@@ -460,7 +461,7 @@ void Stories::parseAndApply(
+@@ -481,7 +482,7 @@ void Stories::parseAndApply(
  			}
  		}
  	}
@@ -85,7 +85,7 @@ index f86dda53c0cd284b2751590b5623591a257da0df..fe383a63ef6ae699c9c393a3969a7407
  		applyDeletedFromSources(peerId, StorySourcesList::NotHidden);
  		applyDeletedFromSources(peerId, StorySourcesList::Hidden);
  		peer->setStoriesState(PeerData::StoriesState::None);
-@@ -1770,6 +1771,9 @@ void Stories::albumIdsLoadMore(PeerId peerId, int albumId) {
+@@ -1820,6 +1821,9 @@ void Stories::albumIdsLoadMore(PeerId peerId, int albumId) {
  
  void Stories::albumIdsLoadMore(PeerId peerId, int albumId, bool reload) {
  	Expects(!reload || albumId > 0);
@@ -95,7 +95,7 @@ index f86dda53c0cd284b2751590b5623591a257da0df..fe383a63ef6ae699c9c393a3969a7407
  
  	const auto peer = _owner->peer(peerId);
  	const auto set = albumIdsSet(peerId, albumId);
-@@ -2314,6 +2318,9 @@ void Stories::setPreloadingInViewer(std::vector<FullStoryId> ids) {
+@@ -2364,6 +2368,9 @@ void Stories::setPreloadingInViewer(std::vector<FullStoryId> ids) {
  std::optional<Stories::PeerSourceState> Stories::peerSourceState(
  		not_null<PeerData*> peer,
  		const MTPRecentStory &recent) {
@@ -106,18 +106,18 @@ index f86dda53c0cd284b2751590b5623591a257da0df..fe383a63ef6ae699c9c393a3969a7407
  	const auto maxId = data.vmax_id().value_or_empty();
  	const auto live = data.is_live();
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index 31ab501b05b29d0b8bff48400b520398e86479a3..2eb09de8149e2d032d5d85ac2989aa23e2fb140d 100644
+index c243fb4f8089ccef0263fff1d0f5ddbfa1b1ea68..7e01ac632d6f3ee99b64067be6e81250650ff9b5 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "styles/style_menu_icons.h"
- #include "styles/style_ttl_media.h"
+@@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "platform/platform_text_recognition.h"
+ #include "storage/file_download.h"
+ #include "storage/storage_account.h"
 +#include "tele/tele_options.h"
- 
- #include <QGraphicsOpacityEffect>
- 
-@@ -4582,6 +4583,9 @@ void OverlayWidget::activate() {
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/controls/swipe_handler.h"
+@@ -4681,6 +4682,9 @@ void OverlayWidget::activate() {
  
  void OverlayWidget::show(OpenRequest request) {
  	const auto story = request.story();

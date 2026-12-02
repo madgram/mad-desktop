@@ -18,10 +18,10 @@ Subject: [PATCH] feat: update from the tele github releases
  create mode 100644 Telegram/SourceFiles/tele/tele_updater.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 1b428cce4309bdc40a1f82e74df57218c94cd794..bb50145f6e50c9f5ed8353f998c49911f1261df4 100644
+index 5785253328d74f7d92206e7742969d864dadd6dc..e4a9c30c22d8b849ceb6837624cfd92c0ac1c2f8 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2648,6 +2648,8 @@ PRIVATE
+@@ -2796,6 +2796,8 @@ PRIVATE
      tele/tele_button_payload.h
      tele/tele_options.cpp
      tele/tele_options.h
@@ -31,10 +31,10 @@ index 1b428cce4309bdc40a1f82e74df57218c94cd794..bb50145f6e50c9f5ed8353f998c49911
  set_source_files_properties(${src_loc}/tele/tele_build.cpp
  PROPERTIES
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index 94b64dc33f204aac962b87e9744a611a6fb6a07d..26914a527168546c89bcd97ec001fb8067e70f5d 100644
+index f77eebd527f64747b1e21ba38f0eb2c6b022c71c..7997d1c179f566e2e6068ab823b2bcb433ab5acd 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
-@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "ui/boxes/confirm_box.h"
  #include "core/cached_webview_availability.h"
  #include "test/test_agent.h"
@@ -42,7 +42,7 @@ index 94b64dc33f204aac962b87e9744a611a6fb6a07d..26914a527168546c89bcd97ec001fb80
  
  #include <QtCore/QStandardPaths>
  #include <QtCore/QMimeDatabase>
-@@ -357,6 +358,7 @@ void Application::run() {
+@@ -362,6 +363,7 @@ void Application::run() {
  	Media::Encode::ClearStaleTempFiles();
  	Storage::ClearStaleArchiveFiles();
  	Webview::ClearStaleTemporaryStorage();
@@ -51,18 +51,18 @@ index 94b64dc33f204aac962b87e9744a611a6fb6a07d..26914a527168546c89bcd97ec001fb80
  	if (MediaControlsManager::Supported()) {
  		_mediaControlsManager = std::make_unique<MediaControlsManager>();
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
-index 88cc11649fb7725f36ebdfa656a8206ac5c1502b..8221b12c87775e564bfcdc73e616cef7a6aa24cc 100644
+index 275dcf4729b2790622fa4cc6535273285b52a8ea..1afec36a2eb02b9ef86aaa2b38990c2751e4ff5a 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
-@@ -92,6 +92,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "info/profile/info_profile_values.h"
- #include "info/info_memento.h"
- #include "inline_bots/bot_attach_web_view.h"
+@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "storage/storage_domain.h"
+ #include "storage/storage_media_prepare.h"
 +#include "tele/tele_updater.h"
- #include "styles/style_dialogs.h"
- #include "styles/style_chat.h"
- #include "styles/style_chat_helpers.h"
-@@ -692,6 +693,11 @@ Widget::Widget(
+ #include "ui/chat/group_call_bar.h"
+ #include "ui/chat/more_chats_bar.h"
+ #include "ui/chat/requests_bar.h"
+@@ -494,6 +495,11 @@ Widget::Widget(
  		) | rpl::on_next([=] {
  			checkUpdateStatus();
  		}, lifetime());
@@ -74,7 +74,7 @@ index 88cc11649fb7725f36ebdfa656a8206ac5c1502b..8221b12c87775e564bfcdc73e616cef7
  	}
  
  	_cancelSearch->setClickedCallback([=] {
-@@ -2703,14 +2709,14 @@ QPixmap Widget::grabForFolderSlideAnimation() {
+@@ -2609,14 +2615,14 @@ QPixmap Widget::grabForFolderSlideAnimation() {
  }
  
  void Widget::checkUpdateStatus() {
@@ -92,7 +92,7 @@ index 88cc11649fb7725f36ebdfa656a8206ac5c1502b..8221b12c87775e564bfcdc73e616cef7
  		if (_updateTelegram) {
  			return;
  		}
-@@ -2723,6 +2729,10 @@ void Widget::checkUpdateStatus() {
+@@ -2629,6 +2635,10 @@ void Widget::checkUpdateStatus() {
  			true);
  		_updateTelegram->show();
  		_updateTelegram->setClickedCallback([] {
@@ -104,10 +104,10 @@ index 88cc11649fb7725f36ebdfa656a8206ac5c1502b..8221b12c87775e564bfcdc73e616cef7
  			Core::Restart();
  		});
 diff --git a/Telegram/SourceFiles/platform/mac/launcher_mac.mm b/Telegram/SourceFiles/platform/mac/launcher_mac.mm
-index 8fecc6bfc5d4b850faa8c3b14dab486b11e5a714..4a8059c3a71db6ade0f27589f4f9069f4e226aa5 100644
+index b49fb54dc926d7b1b369805a6103190a8d271d5e..4cee48e0308b91457fdc1b928e695c2876fe0350 100644
 --- a/Telegram/SourceFiles/platform/mac/launcher_mac.mm
 +++ b/Telegram/SourceFiles/platform/mac/launcher_mac.mm
-@@ -33,7 +33,7 @@ bool Launcher::launchUpdater(UpdaterLaunch action) {
+@@ -40,7 +40,7 @@ bool Launcher::launchUpdater(UpdaterLaunch action) {
  	}
  	@autoreleasepool {
  

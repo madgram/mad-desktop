@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 03:39:09 +0300
+Subject: [PATCH] feat: turn @username into a t.me link in the link box
+
+---
+ Telegram/SourceFiles/chat_helpers/message_field.cpp | 2 +-
+ Telegram/SourceFiles/iv/editor/iv_editor_widget.cpp | 2 ++
+ Telegram/SourceFiles/tele/tele_link_rewrites.cpp    | 9 +++++++++
+ Telegram/SourceFiles/tele/tele_link_rewrites.h      | 2 ++
+ 4 files changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/chat_helpers/message_field.cpp b/Telegram/SourceFiles/chat_helpers/message_field.cpp
+index 4b309b05205786fd80dd938439f4470056e16986..ad76617109395cf61bc9f2d416a8da9341e7aff2 100644
+--- a/Telegram/SourceFiles/chat_helpers/message_field.cpp
++++ b/Telegram/SourceFiles/chat_helpers/message_field.cpp
+@@ -222,7 +222,7 @@ void EditLinkBox(
+ 
+ 	const auto submit = [=] {
+ 		const auto linkText = text->getTextWithTags();
+-		const auto linkUrl = validate(url->getLastText());
++		const auto linkUrl = validate(Tele::UsernameToLink(url->getLastText()));
+ 		if (linkText.text.isEmpty()) {
+ 			text->showError();
+ 			return;
+diff --git a/Telegram/SourceFiles/iv/editor/iv_editor_widget.cpp b/Telegram/SourceFiles/iv/editor/iv_editor_widget.cpp
+index 135f6512bc13a31fa9b003889719d91d0bb7464c..319b89caaccaa0b8571780868e2cff14d92972a2 100644
+--- a/Telegram/SourceFiles/iv/editor/iv_editor_widget.cpp
++++ b/Telegram/SourceFiles/iv/editor/iv_editor_widget.cpp
+@@ -52,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "platform/platform_file_utilities.h"
+ #include "spellcheck/spellcheck_highlight_syntax.h"
+ #include "storage/storage_media_prepare.h"
++#include "tele/tele_link_rewrites.h"
+ #include "styles/palette.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/attach/attach_prepare.h"
+@@ -865,6 +866,7 @@ struct InputRule {
+ }
+ 
+ [[nodiscard]] QString ValidateInstantViewEditorLink(QString link) {
++	link = Tele::UsernameToLink(link);
+ 	const auto normal = qthelp::validate_url(link);
+ 	if (!normal.isEmpty()) {
+ 		return normal;
+diff --git a/Telegram/SourceFiles/tele/tele_link_rewrites.cpp b/Telegram/SourceFiles/tele/tele_link_rewrites.cpp
+index 8e50e8142d898cfb00bcd5665be48fb6f64b2803..f763f3f6ab5c9c1a168fafcb99302fa6b6e26fb4 100644
+--- a/Telegram/SourceFiles/tele/tele_link_rewrites.cpp
++++ b/Telegram/SourceFiles/tele/tele_link_rewrites.cpp
+@@ -657,4 +657,13 @@ Ui::InputField::MimeDataHook WithLinkRewrites(
+ 	};
+ }
+ 
++QString UsernameToLink(const QString &url) {
++	static const auto kUsername = QRegularExpression(
++		u"^@([a-zA-Z][a-zA-Z0-9_]{3,31})$"_q);
++	const auto match = kUsername.match(url.trimmed());
++	return match.hasMatch()
++		? (u"https://t.me/"_q + match.captured(1))
++		: url;
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_link_rewrites.h b/Telegram/SourceFiles/tele/tele_link_rewrites.h
+index 904df32f783f685a170bd0a1039baa4f2610344f..c86e322711e2cfa14a0927f5c2312dc697034f94 100644
+--- a/Telegram/SourceFiles/tele/tele_link_rewrites.h
++++ b/Telegram/SourceFiles/tele/tele_link_rewrites.h
+@@ -44,4 +44,6 @@ void SetLinkRewriteRules(const std::vector<LinkRewriteRule> &rules);
+ 	not_null<Ui::InputField*> field,
+ 	Ui::InputField::MimeDataHook hook);
+ 
++[[nodiscard]] QString UsernameToLink(const QString &url);
++
+ } // namespace Tele

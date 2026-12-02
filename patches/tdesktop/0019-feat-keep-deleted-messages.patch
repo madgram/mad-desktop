@@ -52,10 +52,10 @@ Subject: [PATCH] feat: keep deleted messages
  create mode 100644 Telegram/SourceFiles/tele/tele_deleted_section.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 451a13c4c9e9fc9d6c98d638d7d83a91df14201e..3b05cfe8b595015aa4374ddf65880ce40ca57c67 100644
+index 268d200c133458844968ed8ff7bf1f91032c920e..6d9081457e74e2dd4c27b82b38156fee397a8ae5 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2652,6 +2652,10 @@ PRIVATE
+@@ -2800,6 +2800,10 @@ PRIVATE
      tele/tele_bubble_badges.h
      tele/tele_button_payload.cpp
      tele/tele_button_payload.h
@@ -67,18 +67,18 @@ index 451a13c4c9e9fc9d6c98d638d7d83a91df14201e..3b05cfe8b595015aa4374ddf65880ce4
      tele/tele_edit_history.h
      tele/tele_gifts.cpp
 diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
-index b13e9efc42d7b3b9dd7e5b8c1e099e19b8db262b..b28f4cb051d7b688c33cde3640672121dc25ec8e 100644
+index 6ac919b2963e2ca22a86ad46b8a104536ce959b7..0fa47e29dde8adc2927e6e65ba530e1b991cf1bb 100644
 --- a/Telegram/SourceFiles/data/data_histories.cpp
 +++ b/Telegram/SourceFiles/data/data_histories.cpp
 @@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history_item_helpers.h"
  #include "iv/iv_rich_page.h"
- #include "core/application.h"
- #include "apiwrap.h"
+ #include "main/main_session.h"
 +#include "tele/tele_deleted.h"
+ #include "window/notifications_manager.h"
  
  namespace Data {
- namespace {
-@@ -1018,7 +1019,7 @@ void Histories::deleteMessages(const MessageIdsList &ids, bool revoke) {
+@@ -1020,7 +1021,7 @@ void Histories::deleteMessages(const MessageIdsList &ids, bool revoke) {
  				continue;
  			}
  			remove.push_back(item);
@@ -88,18 +88,18 @@ index b13e9efc42d7b3b9dd7e5b8c1e099e19b8db262b..b28f4cb051d7b688c33cde3640672121
  			}
  		}
 diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
-index ad7b8ab0d904cba723bd1cc640f2cde2d9466002..a236c618d6c463457593d1b8135cd39908b665ae 100644
+index 980f7f8e56ceb2d58a0f2084205e558cea88c4b5..1caf419412ddb9559cbee2ae9745bcf3f52525ea 100644
 --- a/Telegram/SourceFiles/data/data_session.cpp
 +++ b/Telegram/SourceFiles/data/data_session.cpp
-@@ -96,6 +96,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "base/random.h"
- #include "spellcheck/spellcheck_highlight_syntax.h"
+@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "storage/storage_encrypted_file.h"
  #include "tele/tele_badges.h"
 +#include "tele/tele_deleted.h"
- 
- namespace Data {
- namespace {
-@@ -3388,6 +3389,7 @@ void Session::processMessagesDeleted(
+ #include "tgw/tgw_storage.h"
+ #include "ui/image/image_location_factory.h" // Images::FromPhotoSize
+ #include "ui/text/format_values.h" // Ui::FormatPhone
+@@ -3391,6 +3392,7 @@ void Session::processMessagesDeleted(
  			affected->unknownMessageDeleted(messageId.v);
  		}
  	}
@@ -107,7 +107,7 @@ index ad7b8ab0d904cba723bd1cc640f2cde2d9466002..a236c618d6c463457593d1b8135cd399
  	if (!toDestroy.empty()) {
  		notifyItemsAboutToBeDestroyed(toDestroy);
  		for (const auto &item : toDestroy) {
-@@ -3412,6 +3414,7 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
+@@ -3415,6 +3417,7 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
  			historiesToCheck.emplace(history);
  		}
  	}
@@ -116,18 +116,18 @@ index ad7b8ab0d904cba723bd1cc640f2cde2d9466002..a236c618d6c463457593d1b8135cd399
  		notifyItemsAboutToBeDestroyed(toDestroy);
  		for (const auto &item : toDestroy) {
 diff --git a/Telegram/SourceFiles/history/history.cpp b/Telegram/SourceFiles/history/history.cpp
-index a1568f0ea04ee000285e68efe0bf268009d9a4ab..46eda30150b469d48e61066152364d004a454037 100644
+index 265bfca769e7c82972958e02993d9647465642ed..3452c4f67efc3ea2e007c03ed70ff7936abf7839 100644
 --- a/Telegram/SourceFiles/history/history.cpp
 +++ b/Telegram/SourceFiles/history/history.cpp
-@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "base/options.h"
- #include "base/unixtime.h"
- #include "base/qt/qt_common_adapters.h"
+@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_facade.h"
+ #include "storage/storage_shared_media.h"
+ #include "support/support_helper.h"
 +#include "tele/tele_deleted.h"
- #include "styles/style_dialogs.h"
- 
- namespace {
-@@ -1903,6 +1904,10 @@ void History::addEdgesToSharedMedia() {
+ #include "tgw/tgw_storage.h"
+ #include "ui/image/image.h"
+ #include "ui/text/text_options.h"
+@@ -1908,6 +1909,10 @@ void History::addEdgesToSharedMedia() {
  void History::addOlderSlice(const QVector<MTPMessage> &slice) {
  	if (slice.isEmpty()) {
  		_loadedAtTop = true;
@@ -138,7 +138,7 @@ index a1568f0ea04ee000285e68efe0bf268009d9a4ab..46eda30150b469d48e61066152364d00
  		checkLocalMessages();
  		return;
  	}
-@@ -1917,7 +1922,8 @@ void History::addOlderSlice(const QVector<MTPMessage> &slice) {
+@@ -1922,7 +1927,8 @@ void History::addOlderSlice(const QVector<MTPMessage> &slice) {
  		}
  	}
  
@@ -148,7 +148,7 @@ index a1568f0ea04ee000285e68efe0bf268009d9a4ab..46eda30150b469d48e61066152364d00
  		addCreatedOlderSlice(added);
  	} else {
  		// If no items were added it means we've loaded everything old.
-@@ -1959,7 +1965,8 @@ void History::addNewerSlice(const QVector<MTPMessage> &slice) {
+@@ -1964,7 +1970,8 @@ void History::addNewerSlice(const QVector<MTPMessage> &slice) {
  		}
  	}
  
@@ -159,18 +159,18 @@ index a1568f0ea04ee000285e68efe0bf268009d9a4ab..46eda30150b469d48e61066152364d00
  
  		for (const auto &item : added) {
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 5e1160be241bb980d8b49d76d5989e0cd63d6d96..ab0b361b99430baa8cd1a36d928dc541891341bd 100644
+index 7774aaf078ddb38edcdff4ddb27baea7e87092ed..8aadf03d52958991bdc486db349cd1be9f4700d0 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
-@@ -134,6 +134,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_histories.h"
- #include "data/data_changes.h"
- #include "dialogs/ui/dialogs_video_userpic.h"
+@@ -105,6 +105,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_sponsored.h"
+ #include "menu/menu_timecode_action.h"
+ #include "payments/payments_reaction_process.h"
 +#include "tele/tele_deleted.h"
  #include "tele/tele_edit_history.h"
  #include "tele/tele_ignored.h"
- #include "styles/style_chat.h"
-@@ -6611,6 +6612,9 @@ auto HistoryInner::DelegateMixin()
+ #include "tgw/tgw_log_box.h"
+@@ -6626,6 +6627,9 @@ auto HistoryInner::DelegateMixin()
  }
  
  bool CanSendReply(not_null<const HistoryItem*> item) {
@@ -181,18 +181,18 @@ index 5e1160be241bb980d8b49d76d5989e0cd63d6d96..ab0b361b99430baa8cd1a36d928dc541
  		return false;
  	}
 diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
-index d44898dc6aeb2e356cc2a9c1ce216f5d60521f65..1d7b7447ec662702eb15785615bd892ab47026dc 100644
+index 62d78ba7b0695e2bb7f2f65a8b7ccc7325aef936..3159a5758d2c79de68c3d5c89c5d33f9ad386d48 100644
 --- a/Telegram/SourceFiles/history/history_item.cpp
 +++ b/Telegram/SourceFiles/history/history_item.cpp
-@@ -87,6 +87,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "payments/payments_non_panel_process.h" // ProcessNonPanelPaymentFormFactory.
- #include "platform/platform_notifications_manager.h"
+@@ -78,6 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "spellcheck/spellcheck_highlight_syntax.h"
+ #include "storage/file_upload.h"
+ #include "storage/storage_shared_media.h"
 +#include "tele/tele_deleted.h"
  #include "tele/tele_edit_history.h"
  #include "tgw/tgw_media.h"
- 
-@@ -3421,7 +3422,7 @@ void HistoryItem::setRealId(MsgId newId) {
+ #include "ui/text/format_values.h"
+@@ -3428,7 +3429,7 @@ void HistoryItem::setRealId(MsgId newId) {
  }
  
  bool HistoryItem::canPin() const {
@@ -201,7 +201,7 @@ index d44898dc6aeb2e356cc2a9c1ce216f5d60521f65..1d7b7447ec662702eb15785615bd892a
  		return false;
  	} else if (const auto m = media(); m && m->call()) {
  		return false;
-@@ -3447,6 +3448,7 @@ bool HistoryItem::allowsForward() const {
+@@ -3454,6 +3455,7 @@ bool HistoryItem::allowsForward() const {
  		&& (isRegular() || isEphemeral())
  		&& !forbidsForward()
  		&& history()->peer->allowsForwarding()
@@ -209,7 +209,7 @@ index d44898dc6aeb2e356cc2a9c1ce216f5d60521f65..1d7b7447ec662702eb15785615bd892a
  		&& (!_media || _media->allowsForward());
  }
  
-@@ -3468,6 +3470,7 @@ bool HistoryItem::allowsEdit(TimeId now) const {
+@@ -3475,6 +3477,7 @@ bool HistoryItem::allowsEdit(TimeId now) const {
  		&& !isLegacyMessage()
  		&& !isEditingMedia()
  		&& !IsAnchoredEphemeral(this)
@@ -217,7 +217,7 @@ index d44898dc6aeb2e356cc2a9c1ce216f5d60521f65..1d7b7447ec662702eb15785615bd892a
  		&& (paidType() == PaidPostType::None);
  }
  
-@@ -3538,6 +3541,9 @@ bool HistoryItem::allowsMediaDownloadControls() const {
+@@ -3545,6 +3548,9 @@ bool HistoryItem::allowsMediaDownloadControls() const {
  }
  
  bool HistoryItem::canDelete() const {
@@ -227,7 +227,7 @@ index d44898dc6aeb2e356cc2a9c1ce216f5d60521f65..1d7b7447ec662702eb15785615bd892a
  	if (isSponsored()) {
  		return false;
  	} else if (isEphemeral()) {
-@@ -3582,7 +3588,11 @@ bool HistoryItem::canDeleteForEveryone(TimeId now) const {
+@@ -3589,7 +3595,11 @@ bool HistoryItem::canDeleteForEveryone(TimeId now) const {
  		: peer->isUser()
  		? (now - date() >= config.revokePrivateTimeLimit)
  		: (now - date() >= config.revokeTimeLimit);
@@ -240,7 +240,7 @@ index d44898dc6aeb2e356cc2a9c1ce216f5d60521f65..1d7b7447ec662702eb15785615bd892a
  		return false;
  	}
  	if (peer->isChannel()) {
-@@ -3821,7 +3831,7 @@ void HistoryItem::translationDone(
+@@ -3828,7 +3838,7 @@ void HistoryItem::translationDone(
  }
  
  bool HistoryItem::canReact() const {
@@ -250,18 +250,18 @@ index d44898dc6aeb2e356cc2a9c1ce216f5d60521f65..1d7b7447ec662702eb15785615bd892a
  	} else if (isService()) {
  		return (_flags & MessageFlag::ReactionsAllowed);
 diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
-index bb3e431f7b5dbf3d51145882f9549983857e9cf2..cd8094f2423390fdce30dd25907308a36ed21cd2 100644
+index fe24f043816b1b6414b33d2f51225338fe9ddae1..447bc2f32f9c89958978378ae0da57d9618ba2aa 100644
 --- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
-@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_session.h"
- #include "data/data_message_reactions.h"
- #include "window/window_session_controller.h"
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "lottie/lottie_icon.h"
+ #include "main/main_session.h"
 +#include "tele/tele_deleted.h"
  #include "tele/tele_time.h"
- #include "styles/style_chat.h"
- #include "styles/style_credits.h"
-@@ -180,6 +181,9 @@ TextState BottomInfo::textState(
+ #include "ui/chat/chat_style.h"
+ #include "ui/chat/message_bubble.h"
+@@ -181,6 +182,9 @@ TextState BottomInfo::textState(
  		const auto right = width()
  			- withTicksWidth
  			- ((_data.flags & Data::Flag::Pinned) ? st::historyPinWidth : 0)
@@ -271,7 +271,7 @@ index bb3e431f7b5dbf3d51145882f9549983857e9cf2..cd8094f2423390fdce30dd25907308a3
  			- st::historyViewsSpace
  			- st::historyViewsWidth
  			- viewsWidth;
-@@ -307,6 +311,9 @@ void BottomInfo::paint(
+@@ -308,6 +312,9 @@ void BottomInfo::paint(
  		position.y(),
  		authorEditedWidth,
  		outerWidth);
@@ -281,7 +281,7 @@ index bb3e431f7b5dbf3d51145882f9549983857e9cf2..cd8094f2423390fdce30dd25907308a3
  
  	if (_data.flags & Data::Flag::Silent) {
  		const auto &icon = inverted
-@@ -613,6 +620,9 @@ QSize BottomInfo::countOptimalSize() {
+@@ -614,6 +621,9 @@ QSize BottomInfo::countOptimalSize() {
  	if (_data.flags & Data::Flag::Pinned) {
  		width += st::historyPinWidth;
  	}
@@ -291,7 +291,7 @@ index bb3e431f7b5dbf3d51145882f9549983857e9cf2..cd8094f2423390fdce30dd25907308a3
  	if (_data.flags & Data::Flag::Silent) {
  		width += st::historySilentWidth;
  	}
-@@ -683,6 +693,9 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
+@@ -684,6 +694,9 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
  	if (item->isPinned() && message->context() != Context::Pinned) {
  		result.flags |= Flag::Pinned;
  	}
@@ -302,7 +302,7 @@ index bb3e431f7b5dbf3d51145882f9549983857e9cf2..cd8094f2423390fdce30dd25907308a3
  		result.flags |= Flag::Shortcut;
  	} else if (message->context() == Context::MediaEditor) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.h b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
-index 2aee60b483c7c20b6817ba44a1ce2aa7db55217b..e1883e0dda41915a5588c9cd821a8429118eac15 100644
+index 24c41aef9bafccd40d6ae0ba47f71f794a2e24ba..3147d43a27185f5971d6711ccd903f1264f4ae1a 100644
 --- a/Telegram/SourceFiles/history/view/history_view_bottom_info.h
 +++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
 @@ -48,6 +48,7 @@ public:
@@ -314,18 +314,18 @@ index 2aee60b483c7c20b6817ba44a1ce2aa7db55217b..e1883e0dda41915a5588c9cd821a8429
  		};
  		friend inline constexpr bool is_flag_type(Flag) { return true; };
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 51b8e2cbed48a74a7bf00e2ce5c8b481e97bb722..b2cc514bbeda30d051f1f7991f949af587f831c6 100644
+index 87b6ce1c410421ee4ce402de86d26d3496dd3188..076f67fa2e69be3afa950a776d2b5920c64cd8c3 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -115,6 +115,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "tgw/tgw_log_box.h"
- #include "tgw/tgw_selection.h"
- #include "apiwrap.h"
+@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_timecode_action.h"
+ #include "settings/sections/settings_premium.h"
+ #include "spellcheck/spellcheck_types.h"
 +#include "tele/tele_deleted.h"
  #include "tele/tele_edit_history.h"
- #include "styles/style_chat.h"
- #include "styles/style_chat_helpers.h"
-@@ -833,6 +834,7 @@ bool AddReplyToMessageAction(
+ #include "tgw/tgw_log_box.h"
+ #include "tgw/tgw_selection.h"
+@@ -834,6 +835,7 @@ bool AddReplyToMessageAction(
  	if (!item
  		|| (!item->isRegular() && !CanReplyToEphemeral(item))
  		|| IsAnchoredEphemeral(item)
@@ -334,18 +334,18 @@ index 51b8e2cbed48a74a7bf00e2ce5c8b481e97bb722..b2cc514bbeda30d051f1f7991f949af5
  			&& context != Context::Replies
  			&& context != Context::Monoforum)) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index 7df623af1c3841d4017cd022f2e2fa63e46de48f..9ddbb4ee4376acc54708a51831b419f4f6ca294b 100644
+index e2a90976864601d172b4544df32c22b3b2727d7b..97b1ce2ec7e9ae00275a1f94124efddcf037302f 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "apiwrap.h"
- #include "api/api_rich_tasks.h"
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "iv/iv_instance.h"
+ #include "iv/iv_rich_page.h"
  #include "tele/tele_bubble_badges.h"
 +#include "tele/tele_deleted.h"
  #include "tele/tele_ignored.h"
- #include "styles/style_chat.h"
- #include "styles/style_chat_helpers.h"
-@@ -1865,6 +1866,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
+ #include "ui/chat/torn_edge.h"
+ #include "ui/effects/reaction_fly_animation.h"
+@@ -1866,6 +1867,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
  		return;
  	}
  	const auto fade = Tele::IgnoredFade(p, this);
@@ -353,7 +353,7 @@ index 7df623af1c3841d4017cd022f2e2fa63e46de48f..9ddbb4ee4376acc54708a51831b419f4
  
  	const auto entry = logEntryOriginal();
  	const auto check = factcheckBlock();
-@@ -2232,7 +2234,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
+@@ -2233,7 +2235,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
  			}
  			if (_comments) {
  				const auto o = p.opacity();
@@ -362,7 +362,7 @@ index 7df623af1c3841d4017cd022f2e2fa63e46de48f..9ddbb4ee4376acc54708a51831b419f4
  				p.fillRect(g.left(), g.top() + g.height() - st::historyCommentsButtonHeight - st::lineWidth, g.width(), st::lineWidth, stm->msgDateFg);
  				p.setOpacity(o);
  			}
-@@ -2259,7 +2261,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
+@@ -2260,7 +2262,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
  			if (size) {
  				const auto o = p.opacity();
  				if (selectionModeResult.progress > 0) {
@@ -371,7 +371,7 @@ index 7df623af1c3841d4017cd022f2e2fa63e46de48f..9ddbb4ee4376acc54708a51831b419f4
  				}
  				drawRightAction(
  					p,
-@@ -2416,7 +2418,8 @@ void Message::paintCommentsButton(
+@@ -2417,7 +2419,8 @@ void Message::paintCommentsButton(
  	auto width = g.width();
  
  	if (_comments->ripple) {
@@ -381,7 +381,7 @@ index 7df623af1c3841d4017cd022f2e2fa63e46de48f..9ddbb4ee4376acc54708a51831b419f4
  		const auto colorOverride = &stm->msgWaveformInactive->c;
  		_comments->ripple->paint(
  			p,
-@@ -2427,7 +2430,7 @@ void Message::paintCommentsButton(
+@@ -2428,7 +2431,7 @@ void Message::paintCommentsButton(
  		if (_comments->ripple->empty()) {
  			_comments->ripple.reset();
  		}
@@ -390,7 +390,7 @@ index 7df623af1c3841d4017cd022f2e2fa63e46de48f..9ddbb4ee4376acc54708a51831b419f4
  	}
  
  	left += st::historyCommentsSkipLeft;
-@@ -3029,7 +3032,7 @@ void Message::paintForwardedInfo(
+@@ -3030,7 +3033,7 @@ void Message::paintForwardedInfo(
  					p.save();
  					p.translate(x + icon.width() / 2, y + icon.height() / 2);
  					p.scale(shown, shown);
@@ -400,10 +400,10 @@ index 7df623af1c3841d4017cd022f2e2fa63e46de48f..9ddbb4ee4376acc54708a51831b419f4
  					p.restore();
  				}
 diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
-index 3a43755210c13a2134e91046ce9bc61c3ab7ffe2..ee10f0de471fbb01d252032034d33354e3045501 100644
+index fc6be2a759edc49b298a587e2d797e2273822de6..4c37a969fd4d73dd9960589e6b3bf56983a566a0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
-@@ -293,6 +293,7 @@ void FillBackgroundEmoji(
+@@ -294,6 +294,7 @@ void FillBackgroundEmoji(
  		bool quote,
  		const Ui::BackgroundEmojiCache &cache,
  		const QImage &firstGiftFrame) {
@@ -411,7 +411,7 @@ index 3a43755210c13a2134e91046ce9bc61c3ab7ffe2..ee10f0de471fbb01d252032034d33354
  	p.setClipRect(rect);
  
  	const auto &frames = cache.frames;
-@@ -306,7 +307,7 @@ void FillBackgroundEmoji(
+@@ -307,7 +308,7 @@ void FillBackgroundEmoji(
  		if (y >= rect.height()) {
  			return;
  		}
@@ -420,7 +420,7 @@ index 3a43755210c13a2134e91046ce9bc61c3ab7ffe2..ee10f0de471fbb01d252032034d33354
  		p.drawImage(
  			right - style::ConvertScale(x + (quote ? 12 : 0)),
  			rect.y() + y,
-@@ -338,7 +339,7 @@ void FillBackgroundEmoji(
+@@ -339,7 +340,7 @@ void FillBackgroundEmoji(
  	}
  
  	p.setClipping(false);
@@ -430,18 +430,18 @@ index 3a43755210c13a2134e91046ce9bc61c3ab7ffe2..ee10f0de471fbb01d252032034d33354
  
  Reply::Reply()
 diff --git a/Telegram/SourceFiles/history/view/history_view_service_message.cpp b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
-index 29bef2aec9fd665faf84854edc5aa82b47b8a0ba..2a5731afc1c95382e299c9a814ce2518ff798337 100644
+index e42b8e91cb79b557f6043d76544140b27e852b54..517102dda54f69f282c26ebcd30e51a06215be21 100644
 --- a/Telegram/SourceFiles/history/view/history_view_service_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
-@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "menu/menu_ttl_validator.h"
- #include "data/data_forum_topic.h"
+@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "lang/lang_keys.h"
+ #include "mainwidget.h"
+ #include "menu/menu_ttl_validator.h"
 +#include "tele/tele_deleted.h"
- #include "styles/style_chat.h"
- #include "styles/style_info.h"
- 
-@@ -644,6 +645,8 @@ void Service::draw(Painter &p, const PaintContext &context) const {
+ #include "ui/chat/chat_style.h"
+ #include "ui/effects/reaction_fly_animation.h"
+ #include "ui/text/text_options.h"
+@@ -645,6 +646,8 @@ void Service::draw(Painter &p, const PaintContext &context) const {
  	if (isHidden()) {
  		return;
  	}
@@ -451,10 +451,10 @@ index 29bef2aec9fd665faf84854edc5aa82b47b8a0ba..2a5731afc1c95382e299c9a814ce2518
  	paintHighlight(p, context, g.height());
  
 diff --git a/Telegram/SourceFiles/history/view/history_view_transcribe_button.cpp b/Telegram/SourceFiles/history/view/history_view_transcribe_button.cpp
-index d4144224357ccfded91869ccf9b14b2e5dd325ea..57deeaeba237856f8a51b9150de6ff070dbb3b4a 100644
+index 3fd2842a66e4247505ef7efe773d00b3a878d5d5..38b9de36a322b1324f4d3bf36474a50c800b50ba 100644
 --- a/Telegram/SourceFiles/history/view/history_view_transcribe_button.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_transcribe_button.cpp
-@@ -248,7 +248,7 @@ void TranscribeButton::paint(
+@@ -249,7 +249,7 @@ void TranscribeButton::paint(
  				_st->bg);
  		} else if (state.arcLength < arc::kFullLength) {
  			const auto opacity = p.opacity();
@@ -463,7 +463,7 @@ index d4144224357ccfded91869ccf9b14b2e5dd325ea..57deeaeba237856f8a51b9150de6ff07
  			p.drawArc(r, state.arcFrom, state.arcLength);
  			p.setOpacity(opacity);
  		}
-@@ -291,7 +291,7 @@ void TranscribeButton::paint(
+@@ -292,7 +292,7 @@ void TranscribeButton::paint(
  	if (opened > 0.) {
  		if (opened != 1.) {
  			p.save();
@@ -472,7 +472,7 @@ index d4144224357ccfded91869ccf9b14b2e5dd325ea..57deeaeba237856f8a51b9150de6ff07
  			p.translate(r.center());
  			p.scale(opened, opened);
  			p.translate(-r.center());
-@@ -304,7 +304,7 @@ void TranscribeButton::paint(
+@@ -305,7 +305,7 @@ void TranscribeButton::paint(
  	if (opened < 1.) {
  		if (opened != 0.) {
  			p.save();
@@ -481,7 +481,7 @@ index d4144224357ccfded91869ccf9b14b2e5dd325ea..57deeaeba237856f8a51b9150de6ff07
  			p.translate(r.center());
  			p.scale(1. - opened, 1. - opened);
  			p.translate(-r.center());
-@@ -326,7 +326,6 @@ void TranscribeButton::paint(
+@@ -327,7 +327,6 @@ void TranscribeButton::paint(
  			p.restore();
  		}
  	}
@@ -490,10 +490,10 @@ index d4144224357ccfded91869ccf9b14b2e5dd325ea..57deeaeba237856f8a51b9150de6ff07
  
  bool TranscribeButton::hasLock() const {
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_birthday_suggestion.cpp b/Telegram/SourceFiles/history/view/media/history_view_birthday_suggestion.cpp
-index a107694314d67239029955dda87b185ad8e074f0..c4fbc3202ec68e30f8c82de0f10e72accf113b8e 100644
+index 04fb3c967a651ae1f220b3c484af2eb8a297c246..6650434b92f1338840c403626226c771e0282ce9 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_birthday_suggestion.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_birthday_suggestion.cpp
-@@ -148,11 +148,12 @@ void BirthdayTable::draw(
+@@ -149,11 +149,12 @@ void BirthdayTable::draw(
  	};
  
  	p.setPen(context.st->msgServiceFg()->c);
@@ -509,10 +509,10 @@ index a107694314d67239029955dda87b185ad8e074f0..c4fbc3202ec68e30f8c82de0f10e72ac
  			part.value,
  			part.valueLeft,
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_document.cpp b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
-index d5275ebe7098715e4e3b0842095b9da9011bbca6..1a7c8940f36d4adaa9698def1cca3bf75b5f3bc4 100644
+index efaf2b713fc2387c104019169d0253c813a8c4e8..77480245a6ebaf37db7e9e7cc9e5610b147b2f23 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_document.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
-@@ -777,7 +777,8 @@ void Document::draw(
+@@ -778,7 +778,8 @@ void Document::draw(
  			const auto backOpacity = (loaded && !_data->uploading()) ? radialOpacity : 1.;
  			p.setPen(Qt::NoPen);
  			p.setBrush(sti->msgDateImgBg);
@@ -522,7 +522,7 @@ index d5275ebe7098715e4e3b0842095b9da9011bbca6..1a7c8940f36d4adaa9698def1cca3bf7
  
  			{
  				PainterHighQualityEnabler hq(p);
-@@ -792,13 +793,13 @@ void Document::draw(
+@@ -793,13 +794,13 @@ void Document::draw(
  			const auto previous = _data->waitingForAlbum()
  				? &sti->historyFileThumbCancel
  				: nullptr;
@@ -539,10 +539,10 @@ index d5275ebe7098715e4e3b0842095b9da9011bbca6..1a7c8940f36d4adaa9698def1cca3bf7
  				QRect rinner(inner.marginsRemoved(QMargins(st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine)));
  				_animation->radial.draw(p, rinner, st::msgFileRadialLine, sti->historyFileThumbRadialFg);
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bfce1f722c 100644
+index c4488a8baba7d15044b08300dec1b97b75d09a51..eae87e3cd9265e43640f4b3c4e0849350a1d29de 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-@@ -796,7 +796,8 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
+@@ -797,7 +797,8 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
  	}
  
  	if (revealed < 1.) {
@@ -552,7 +552,7 @@ index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bf
  		if (!isRound) {
  			p.drawImage(rthumb, _spoiler->background);
  			fillImageSpoiler(p, _spoiler.get(), rthumb, context);
-@@ -808,7 +809,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
+@@ -809,7 +810,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
  			}
  			p.drawImage(rthumb.topLeft(), Images::Circle(std::move(frame)));
  		}
@@ -561,7 +561,7 @@ index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bf
  	}
  	if (context.selected()) {
  		if (isRound) {
-@@ -848,14 +849,15 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
+@@ -849,14 +850,15 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
  				(_data->loading() || _data->uploading()) ? _cancell : _savel);
  			p.setBrush(over ? st->msgDateImgBgOver() : st->msgDateImgBg());
  		}
@@ -579,7 +579,7 @@ index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bf
  		const auto icon = [&]() -> const style::icon * {
  			switch (currentAction(true)) {
  			case Action::None:
-@@ -878,7 +880,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
+@@ -879,7 +881,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
  		} else if (icon) {
  			icon->paintInCenter(p, inner);
  		}
@@ -588,7 +588,7 @@ index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bf
  		if (radial) {
  			QRect rinner(inner.marginsRemoved(QMargins(st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine)));
  			if (streamedForWaiting && !_data->uploading()) {
-@@ -898,7 +900,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
+@@ -899,7 +901,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
  					sti->historyFileThumbRadialFg);
  			}
  		}
@@ -597,7 +597,7 @@ index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bf
  	} else if (_sensitiveSpoiler && !mediaEditor) {
  		drawSpoilerTag(p, rthumb, context, [&] {
  			return spoilerTagBackground();
-@@ -1879,22 +1881,24 @@ void Gif::drawGrouped(
+@@ -1880,22 +1882,24 @@ void Gif::drawGrouped(
  	}
  
  	if (revealed < 1.) {
@@ -626,7 +626,7 @@ index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bf
  	}
  
  	const auto paintInCenter = !_sensitiveSpoiler
-@@ -1929,14 +1933,15 @@ void Gif::drawGrouped(
+@@ -1930,14 +1934,15 @@ void Gif::drawGrouped(
  				(_data->loading() || _data->uploading()) ? _cancell : _savel);
  			p.setBrush(over ? st->msgDateImgBgOver() : st->msgDateImgBg());
  		}
@@ -644,7 +644,7 @@ index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bf
  		const auto icon = [&]() -> const style::icon * {
  			if (_data->waitingForAlbum()) {
  				return &sti->historyFileThumbWaiting;
-@@ -1960,7 +1965,7 @@ void Gif::drawGrouped(
+@@ -1961,7 +1966,7 @@ void Gif::drawGrouped(
  				icon->paintInCenter(p, inner);
  			}
  		}
@@ -653,7 +653,7 @@ index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bf
  		if (radial) {
  			const auto line = st::historyGroupRadialLine;
  			const auto rinner = inner.marginsRemoved({ line, line, line, line });
-@@ -1981,7 +1986,7 @@ void Gif::drawGrouped(
+@@ -1982,7 +1987,7 @@ void Gif::drawGrouped(
  					sti->historyFileThumbRadialFg);
  			}
  		}
@@ -663,10 +663,10 @@ index a751ade01b277ecc58766e559012a9a11a01ed85..b5ea5f06b835d741ac4b84ec15ad31bf
  	if (!_smallGroupPart && !mediaEditor) {
  		drawCornerStatus(p, context, geometry.topLeft());
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_location.cpp b/Telegram/SourceFiles/history/view/media/history_view_location.cpp
-index e5958126addb28860f01f16a1186de26dd64c80f..2d9fb0cc6be75a92fe644b8da59aa00f04b6c451 100644
+index 86e2285e0b217e199963cbcd7247455f737f2b07..f0db218a9a29175412b1967cae45d47635a2da0e 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_location.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_location.cpp
-@@ -448,20 +448,21 @@ void Location::draw(Painter &p, const PaintContext &context) const {
+@@ -449,20 +449,21 @@ void Location::draw(Painter &p, const PaintContext &context) const {
  	const auto paintPrevious = !mediaEditor
  		&& _live
  		&& !_live->previous.isNull();
@@ -691,10 +691,10 @@ index e5958126addb28860f01f16a1186de26dd64c80f..2d9fb0cc6be75a92fe644b8da59aa00f
  	} else if (!bubble && !paintPrevious) {
  		Ui::PaintBubble(
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_media.cpp b/Telegram/SourceFiles/history/view/media/history_view_media.cpp
-index 9453ef69a2378b242fe9553020c7e0cfbbd25fc6..13fd4f27051eaaf7adbe45b3e717e77178523e5c 100644
+index c5ce5b142c408ad791b7b58280d29360eb2775dd..3eb869510b0dc6326139866475c82c44321f276f 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_media.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_media.cpp
-@@ -385,7 +385,8 @@ void Media::drawSpoilerTag(
+@@ -386,7 +386,8 @@ void Media::drawSpoilerTag(
  	if (revealed == 1.) {
  		return;
  	}
@@ -704,7 +704,7 @@ index 9453ef69a2378b242fe9553020c7e0cfbbd25fc6..13fd4f27051eaaf7adbe45b3e717e771
  	const auto st = context.st;
  	const auto darken = st->msgDateImgBg()->c;
  	const auto fg = st->msgDateImgFg()->c;
-@@ -474,7 +475,7 @@ void Media::drawSpoilerTag(
+@@ -475,7 +476,7 @@ void Media::drawSpoilerTag(
  			radius,
  			radius);
  	}
@@ -714,10 +714,10 @@ index 9453ef69a2378b242fe9553020c7e0cfbbd25fc6..13fd4f27051eaaf7adbe45b3e717e771
  
  void Media::setupSpoilerTag(std::unique_ptr<MediaSpoilerTag> &tag) const {
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_common.cpp b/Telegram/SourceFiles/history/view/media/history_view_media_common.cpp
-index 5aac8c9d36a0e90335c5e5614c3b9e76951de1b8..d72ba1c44454056fc6be1b9723d16c4f8e4a06cc 100644
+index be5eb375f62c1ce489e6cb8cfef74185559ef2e7..606edd65eb73b5f097b7e3d902c262ebdfa8e71d 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_media_common.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_media_common.cpp
-@@ -122,14 +122,14 @@ void PaintInterpolatedIcon(
+@@ -123,14 +123,14 @@ void PaintInterpolatedIcon(
  	PainterHighQualityEnabler hq(p);
  	p.save();
  	p.translate(rect.center());
@@ -735,10 +735,10 @@ index 5aac8c9d36a0e90335c5e5614c3b9e76951de1b8..d72ba1c44454056fc6be1b9723d16c4f
  	a.paintInCenter(p, rect.translated(-rect.center()));
  	p.restore();
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp b/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
-index d91c5d259987293e1238fdf90f2d9c604aadb207..3e2af3a74b28fa52ec8979d7cf3b9462860fd40d 100644
+index d85a208d5774d28d2c797d241022f3890419e039..342568e45e3c10def563960993d4cbfebd338cad 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
-@@ -569,11 +569,12 @@ void TextDelimeterPart::draw(
+@@ -570,11 +570,12 @@ void TextDelimeterPart::draw(
  		const auto stroke = st::lineWidth;
  		const auto top = _margins.top()
  			+ st::chatGiveawayPrizesWithLineTop;
@@ -754,10 +754,10 @@ index d91c5d259987293e1238fdf90f2d9c604aadb207..3e2af3a74b28fa52ec8979d7cf3b9462
  }
  
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_photo.cpp b/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
-index 4a563307fe671139f6113e093351e4363fe72ebc..2494eb2035d2b3184fe29d4398a9f2eaf30a0961 100644
+index 6549efcffea96b40f53846277c5708a75dcead5c..c1685d9334e1823f9b36b30b55c774eb5053dfeb 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
-@@ -483,10 +483,11 @@ void Photo::draw(Painter &p, const PaintContext &context) const {
+@@ -484,10 +484,11 @@ void Photo::draw(Painter &p, const PaintContext &context) const {
  			p.drawImage(rthumb, _imageCache);
  		}
  		if (revealed < 1.) {
@@ -771,7 +771,7 @@ index 4a563307fe671139f6113e093351e4363fe72ebc..2494eb2035d2b3184fe29d4398a9f2ea
  		}
  		if (context.selected()) {
  			fillImageOverlay(p, rthumb, rounding, context);
-@@ -522,14 +523,15 @@ void Photo::draw(Painter &p, const PaintContext &context) const {
+@@ -523,14 +524,15 @@ void Photo::draw(Painter &p, const PaintContext &context) const {
  		const auto innerSize = st::msgFileLayout.thumbSize;
  		QRect inner(rthumb.x() + (rthumb.width() - innerSize) / 2, rthumb.y() + (rthumb.height() - innerSize) / 2, innerSize, innerSize);
  
@@ -789,7 +789,7 @@ index 4a563307fe671139f6113e093351e4363fe72ebc..2494eb2035d2b3184fe29d4398a9f2ea
  		if (radial || _data->loading()) {
  			sti->historyFileThumbCancel.paintInCenter(p, inner);
  		} else if (ttlCovered) {
-@@ -538,7 +540,7 @@ void Photo::draw(Painter &p, const PaintContext &context) const {
+@@ -539,7 +541,7 @@ void Photo::draw(Painter &p, const PaintContext &context) const {
  		} else {
  			sti->historyFileThumbDownload.paintInCenter(p, inner);
  		}
@@ -798,7 +798,7 @@ index 4a563307fe671139f6113e093351e4363fe72ebc..2494eb2035d2b3184fe29d4398a9f2ea
  		if (radial) {
  			QRect rinner(inner.marginsRemoved(QMargins(st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine)));
  			_animation->radial.draw(p, rinner, st::msgFileRadialLine, sti->historyFileThumbRadialFg);
-@@ -950,22 +952,24 @@ void Photo::drawGrouped(
+@@ -951,22 +953,24 @@ void Photo::drawGrouped(
  		p.drawPixmap(geometry, *cache);
  	}
  	if (revealed < 1.) {
@@ -827,7 +827,7 @@ index 4a563307fe671139f6113e093351e4363fe72ebc..2494eb2035d2b3184fe29d4398a9f2ea
  	}
  
  	const auto ttlCovered = _ttlCover
-@@ -1001,7 +1005,8 @@ void Photo::drawGrouped(
+@@ -1002,7 +1006,8 @@ void Photo::drawGrouped(
  			p.setBrush(over ? st->msgDateImgBgOver() : st->msgDateImgBg());
  		}
  
@@ -837,7 +837,7 @@ index 4a563307fe671139f6113e093351e4363fe72ebc..2494eb2035d2b3184fe29d4398a9f2ea
  
  		{
  			PainterHighQualityEnabler hq(p);
-@@ -1016,7 +1021,7 @@ void Photo::drawGrouped(
+@@ -1017,7 +1022,7 @@ void Photo::drawGrouped(
  		const auto previous = _data->waitingForAlbum()
  			? &sti->historyFileThumbCancel
  			: nullptr;
@@ -846,7 +846,7 @@ index 4a563307fe671139f6113e093351e4363fe72ebc..2494eb2035d2b3184fe29d4398a9f2ea
  		const auto ttlIdle = ttlCovered
  			&& !radial
  			&& !_data->loading()
-@@ -1029,7 +1034,7 @@ void Photo::drawGrouped(
+@@ -1030,7 +1035,7 @@ void Photo::drawGrouped(
  		} else {
  			icon.paintInCenter(p, inner);
  		}
@@ -856,10 +856,10 @@ index 4a563307fe671139f6113e093351e4363fe72ebc..2494eb2035d2b3184fe29d4398a9f2ea
  			const auto line = st::historyGroupRadialLine;
  			const auto rinner = inner.marginsRemoved({ line, line, line, line });
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_poll.cpp b/Telegram/SourceFiles/history/view/media/history_view_poll.cpp
-index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81a0a3fa64 100644
+index 7d08479c4060b9734ddc7d51767a3ae4914da2aa..fa51c083afb42029109feece997bb715b8fd0917 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_poll.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_poll.cpp
-@@ -985,7 +985,8 @@ void Poll::Footer::draw(
+@@ -986,7 +986,8 @@ void Poll::Footer::draw(
  	}
  
  	if (_linkRipple && !layout.compact) {
@@ -869,7 +869,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  		_linkRipple->paint(
  			p,
  			left - st::msgPadding.left() - _linkRippleShift,
-@@ -995,7 +996,7 @@ void Poll::Footer::draw(
+@@ -996,7 +997,7 @@ void Poll::Footer::draw(
  		if (_linkRipple->empty()) {
  			_linkRipple.reset();
  		}
@@ -878,7 +878,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  	}
  
  	switch (layout.kind) {
-@@ -1274,7 +1275,8 @@ void Poll::AddOption::draw(
+@@ -1275,7 +1276,8 @@ void Poll::AddOption::draw(
  	const auto textTop = padding.top();
  
  	if (_addOptionRipple) {
@@ -888,7 +888,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  		_addOptionRipple->paint(
  			p,
  			left - st::msgPadding.left(),
-@@ -1284,7 +1286,7 @@ void Poll::AddOption::draw(
+@@ -1285,7 +1287,7 @@ void Poll::AddOption::draw(
  		if (_addOptionRipple->empty()) {
  			_addOptionRipple.reset();
  		}
@@ -897,7 +897,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  	}
  
  	const auto color = stm->msgDateFg->c;
-@@ -3574,7 +3576,7 @@ void Poll::Header::paintShowSolution(
+@@ -3575,7 +3577,7 @@ void Poll::Header::paintShowSolution(
  		p.save();
  		p.translate(x + icon.width() / 2, y + icon.height() / 2);
  		p.scale(shown, shown);
@@ -906,7 +906,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  		icon.paint(p, -icon.width() / 2, -icon.height() / 2, _owner->width());
  		p.restore();
  	}
-@@ -3756,8 +3758,9 @@ void Poll::Options::paintAnswer(
+@@ -3757,8 +3759,9 @@ void Poll::Options::paintAnswer(
  		: 0;
  	const auto barContentWidth = std::max(1, awidth - anyMediaWidth);
  
@@ -917,7 +917,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  		answer.ripple->paint(
  			p,
  			left - st::msgPadding.left(),
-@@ -3767,7 +3770,7 @@ void Poll::Options::paintAnswer(
+@@ -3768,7 +3771,7 @@ void Poll::Options::paintAnswer(
  		if (answer.ripple->empty()) {
  			answer.ripple.reset();
  		}
@@ -926,7 +926,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  	}
  
  	const auto paintVotesCount = [&](float64 opacity = 1.) {
-@@ -3807,7 +3810,7 @@ void Poll::Options::paintAnswer(
+@@ -3808,7 +3811,7 @@ void Poll::Options::paintAnswer(
  				? (textContentHeight
  					- (votesExtraHeight ? 0 : st::normalFont->height))
  				: 0);
@@ -935,7 +935,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  		p.setFont(st::normalFont);
  		p.setPen(stm->msgDateFg);
  		p.drawTextLeft(
-@@ -3828,7 +3831,7 @@ void Poll::Options::paintAnswer(
+@@ -3829,7 +3832,7 @@ void Poll::Options::paintAnswer(
  	if (animation) {
  		const auto opacity = animation->opacity.current();
  		if (opacity < 1.) {
@@ -944,7 +944,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  			paintRadio(p, answer, left, top, textPadding, context);
  		}
  		if (opacity > 0.) {
-@@ -3836,7 +3839,7 @@ void Poll::Options::paintAnswer(
+@@ -3837,7 +3840,7 @@ void Poll::Options::paintAnswer(
  				int(base::SafeRound(animation->percent.current()))) + '%';
  			const auto percentWidth = st::historyPollPercentFont->width(
  				percent);
@@ -953,7 +953,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  			paintPercent(
  				p,
  				percent,
-@@ -3847,7 +3850,7 @@ void Poll::Options::paintAnswer(
+@@ -3848,7 +3851,7 @@ void Poll::Options::paintAnswer(
  				outerWidth,
  				context);
  			paintVotesCount(opacity);
@@ -962,7 +962,7 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  			paintFilling(
  				p,
  				animation->chosen,
-@@ -3860,7 +3863,7 @@ void Poll::Options::paintAnswer(
+@@ -3861,7 +3864,7 @@ void Poll::Options::paintAnswer(
  				barContentWidth,
  				fillingContentHeight,
  				context);
@@ -972,10 +972,10 @@ index f173a359e4a43232c1b6443fbc922bf39e934dc6..072679ecd132eff2478509117df4db81
  	} else if (!_owner->showVotes()) {
  		paintRadio(p, answer, left, top, textPadding, context);
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_service_box.cpp b/Telegram/SourceFiles/history/view/media/history_view_service_box.cpp
-index 03f15eec961021fe0a848a3340bd8801e21236e7..43b68d141abd4fc0003d62eec8b211fa01dbe7e8 100644
+index 763ce99aa9090e3de858ba89cfd5c8a1fecb6695..181fecda922d52eb19d7a4337c71bb8e0ae0ca32 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_service_box.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_service_box.cpp
-@@ -294,7 +294,7 @@ void ServiceBox::draw(Painter &p, const PaintContext &context) const {
+@@ -295,7 +295,7 @@ void ServiceBox::draw(Painter &p, const PaintContext &context) const {
  		p.setPen(context.st->msgServiceFg());
  		if (_button.ripple) {
  			const auto opacity = p.opacity();
@@ -985,10 +985,10 @@ index 03f15eec961021fe0a848a3340bd8801e21236e7..43b68d141abd4fc0003d62eec8b211fa
  				p,
  				0,
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_similar_channels.cpp b/Telegram/SourceFiles/history/view/media/history_view_similar_channels.cpp
-index 3fd08432906b412ff71d3544acf95f8a27a12b66..5b9a3c0c6195bf1419e9fe27a051e2827927d55e 100644
+index d45d38e6d86503a4be863355eb97421738dfce65..430ff4fd70cce82236b344bb3cdc41a1fa9fdb4e 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_similar_channels.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_similar_channels.cpp
-@@ -200,7 +200,8 @@ void SimilarChannels::draw(Painter &p, const PaintContext &context) const {
+@@ -201,7 +201,8 @@ void SimilarChannels::draw(Painter &p, const PaintContext &context) const {
  		if (channel.more) {
  			channel.ripple.reset();
  		} else if (channel.ripple) {
@@ -998,7 +998,7 @@ index 3fd08432906b412ff71d3544acf95f8a27a12b66..5b9a3c0c6195bf1419e9fe27a051e282
  			channel.ripple->paint(
  				*q,
  				geometry.x(),
-@@ -210,7 +211,7 @@ void SimilarChannels::draw(Painter &p, const PaintContext &context) const {
+@@ -211,7 +212,7 @@ void SimilarChannels::draw(Painter &p, const PaintContext &context) const {
  			if (channel.ripple->empty()) {
  				channel.ripple.reset();
  			}
@@ -1008,10 +1008,10 @@ index 3fd08432906b412ff71d3544acf95f8a27a12b66..5b9a3c0c6195bf1419e9fe27a051e282
  
  		auto pen = stm->msgBg->p;
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_theme_document.cpp b/Telegram/SourceFiles/history/view/media/history_view_theme_document.cpp
-index 65f8f230bd012106f43ee04809105233969aa321..cf2888bc3c29d5eaad225e68f3d57b9b46a20104 100644
+index 427129106a238ce990489ac3cd4cf228ecb32a30..0e81bd08ebb914e1ce28481287fb1af91231bf70 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_theme_document.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_theme_document.cpp
-@@ -286,19 +286,20 @@ void ThemeDocument::draw(Painter &p, const PaintContext &context) const {
+@@ -329,19 +329,20 @@ void ThemeDocument::draw(Painter &p, const PaintContext &context) const {
  				p.setBrush(over ? st->msgDateImgBgOver() : st->msgDateImgBg());
  			}
  
@@ -1036,10 +1036,10 @@ index 65f8f230bd012106f43ee04809105233969aa321..cf2888bc3c29d5eaad225e68f3d57b9b
  				QRect rinner(inner.marginsRemoved(QMargins(st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine)));
  				_animation->radial.draw(p, rinner, st::msgFileRadialLine, sti->historyFileThumbRadialFg);
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_todo_list.cpp b/Telegram/SourceFiles/history/view/media/history_view_todo_list.cpp
-index 3490f92e9d6226bb3684e149dcaa8ff9432edbe5..df39c844b22e2d81b688d8be6986276b1e356b1f 100644
+index cc48ee5de617c6d87887c3da7f9578aa4f2a729c..5b7b76e73d3d2f24ffd9a314427b3d94487b6811 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_todo_list.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_todo_list.cpp
-@@ -531,7 +531,8 @@ int TodoList::paintTask(
+@@ -535,7 +535,8 @@ int TodoList::paintTask(
  		- st::historyChecklistTaskPadding.right();
  
  	if (task.ripple) {
@@ -1049,7 +1049,7 @@ index 3490f92e9d6226bb3684e149dcaa8ff9432edbe5..df39c844b22e2d81b688d8be6986276b
  		task.ripple->paint(
  			p,
  			left - st::msgPadding.left(),
-@@ -541,7 +542,7 @@ int TodoList::paintTask(
+@@ -545,7 +546,7 @@ int TodoList::paintTask(
  		if (task.ripple->empty()) {
  			task.ripple.reset();
  		}
@@ -1058,7 +1058,7 @@ index 3490f92e9d6226bb3684e149dcaa8ff9432edbe5..df39c844b22e2d81b688d8be6986276b
  	}
  
  	if (canComplete()) {
-@@ -636,7 +637,7 @@ void TodoList::paintRadio(
+@@ -640,7 +641,7 @@ void TodoList::paintRadio(
  			radio.diameter - 2 * skip);
  		if (checkmark < 1.) {
  			p.save();
@@ -1068,10 +1068,10 @@ index 3490f92e9d6226bb3684e149dcaa8ff9432edbe5..df39c844b22e2d81b688d8be6986276b
  			const auto ratio = 0.4 + 0.6 * checkmark;
  			p.scale(ratio, ratio);
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_unique_gift.cpp b/Telegram/SourceFiles/history/view/media/history_view_unique_gift.cpp
-index bb95362263fa58c656d7e6de55ab844d3ac4477a..f6e5382260a77015c1bd783c143a347fea729909 100644
+index 2143527209578a325593a0624fc63485fb66fef9..7200987ec5d895285b16db09b38f8aff8363cb36 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_unique_gift.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_unique_gift.cpp
-@@ -180,13 +180,14 @@ void TextBubblePart::draw(
+@@ -181,13 +181,14 @@ void TextBubblePart::draw(
  		int outerWidth) const {
  	auto hq = PainterHighQualityEnabler(p);
  	p.setPen(Qt::NoPen);
@@ -1088,7 +1088,7 @@ index bb95362263fa58c656d7e6de55ab844d3ac4477a..f6e5382260a77015c1bd783c143a347f
  
  	MediaGenericTextPart::draw(p, owner, context, outerWidth);
  }
-@@ -390,7 +391,7 @@ void ButtonPart::draw(
+@@ -391,7 +392,7 @@ void ButtonPart::draw(
  		const auto ripple = customColors
  			? anim::with_alpha(fg, .3)
  			: context.messageStyle()->msgWaveformInactive->c;
@@ -1098,10 +1098,10 @@ index bb95362263fa58c656d7e6de55ab844d3ac4477a..f6e5382260a77015c1bd783c143a347f
  			p,
  			0,
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_video_message_seek.cpp b/Telegram/SourceFiles/history/view/media/history_view_video_message_seek.cpp
-index 9d17e89eb34116960c7145d2302cf847877b4169..0d6fc8a02ff4005ac6a17149cabaacbdef673fad 100644
+index 517bdfd2754c59c1cb8bb01b81bea026e4ff48f2..c25616a9222fd2290ce77fe436ac37d5d1773687 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_video_message_seek.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_video_message_seek.cpp
-@@ -92,6 +92,7 @@ void VideoMessageSeek::paint(
+@@ -93,6 +93,7 @@ void VideoMessageSeek::paint(
  	if (value <= 0. && amount <= 0.) {
  		return;
  	}
@@ -1109,7 +1109,7 @@ index 9d17e89eb34116960c7145d2302cf847877b4169..0d6fc8a02ff4005ac6a17149cabaacbd
  	auto hq = PainterHighQualityEnabler(p);
  	const auto opacity = std::clamp(amount, 0., 1.);
  	if (opacity > 0.) {
-@@ -112,11 +113,11 @@ void VideoMessageSeek::paint(
+@@ -113,11 +114,11 @@ void VideoMessageSeek::paint(
  		+ (seekInset - normalInset) * amount;
  	const auto arcRect = QRectF(rthumb) - Margins(stepInside);
  	if (opacity > 0.) {
@@ -1123,7 +1123,7 @@ index 9d17e89eb34116960c7145d2302cf847877b4169..0d6fc8a02ff4005ac6a17149cabaacbd
  		const auto len = std::round(arc::kFullLength
  			* (inTTLViewer ? (1. - progress) : -progress));
  		p.drawArc(arcRect, from, len);
-@@ -142,14 +143,14 @@ void VideoMessageSeek::paint(
+@@ -143,14 +144,14 @@ void VideoMessageSeek::paint(
  		const auto center = arcRect.center();
  		const auto cx = center.x() + radius * cos(angle);
  		const auto cy = center.y() - radius * sin(angle);
@@ -1140,7 +1140,7 @@ index 9d17e89eb34116960c7145d2302cf847877b4169..0d6fc8a02ff4005ac6a17149cabaacbd
  }
  
  void VideoMessageSeek::validateShadow(QSize size) const {
-@@ -180,9 +181,10 @@ void VideoMessageSeek::paintShadow(
+@@ -181,9 +182,10 @@ void VideoMessageSeek::paintShadow(
  		QRect rthumb,
  		float64 shown) const {
  	validateShadow(rthumb.size());
@@ -1154,10 +1154,10 @@ index 9d17e89eb34116960c7145d2302cf847877b4169..0d6fc8a02ff4005ac6a17149cabaacbd
  
  void VideoMessageSeek::unloadHeavyPart() {
 diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
-index d815bb936b858929ae1082318e81f00fb3572086..3d66996ffd330ffde1b41f6b8a95e261291d5cb0 100644
+index 9b85fc0e5c3ac833170da527fa638299e01be36e..415377b03fee5b7cabf1cb87af89bccc77cbb77b 100644
 --- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
 +++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
-@@ -467,6 +467,7 @@ void InlineList::paint(
+@@ -468,6 +468,7 @@ void InlineList::paint(
  	const auto inbubble = (_data.flags & Data::Flag::InBubble);
  	const auto flipped = (_data.flags & Data::Flag::Flipped);
  	p.setFont(tags ? st::reactionInlineTagFont : st::semiboldFont);
@@ -1165,7 +1165,7 @@ index d815bb936b858929ae1082318e81f00fb3572086..3d66996ffd330ffde1b41f6b8a95e261
  	for (const auto &button : _buttons) {
  		if (context.reactionInfo
  			&& button.animation
-@@ -524,9 +525,9 @@ void InlineList::paint(
+@@ -525,9 +526,9 @@ void InlineList::paint(
  				flipped ? 0 : bubbleSkip,
  				0,
  			});
@@ -1177,7 +1177,7 @@ index d815bb936b858929ae1082318e81f00fb3572086..3d66996ffd330ffde1b41f6b8a95e261
  			}
  		}
  		if (!button.custom && button.image.isNull()) {
-@@ -551,7 +552,7 @@ void InlineList::paint(
+@@ -552,7 +553,7 @@ void InlineList::paint(
  				_ripple.reset();
  			} else {
  				const auto savedOpacity = p.opacity();
@@ -1186,7 +1186,7 @@ index d815bb936b858929ae1082318e81f00fb3572086..3d66996ffd330ffde1b41f6b8a95e261
  				auto rippleColor = textFg.color();
  				rippleColor.setAlpha(25);
  				_ripple->paint(
-@@ -589,7 +590,7 @@ void InlineList::paint(
+@@ -590,7 +591,7 @@ void InlineList::paint(
  			});
  		}
  		if ((tags && !button.textWidth) || bubbleProgress == 0.) {
@@ -1195,7 +1195,7 @@ index d815bb936b858929ae1082318e81f00fb3572086..3d66996ffd330ffde1b41f6b8a95e261
  			continue;
  		}
  		resolveUserpicsImage(button);
-@@ -616,7 +617,7 @@ void InlineList::paint(
+@@ -617,7 +618,7 @@ void InlineList::paint(
  			p.drawText(textLeft, textTop + font->ascent, button.text);
  		}
  		if (!bubbleReady) {
@@ -1205,10 +1205,10 @@ index d815bb936b858929ae1082318e81f00fb3572086..3d66996ffd330ffde1b41f6b8a95e261
  	}
  	if (!animations.empty() && context.reactionInfo) {
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_slideshow_chrome.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_slideshow_chrome.cpp
-index 4bb831a59a94fedb4ac07c752c3e14a2da1032d7..64c49dceeef408fc1de05bb6fa0671d82ea3a683 100644
+index e21beff26e841e1e86dafe750dbe8e6347acd443..a443d70282aced2661fb75ab75a814b206076b1f 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_slideshow_chrome.cpp
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_slideshow_chrome.cpp
-@@ -230,13 +230,14 @@ void PaintSlideshowDots(
+@@ -231,13 +231,14 @@ void PaintSlideshowDots(
  	const auto advance = st.dotSkip;
  	const auto cy = dots.core.y() + dots.core.height() / 2;
  	auto cx = dots.core.x() + advance / 2;
@@ -2614,7 +2614,7 @@ index 8483332af52e670b72972ab6dcbfd5e319e27b5f..57b2d4634b33f0ff3afe1458f1fe8f80
  		ripple->paint(
  			p,
 diff --git a/Telegram/SourceFiles/ui/effects/ministar_particles.cpp b/Telegram/SourceFiles/ui/effects/ministar_particles.cpp
-index 59fd7c49c681298278f9f4b3703dee1b7907e7a2..e7ed6bed272f00b7e5dbe572571cd69164465aa5 100644
+index e57739b8f3e91216809e024233e6966b914dcfa5..ada03340eb53992850d62ac500db2bfb177fd02c 100644
 --- a/Telegram/SourceFiles/ui/effects/ministar_particles.cpp
 +++ b/Telegram/SourceFiles/ui/effects/ministar_particles.cpp
 @@ -212,7 +212,7 @@ void StarParticles::paint(
@@ -2650,18 +2650,18 @@ index 22802623b8129b96684eae30ee88a597ebf8e7f5..b0c114063480e5f0a6d3a27dddab7aee
  	}
  	p.restore();
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 280a5418f4e04dd4a65bed7737347c0cec472f12..adf0937b89f464a2506bbfeed7617a7db2919c22 100644
+index 0463dfb319287d70626e6ca4137fb330ac11fdfe..d537669773db75b547192ab8ee2b689609faa42f 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -128,6 +128,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "boxes/peers/edit_peer_info_box.h"
- #include "boxes/peers/manage_community_box.h"
- #include "boxes/premium_preview_box.h"
+@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "settings/settings_common.h"
+ #include "support/support_helper.h"
 +#include "tele/tele_deleted_section.h"
  #include "tele/tele_ignored.h"
- #include "styles/style_chat.h"
- #include "styles/style_chat_helpers.h"
-@@ -1952,6 +1953,7 @@ void Filler::fillHistoryActions() {
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/controls/feature_list.h"
+@@ -1983,6 +1984,7 @@ void Filler::fillHistoryActions() {
  	addViewDiscussion();
  	addDirectMessages();
  	addExportChat();

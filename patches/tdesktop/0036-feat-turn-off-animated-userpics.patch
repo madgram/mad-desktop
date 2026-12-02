@@ -1,0 +1,293 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 07:50:01 +0300
+Subject: [PATCH] feat: turn off animated userpics
+
+---
+ .../boxes/peers/prepare_short_info_box.cpp    |  5 +--
+ .../dialogs/dialogs_inner_widget.cpp          |  9 ++++-
+ .../history/history_inner_widget.cpp          |  8 ++++-
+ .../history/view/history_view_list_widget.cpp |  9 ++++-
+ .../info/profile/info_profile_top_bar.cpp     |  9 ++++-
+ .../SourceFiles/settings/settings_tele.cpp    |  2 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 33 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  6 ++++
+ .../ui/controls/userpic_button.cpp            |  5 ++-
+ 9 files changed, 79 insertions(+), 7 deletions(-)
+
+diff --git a/Telegram/SourceFiles/boxes/peers/prepare_short_info_box.cpp b/Telegram/SourceFiles/boxes/peers/prepare_short_info_box.cpp
+index cd04ec5d656989648e4b2dc017deeb373e5b22f9..24b590ad9c64e20aa17bb7873756bd1cb4584356 100644
+--- a/Telegram/SourceFiles/boxes/peers/prepare_short_info_box.cpp
++++ b/Telegram/SourceFiles/boxes/peers/prepare_short_info_box.cpp
+@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "info/profile/info_profile_values.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
++#include "tele/tele_options.h"
+ #include "ui/text/format_values.h"
+ #include "ui/widgets/menu/menu_add_action_callback.h"
+ #include "ui/delayed_activation.h" // PreventDelayedActivation
+@@ -119,7 +120,7 @@ void Preload(
+ 				? peer->userpicPhotoOrigin()
+ 				: Data::FileOriginUserPhoto(peerToUser(peer->id), photo->id);
+ 			state->photoPreloads.push_back(photo->createMediaView());
+-			if (photo->hasVideo()) {
++			if (photo->hasVideo() && !::Tele::StaticUserpicsChats()) {
+ 				state->photoPreloads.back()->videoWanted(
+ 					Data::PhotoSize::Large,
+ 					origin);
+@@ -151,7 +152,7 @@ void ProcessFullPhoto(
+ 		not_null<PhotoData*> photo) {
+ 	using PhotoSize = Data::PhotoSize;
+ 	const auto current = (peer->userpicPhotoId() == photo->id);
+-	const auto video = photo->hasVideo();
++	const auto video = photo->hasVideo() && !::Tele::StaticUserpicsChats();
+ 	const auto originCurrent = peer->userpicPhotoOrigin();
+ 	const auto originOther = peer->isUser()
+ 		? Data::FileOriginUserPhoto(peerToUser(peer->id), photo->id)
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+index ceb9097a3f363b0e882848fdfb34c83abed2aa43..c26c8df95ab36d1f8424eacd1953c9dd7cf0fbc7 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_sponsored.h"
+ #include "settings/settings_common.h"
+ #include "storage/storage_account.h"
++#include "tele/tele_options.h"
+ #include "ui/chat/chats_filter_tag.h"
+ #include "ui/controls/delete_message_context_action.h"
+ #include "ui/effects/loading_element.h"
+@@ -327,6 +328,11 @@ InnerWidget::InnerWidget(
+ 
+ 	_communityViewable.setRepaint([=] { update(); });
+ 
++	::Tele::StaticUserpicsListChanges(
++	) | rpl::on_next([=] {
++		update();
++	}, lifetime());
++
+ 	style::PaletteChanged(
+ 	) | rpl::on_next([=] {
+ 		_topicJumpCache = nullptr;
+@@ -1913,7 +1919,8 @@ Ui::VideoUserpic *InnerWidget::validateVideoUserpic(
+ 		|| peer->userpicPhotoUnknown()
+ 		|| !peer->userpicHasVideo()
+ 		|| peer->isSelf()
+-		|| peer->isRepliesChat()) {
++		|| peer->isRepliesChat()
++		|| ::Tele::StaticUserpicsList()) {
+ 		_videoUserpics.remove(peer);
+ 		return nullptr;
+ 	}
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index ad456fed273d1e3dbe03ad8918d8d79c87a5e118..238ab9bb332f4264c2c8f7c56e7e6ffe4b2f90e4 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_ignored.h"
+ #include "tele/tele_message_menu.h"
++#include "tele/tele_options.h"
+ #include "tele/tele_secret_media.h"
+ #include "tgw/tgw_log_box.h"
+ #include "tgw/tgw_scroll.h"
+@@ -453,6 +454,10 @@ HistoryInner::HistoryInner(
+ 			update();
+ 		}
+ 	}, lifetime());
++	::Tele::StaticUserpicsChatsChanges(
++	) | rpl::on_next([=] {
++		update();
++	}, lifetime());
+ 
+ 	using PlayRequest = ChatHelpers::EmojiInteractionPlayRequest;
+ 	_controller->emojiInteractions().playRequests(
+@@ -1913,7 +1918,8 @@ HistoryInner::VideoUserpic *HistoryInner::validateVideoUserpic(
+ 		not_null<PeerData*> peer) {
+ 	if (!peer->isPremium()
+ 		|| peer->userpicPhotoUnknown()
+-		|| !peer->userpicHasVideo()) {
++		|| !peer->userpicHasVideo()
++		|| ::Tele::StaticUserpicsChats()) {
+ 		_videoUserpics.remove(peer);
+ 		return nullptr;
+ 	}
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 8364625fd0af3eaf8344731c60f2369522513d43..2d17aaca5067d36a60d6a3f989f7f707f04f7743 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/player/media_player_instance.h"
+ #include "payments/payments_reaction_process.h"
+ #include "tele/tele_ignored.h"
++#include "tele/tele_options.h"
+ #include "tgw/tgw_scroll.h"
+ #include "tgw/tgw_selection.h"
+ #include "tgw/tgw_touch.h"
+@@ -710,6 +711,11 @@ ListWidget::ListWidget(
+ 		update();
+ 	}, lifetime());
+ 
++	::Tele::StaticUserpicsChatsChanges(
++	) | rpl::on_next([=] {
++		update();
++	}, lifetime());
++
+ 	_session->data().peerDecorationsUpdated(
+ 	) | rpl::on_next([=] {
+ 		update();
+@@ -3730,7 +3736,8 @@ ListWidget::VideoUserpic *ListWidget::validateVideoUserpic(
+ 		not_null<PeerData*> peer) {
+ 	if (!peer->isPremium()
+ 		|| peer->userpicPhotoUnknown()
+-		|| !peer->userpicHasVideo()) {
++		|| !peer->userpicHasVideo()
++		|| ::Tele::StaticUserpicsChats()) {
+ 		_videoUserpics.remove(peer);
+ 		return nullptr;
+ 	}
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index 1edf2cd82097a23671419781a6daca1e659c747f..686c1e4cc90bff05b6f95ec848c489c998b3adc2 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -598,6 +598,11 @@ TopBar::TopBar(
+ 			[=] { update(); });
+ 	} else if (!_savedMessages) {
+ 		updateVideoUserpic();
++		Tele::StaticUserpicsChatsChanges(
++		) | rpl::on_next([=] {
++			updateVideoUserpic();
++			update();
++		}, lifetime());
+ 	}
+ 	rpl::merge(
+ 		windowActiveValue() | rpl::to_empty,
+@@ -3367,7 +3372,9 @@ void TopBar::updateVideoUserpic() {
+ 		return;
+ 	}
+ 	const auto photo = _peer->owner().photo(id);
+-	if (!photo->date() || !photo->videoCanBePlayed()) {
++	if (!photo->date()
++		|| !photo->videoCanBePlayed()
++		|| Tele::StaticUserpicsChats()) {
+ 		_videoUserpicPlayer = nullptr;
+ 		return;
+ 	}
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index ee42faab20b039a07644c60cb67292777f2d25d3..fd16672872cda51f4aeb2f42397923388bb254a5 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -782,6 +782,8 @@ void TeleSection::setupContent() {
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionNoLinkWarning);
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionHideAllChats);
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionJumpToFirst);
++	AddOptionToggle(content, controller(), ::Tele::kOptionStaticUserpicsList);
++	AddOptionToggle(content, controller(), ::Tele::kOptionStaticUserpicsChats);
+ 	Ui::AddSkip(content);
+ 	Ui::AddDivider(content);
+ 	Ui::AddSkip(content);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 8f0dba04e7649271c518ccbebf15266ae1c1455c..e5468c25b9ac16e91c59790f5ef48dd09d13a29f 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -25,6 +25,8 @@ const char kOptionHideProxySponsor[] = "tele-hide-proxy-sponsor";
+ const char kOptionNoLinkWarning[] = "tele-no-link-warning";
+ const char kOptionHideAllChats[] = "tele-hide-all-chats";
+ const char kOptionJumpToFirst[] = "tele-jump-to-first";
++const char kOptionStaticUserpicsList[] = "tele-static-userpics-list";
++const char kOptionStaticUserpicsChats[] = "tele-static-userpics-chats";
+ const char kOptionShowGiftIds[] = "tele-show-gift-ids";
+ const char kOptionPeerIdsWithoutSpaces[] = "tele-peer-ids-without-spaces";
+ const char kOptionBotApiPeerIds[] = "tele-bot-api-peer-ids";
+@@ -215,6 +217,21 @@ base::options::toggle JumpToFirstOption({
+ 		"the top bar. It scrolls the chat or topic to its very start.",
+ });
+ 
++base::options::toggle StaticUserpicsListOption({
++	.id = kOptionStaticUserpicsList,
++	.name = "Static userpics in the chat list",
++	.description = "Animated profile photos in the chat list, folders "
++		"and search results show as still pictures.",
++});
++
++base::options::toggle StaticUserpicsChatsOption({
++	.id = kOptionStaticUserpicsChats,
++	.name = "Static userpics in chats and profiles",
++	.description = "Animated profile photos next to messages, in "
++		"profiles and profile previews show as still pictures. "
++		"Opening the photo still plays it.",
++});
++
+ base::options::toggle ShowGiftIdsOption({
+ 	.id = kOptionShowGiftIds,
+ 	.name = "Show gift IDs",
+@@ -483,6 +500,22 @@ bool JumpToFirst() {
+ 	return JumpToFirstOption.value();
+ }
+ 
++bool StaticUserpicsList() {
++	return StaticUserpicsListOption.value();
++}
++
++rpl::producer<> StaticUserpicsListChanges() {
++	return StaticUserpicsListOption.changes();
++}
++
++bool StaticUserpicsChats() {
++	return StaticUserpicsChatsOption.value();
++}
++
++rpl::producer<> StaticUserpicsChatsChanges() {
++	return StaticUserpicsChatsOption.changes();
++}
++
+ bool ShowGiftIds() {
+ 	return ShowGiftIdsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 5e3233b8828f44e56fcf10f681cb04eccad3f717..ef996ff5bde12f6bf9a11857779a8c35d0910ae4 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -23,6 +23,8 @@ extern const char kOptionHideProxySponsor[];
+ extern const char kOptionNoLinkWarning[];
+ extern const char kOptionHideAllChats[];
+ extern const char kOptionJumpToFirst[];
++extern const char kOptionStaticUserpicsList[];
++extern const char kOptionStaticUserpicsChats[];
+ extern const char kOptionShowGiftIds[];
+ extern const char kOptionPeerIdsWithoutSpaces[];
+ extern const char kOptionBotApiPeerIds[];
+@@ -69,6 +71,10 @@ void SetGhostChats(const QString &value);
+ [[nodiscard]] bool HideAllChats();
+ [[nodiscard]] rpl::producer<> HideAllChatsChanges();
+ [[nodiscard]] bool JumpToFirst();
++[[nodiscard]] bool StaticUserpicsList();
++[[nodiscard]] rpl::producer<> StaticUserpicsListChanges();
++[[nodiscard]] bool StaticUserpicsChats();
++[[nodiscard]] rpl::producer<> StaticUserpicsChatsChanges();
+ [[nodiscard]] bool ShowGiftIds();
+ [[nodiscard]] bool PeerIdsWithoutSpaces();
+ [[nodiscard]] bool BotApiPeerIds();
+diff --git a/Telegram/SourceFiles/ui/controls/userpic_button.cpp b/Telegram/SourceFiles/ui/controls/userpic_button.cpp
+index 45413b4ed27e34b0c45a48eba97bd00ee1251d36..2aaa2f6d677ac6e680944cc1d1ea3d645efc3646 100644
+--- a/Telegram/SourceFiles/ui/controls/userpic_button.cpp
++++ b/Telegram/SourceFiles/ui/controls/userpic_button.cpp
+@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/streaming/media_streaming_player.h"
+ #include "settings/sections/settings_calls.h" // AddCameraSubsection.
+ #include "settings/settings_privacy_controllers.h"
++#include "tele/tele_options.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/effects/premium_graphics.h"
+ #include "ui/effects/ripple_animation.h"
+@@ -936,7 +937,9 @@ void UserpicButton::updateVideo() {
+ 		return;
+ 	}
+ 	const auto photo = _peer->owner().photo(id);
+-	if (!photo->date() || !photo->videoCanBePlayed()) {
++	if (!photo->date()
++		|| !photo->videoCanBePlayed()
++		|| ::Tele::StaticUserpicsChats()) {
+ 		clearStreaming();
+ 		return;
+ 	} else if (_streamed && _streamedPhoto == photo) {

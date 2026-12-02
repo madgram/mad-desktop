@@ -1,0 +1,366 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 01:11:58 +0300
+Subject: [PATCH] feat: open the emoji panel and attach menu by click only
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ .../SourceFiles/chat_helpers/tabbed_panel.cpp |   6 +-
+ .../SourceFiles/history/history_widget.cpp    |   5 +-
+ .../history_view_compose_controls.cpp         |   3 +-
+ .../SourceFiles/settings/settings_tele.cpp    |   2 +
+ .../SourceFiles/tele/tele_emoji_panel.cpp     | 141 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_emoji_panel.h  |  16 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  23 +++
+ Telegram/SourceFiles/tele/tele_options.h      |   4 +
+ 9 files changed, 197 insertions(+), 5 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_emoji_panel.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_emoji_panel.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 2fe6003044c87111b43d2e10a979686f16ceaca0..2a3ce4b1a6000a266f3fcd6b056f17286f4f215d 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2830,6 +2830,8 @@ PRIVATE
+     tele/tele_edit_history.h
+     tele/tele_editor_eyedropper.cpp
+     tele/tele_editor_eyedropper.h
++    tele/tele_emoji_panel.cpp
++    tele/tele_emoji_panel.h
+     tele/tele_edit_history_section.cpp
+     tele/tele_edit_history_section.h
+     tele/tele_folders.cpp
+diff --git a/Telegram/SourceFiles/chat_helpers/tabbed_panel.cpp b/Telegram/SourceFiles/chat_helpers/tabbed_panel.cpp
+index 003e808c41155430a63c33b82cec9e5c68e7db05..6be82aa2450afd66bb6c5b93d4a996af5f83e88f 100644
+--- a/Telegram/SourceFiles/chat_helpers/tabbed_panel.cpp
++++ b/Telegram/SourceFiles/chat_helpers/tabbed_panel.cpp
+@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/stickers/data_stickers.h"
+ #include "data/data_session.h"
+ #include "main/main_session.h"
++#include "tele/tele_emoji_panel.h"
+ #include "ui/image/image_prepare.h"
+ #include "ui/widgets/shadow.h"
+ #include "ui/ui_utility.h"
+@@ -274,7 +275,7 @@ bool TabbedPanel::preventAutoHide() const {
+ 
+ void TabbedPanel::leaveEventHook(QEvent *e) {
+ 	Core::App().unregisterLeaveSubscription(this);
+-	if (preventAutoHide()) {
++	if (preventAutoHide() || Tele::EmojiPanelKeepsOpen(this)) {
+ 		return;
+ 	}
+ 	if (_a_show.animating() || _a_opacity.animating()) {
+@@ -483,7 +484,8 @@ void TabbedPanel::showStarted() {
+ }
+ 
+ bool TabbedPanel::eventFilter(QObject *obj, QEvent *e) {
+-	if (TabbedPanelShowOnClick.value()) {
++	if (Tele::EmojiPanelClickOnly(this, obj)
++		|| TabbedPanelShowOnClick.value()) {
+ 		return false;
+ 	} else if (e->type() == QEvent::Enter) {
+ 		otherEnter();
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 4b5886b62fb916540164f150dd11d8f41a87fa4f..2bd0f29dc8f3623aef9304111e5bba69a6e62ecb 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -170,6 +170,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "support/support_preload.h"
+ #include "tele/tele_calls.h"
+ #include "tele/tele_deleted_reply.h"
++#include "tele/tele_emoji_panel.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_shortcuts.h"
+ #include "tgw/tgw_scroll.h"
+@@ -3796,7 +3797,7 @@ void HistoryWidget::setHistory(History *history) {
+ 	if (was && !now) {
+ 		_attachToggle->removeEventFilter(_attachBotsMenu.get());
+ 		_attachBotsMenu->hideFast();
+-	} else if (now && !was && !ChatHelpers::ShowPanelOnClick()) {
++	} else if (now && !was && Tele::AttachMenuOnHover()) {
+ 		_attachToggle->installEventFilter(_attachBotsMenu.get());
+ 	}
+ 
+@@ -3900,7 +3901,7 @@ void HistoryWidget::refreshAttachBotsMenu() {
+ 	}
+ 	_attachBotsMenu->setOrigin(
+ 		Ui::PanelAnimation::Origin::BottomLeft);
+-	if (!ChatHelpers::ShowPanelOnClick()) {
++	if (Tele::AttachMenuOnHover()) {
+ 		_attachToggle->installEventFilter(_attachBotsMenu.get());
+ 	}
+ 	_attachBotsMenu->heightValue(
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 27a6e4cb2645ae611b2e9b2e894723417b41e8e6..183819f2f54d41e419a372a744b89901361a9f4d 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "support/support_common.h"
+ #include "tele/tele_deleted_reply.h"
++#include "tele/tele_emoji_panel.h"
+ #include "support/support_helper.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/choose_send_as.h"
+@@ -5794,7 +5795,7 @@ void ComposeControls::updateAttachBotsMenu() {
+ 	}
+ 	_attachBotsMenu->setOrigin(
+ 		Ui::PanelAnimation::Origin::BottomLeft);
+-	if (!ChatHelpers::ShowPanelOnClick()) {
++	if (Tele::AttachMenuOnHover()) {
+ 		_attachToggle->installEventFilter(_attachBotsMenu.get());
+ 	}
+ 	_attachBotsMenu->heightValue(
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index f97fd8fe5bcd295ed78f6eee6f159cd3444e3951..dc760d8d2ff556a6fa1e94e1ef703333652a1f8d 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -1256,6 +1256,8 @@ void FillInterface(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionStaticUserpicsChats);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideMentionsButton);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideReactionsButton);
++	AddOptionToggle(builder, ::Tele::kOptionEmojiPanelClick);
++	AddOptionToggle(builder, ::Tele::kOptionAttachMenuClick);
+ 	AddCallButtons(builder);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Text"_q);
+diff --git a/Telegram/SourceFiles/tele/tele_emoji_panel.cpp b/Telegram/SourceFiles/tele/tele_emoji_panel.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..bad34c4634cf6264356be5003f2ba632e1c5858d
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_emoji_panel.cpp
+@@ -0,0 +1,141 @@
++#include "tele/tele_emoji_panel.h"
++
++#include "base/event_filter.h"
++#include "chat_helpers/tabbed_panel.h"
++#include "chat_helpers/tabbed_selector.h"
++#include "tele/tele_options.h"
++
++#include <QtGui/QKeyEvent>
++#include <QtGui/QMouseEvent>
++#include <QtWidgets/QApplication>
++
++namespace Tele {
++namespace {
++
++struct State {
++	std::vector<QPointer<QWidget>> toggles;
++	QPointer<QObject> filter;
++};
++
++base::flat_map<not_null<ChatHelpers::TabbedPanel*>, State*> Panels;
++
++[[nodiscard]] bool Contains(QWidget *parent, QWidget *widget) {
++	return parent && ((parent == widget) || parent->isAncestorOf(widget));
++}
++
++[[nodiscard]] bool Closable(not_null<ChatHelpers::TabbedPanel*> panel) {
++	return EmojiPanelClick()
++		&& !panel->isHidden()
++		&& !panel->hiding()
++		&& !panel->selector()->preventAutoHide();
++}
++
++[[nodiscard]] bool PressedOutside(
++		not_null<ChatHelpers::TabbedPanel*> panel,
++		not_null<State*> state,
++		not_null<QMouseEvent*> e) {
++	const auto widget = QApplication::widgetAt(e->globalPos());
++	if (!widget
++		|| widget->window() != panel->window()
++		|| Contains(panel, widget)) {
++		return false;
++	}
++	for (const auto &toggle : state->toggles) {
++		if (Contains(toggle.data(), widget)) {
++			return false;
++		}
++	}
++	return true;
++}
++
++[[nodiscard]] bool EscapePressed(
++		not_null<ChatHelpers::TabbedPanel*> panel,
++		not_null<QKeyEvent*> e) {
++	if (e->key() != Qt::Key_Escape || e->modifiers()) {
++		return false;
++	}
++	const auto focused = QApplication::focusWidget();
++	return focused
++		&& !Contains(panel, focused)
++		&& Contains(panel->parentWidget(), focused);
++}
++
++void ToggleFilter(
++		not_null<ChatHelpers::TabbedPanel*> panel,
++		not_null<State*> state,
++		bool shown) {
++	if (!shown) {
++		if (const auto filter = base::take(state->filter)) {
++			filter->deleteLater();
++		}
++		return;
++	} else if (state->filter) {
++		return;
++	}
++	state->filter = base::install_event_filter(panel, qApp, [=](
++			not_null<QEvent*> e) {
++		const auto type = e->type();
++		if ((type != QEvent::MouseButtonPress && type != QEvent::KeyPress)
++			|| !Closable(panel)) {
++			return base::EventFilterResult::Continue;
++		} else if (type == QEvent::MouseButtonPress) {
++			if (PressedOutside(panel, state, static_cast<QMouseEvent*>(
++					e.get()))) {
++				panel->hideAnimated();
++			}
++			return base::EventFilterResult::Continue;
++		} else if (EscapePressed(panel, static_cast<QKeyEvent*>(e.get()))) {
++			panel->hideAnimated();
++			return base::EventFilterResult::Cancel;
++		}
++		return base::EventFilterResult::Continue;
++	}).get();
++}
++
++[[nodiscard]] not_null<State*> Register(
++		not_null<ChatHelpers::TabbedPanel*> panel) {
++	if (const auto i = Panels.find(panel); i != end(Panels)) {
++		return i->second;
++	}
++	const auto state = panel->lifetime().make_state<State>();
++	Panels.emplace(panel, state);
++	panel->lifetime().add([=] {
++		Panels.remove(panel);
++	});
++	panel->shownValue(
++	) | rpl::on_next([=](bool shown) {
++		ToggleFilter(panel, state, shown);
++	}, panel->lifetime());
++	return state;
++}
++
++} // namespace
++
++bool EmojiPanelClickOnly(
++		not_null<ChatHelpers::TabbedPanel*> panel,
++		QObject *toggle) {
++	if (!EmojiPanelClick()) {
++		return false;
++	}
++	const auto state = Register(panel);
++	if (toggle && toggle->isWidgetType()) {
++		const auto widget = static_cast<QWidget*>(toggle);
++		if (!ranges::contains(state->toggles, widget, [](
++				const QPointer<QWidget> &toggle) {
++			return toggle.data();
++		})) {
++			state->toggles.push_back(widget);
++		}
++	}
++	return true;
++}
++
++bool EmojiPanelKeepsOpen(not_null<ChatHelpers::TabbedPanel*> panel) {
++	return EmojiPanelClick() && Panels.contains(panel);
++}
++
++bool AttachMenuOnHover() {
++	return !ChatHelpers::ShowPanelOnClick() && !AttachMenuClick();
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_emoji_panel.h b/Telegram/SourceFiles/tele/tele_emoji_panel.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc42a527d85897ee17bb212860730b76f25c3a4b
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_emoji_panel.h
+@@ -0,0 +1,16 @@
++#pragma once
++
++namespace ChatHelpers {
++class TabbedPanel;
++} // namespace ChatHelpers
++
++namespace Tele {
++
++[[nodiscard]] bool EmojiPanelClickOnly(
++	not_null<ChatHelpers::TabbedPanel*> panel,
++	QObject *toggle);
++[[nodiscard]] bool EmojiPanelKeepsOpen(
++	not_null<ChatHelpers::TabbedPanel*> panel);
++[[nodiscard]] bool AttachMenuOnHover();
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index b03aba4f5b256d35e97e9572df1dad30c94db0e2..84f26d93b79a83bac7a1cbaf7c85382e2171f84d 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -38,6 +38,8 @@ const char kOptionStaticUserpicsList[] = "tele-static-userpics-list";
+ const char kOptionStaticUserpicsChats[] = "tele-static-userpics-chats";
+ const char kOptionHideMentionsButton[] = "tele-hide-mentions-button";
+ const char kOptionHideReactionsButton[] = "tele-hide-reactions-button";
++const char kOptionEmojiPanelClick[] = "tele-emoji-panel-click";
++const char kOptionAttachMenuClick[] = "tele-attach-menu-click";
+ const char kOptionShowGiftIds[] = "tele-show-gift-ids";
+ const char kOptionShowRegularGiftIds[] = "tele-show-regular-gift-ids";
+ const char kOptionSeeTgButton[] = "tele-seetg-button";
+@@ -292,6 +294,19 @@ base::options::toggle HideReactionsButtonOption({
+ 	.description = "No heart button above the input field for unread reactions.",
+ });
+ 
++base::options::toggle EmojiPanelClickOption({
++	.id = kOptionEmojiPanelClick,
++	.name = "Open the emoji panel by click only",
++	.description = "Hovering the emoji button no longer opens stickers and GIFs.",
++});
++
++base::options::toggle AttachMenuClickOption({
++	.id = kOptionAttachMenuClick,
++	.name = "Open the attach menu by click only",
++	.description = "Hovering the paperclip no longer opens the attach menu. "
++		"Applies to chats you open after switching it.",
++});
++
+ base::options::toggle ShowGiftIdsOption({
+ 	.id = kOptionShowGiftIds,
+ 	.name = "Show gift IDs",
+@@ -743,6 +758,14 @@ rpl::producer<> HideReactionsButtonChanges() {
+ 	return HideReactionsButtonOption.changes();
+ }
+ 
++bool EmojiPanelClick() {
++	return EmojiPanelClickOption.value();
++}
++
++bool AttachMenuClick() {
++	return AttachMenuClickOption.value();
++}
++
+ bool ShowGiftIds() {
+ 	return ShowGiftIdsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 2f830654da028dbb225bab91fa384c022bb7105d..faaa2738ae018e7302680fd771890abf1be2ddb0 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -35,6 +35,8 @@ extern const char kOptionGhostInMenu[];
+ extern const char kOptionStaticUserpicsChats[];
+ extern const char kOptionHideMentionsButton[];
+ extern const char kOptionHideReactionsButton[];
++extern const char kOptionEmojiPanelClick[];
++extern const char kOptionAttachMenuClick[];
+ extern const char kOptionShowGiftIds[];
+ extern const char kOptionShowRegularGiftIds[];
+ extern const char kOptionSeeTgButton[];
+@@ -117,6 +119,8 @@ void SetGroupCallButton(const QString &value);
+ [[nodiscard]] rpl::producer<> HideMentionsButtonChanges();
+ [[nodiscard]] bool HideReactionsButton();
+ [[nodiscard]] rpl::producer<> HideReactionsButtonChanges();
++[[nodiscard]] bool EmojiPanelClick();
++[[nodiscard]] bool AttachMenuClick();
+ [[nodiscard]] bool ShowGiftIds();
+ [[nodiscard]] bool ShowRegularGiftIds();
+ [[nodiscard]] bool SeeTgButton();

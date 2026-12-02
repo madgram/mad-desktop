@@ -20,10 +20,10 @@ Subject: [PATCH] feat: ignore users by hiding or fading their messages
  create mode 100644 Telegram/SourceFiles/tele/tele_ignored.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 2bcedd66a1eb73bc952a75b2b1be0ec40c3692b5..ed01e6532ee5374674b46e16de734bc788d306ed 100644
+index dbc9680fcfdac1865dbfe944fa5c8af038bbb7be..82c120f808598a5ed90286d899d4583504654ccd 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2654,6 +2654,8 @@ PRIVATE
+@@ -2802,6 +2802,8 @@ PRIVATE
      tele/tele_button_payload.h
      tele/tele_gifts.cpp
      tele/tele_gifts.h
@@ -33,18 +33,18 @@ index 2bcedd66a1eb73bc952a75b2b1be0ec40c3692b5..ed01e6532ee5374674b46e16de734bc7
      tele/tele_options.h
      tele/tele_peer_id.cpp
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 64e31c6eef66a527e521dd0d2b0c16b8d0739b73..90a93a980ff2b50a4b0a2af7fbea3b2514821a61 100644
+index b72bdd1f9a904fe7cbf758256af0bfffcb09f1fa..787553a601fc72786fb5fa49ec68d53f7a74a1c0 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
-@@ -134,6 +134,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_histories.h"
- #include "data/data_changes.h"
- #include "dialogs/ui/dialogs_video_userpic.h"
+@@ -105,6 +105,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_sponsored.h"
+ #include "menu/menu_timecode_action.h"
+ #include "payments/payments_reaction_process.h"
 +#include "tele/tele_ignored.h"
- #include "styles/style_chat.h"
- #include "styles/style_menu_icons.h"
- 
-@@ -1738,6 +1739,7 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
+ #include "tgw/tgw_log_box.h"
+ #include "tgw/tgw_scroll.h"
+ #include "tgw/tgw_selection.h"
+@@ -1746,6 +1747,7 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
  		// paint the userpic if it intersects the painted rect
  		if (userpicTop + st::msgPhotoSize > clip.top()) {
  			const auto item = view->data();
@@ -53,18 +53,18 @@ index 64e31c6eef66a527e521dd0d2b0c16b8d0739b73..90a93a980ff2b50a4b0a2af7fbea3b25
  				item->id.bare);
  			if (shift) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index c7086658aad9da4e8cba89d5fa8885135678a801..3294916e3653f7ddff1adeef4eee81e532ecf609 100644
+index db018492574629917fb1c486557487357a1aca07..a4444a95f25fe5bd0e8aaf3bff9ae6df14631de0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -74,6 +74,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_message_reactions.h"
- #include "data/data_user.h"
- #include "lang/lang_keys.h"
+@@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_session.h"
+ #include "payments/payments_reaction_process.h" // TryAddingPaidReaction.
+ #include "spellcheck/spellcheck_highlight_syntax.h"
 +#include "tele/tele_ignored.h"
- #include "styles/style_chat.h"
- #include "styles/style_chat_style.h"
- #include "styles/style_dialogs.h"
-@@ -1259,6 +1260,7 @@ Element::Element(
+ #include "ui/chat/chat_style.h"
+ #include "ui/chat/torn_edge.h"
+ #include "ui/effects/glare.h"
+@@ -1260,6 +1261,7 @@ Element::Element(
  	| (countIsTopicRootReply() ? Flag::TopicRootReply : Flag()))
  , _context(delegate->elementContext()) {
  	history()->owner().registerItemView(this);
@@ -72,7 +72,7 @@ index c7086658aad9da4e8cba89d5fa8885135678a801..3294916e3653f7ddff1adeef4eee81e5
  	if (data->isTtlCoveredMedia()) {
  		AddComponents(TtlPaintState::Bit());
  	}
-@@ -1638,7 +1640,7 @@ bool Element::isHiddenByGroup() const {
+@@ -1639,7 +1641,7 @@ bool Element::isHiddenByGroup() const {
  }
  
  bool Element::isHidden() const {
@@ -81,7 +81,7 @@ index c7086658aad9da4e8cba89d5fa8885135678a801..3294916e3653f7ddff1adeef4eee81e5
  }
  
  void Element::overrideMedia(std::unique_ptr<Media> media) {
-@@ -3634,6 +3636,7 @@ Element::~Element() {
+@@ -3635,6 +3637,7 @@ Element::~Element() {
  		history()->owner().notifyViewRemoved(this);
  	}
  	history()->owner().unregisterItemView(this);
@@ -90,18 +90,18 @@ index c7086658aad9da4e8cba89d5fa8885135678a801..3294916e3653f7ddff1adeef4eee81e5
  
  void Element::Hovered(Element *view) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index f309b8bf9d7547e859d55e7abaa8ca36a160d569..c365a9d6093e09d21abc359af99195d138ae6b0a 100644
+index c0a62c0eeb8b7b1e84ecafbb8199b3c981adf41f..8364625fd0af3eaf8344731c60f2369522513d43 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_file_click_handler.h"
- #include "data/data_message_reactions.h"
- #include "data/data_peer_values.h"
+@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "mainwindow.h"
+ #include "media/player/media_player_instance.h"
+ #include "payments/payments_reaction_process.h"
 +#include "tele/tele_ignored.h"
- #include "styles/style_chat.h"
- #include "styles/style_window.h" // columnMaximalWidthLeft
- 
-@@ -3669,6 +3670,7 @@ void ListWidget::paintUserpics(
+ #include "tgw/tgw_scroll.h"
+ #include "tgw/tgw_selection.h"
+ #include "tgw/tgw_touch.h"
+@@ -3670,6 +3671,7 @@ void ListWidget::paintUserpics(
  		// paint the userpic if it intersects the painted rect
  		if (userpicTop + st::msgPhotoSize > clip.top()) {
  			const auto item = view->data();
@@ -109,7 +109,7 @@ index f309b8bf9d7547e859d55e7abaa8ca36a160d569..c365a9d6093e09d21abc359af99195d1
  			const auto shift = context.gestureHorizontal.visualTranslationFor(
  				item->id.bare);
  			if (shift) {
-@@ -4565,6 +4567,11 @@ void ListWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -4566,6 +4568,11 @@ void ListWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  		return;
  	} else if (linkUserpicPeerId) {
  		_menu = _delegate->listFillSenderUserpicMenu(linkUserpicPeerId);
@@ -122,18 +122,18 @@ index f309b8bf9d7547e859d55e7abaa8ca36a160d569..c365a9d6093e09d21abc359af99195d1
  			Window::AddSenderUserpicModerateAction(
  				controller(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index d03a698b3d4e6597470960e1b8e131397ff84d1d..7df623af1c3841d4017cd022f2e2fa63e46de48f 100644
+index 2838a7e47cd0b09496bb2bee91f223a35f3351e8..e2a90976864601d172b4544df32c22b3b2727d7b 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "apiwrap.h"
- #include "api/api_rich_tasks.h"
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "iv/iv_instance.h"
+ #include "iv/iv_rich_page.h"
  #include "tele/tele_bubble_badges.h"
 +#include "tele/tele_ignored.h"
- #include "styles/style_chat.h"
- #include "styles/style_chat_helpers.h"
- #include "styles/style_chat_style.h"
-@@ -1863,6 +1864,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
+ #include "ui/chat/torn_edge.h"
+ #include "ui/effects/reaction_fly_animation.h"
+ #include "ui/effects/ripple_animation.h"
+@@ -1864,6 +1865,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
  	if (isHidden()) {
  		return;
  	}
@@ -820,18 +820,18 @@ index d1bebdec494e8825ae4e325ff3eb1060651c091f..0e1aabd4e07b37ff98696589a659f0fb
  void SetServerUrl(const QString &url);
  [[nodiscard]] rpl::producer<QString> ServerUrlValue();
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 461532a5999088cc25b63d333773d40eaf93cdd0..280a5418f4e04dd4a65bed7737347c0cec472f12 100644
+index 4f7aa77c8c77141c6db3397d692baef44ab55b17..0463dfb319287d70626e6ca4137fb330ac11fdfe 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -128,6 +128,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "boxes/peers/edit_peer_info_box.h"
- #include "boxes/peers/manage_community_box.h"
- #include "boxes/premium_preview_box.h"
+@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "settings/settings_common.h"
+ #include "support/support_helper.h"
 +#include "tele/tele_ignored.h"
- #include "styles/style_chat.h"
- #include "styles/style_chat_helpers.h"
- #include "styles/style_credits.h"
-@@ -4534,6 +4535,7 @@ void FillSenderUserpicMenu(
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/controls/feature_list.h"
+ #include "ui/controls/userpic_button.h"
+@@ -4569,6 +4570,7 @@ void FillSenderUserpicMenu(
  			}
  		}
  	}

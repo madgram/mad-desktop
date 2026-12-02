@@ -1,0 +1,560 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 19:20:36 +0300
+Subject: [PATCH] feat: reveal spoilers automatically
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ .../SourceFiles/data/data_media_types.cpp     |   9 +-
+ .../dialogs/ui/dialogs_message_view.cpp       |   4 +
+ .../history/view/history_view_item_preview.h  |   1 +
+ .../history/view/history_view_reply.cpp       |   2 +
+ .../history/view/history_view_text_helper.cpp |   2 +
+ .../history/view/media/history_view_gif.cpp   |   2 +
+ .../history/view/media/history_view_photo.cpp |   2 +
+ .../iv/markdown/iv_markdown_article_text.cpp  |   2 +
+ .../media/view/media_view_overlay_widget.cpp  |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |   1 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  15 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   3 +
+ Telegram/SourceFiles/tele/tele_spoilers.cpp   | 198 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_spoilers.h     |  37 ++++
+ 15 files changed, 279 insertions(+), 3 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_spoilers.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_spoilers.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 7b4a2858bb3513b4e535999498757b43425438c9..e92f0f23db33c6f82be4fbe1fb2d9be88401526b 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2844,6 +2844,8 @@ PRIVATE
+     tele/tele_send_order.h
+     tele/tele_shortcuts.cpp
+     tele/tele_shortcuts.h
++    tele/tele_spoilers.cpp
++    tele/tele_spoilers.h
+     tele/tele_time.cpp
+     tele/tele_time.h
+     tele/tele_title.cpp
+diff --git a/Telegram/SourceFiles/data/data_media_types.cpp b/Telegram/SourceFiles/data/data_media_types.cpp
+index 5a883b0c441e8b9367894f2912e2f0d3bbe03a15..e5f28fa17e024b38a742540fd37750976434d109 100644
+--- a/Telegram/SourceFiles/data/data_media_types.cpp
++++ b/Telegram/SourceFiles/data/data_media_types.cpp
+@@ -71,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/localstorage.h"
+ #include "storage/storage_shared_media.h"
+ #include "tele/tele_options.h"
++#include "tele/tele_spoilers.h"
+ #include "ui/boxes/emoji_stake_box.h"
+ #include "ui/controls/ton_common.h"
+ #include "ui/effects/spoiler_mess.h"
+@@ -958,7 +959,8 @@ ItemPreview MediaPhoto::toPreview(ToPreviewOptions options) const {
+ 	const auto radius = _chat
+ 		? ImageRoundRadius::Ellipse
+ 		: ImageRoundRadius::Small;
+-	const auto spoilered = hasSpoilerForPreview();
++	const auto spoilered = hasSpoilerForPreview()
++		&& !::Tele::RevealPreviewSpoiler(this, options);
+ 	if (auto found = FindCachedPreview(
+ 			options.existing,
+ 			_photo,
+@@ -1221,7 +1223,8 @@ ItemPreview MediaFile::toPreview(ToPreviewOptions options) const {
+ 	auto images = std::vector<ItemPreviewImage>();
+ 	auto context = std::any();
+ 	const auto existing = options.existing;
+-	const auto spoilered = hasSpoilerForPreview();
++	const auto spoilered = hasSpoilerForPreview()
++		&& !::Tele::RevealPreviewSpoiler(this, options);
+ 	const auto radius = _document->isVideoMessage()
+ 		? ImageRoundRadius::Ellipse
+ 		: ImageRoundRadius::Small;
+@@ -1238,7 +1241,7 @@ ItemPreview MediaFile::toPreview(ToPreviewOptions options) const {
+ 					parent(),
+ 					media,
+ 					radius,
+-					_spoiler)
++					_spoiler && !::Tele::RevealPreviewSpoiler(this, options))
+ 				; prepared || !prepared.cacheKey) {
+ 				images.push_back(std::move(prepared));
+ 				if (!prepared.cacheKey) {
+diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
+index bb9ec92916010209ec9a582e49e9d018f79659e1..e33a1dcd5cf425e1e46256fcf3227038bf91ea74 100644
+--- a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
++++ b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
+@@ -19,6 +19,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "lang/lang_text_entity.h"
+ #include "main/main_session.h"
++#include "tele/tele_options.h"
++#include "tele/tele_spoilers.h"
+ #include "ui/effects/spoiler_mess.h"
+ #include "ui/text/custom_emoji_helper.h"
+ #include "ui/text/text_options.h"
+@@ -185,6 +187,7 @@ void MessageView::prepare(
+ 	options.existing = &_imagesCache;
+ 	options.ignoreTopic = true;
+ 	options.spoilerLoginCode = true;
++	options.revealSpoilers = ::Tele::RevealSpoilers();
+ 	auto preview = item->toPreview(options);
+ 	_leftIcon = (preview.icon == ItemPreview::Icon::ForwardedMessage)
+ 		? &st::dialogsMiniForward
+@@ -318,6 +321,7 @@ void MessageView::prepare(
+ 		std::move(textToCache),
+ 		DialogTextOptions(),
+ 		std::move(context));
++	::Tele::RevealPreviewSpoilers(item, _textCache);
+ 	_textCachedFor = item;
+ 	_unreadMedia = item->isUnreadMedia();
+ 	_imagesCache = std::move(preview.images);
+diff --git a/Telegram/SourceFiles/history/view/history_view_item_preview.h b/Telegram/SourceFiles/history/view/history_view_item_preview.h
+index 79ff2ba631f4dae1a54b7069819a6ae7fc5fcd05..c761a58fc5a0816a6e5042714f040991083a09af 100644
+--- a/Telegram/SourceFiles/history/view/history_view_item_preview.h
++++ b/Telegram/SourceFiles/history/view/history_view_item_preview.h
+@@ -49,6 +49,7 @@ struct ToPreviewOptions {
+ 	bool ignoreGroup = false;
+ 	bool ignoreTopic = true;
+ 	bool spoilerLoginCode = false;
++	bool revealSpoilers = false;
+ 	bool translated = false;
+ };
+ 
+diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
+index 4c37a969fd4d73dd9960589e6b3bf56983a566a0..dc108388d4021f4539f0c319241f7d19fb6a732f 100644
+--- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
+@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "iv/iv_rich_page.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
++#include "tele/tele_spoilers.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/effects/ripple_animation.h"
+ #include "ui/effects/spoiler_mess.h"
+@@ -474,6 +475,7 @@ void Reply::update(
+ 	if (view->context() == Context::MediaEditor) {
+ 		_text.setSpoilerRevealed(true, anim::type::instant);
+ 	}
++	::Tele::RevealElementSpoilers(view, _text);
+ 
+ 	updateName(view, data);
+ 
+diff --git a/Telegram/SourceFiles/history/view/history_view_text_helper.cpp b/Telegram/SourceFiles/history/view/history_view_text_helper.cpp
+index 219a3fd22ed673010ea681d5669d3b73eaea7869..160861108ce61dd3e7e89286fc43ecfb03b442a0 100644
+--- a/Telegram/SourceFiles/history/view/history_view_text_helper.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_text_helper.cpp
+@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/history_view_reaction_preview.h"
+ #include "history/history.h"
+ #include "main/main_session.h"
++#include "tele/tele_spoilers.h"
+ #include "window/window_session_controller.h"
+ 
+ namespace HistoryView {
+@@ -36,6 +37,7 @@ void InitElementTextPart(not_null<Element*> view, Ui::Text::String &text) {
+ 			return true;
+ 		});
+ 	}
++	::Tele::RevealElementSpoilers(view, text);
+ 	if (text.hasCollapsedBlockquots()) {
+ 		const auto weak = base::make_weak(view);
+ 		text.setBlockquoteExpandCallback([=](int quoteIndex, bool expanded) {
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
+index 2fd7615daf06294283c5f24bbcee22105c61d566..01136492667ed8e1acd9c5c712bbbb68a888c064 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
+@@ -50,6 +50,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/media_common.h"
+ #include "storage/storage_account.h"
+ #include "tele/tele_secret_media.h"
++#include "tele/tele_spoilers.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/attach/attach_prepare.h"
+ #include "ui/chat/chat_style.h"
+@@ -258,6 +259,7 @@ Gif::Gif(
+ 
+ 	if (_spoiler) {
+ 		createSpoilerLink(_spoiler.get());
++		::Tele::RevealMediaSpoiler(this, realParent, _spoiler.get());
+ 	}
+ 
+ 	if ((_dataMedia = _data->activeMediaView())) {
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_photo.cpp b/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
+index c1685d9334e1823f9b36b30b55c774eb5053dfeb..cbb50f169f25b0112d40f3afd68e51ebd4f84198 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
+@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/streaming/media_streaming_instance.h"
+ #include "media/streaming/media_streaming_player.h"
+ #include "media/streaming/media_streaming_utility.h"
++#include "tele/tele_spoilers.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/effects/ripple_animation.h"
+ #include "ui/effects/spoiler_mess.h"
+@@ -268,6 +269,7 @@ void Photo::create(FullMsgId contextId, PeerData *chat) {
+ 	}
+ 	if (_spoiler) {
+ 		createSpoilerLink(_spoiler.get());
++		::Tele::RevealMediaSpoiler(this, _realParent, _spoiler.get());
+ 	}
+ 	_purchasedPriceTag = hasPurchasedTag() ? 1 : 0;
+ }
+diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_text.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_text.cpp
+index dbaac3bab4532ae6d2dc16fbeca67862e50bf481..4e2814bf660516c59574d6f30d6a31d4c9a73887 100644
+--- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_text.cpp
++++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_text.cpp
+@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/emoji_config.h"
+ #include "ui/integration.h"
+ #include "ui/painter.h"
++#include "tele/tele_spoilers.h"
+ 
+ #include "styles/style_iv.h"
+ 
+@@ -1389,6 +1390,7 @@ void SetTextLeafSpoilerLinkFilter(
+ 	}
+ 	if (spoilerLinkFilter) {
+ 		leaf->setSpoilerLinkFilter(std::move(spoilerLinkFilter));
++		::Tele::RevealTextSpoilers(*leaf);
+ 	} else {
+ 		leaf->setSpoilerLinkFilter([](const ClickContext &context) {
+ 			return context.button == Qt::LeftButton;
+diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+index ee525e5dade2ee9379ed3462ad67607ea5db7ae6..ecd87c587f2728ac43b01ec3c43f9b576dbc809c 100644
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_secret_media.h"
++#include "tele/tele_spoilers.h"
+ #include "tele/tele_view_tl.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/chat_style.h"
+@@ -4447,6 +4448,7 @@ void OverlayWidget::refreshCaption() {
+ 			return (weak != nullptr);
+ 		});
+ 	}
++	::Tele::RevealTextSpoilers(_caption);
+ 	if (_caption.hasCollapsedBlockquots()) {
+ 		_caption.setBlockquoteExpandCallback(crl::guard(_widget, [=](
+ 				int index,
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 25e3b9447da6ed1e0f40e3930920d463dfbf5863..1da08b725841e34f7a6ab87f4a4a0de0e5ee4848 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -956,6 +956,7 @@ void FillChats(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionEditHistory);
+ 	AddOptionToggle(builder, ::Tele::kOptionKeepDeleted);
+ 	AddOptionToggle(builder, ::Tele::kOptionDeletedIcon);
++	AddOptionToggle(builder, ::Tele::kOptionRevealSpoilers);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Sending"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionParallelUploads);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 7417340503f33ebf388d825283da89b6596a6828..150259e7bd9c754823dc1e305746dfd293cab2f5 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -44,6 +44,7 @@ const char kOptionMessageSeconds[] = "tele-message-seconds";
+ const char kOptionEditHistory[] = "tele-edit-history";
+ const char kOptionKeepDeleted[] = "tele-keep-deleted";
+ const char kOptionDeletedIcon[] = "tele-deleted-icon";
++const char kOptionRevealSpoilers[] = "tele-reveal-spoilers";
+ const char kOptionKeepSecretMedia[] = "tele-keep-secret-media";
+ const char kOptionScreenshotSecretMedia[] = "tele-screenshot-secret-media";
+ const char kOptionViewAsTl[] = "tele-view-as-tl";
+@@ -312,6 +313,12 @@ base::options::toggle DeletedIconOption({
+ 	.name = "Mark with a trash icon instead of fading",
+ });
+ 
++base::options::toggle RevealSpoilersOption({
++	.id = kOptionRevealSpoilers,
++	.name = "Reveal spoilers automatically",
++	.description = "Text and media spoilers in chats and the chat list.",
++});
++
+ base::options::toggle KeepSecretMediaOption({
+ 	.id = kOptionKeepSecretMedia,
+ 	.name = "Open disappearing media without burning it",
+@@ -666,6 +673,14 @@ rpl::producer<bool> DeletedTrashIconValue() {
+ 	});
+ }
+ 
++bool RevealSpoilers() {
++	return RevealSpoilersOption.value();
++}
++
++rpl::producer<> RevealSpoilersChanges() {
++	return RevealSpoilersOption.changes();
++}
++
+ bool KeepSecretMedia() {
+ 	return KeepSecretMediaOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index d6d0b953cfba40e2ba7de844a919bc1d9dc093fa..2cb40cca138d06d6065669fb7b0575f7a9006154 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -42,6 +42,7 @@ extern const char kOptionMessageSeconds[];
+ extern const char kOptionEditHistory[];
+ extern const char kOptionKeepDeleted[];
+ extern const char kOptionDeletedIcon[];
++extern const char kOptionRevealSpoilers[];
+ extern const char kOptionKeepSecretMedia[];
+ extern const char kOptionScreenshotSecretMedia[];
+ extern const char kOptionViewAsTl[];
+@@ -110,6 +111,8 @@ void SetIgnoredList(const QString &value);
+ [[nodiscard]] bool KeepDeletedMessages();
+ [[nodiscard]] bool DeletedTrashIcon();
+ [[nodiscard]] rpl::producer<bool> DeletedTrashIconValue();
++[[nodiscard]] bool RevealSpoilers();
++[[nodiscard]] rpl::producer<> RevealSpoilersChanges();
+ [[nodiscard]] bool KeepSecretMedia();
+ [[nodiscard]] bool ScreenshotSecretMedia();
+ [[nodiscard]] bool ViewAsTl();
+diff --git a/Telegram/SourceFiles/tele/tele_spoilers.cpp b/Telegram/SourceFiles/tele/tele_spoilers.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..deb7950a9013143f679eb7bda8107f0ec9344b79
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_spoilers.cpp
+@@ -0,0 +1,198 @@
++#include "tele/tele_spoilers.h"
++
++#include "core/application.h"
++#include "data/data_channel.h"
++#include "data/data_forum.h"
++#include "data/data_forum_topic.h"
++#include "data/data_media_types.h"
++#include "data/data_peer.h"
++#include "data/data_photo.h"
++#include "data/data_session.h"
++#include "data/data_user.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "history/view/history_view_element.h"
++#include "history/view/history_view_item_preview.h"
++#include "history/view/media/history_view_media.h"
++#include "history/view/media/history_view_media_spoiler.h"
++#include "main/main_account.h"
++#include "main/main_domain.h"
++#include "main/main_session.h"
++#include "tele/tele_options.h"
++#include "ui/text/text.h"
++
++namespace Tele {
++namespace {
++
++constexpr auto kCompactThreshold = 256;
++
++using Views = std::unordered_map<
++	const HistoryView::Element*,
++	base::weak_ptr<HistoryView::Element>>;
++
++struct State {
++	State();
++
++	Views views;
++	size_t compactAt = kCompactThreshold;
++	rpl::lifetime lifetime;
++};
++
++template <typename Callback>
++void EnumerateSessions(Callback &&callback) {
++	if (!Core::IsAppLaunched()) {
++		return;
++	}
++	for (const auto &[index, account] : Core::App().domain().accounts()) {
++		if (const auto session = account->maybeSession()) {
++			callback(not_null<Main::Session*>(session));
++		}
++	}
++}
++
++void InvalidatePreview(not_null<Data::Thread*> thread) {
++	if (const auto item = thread->chatListMessage()) {
++		thread->lastItemDialogsView().itemInvalidated(item);
++		thread->updateChatListEntry();
++	}
++}
++
++void InvalidatePreviews(not_null<Main::Session*> session) {
++	const auto owner = &session->data();
++	const auto invalidate = [&](not_null<PeerData*> peer) {
++		const auto history = owner->historyLoaded(peer);
++		if (!history) {
++			return;
++		}
++		InvalidatePreview(history);
++		if (const auto forum = peer->forum()) {
++			forum->enumerateTopics([](not_null<Data::ForumTopic*> topic) {
++				InvalidatePreview(topic);
++			});
++		}
++	};
++	owner->enumerateUsers([&](not_null<UserData*> user) {
++		invalidate(user);
++	});
++	owner->enumerateGroups(invalidate);
++	owner->enumerateBroadcasts([&](not_null<ChannelData*> channel) {
++		invalidate(channel);
++	});
++}
++
++void RefreshAll(State &state) {
++	auto items = base::flat_set<not_null<HistoryItem*>>();
++	for (const auto &[key, weak] : base::take(state.views)) {
++		if (const auto view = weak.get()) {
++			items.emplace(view->data());
++		}
++	}
++	state.compactAt = kCompactThreshold;
++	for (const auto &item : items) {
++		item->history()->owner().requestItemViewRefresh(item);
++	}
++	EnumerateSessions(InvalidatePreviews);
++}
++
++State &Get() {
++	static State state;
++	return state;
++}
++
++State::State() {
++	RevealSpoilersChanges(
++	) | rpl::on_next([] {
++		RefreshAll(Get());
++	}, lifetime);
++}
++
++void Track(not_null<HistoryView::Element*> view) {
++	auto &state = Get();
++	auto &weak = state.views[view.get()];
++	if (weak.get() == view.get()) {
++		return;
++	}
++	weak = base::make_weak(view.get());
++	if (state.views.size() < state.compactAt) {
++		return;
++	}
++	for (auto i = begin(state.views); i != end(state.views);) {
++		if (i->second.get()) {
++			++i;
++		} else {
++			i = state.views.erase(i);
++		}
++	}
++	state.compactAt = std::max(
++		size_t(kCompactThreshold),
++		state.views.size() * 2);
++}
++
++[[nodiscard]] bool RevealsIn(not_null<HistoryView::Element*> view) {
++	return RevealSpoilers()
++		&& (view->delegate()->elementContext()
++			!= HistoryView::Context::ContactPreview);
++}
++
++} // namespace
++
++void RevealTextSpoilers(Ui::Text::String &text) {
++	if (RevealSpoilers() && text.hasSpoilers()) {
++		text.setSpoilerRevealed(true, anim::type::instant);
++	}
++}
++
++void RevealElementSpoilers(
++		not_null<HistoryView::Element*> view,
++		Ui::Text::String &text) {
++	if (!text.hasSpoilers()) {
++		if (view->data()->richPage()) {
++			Track(view);
++		}
++		return;
++	}
++	Track(view);
++	if (RevealsIn(view)) {
++		text.setSpoilerRevealed(true, anim::type::instant);
++	}
++}
++
++void RevealMediaSpoiler(
++		not_null<HistoryView::Media*> media,
++		not_null<HistoryItem*> item,
++		not_null<HistoryView::MediaSpoiler*> spoiler) {
++	const auto view = media->parent();
++	Track(view);
++	if (!RevealsIn(view)
++		|| item->isMediaSensitive()
++		|| item->isTtlCoveredMedia()) {
++		return;
++	} else if (const auto data = item->media(); data && data->ttlSeconds()) {
++		return;
++	} else if (const auto photo = media->getPhoto()
++		; photo && photo->extendedMediaPreview()) {
++		return;
++	}
++	spoiler->revealed = true;
++}
++
++void RevealPreviewSpoilers(
++		not_null<const HistoryItem*> item,
++		Ui::Text::String &text) {
++	Get();
++	if (!item->out()) {
++		const auto peer = item->history()->peer;
++		if (peer->isNotificationsUser() || peer->isVerifyCodes()) {
++			return;
++		}
++	}
++	RevealTextSpoilers(text);
++}
++
++bool RevealPreviewSpoiler(
++		not_null<const Data::Media*> media,
++		const HistoryView::ToPreviewOptions &options) {
++	return options.revealSpoilers && !media->ttlSeconds();
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_spoilers.h b/Telegram/SourceFiles/tele/tele_spoilers.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..37668ac221a83ce2402e1cb10b3441700c822526
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_spoilers.h
+@@ -0,0 +1,37 @@
++#pragma once
++
++class HistoryItem;
++
++namespace Data {
++class Media;
++} // namespace Data
++
++namespace HistoryView {
++class Element;
++class Media;
++struct MediaSpoiler;
++struct ToPreviewOptions;
++} // namespace HistoryView
++
++namespace Ui::Text {
++class String;
++} // namespace Ui::Text
++
++namespace Tele {
++
++void RevealTextSpoilers(Ui::Text::String &text);
++void RevealElementSpoilers(
++	not_null<HistoryView::Element*> view,
++	Ui::Text::String &text);
++void RevealMediaSpoiler(
++	not_null<HistoryView::Media*> media,
++	not_null<HistoryItem*> item,
++	not_null<HistoryView::MediaSpoiler*> spoiler);
++void RevealPreviewSpoilers(
++	not_null<const HistoryItem*> item,
++	Ui::Text::String &text);
++[[nodiscard]] bool RevealPreviewSpoiler(
++	not_null<const Data::Media*> media,
++	const HistoryView::ToPreviewOptions &options);
++
++} // namespace Tele

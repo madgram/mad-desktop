@@ -1,0 +1,203 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 23:43:00 +0300
+Subject: [PATCH] feat: hide the mentions and reactions buttons
+
+---
+ Telegram/CMakeLists.txt                       |  2 ++
+ .../view/history_view_corner_buttons.cpp      |  9 +++++-
+ .../SourceFiles/settings/settings_tele.cpp    |  2 ++
+ .../SourceFiles/tele/tele_corner_buttons.cpp  | 23 ++++++++++++++
+ .../SourceFiles/tele/tele_corner_buttons.h    | 12 ++++++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 30 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  6 ++++
+ 7 files changed, 83 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_corner_buttons.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_corner_buttons.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index ec422697b2d5134d7f87a38355adb6d27ecc1b71..1431081e249e6d2d1a584060e0a69e419e816310 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2812,6 +2812,8 @@ PRIVATE
+     tele/tele_changelog.h
+     tele/tele_chat_backgrounds.cpp
+     tele/tele_chat_backgrounds.h
++    tele/tele_corner_buttons.cpp
++    tele/tele_corner_buttons.h
+     tele/tele_crash.cpp
+     tele/tele_crash.h
+     tele/tele_deleted.cpp
+diff --git a/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp b/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
+index 82315830b3be59ddf467bcc0b1b6551192f1459d..37b067f6f077d9047b37c22bcc5af0c8a4164502 100644
+--- a/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "menu/menu_send.h"
++#include "tele/tele_corner_buttons.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/controls/jump_down_button.h"
+ #include "ui/toast/toast.h"
+@@ -276,6 +277,10 @@ CornerButtons::CornerButtons(
+ 	SendMenu::SetupUnreadPollVotesMenu(_pollVotes.widget.data(), [=] {
+ 		return _delegate->cornerButtonsThread();
+ 	});
++
++	Tele::CornerButtonsHiddenChanges() | rpl::on_next([=] {
++		updateUnreadThingsVisibility();
++	}, _column.lifetime());
+ }
+ 
+ void CornerButtons::updateAccessibleDescription(CornerButton &button) {
+@@ -474,7 +479,9 @@ void CornerButtons::updateUnreadThingsVisibility() {
+ 	const auto updateWithCount = [&](Type type, int count) {
+ 		updateVisibility(
+ 			type,
+-			(count > 0) && _delegate->cornerButtonsUnreadMayBeShown());
++			(count > 0)
++				&& _delegate->cornerButtonsUnreadMayBeShown()
++				&& !Tele::CornerButtonHidden(type));
+ 	};
+ 	if (_delegate->cornerButtonsHas(Type::Mentions)
+ 		&& unreadThings.trackMentions(thread)) {
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 6f1254df1b8665544f208719b49d1bc978f43ef2..8d4f41fb66e3cbb31a0bb868f156211065296335 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -1346,6 +1346,8 @@ void FillInterface(SectionBuilder &builder) {
+ 	AddGroupTitle(builder, u"Chats and profiles"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionBubbleBadges);
+ 	AddOptionToggle(builder, ::Tele::kOptionStaticUserpicsChats);
++	AddOptionToggle(builder, ::Tele::kOptionHideMentionsButton);
++	AddOptionToggle(builder, ::Tele::kOptionHideReactionsButton);
+ 	AddCallButtons(builder);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Text"_q);
+diff --git a/Telegram/SourceFiles/tele/tele_corner_buttons.cpp b/Telegram/SourceFiles/tele/tele_corner_buttons.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..a26a8bec8d16b1e9278bd4b266ceea3464754447
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_corner_buttons.cpp
+@@ -0,0 +1,23 @@
++#include "tele/tele_corner_buttons.h"
++
++#include "history/view/history_view_corner_buttons.h"
++#include "tele/tele_options.h"
++
++namespace Tele {
++
++bool CornerButtonHidden(HistoryView::CornerButtonType type) {
++	using Type = HistoryView::CornerButtonType;
++	switch (type) {
++	case Type::Mentions: return HideMentionsButton();
++	case Type::Reactions: return HideReactionsButton();
++	default: return false;
++	}
++}
++
++rpl::producer<> CornerButtonsHiddenChanges() {
++	return rpl::merge(
++		HideMentionsButtonChanges(),
++		HideReactionsButtonChanges());
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_corner_buttons.h b/Telegram/SourceFiles/tele/tele_corner_buttons.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..66b8794f83a2cefcd14ee1ee8d9beda86acef87b
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_corner_buttons.h
+@@ -0,0 +1,12 @@
++#pragma once
++
++namespace HistoryView {
++enum class CornerButtonType;
++} // namespace HistoryView
++
++namespace Tele {
++
++[[nodiscard]] bool CornerButtonHidden(HistoryView::CornerButtonType type);
++[[nodiscard]] rpl::producer<> CornerButtonsHiddenChanges();
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index a2b64f3a3fa13d80f300fcfa7a674109620d51ca..9b36d078a77e9650be22095fe74fbf6eac120c6d 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -35,6 +35,8 @@ const char kOptionHideAllChats[] = "tele-hide-all-chats";
+ const char kOptionJumpToFirst[] = "tele-jump-to-first";
+ const char kOptionStaticUserpicsList[] = "tele-static-userpics-list";
+ const char kOptionStaticUserpicsChats[] = "tele-static-userpics-chats";
++const char kOptionHideMentionsButton[] = "tele-hide-mentions-button";
++const char kOptionHideReactionsButton[] = "tele-hide-reactions-button";
+ const char kOptionShowGiftIds[] = "tele-show-gift-ids";
+ const char kOptionShowRegularGiftIds[] = "tele-show-regular-gift-ids";
+ const char kOptionSeeTgButton[] = "tele-seetg-button";
+@@ -269,6 +271,18 @@ base::options::toggle StaticUserpicsChatsOption({
+ 	.description = "Opening the photo still plays it.",
+ });
+ 
++base::options::toggle HideMentionsButtonOption({
++	.id = kOptionHideMentionsButton,
++	.name = "Hide the mentions button",
++	.description = "No @ button above the input field for unread mentions.",
++});
++
++base::options::toggle HideReactionsButtonOption({
++	.id = kOptionHideReactionsButton,
++	.name = "Hide the reactions button",
++	.description = "No heart button above the input field for unread reactions.",
++});
++
+ base::options::toggle ShowGiftIdsOption({
+ 	.id = kOptionShowGiftIds,
+ 	.name = "Show gift IDs",
+@@ -692,6 +706,22 @@ rpl::producer<> StaticUserpicsChatsChanges() {
+ 	return StaticUserpicsChatsOption.changes();
+ }
+ 
++bool HideMentionsButton() {
++	return HideMentionsButtonOption.value();
++}
++
++rpl::producer<> HideMentionsButtonChanges() {
++	return HideMentionsButtonOption.changes();
++}
++
++bool HideReactionsButton() {
++	return HideReactionsButtonOption.value();
++}
++
++rpl::producer<> HideReactionsButtonChanges() {
++	return HideReactionsButtonOption.changes();
++}
++
+ bool ShowGiftIds() {
+ 	return ShowGiftIdsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 4947282735f3e39d5aa5abe512fb640e8a87fa0b..e53fd2bb265dc137e0a83cfff4d8cb598f63fc62 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -32,6 +32,8 @@ extern const char kOptionJumpToFirst[];
+ extern const char kOptionStaticUserpicsList[];
+ extern const char kOptionGhostInMenu[];
+ extern const char kOptionStaticUserpicsChats[];
++extern const char kOptionHideMentionsButton[];
++extern const char kOptionHideReactionsButton[];
+ extern const char kOptionShowGiftIds[];
+ extern const char kOptionShowRegularGiftIds[];
+ extern const char kOptionSeeTgButton[];
+@@ -108,6 +110,10 @@ void SetGroupCallButton(const QString &value);
+ [[nodiscard]] rpl::producer<> StaticUserpicsListChanges();
+ [[nodiscard]] bool StaticUserpicsChats();
+ [[nodiscard]] rpl::producer<> StaticUserpicsChatsChanges();
++[[nodiscard]] bool HideMentionsButton();
++[[nodiscard]] rpl::producer<> HideMentionsButtonChanges();
++[[nodiscard]] bool HideReactionsButton();
++[[nodiscard]] rpl::producer<> HideReactionsButtonChanges();
+ [[nodiscard]] bool ShowGiftIds();
+ [[nodiscard]] bool ShowRegularGiftIds();
+ [[nodiscard]] bool SeeTgButton();

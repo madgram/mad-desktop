@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yar2slav <191513735+yar2slav@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 22:20:24 +0200
+Subject: [PATCH] fix: a hidden message leaves no empty space behind
+
+---
+ .../history/view/history_view_element.cpp     | 25 +++++++++++++++++++
+ .../history/view/history_view_element.h       |  2 ++
+ .../history/view/history_view_message.cpp     |  1 +
+ .../view/history_view_service_message.cpp     |  1 +
+ 4 files changed, 29 insertions(+)
+
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index 9e1054ec041c141c5050b3c2ee36227b22055edd..f0df5abeebcd1c8ba4472d8e60fa1d421f0a4d04 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -2777,9 +2777,34 @@ QSize Element::countCurrentSize(int newWidth) {
+ 	if (_flags & Flag::NeedsResize) {
+ 		initDimensions();
+ 	}
++	if (isHidden()) {
++		_flags |= Flag::LaidOutHidden;
++	} else {
++		_flags &= ~Flag::LaidOutHidden;
++	}
+ 	return performCountCurrentSize(newWidth);
+ }
+ 
++void Element::refreshIfHiddenChanged() const {
++	if ((_flags & Flag::NeedsResize)
++		|| (isHidden() == ((_flags & Flag::LaidOutHidden) != 0))) {
++		return;
++	}
++	static auto Pending = base::flat_set<FullMsgId>();
++	const auto item = data();
++	const auto id = item->fullId();
++	if (!Pending.emplace(id).second) {
++		return;
++	}
++	const auto session = &item->history()->session();
++	crl::on_main(session, [=] {
++		Pending.remove(id);
++		if (const auto item = session->data().message(id)) {
++			session->data().requestItemViewRefresh(item);
++		}
++	});
++}
++
+ bool Element::countIsTopicRootReply() const {
+ 	const auto item = data();
+ 	if (!item->history()->isForum()) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.h b/Telegram/SourceFiles/history/view/history_view_element.h
+index 5e10d9adb9f13e85c3fa9cd38168ee9f486ac51b..fef74b882a06b3011039c36c0867e79c20a60e70 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.h
++++ b/Telegram/SourceFiles/history/view/history_view_element.h
+@@ -453,6 +453,7 @@ public:
+ 		MediaOverriden           = 0x0800,
+ 		HeavyCustomEmoji         = 0x1000,
+ 		SummaryShown             = 0x2000,
++		LaidOutHidden            = 0x4000,
+ 	};
+ 	using Flags = base::flags<Flag>;
+ 	friend inline constexpr auto is_flag_type(Flag) { return true; }
+@@ -517,6 +518,7 @@ public:
+ 
+ 	[[nodiscard]] bool isHiddenByGroup() const;
+ 	[[nodiscard]] virtual bool isHidden() const;
++	void refreshIfHiddenChanged() const;
+ 
+ 	[[nodiscard]] bool isIsolatedEmoji() const {
+ 		return (_flags & Flag::SpecialOnlyEmoji)
+diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
+index 56c8de9c9403ebb57e8f0d2bf4dadb1dfb233575..7bda2bd5b181f91177517056501193970badf2b7 100644
+--- a/Telegram/SourceFiles/history/view/history_view_message.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
+@@ -1904,6 +1904,7 @@ int Message::marginBottom() const {
+ }
+ 
+ void Message::draw(Painter &p, const PaintContext &context) const {
++	refreshIfHiddenChanged();
+ 	auto g = countGeometry();
+ 	if (g.width() < 1) {
+ 		return;
+diff --git a/Telegram/SourceFiles/history/view/history_view_service_message.cpp b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
+index a57ed7fffdd0ad3489ff0da8ba1b6749ebfb9e16..e94989c43a11e6f4b46233a623f5a6b4c3157a61 100644
+--- a/Telegram/SourceFiles/history/view/history_view_service_message.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
+@@ -617,6 +617,7 @@ int Service::marginBottom() const {
+ }
+ 
+ void Service::draw(Painter &p, const PaintContext &context) const {
++	refreshIfHiddenChanged();
+ 	auto g = countGeometry();
+ 	if (g.width() < 1) {
+ 		return;

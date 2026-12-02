@@ -13,10 +13,10 @@ Subject: [PATCH] feat: add a tele section to the settings
  create mode 100644 Telegram/SourceFiles/settings/settings_tele.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 15a8f3c755fc154a51a687bd3ec67c70acabc53f..2098a465bea4670b1d6253ea1e08099dda309709 100644
+index 5e2e0e5338121b40eb6726e0b6f2c817da78d503..b180e1d7701900206b4e27baf6abd7c0339349c1 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2640,6 +2640,8 @@ endif()
+@@ -2788,6 +2788,8 @@ endif()
  set(TELE_BUILD 0 CACHE STRING "tele release number, 0 for local builds")
  nice_target_sources(Telegram ${src_loc}
  PRIVATE
@@ -26,18 +26,18 @@ index 15a8f3c755fc154a51a687bd3ec67c70acabc53f..2098a465bea4670b1d6253ea1e08099d
      tele/tele_build.h
  )
 diff --git a/Telegram/SourceFiles/settings/sections/settings_main.cpp b/Telegram/SourceFiles/settings/sections/settings_main.cpp
-index b452a175cb1da0b049df5ba2d5625ea4fafd50bd..db7b733a2886383904e5789dd3bb015ae8530c6e 100644
+index 06196a4b16c1c5486d8669e549b487c506a3674c..7d2079c74d09843856f6015ec0ea768f71a8539b 100644
 --- a/Telegram/SourceFiles/settings/sections/settings_main.cpp
 +++ b/Telegram/SourceFiles/settings/sections/settings_main.cpp
-@@ -62,6 +62,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "settings/sections/settings_premium.h"
- #include "settings/sections/settings_privacy_security.h"
+@@ -61,6 +61,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/settings_faq_suggestions.h"
+ #include "settings/settings_power_saving.h"
  #include "settings/settings_scale_preview.h"
 +#include "settings/settings_tele.h"
  #include "storage/localstorage.h"
- #include "ui/basic_click_handlers.h"
  #include "ui/boxes/confirm_box.h"
-@@ -472,6 +473,8 @@ void BuildSectionButtons(SectionBuilder &builder) {
+ #include "ui/boxes/peer_qr_box.h"
+@@ -471,6 +472,8 @@ void BuildSectionButtons(SectionBuilder &builder) {
  		},
  		.keywords = { u"translate"_q, u"localization"_q, u"language"_q },
  	});

@@ -17,10 +17,10 @@ Subject: [PATCH] feat: make the title bar label a live template
  create mode 100644 Telegram/SourceFiles/tele/tele_title.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 239c4c559526ff30bf7aa6b7df2a6fc4783a8ac1..f816ec236a592a4c20296eec0e768a80bb4b3ba0 100644
+index 32e499ddc4c120b3840eb978fce5e7b7d2fd788c..02d683f04fe81122e33fee0d6aa20bd7d4657404 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2652,6 +2652,8 @@ PRIVATE
+@@ -2800,6 +2800,8 @@ PRIVATE
      tele/tele_options.h
      tele/tele_shortcuts.cpp
      tele/tele_shortcuts.h
@@ -587,19 +587,19 @@ index f469c8cda38471623fb6b02ef4e65976373424f0..c5365571e3ab23a66bbfb46a09d5a52f
  
  	rpl::merge(
 diff --git a/Telegram/SourceFiles/window/main_window.cpp b/Telegram/SourceFiles/window/main_window.cpp
-index 9f45372d7db30e20ee31ccbbd945c7ac40da88cf..1f0aac165bedd12664f121add8e4018bebc8d3bc 100644
+index 5142c58a0212a47a3fd5c4c46dd5526106b301c7..220dd3bd6f463e16f74a43f7ac59fed7a350b295 100644
 --- a/Telegram/SourceFiles/window/main_window.cpp
 +++ b/Telegram/SourceFiles/window/main_window.cpp
-@@ -48,7 +48,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "apiwrap.h"
- #include "mainwidget.h" // session->content()->windowShown().
- #include "tray.h"
+@@ -30,7 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "platform/platform_specific.h"
+ #include "platform/platform_window_title.h"
+ #include "storage/localstorage.h"
 -#include "tele/tele_build.h"
 +#include "tele/tele_title.h"
- #include "styles/style_window.h"
- #include "styles/style_dialogs.h" // ChildSkip().x() for new child windows.
- 
-@@ -719,7 +719,13 @@ void MainWindow::setupCanaryTitleLabel() {
+ #include "tray.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/controls/title_sub_widget.h"
+@@ -736,7 +736,13 @@ void MainWindow::setupCanaryTitleLabel() {
  	const auto label = Ui::CreateTitleSubWidget(
  		title,
  		st::titleSubWidgetStyle,
@@ -614,7 +614,7 @@ index 9f45372d7db30e20ee31ccbbd945c7ac40da88cf..1f0aac165bedd12664f121add8e4018b
  		layout->value(
  		) | rpl::map([](const Ui::Platform::TitleLayout &layout) {
  			return layout.onLeft() ? style::al_right : style::al_left;
-@@ -735,8 +741,9 @@ void MainWindow::setupCanaryTitleLabel() {
+@@ -752,8 +758,9 @@ void MainWindow::setupCanaryTitleLabel() {
  
  QString MainWindow::nativeTitleSuffix() const {
  	const auto title = titleWidget();

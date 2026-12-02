@@ -1,0 +1,168 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 04:56:29 +0300
+Subject: [PATCH] feat: hide call buttons
+
+---
+ .../history/view/history_view_top_bar_widget.cpp |  9 ++++++++-
+ Telegram/SourceFiles/info/info_wrap_widget.cpp   |  6 +++++-
+ .../info/profile/info_profile_top_bar.cpp        |  4 +++-
+ Telegram/SourceFiles/settings/settings_tele.cpp  |  1 +
+ Telegram/SourceFiles/tele/tele_options.cpp       | 16 ++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h         |  3 +++
+ 6 files changed, 36 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+index 7de8ca76d984ecd582937e6428d0e9039d0c2906..57d4266c3bcbb442ba7aea5a231867a60c4f2608 100644
+--- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
+@@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_media_prepare.h"
+ #include "storage/storage_shared_media.h"
+ #include "support/support_helper.h"
++#include "tele/tele_options.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/boxes/report_box_graphics.h" // Ui::ReportReason
+ #include "ui/controls/button_context_menu.h"
+@@ -261,6 +262,11 @@ TopBarWidget::TopBarWidget(
+ 		updateConnectingState();
+ 	}, lifetime());
+ 
++	Tele::HideCallsChanges(
++	) | rpl::on_next([=] {
++		updateControlsVisibility();
++	}, lifetime());
++
+ 	setCursor(style::cur_pointer);
+ 	_call->setAccessibleName(tr::lng_profile_action_short_call(tr::now));
+ 	_groupCall->setAccessibleName(tr::lng_group_call_title(tr::now));
+@@ -1439,7 +1445,8 @@ void TopBarWidget::updateControlsVisibility() {
+ 	}();
+ 	_call->setVisible(historyMode
+ 		&& callsEnabled
+-		&& !_chooseForReportReason);
++		&& !_chooseForReportReason
++		&& !Tele::HideCalls());
+ 	const auto groupCallsEnabled = [&] {
+ 		if (const auto peer = _activeChat.key.peer()) {
+ 			if (!peer->isUser() && peer->canManageGroupCall()) {
+diff --git a/Telegram/SourceFiles/info/info_wrap_widget.cpp b/Telegram/SourceFiles/info/info_wrap_widget.cpp
+index bdfaac833c154c62f3abc3a7faa0b99eb87979cd..495a12c6f56394601fe8c82f75bb80a9d853f9f8 100644
+--- a/Telegram/SourceFiles/info/info_wrap_widget.cpp
++++ b/Telegram/SourceFiles/info/info_wrap_widget.cpp
+@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "settings/sections/settings_shortcuts.h"
+ #include "settings/settings_search.h"
++#include "tele/tele_options.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/boxes/peer_qr_box.h"
+ #include "ui/effects/ripple_animation.h" // MaskByDrawer.
+@@ -658,7 +659,10 @@ void WrapWidget::addProfileCallsButton() {
+ 
+ 	const auto peer = key().peer();
+ 	const auto user = peer ? peer->asUser() : nullptr;
+-	if (!user || user->sharedMediaInfo() || user->isInaccessible()) {
++	if (!user
++		|| user->sharedMediaInfo()
++		|| user->isInaccessible()
++		|| Tele::HideCalls()) {
+ 		return;
+ 	}
+ 
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index 2255b8be2ca9412f2510f16d24636a8c87c5bea9..1edf2cd82097a23671419781a6daca1e659c747f 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -74,6 +74,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "settings/settings_credits_graphics.h"
+ #include "storage/storage_media_prepare.h"
++#include "tele/tele_options.h"
+ #include "ui/boxes/show_or_premium_box.h"
+ #include "ui/controls/stars_rating.h"
+ #include "ui/controls/swipe_handler.h"
+@@ -1319,7 +1320,8 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
+ 		&& user
+ 		&& !user->sharedMediaInfo()
+ 		&& !user->isInaccessible()
+-		&& user->callsStatus() != UserData::CallsStatus::Disabled) {
++		&& user->callsStatus() != UserData::CallsStatus::Disabled
++		&& !Tele::HideCalls()) {
+ 		const auto call = Ui::CreateChild<TopBarActionButton>(
+ 			this,
+ 			tr::lng_profile_action_short_call(tr::now),
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 038494773a727251030814dfa4713ce30c90f754..056e97d9adf2b3f361b82a1b4ed57b8e04643b59 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -619,6 +619,7 @@ void TeleSection::setupContent() {
+ 	Ui::AddSubsectionTitle(content, rpl::single(u"Chats"_q));
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionGroupQuickReplies);
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionBubbleBadges);
++	AddOptionToggle(content, controller(), ::Tele::kOptionHideCalls);
+ 	Ui::AddSkip(content);
+ 	Ui::AddDivider(content);
+ 	Ui::AddSkip(content);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 2cacce9fd80aa5996866375a8d732e509ef83ccf..f109679ecd0219652b65ff7e7ac783fc4ee5a1c8 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -10,6 +10,7 @@ const char kOptionButtonPayloads[] = "tele-button-payloads";
+ const char kOptionAutoUpdate[] = "tele-auto-update";
+ const char kOptionGroupQuickReplies[] = "tele-group-quick-replies";
+ const char kOptionBubbleBadges[] = "tele-bubble-badges";
++const char kOptionHideCalls[] = "tele-hide-calls";
+ const char kOptionShowGiftIds[] = "tele-show-gift-ids";
+ const char kOptionPeerIdsWithoutSpaces[] = "tele-peer-ids-without-spaces";
+ const char kOptionBotApiPeerIds[] = "tele-bot-api-peer-ids";
+@@ -66,6 +67,13 @@ base::options::toggle GroupQuickRepliesOption({
+ 		"keyboards, via-bot labels and message effects are dropped.",
+ });
+ 
++base::options::toggle HideCallsOption({
++	.id = kOptionHideCalls,
++	.name = "Hide call buttons",
++	.description = "No call button in the top bar of private chats "
++		"and in profiles.",
++});
++
+ base::options::toggle BubbleBadgesOption({
+ 	.id = kOptionBubbleBadges,
+ 	.name = "Badges next to names in messages",
+@@ -187,6 +195,14 @@ bool GroupQuickReplies() {
+ 	return GroupQuickRepliesOption.value();
+ }
+ 
++bool HideCalls() {
++	return HideCallsOption.value();
++}
++
++rpl::producer<> HideCallsChanges() {
++	return HideCallsOption.changes() | rpl::to_empty;
++}
++
+ bool BubbleBadges() {
+ 	return BubbleBadgesOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 5a4ff881e9e019daad2c6e1b559d96eae3f02641..b30375543002442f70eafc01d1192e9f44771f6d 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -8,6 +8,7 @@ extern const char kOptionButtonPayloads[];
+ extern const char kOptionAutoUpdate[];
+ extern const char kOptionGroupQuickReplies[];
+ extern const char kOptionBubbleBadges[];
++extern const char kOptionHideCalls[];
+ extern const char kOptionShowGiftIds[];
+ extern const char kOptionPeerIdsWithoutSpaces[];
+ extern const char kOptionBotApiPeerIds[];
+@@ -27,6 +28,8 @@ extern const char kOptionTitleTemplate[];
+ [[nodiscard]] rpl::producer<bool> AutoUpdateValue();
+ [[nodiscard]] bool GroupQuickReplies();
+ [[nodiscard]] bool BubbleBadges();
++[[nodiscard]] bool HideCalls();
++[[nodiscard]] rpl::producer<> HideCallsChanges();
+ [[nodiscard]] bool ShowGiftIds();
+ [[nodiscard]] bool PeerIdsWithoutSpaces();
+ [[nodiscard]] bool BotApiPeerIds();

@@ -18,10 +18,10 @@ Subject: [PATCH] feat: show seconds in message times
  create mode 100644 Telegram/SourceFiles/tele/tele_time.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index ed01e6532ee5374674b46e16de734bc788d306ed..3433f4667944e20fe6988900477c22228281c80a 100644
+index 82c120f808598a5ed90286d899d4583504654ccd..b8ddddb46b2035941e0c2f1b63810ff99e5772ef 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2662,6 +2662,8 @@ PRIVATE
+@@ -2810,6 +2810,8 @@ PRIVATE
      tele/tele_peer_id.h
      tele/tele_shortcuts.cpp
      tele/tele_shortcuts.h
@@ -31,18 +31,18 @@ index ed01e6532ee5374674b46e16de734bc788d306ed..3433f4667944e20fe6988900477c2222
      tele/tele_title.h
      tele/tele_updater.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
-index 76ba89ec88660844bdcfa42d15ab34531957a3d5..bb3e431f7b5dbf3d51145882f9549983857e9cf2 100644
+index dfdeeb551c00e913fc6c12fb674e65a597467ab5..fe24f043816b1b6414b33d2f51225338fe9ddae1 100644
 --- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
-@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_session.h"
- #include "data/data_message_reactions.h"
- #include "window/window_session_controller.h"
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "lottie/lottie_icon.h"
+ #include "main/main_session.h"
 +#include "tele/tele_time.h"
- #include "styles/style_chat.h"
- #include "styles/style_credits.h"
- 
-@@ -71,7 +72,7 @@ namespace {
+ #include "ui/chat/chat_style.h"
+ #include "ui/chat/message_bubble.h"
+ #include "ui/effects/reaction_fly_animation.h"
+@@ -72,7 +73,7 @@ namespace {
  
  [[nodiscard]] QString FormatEditedDate(QDateTime sent, QDateTime edited) {
  	const auto today = QDateTime::currentDateTime().date();
@@ -51,7 +51,7 @@ index 76ba89ec88660844bdcfa42d15ab34531957a3d5..bb3e431f7b5dbf3d51145882f9549983
  	if (sent.date() == today && edited.date() == today) {
  		return tr::lng_edited_at(tr::now, lt_time, time);
  	}
-@@ -509,8 +510,8 @@ void BottomInfo::layoutDateText() {
+@@ -510,8 +511,8 @@ void BottomInfo::layoutDateText() {
  		? FormatEditedDate(_data.date, _data.editedDate)
  		: edited + ((_data.flags
  			& (Data::Flag::ForwardedDate | Data::Flag::FullDate))
@@ -63,18 +63,18 @@ index 76ba89ec88660844bdcfa42d15ab34531957a3d5..bb3e431f7b5dbf3d51145882f9549983
  	const auto afterAuthorWidth = st::msgDateFont->width(afterAuthor);
  	const auto authorWidth = st::msgDateFont->width(author);
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 3294916e3653f7ddff1adeef4eee81e532ecf609..ad70a3d0a0b179b13118ff156eb229a7eb79caf1 100644
+index a4444a95f25fe5bd0e8aaf3bff9ae6df14631de0..d990a9f0cfe21e1c76fe562fd5216b1dbce1a1bc 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_user.h"
- #include "lang/lang_keys.h"
+@@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "payments/payments_reaction_process.h" // TryAddingPaidReaction.
+ #include "spellcheck/spellcheck_highlight_syntax.h"
  #include "tele/tele_ignored.h"
 +#include "tele/tele_time.h"
- #include "styles/style_chat.h"
- #include "styles/style_chat_style.h"
- #include "styles/style_dialogs.h"
-@@ -2260,7 +2261,7 @@ void Element::validateText() {
+ #include "ui/chat/chat_style.h"
+ #include "ui/chat/torn_edge.h"
+ #include "ui/effects/glare.h"
+@@ -2261,7 +2262,7 @@ void Element::validateText() {
  		const auto &customLinks = contextDependentText.text.empty()
  			? _textItem->customTextLinks()
  			: contextDependentText.links;

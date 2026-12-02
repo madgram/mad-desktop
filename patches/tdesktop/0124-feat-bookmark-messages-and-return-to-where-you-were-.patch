@@ -1,0 +1,1872 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 29 Sep 2026 06:13:26 +0300
+Subject: [PATCH] feat: bookmark messages and return to where you were reading
+
+---
+ Telegram/CMakeLists.txt                       |    4 +
+ Telegram/SourceFiles/apiwrap.cpp              |    2 +
+ .../history/history_inner_widget.cpp          |    2 +
+ .../history/view/history_view_bottom_info.cpp |   13 +
+ .../history/view/history_view_bottom_info.h   |    3 +-
+ .../view/history_view_context_menu.cpp        |    5 +
+ .../view/history_view_corner_buttons.cpp      |   13 +
+ .../view/history_view_service_message.cpp     |    2 +
+ Telegram/SourceFiles/main/main_session.cpp    |    2 +
+ .../SourceFiles/settings/settings_tele.cpp    |   10 +
+ Telegram/SourceFiles/tele/tele_bookmarks.cpp  | 1161 +++++++++++++++++
+ Telegram/SourceFiles/tele/tele_bookmarks.h    |   97 ++
+ .../SourceFiles/tele/tele_bookmarks_box.cpp   |  143 ++
+ .../SourceFiles/tele/tele_bookmarks_box.h     |   22 +
+ Telegram/SourceFiles/tele/tele_menu_order.cpp |   10 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |   29 +
+ Telegram/SourceFiles/tele/tele_options.h      |    6 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |    2 +
+ .../SourceFiles/window/window_peer_menu.cpp   |    3 +
+ 19 files changed, 1528 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_bookmarks.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_bookmarks.h
+ create mode 100644 Telegram/SourceFiles/tele/tele_bookmarks_box.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_bookmarks_box.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 6c90440373e4b6fef71316b34e01cc7f97ebec25..53c78d4ffd7d9093bdef79c51466e58c27a6b067 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2802,6 +2802,10 @@ PRIVATE
+     tele/tele_app_name.h
+     tele/tele_badges.cpp
+     tele/tele_badges.h
++    tele/tele_bookmarks.cpp
++    tele/tele_bookmarks.h
++    tele/tele_bookmarks_box.cpp
++    tele/tele_bookmarks_box.h
+     tele/tele_build.cpp
+     tele/tele_build.h
+     tele/tele_bubble_badges.cpp
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index ff99ccd75472462150d6f5dc1e28b369a98408a3..2527833db50930cbb20a9b7862ce5f332e3c8318 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -99,6 +99,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/localimageloader.h"
+ #include "storage/storage_account.h"
+ #include "support/support_helper.h"
++#include "tele/tele_bookmarks.h"
+ #include "tele/tele_calcmula.h"
+ #include "tele/tele_changelog_chat.h"
+ #include "tele/tele_deleted_reply.h"
+@@ -3921,6 +3922,7 @@ mtpRequestId ApiWrap::requestGlobalMedia(
+ }
+ 
+ void ApiWrap::sendAction(const SendAction &action) {
++	Tele::BeforeSendAction(action);
+ 	if ((!action.options.scheduled || Tele::IsGhostScheduled(action))
+ 		&& !action.options.shortcutId
+ 		&& !action.replaceMediaOf) {
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 1e6ff4e56acc5024b94556f09c247ed12098db01..388cc5a1bad88d87e2a999cadbb407328ecdf40c 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -105,6 +105,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_sponsored.h"
+ #include "menu/menu_timecode_action.h"
+ #include "payments/payments_reaction_process.h"
++#include "tele/tele_bookmarks.h"
+ #include "tele/tele_button_payload.h"
+ #include "tele/tele_deleted_reply.h"
+ #include "tele/tele_edit_history.h"
+@@ -3122,6 +3123,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 			albumPartItem ? albumPartItem : item);
+ 		Tele::AddMarkViewedAction(_menu.get(), item);
+ 		Tele::AddMarkReadAction(_menu.get(), item);
++		Tele::AddBookmarkActions(_menu.get(), controller->uiShow(), item);
+ 		if (session->factchecks().canEdit(item)) {
+ 			const auto text = item->factcheckText();
+ 			const auto phrase = text.empty()
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+index 447bc2f32f9c89958978378ae0da57d9618ba2aa..622863ee5b8fc9d06d41416bf552ed56414f5b6b 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "lottie/lottie_icon.h"
+ #include "main/main_session.h"
++#include "tele/tele_bookmarks.h"
+ #include "tele/tele_deleted.h"
+ #include "tele/tele_time.h"
+ #include "ui/chat/chat_style.h"
+@@ -185,6 +186,9 @@ TextState BottomInfo::textState(
+ 			- ((_data.flags & Data::Flag::Deleted)
+ 				? Tele::DeletedIconWidth()
+ 				: 0)
++			- ((_data.flags & Data::Flag::Bookmarked)
++				? Tele::BookmarkIconWidth()
++				: 0)
+ 			- st::historyViewsSpace
+ 			- st::historyViewsWidth
+ 			- viewsWidth;
+@@ -315,6 +319,9 @@ void BottomInfo::paint(
+ 	if (_data.flags & Data::Flag::Deleted) {
+ 		right = Tele::PaintDeletedIcon(p, right, position.y());
+ 	}
++	if (_data.flags & Data::Flag::Bookmarked) {
++		right = Tele::PaintBookmarkIcon(p, right, position.y());
++	}
+ 
+ 	if (_data.flags & Data::Flag::Silent) {
+ 		const auto &icon = inverted
+@@ -624,6 +631,9 @@ QSize BottomInfo::countOptimalSize() {
+ 	if (_data.flags & Data::Flag::Deleted) {
+ 		width += Tele::DeletedIconWidth();
+ 	}
++	if (_data.flags & Data::Flag::Bookmarked) {
++		width += Tele::BookmarkIconWidth();
++	}
+ 	if (_data.flags & Data::Flag::Silent) {
+ 		width += st::historySilentWidth;
+ 	}
+@@ -697,6 +707,9 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
+ 	if (Tele::DeletedIconShown(item)) {
+ 		result.flags |= Flag::Deleted;
+ 	}
++	if (Tele::BookmarkIconShown(item)) {
++		result.flags |= Flag::Bookmarked;
++	}
+ 	if (message->context() == Context::ShortcutMessages) {
+ 		result.flags |= Flag::Shortcut;
+ 	} else if (message->context() == Context::MediaEditor) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.h b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
+index 3147d43a27185f5971d6711ccd903f1264f4ae1a..58a266b99dde7e17a43ae0b27221ffef81736354 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.h
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
+@@ -32,7 +32,7 @@ struct TextState;
+ class BottomInfo final : public Object {
+ public:
+ 	struct Data {
+-		enum class Flag : uint16 {
++		enum class Flag : uint32 {
+ 			Edited         = 0x001,
+ 			OutLayout      = 0x002,
+ 			Sending        = 0x004,
+@@ -49,6 +49,7 @@ public:
+ 			Updated        = 0x2000,
+ 			FullDate       = 0x4000,
+ 			Deleted        = 0x8000,
++			Bookmarked     = 0x10000,
+ 			//Unread, // We don't want to pass and update it in Date for now.
+ 		};
+ 		friend inline constexpr bool is_flag_type(Flag) { return true; };
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 593f642f8d402c444a098f70c033b0516c9a9eae..3f37e666445dbc6034fcd598e266ca3ef43734b5 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_timecode_action.h"
+ #include "settings/sections/settings_premium.h"
+ #include "spellcheck/spellcheck_types.h"
++#include "tele/tele_bookmarks.h"
+ #include "tele/tele_button_payload.h"
+ #include "tele/tele_custom_emoji.h"
+ #include "tele/tele_deleted_reply.h"
+@@ -1404,6 +1405,10 @@ void AddTopMessageActions(
+ 	Tele::AddEditHistoryAction(menu, request.navigation, request.item);
+ 	Tele::AddMarkViewedAction(menu, request.item);
+ 	Tele::AddMarkReadAction(menu, request.item);
++	Tele::AddBookmarkActions(
++		menu,
++		list->controller()->uiShow(),
++		request.item);
+ 	AddFactcheckAction(menu, request, list);
+ 	AddPinMessageAction(menu, request, list);
+ 	AddViewStatisticsAction(menu, request, list);
+diff --git a/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp b/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
+index 37b067f6f077d9047b37c22bcc5af0c8a4164502..1d8df7d6f2053df6f8d4ee61feb27eed822bb92a 100644
+--- a/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "menu/menu_send.h"
++#include "tele/tele_bookmarks.h"
+ #include "tele/tele_corner_buttons.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/controls/jump_down_button.h"
+@@ -281,6 +282,13 @@ CornerButtons::CornerButtons(
+ 	Tele::CornerButtonsHiddenChanges() | rpl::on_next([=] {
+ 		updateUnreadThingsVisibility();
+ 	}, _column.lifetime());
++	Tele::SetupCornerBookmarks(
++		&_column,
++		_parent,
++		_scrollViewportEvent,
++		st,
++		_delegate,
++		[=] { updatePositions(); });
+ }
+ 
+ void CornerButtons::updateAccessibleDescription(CornerButton &button) {
+@@ -466,6 +474,7 @@ void CornerButtons::updateUnreadThingsVisibility() {
+ 	if (_delegate->cornerButtonsIgnoreVisibility()) {
+ 		return;
+ 	}
++	Tele::UpdateCornerBookmarks(&_column);
+ 	const auto thread = _delegate->cornerButtonsThread();
+ 	if (!thread) {
+ 		updateVisibility(Type::Mentions, false);
+@@ -675,6 +684,10 @@ void CornerButtons::updatePositions() {
+ 	addToMask(_reactions);
+ 	addToMask(_pollVotes);
+ 	addToMask(_stash);
++	mask += Tele::PlaceCornerBookmarks(
++		&_column,
++		_stash.widget->geometry(),
++		shown(_stash));
+ 	_column.setAttribute(Qt::WA_TransparentForMouseEvents, mask.isEmpty());
+ 	if (_columnMask != mask) {
+ 		_columnMask = mask;
+diff --git a/Telegram/SourceFiles/history/view/history_view_service_message.cpp b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
+index 3a645fbbf73421fc835824a47e98e5ac7c24f82d..dd2c5a32388c9d8a7d214006b7b9a639e7504c8b 100644
+--- a/Telegram/SourceFiles/history/view/history_view_service_message.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
+@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "mainwidget.h"
+ #include "menu/menu_ttl_validator.h"
++#include "tele/tele_bookmarks.h"
+ #include "tele/tele_deleted.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/effects/reaction_fly_animation.h"
+@@ -650,6 +651,7 @@ void Service::draw(Painter &p, const PaintContext &context) const {
+ 	}
+ 	const auto deleted = Tele::DeletedFade(p, this);
+ 	Tele::PaintDeletedServiceIcon(p, context, this, g);
++	Tele::PaintBookmarkServiceIcon(p, context, this, g);
+ 
+ 	paintHighlight(p, context, g.height());
+ 
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 435b341f53ca6f019037716cf6d5ac85e0f0aabc..e3eb859683db9af0e944923de2b0b2413d247a07 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "storage/storage_facade.h"
+ #include "support/support_helper.h"
++#include "tele/tele_bookmarks.h"
+ #include "tele/tele_communities.h"
+ #include "tele/tele_local_pins.h"
+ #include "tele/tele_protected.h"
+@@ -292,6 +293,7 @@ Session::Session(
+ 	Tele::SetupProtectedCopies(this);
+ 	Tele::SetupCommunities(this);
+ 	Tele::SetupLocalPins(this);
++	Tele::SetupBookmarks(this);
+ }
+ 
+ void Session::appConfigRefreshed() {
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index ebf63ecc076289639bfd361bce3f6ffd4e3aec32..8e2d38cdfb490dc838e62ea83671f217cfc44c93 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -1925,6 +1925,16 @@ void FillChats(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionRevealSpoilers);
+ 	AddOptionToggle(builder, ::Tele::kOptionCopyProtected);
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Bookmarks"_q);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionBookmarks,
++		{ u"mark"_q, u"jump"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionReturnPoint,
++		{ u"jump"_q, u"scroll"_q });
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Sending order"_q);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_bookmarks.cpp b/Telegram/SourceFiles/tele/tele_bookmarks.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..38a3a3bb2a023f64ea341fa898e8db01b9202702
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_bookmarks.cpp
+@@ -0,0 +1,1161 @@
++#include "tele/tele_bookmarks.h"
++
++#include "api/api_common.h"
++#include "apiwrap.h"
++#include "base/event_filter.h"
++#include "base/unixtime.h"
++#include "data/data_forum_topic.h"
++#include "data/data_messages.h"
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "data/data_thread.h"
++#include "history/history.h"
++#include "history/history_inner_widget.h"
++#include "history/history_item.h"
++#include "history/view/history_view_corner_buttons.h"
++#include "history/view/history_view_element.h"
++#include "history/view/history_view_list_widget.h"
++#include "lang/lang_keys.h"
++#include "main/main_session.h"
++#include "main/session/session_show.h"
++#include "storage/details/storage_file_utilities.h"
++#include "storage/storage_account.h"
++#include "tele/tele_bookmarks_box.h"
++#include "tele/tele_ghost.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "tele/tele_shot_sharp.h"
++#include "ui/chat/chat_style.h"
++#include "ui/effects/animations.h"
++#include "ui/effects/ripple_animation.h"
++#include "ui/layers/generic_box.h"
++#include "ui/painter.h"
++#include "ui/rp_widget.h"
++#include "ui/toast/toast.h"
++#include "ui/unread_badge_paint.h"
++#include "ui/widgets/buttons.h"
++#include "ui/widgets/elastic_scroll.h"
++#include "ui/widgets/fields/input_field.h"
++#include "ui/widgets/menu/menu_add_action_callback.h"
++#include "ui/widgets/popup_menu.h"
++#include "ui/widgets/scroll_area.h"
++#include "window/window_session_controller.h"
++#include "styles/style_chat.h"
++#include "styles/style_chat_helpers.h"
++#include "styles/style_layers.h"
++#include "styles/style_menu_icons.h"
++
++namespace Tele {
++namespace {
++
++using namespace Storage::details;
++
++constexpr auto kMagic = quint32(0x7E1EB00C);
++constexpr auto kVersion = qint32(1);
++constexpr auto kMaxEntries = quint32(65536);
++constexpr auto kMaxName = 128;
++constexpr auto kMaxPreview = 256;
++
++using ThreadKey = std::pair<PeerId, MsgId>;
++
++struct Entry {
++	MsgId topicRootId = 0;
++	QString name;
++	QString preview;
++	TimeId date = 0;
++};
++
++struct Icon {
++	QImage image;
++	QRgb color = 0;
++	int size = 0;
++};
++
++[[nodiscard]] rpl::event_stream<> &Changes() {
++	static auto result = rpl::event_stream<>();
++	return result;
++}
++
++[[nodiscard]] Icon &CachedIcon() {
++	static auto result = Icon();
++	return result;
++}
++
++[[nodiscard]] QString Flatten(QString text) {
++	for (auto &ch : text) {
++		if (ch == QChar('\n')
++			|| ch == QChar::LineSeparator
++			|| ch == QChar::ParagraphSeparator) {
++			ch = QChar(' ');
++		}
++	}
++	return text.simplified();
++}
++
++[[nodiscard]] QString PreviewOf(not_null<const HistoryItem*> item) {
++	return Flatten(item->notificationText().text).left(kMaxPreview);
++}
++
++[[nodiscard]] ThreadKey KeyOf(not_null<Data::Thread*> thread) {
++	const auto topic = thread->asTopic();
++	return { thread->peer()->id, topic ? topic->rootId() : MsgId() };
++}
++
++[[nodiscard]] MsgId TopicRootOf(not_null<HistoryItem*> item) {
++	return item->history()->peer->isForum() ? item->topicRootId() : MsgId();
++}
++
++[[nodiscard]] bool Bookmarkable(not_null<const HistoryItem*> item) {
++	return item->isRegular()
++		&& IsServerMsgId(item->id)
++		&& !item->isScheduled()
++		&& !item->isBusinessShortcut();
++}
++
++class Store final {
++public:
++	explicit Store(not_null<Main::Session*> session);
++	~Store();
++
++	[[nodiscard]] static Store *Find(not_null<Main::Session*> session);
++
++	[[nodiscard]] const Entry *find(FullMsgId id) const;
++	[[nodiscard]] std::vector<Bookmark> list(
++		not_null<Data::Thread*> thread) const;
++	void add(not_null<HistoryItem*> item);
++	void rename(FullMsgId id, const QString &name);
++	void remove(FullMsgId id);
++
++	[[nodiscard]] FullMsgId returnPoint(ThreadKey key) const;
++	void setReturnPoint(ThreadKey key, FullMsgId id);
++	void clearReturnPoint(ThreadKey key);
++
++private:
++	[[nodiscard]] static base::flat_map<
++		not_null<Main::Session*>,
++		not_null<Store*>> &Registry();
++
++	[[nodiscard]] QString folder() const;
++	void read();
++	void write() const;
++	void changed(FullMsgId id);
++	void removed(not_null<const HistoryItem*> item);
++	void refreshViews() const;
++
++	const not_null<Main::Session*> _session;
++	base::flat_map<FullMsgId, Entry> _entries;
++	base::flat_map<ThreadKey, FullMsgId> _returns;
++	bool _cleared = false;
++	rpl::lifetime _lifetime;
++
++};
++
++Store::Store(not_null<Main::Session*> session)
++: _session(session) {
++	Registry().emplace(session, this);
++	read();
++
++	const auto owner = &session->data();
++	owner->itemRemoved(
++	) | rpl::on_next([=](not_null<const HistoryItem*> item) {
++		removed(item);
++	}, _lifetime);
++
++	owner->sessionDataAboutToBeCleared(
++	) | rpl::on_next([=] {
++		_cleared = true;
++	}, _lifetime);
++
++	MessageBookmarksChanges(
++	) | rpl::on_next([=] {
++		refreshViews();
++		Changes().fire({});
++	}, _lifetime);
++
++	ReturnPointChanges(
++	) | rpl::on_next([] {
++		Changes().fire({});
++	}, _lifetime);
++}
++
++Store::~Store() {
++	Registry().remove(_session);
++}
++
++base::flat_map<
++		not_null<Main::Session*>,
++		not_null<Store*>> &Store::Registry() {
++	static auto result = base::flat_map<
++		not_null<Main::Session*>,
++		not_null<Store*>>();
++	return result;
++}
++
++Store *Store::Find(not_null<Main::Session*> session) {
++	const auto &registry = Registry();
++	const auto i = registry.find(session);
++	return (i != end(registry)) ? i->second.get() : nullptr;
++}
++
++const Entry *Store::find(FullMsgId id) const {
++	const auto i = _entries.find(id);
++	return (i != end(_entries)) ? &i->second : nullptr;
++}
++
++std::vector<Bookmark> Store::list(not_null<Data::Thread*> thread) const {
++	const auto peer = thread->peer()->id;
++	const auto topic = thread->asTopic();
++	const auto root = topic ? topic->rootId() : MsgId();
++	auto result = std::vector<Bookmark>();
++	for (const auto &[id, entry] : _entries) {
++		if (id.peer != peer || (topic && entry.topicRootId != root)) {
++			continue;
++		}
++		result.push_back({
++			.id = id,
++			.topicRootId = entry.topicRootId,
++			.name = entry.name,
++			.preview = entry.preview,
++			.date = entry.date,
++		});
++	}
++	return result;
++}
++
++void Store::add(not_null<HistoryItem*> item) {
++	_entries[item->fullId()] = Entry{
++		.topicRootId = TopicRootOf(item),
++		.preview = PreviewOf(item),
++		.date = base::unixtime::now(),
++	};
++	changed(item->fullId());
++}
++
++void Store::rename(FullMsgId id, const QString &name) {
++	const auto i = _entries.find(id);
++	if (i == end(_entries)) {
++		return;
++	}
++	i->second.name = name.trimmed().left(kMaxName);
++	changed(id);
++}
++
++void Store::remove(FullMsgId id) {
++	if (_entries.remove(id)) {
++		changed(id);
++	}
++}
++
++FullMsgId Store::returnPoint(ThreadKey key) const {
++	const auto i = _returns.find(key);
++	return (i != end(_returns)) ? i->second : FullMsgId();
++}
++
++void Store::setReturnPoint(ThreadKey key, FullMsgId id) {
++	auto &point = _returns[key];
++	if (point != id) {
++		point = id;
++		write();
++		Changes().fire({});
++	}
++}
++
++void Store::clearReturnPoint(ThreadKey key) {
++	if (_returns.remove(key)) {
++		write();
++		Changes().fire({});
++	}
++}
++
++QString Store::folder() const {
++	const auto support = _session->local().supportModePath();
++	return QFileInfo(support).absolutePath() + '/';
++}
++
++void Store::read() {
++	auto file = FileReadDescriptor();
++	const auto key = _session->local().peekLegacyLocalKey();
++	if (!key
++		|| !ReadEncryptedFile(file, u"tele_bookmarks"_q, folder(), key)) {
++		return;
++	}
++	auto magic = quint32();
++	auto version = qint32();
++	auto owner = quint64();
++	auto count = quint32();
++	file.stream >> magic >> version >> owner >> count;
++	if (file.stream.status() != QDataStream::Ok
++		|| magic != kMagic
++		|| version != kVersion
++		|| owner != _session->uniqueId()
++		|| count > kMaxEntries) {
++		return;
++	}
++	auto entries = base::flat_map<FullMsgId, Entry>();
++	for (auto i = quint32(); i != count; ++i) {
++		auto peer = quint64();
++		auto msg = qint64();
++		auto root = qint64();
++		auto name = QString();
++		auto preview = QString();
++		auto date = qint32();
++		file.stream >> peer >> msg >> root >> name >> preview >> date;
++		if (file.stream.status() != QDataStream::Ok) {
++			return;
++		} else if (peer && msg > 0) {
++			entries.emplace(
++				FullMsgId(PeerId(PeerIdHelper(peer)), MsgId(msg)),
++				Entry{
++					.topicRootId = MsgId(root),
++					.name = name.left(kMaxName),
++					.preview = preview.left(kMaxPreview),
++					.date = TimeId(date),
++				});
++		}
++	}
++	auto points = quint32();
++	file.stream >> points;
++	if (file.stream.status() != QDataStream::Ok || points > kMaxEntries) {
++		return;
++	}
++	auto returns = base::flat_map<ThreadKey, FullMsgId>();
++	for (auto i = quint32(); i != points; ++i) {
++		auto peer = quint64();
++		auto root = qint64();
++		auto itemPeer = quint64();
++		auto itemMsg = qint64();
++		file.stream >> peer >> root >> itemPeer >> itemMsg;
++		if (file.stream.status() != QDataStream::Ok) {
++			return;
++		} else if (peer && itemPeer && itemMsg > 0) {
++			returns.emplace(
++				ThreadKey(PeerId(PeerIdHelper(peer)), MsgId(root)),
++				FullMsgId(PeerId(PeerIdHelper(itemPeer)), MsgId(itemMsg)));
++		}
++	}
++	_entries = std::move(entries);
++	_returns = std::move(returns);
++}
++
++void Store::write() const {
++	const auto key = _session->local().peekLegacyLocalKey();
++	if (!key) {
++		return;
++	}
++	auto size = sizeof(quint32) * 4 + sizeof(quint64);
++	for (const auto &[id, entry] : _entries) {
++		size += sizeof(quint64) * 3 + sizeof(qint32) + sizeof(quint32) * 2;
++		size += (entry.name.size() + entry.preview.size()) * sizeof(ushort);
++	}
++	size += _returns.size() * sizeof(quint64) * 4;
++	auto data = EncryptedDescriptor(size);
++	data.stream
++		<< kMagic
++		<< kVersion
++		<< quint64(_session->uniqueId())
++		<< quint32(_entries.size());
++	for (const auto &[id, entry] : _entries) {
++		data.stream
++			<< quint64(id.peer.value)
++			<< qint64(id.msg.bare)
++			<< qint64(entry.topicRootId.bare)
++			<< entry.name
++			<< entry.preview
++			<< qint32(entry.date);
++	}
++	data.stream << quint32(_returns.size());
++	for (const auto &[thread, id] : _returns) {
++		data.stream
++			<< quint64(thread.first.value)
++			<< qint64(thread.second.bare)
++			<< quint64(id.peer.value)
++			<< qint64(id.msg.bare);
++	}
++	auto file = FileWriteDescriptor(u"tele_bookmarks"_q, folder());
++	file.writeEncrypted(data, key);
++}
++
++void Store::changed(FullMsgId id) {
++	write();
++	if (const auto item = _session->data().message(id)) {
++		_session->data().requestItemViewRefresh(item);
++	}
++	Changes().fire({});
++}
++
++void Store::removed(not_null<const HistoryItem*> item) {
++	if (_cleared) {
++		return;
++	}
++	const auto id = item->fullId();
++	auto dirty = MessageBookmarks() && _entries.remove(id);
++	if (ReturnPoint()) {
++		for (auto i = begin(_returns); i != end(_returns);) {
++			if (i->second == id) {
++				i = _returns.erase(i);
++				dirty = true;
++			} else {
++				++i;
++			}
++		}
++	}
++	if (dirty) {
++		write();
++		Changes().fire({});
++	}
++}
++
++void Store::refreshViews() const {
++	for (const auto &[id, entry] : _entries) {
++		if (const auto item = _session->data().message(id)) {
++			_session->data().requestItemViewRefresh(item);
++		}
++	}
++}
++
++void RenameBox(
++		not_null<Ui::GenericBox*> box,
++		not_null<Main::Session*> session,
++		FullMsgId id) {
++	const auto store = Store::Find(session);
++	const auto entry = store ? store->find(id) : nullptr;
++	box->setTitle(rpl::single(Lower(u"Rename bookmark"_q)));
++	const auto field = box->addRow(object_ptr<Ui::InputField>(
++		box,
++		st::defaultInputField,
++		rpl::single(Lower(u"Name"_q)),
++		entry ? entry->name : QString()));
++	field->setMaxLength(kMaxName);
++	box->setFocusCallback([=] {
++		field->setFocusFast();
++	});
++	const auto weak = base::make_weak(session);
++	const auto save = [=] {
++		if (const auto strong = weak.get()) {
++			if (const auto store = Store::Find(strong)) {
++				store->rename(id, field->getLastText());
++			}
++		}
++		box->closeBox();
++	};
++	field->submits() | rpl::on_next(save, field->lifetime());
++	box->addButton(tr::lng_settings_save(), save);
++	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
++}
++
++class JumpButton final : public Ui::RippleButton {
++public:
++	JumpButton(QWidget *parent, const style::TwoIconButton &st, bool up);
++
++	void setCount(int count);
++
++private:
++	void paintEvent(QPaintEvent *e) override;
++	QImage prepareRippleMask() const override;
++	QPoint prepareRippleStartPosition() const override;
++
++	const style::TwoIconButton &_st;
++	const bool _up = false;
++	int _count = 0;
++
++};
++
++JumpButton::JumpButton(
++	QWidget *parent,
++	const style::TwoIconButton &st,
++	bool up)
++: RippleButton(parent, st.ripple)
++, _st(st)
++, _up(up) {
++	resize(_st.width, _st.height);
++	setCursor(style::cur_pointer);
++	hide();
++}
++
++void JumpButton::setCount(int count) {
++	if (_count != count) {
++		_count = count;
++		update();
++	}
++}
++
++QImage JumpButton::prepareRippleMask() const {
++	return Ui::RippleAnimation::EllipseMask(
++		QSize(_st.rippleAreaSize, _st.rippleAreaSize));
++}
++
++QPoint JumpButton::prepareRippleStartPosition() const {
++	return mapFromGlobal(QCursor::pos()) - _st.rippleAreaPosition;
++}
++
++void JumpButton::paintEvent(QPaintEvent *e) {
++	auto p = QPainter(this);
++	const auto over = isOver() || isDown();
++	(over ? _st.iconBelowOver : _st.iconBelow).paint(
++		p,
++		_st.iconPosition,
++		width());
++	paintRipple(p, _st.rippleAreaPosition.x(), _st.rippleAreaPosition.y());
++	const auto &below = _st.iconBelow;
++	const auto center = QPointF(_st.iconPosition)
++		+ QPointF(below.width(), below.height()) / 2.;
++	if (_up) {
++		p.save();
++		p.translate(center);
++		p.rotate(180.);
++		p.translate(-center);
++		(over ? _st.iconAboveOver : _st.iconAbove).paint(
++			p,
++			_st.iconPosition,
++			width());
++		p.restore();
++	} else {
++		const auto &icon = st::menuIconSavedMessages;
++		icon.paint(
++			p,
++			(center - QPointF(icon.width(), icon.height()) / 2.).toPoint(),
++			width(),
++			(over ? st::historyToDownFgOver : st::historyToDownFg)->c);
++	}
++	if (_count > 0) {
++		auto st = Ui::UnreadBadgeStyle();
++		st.align = style::al_center;
++		st.font = st::historyToDownBadgeFont;
++		st.size = st::historyToDownBadgeSize;
++		st.sizeId = Ui::UnreadBadgeSize::HistoryToDown;
++		Ui::PaintUnreadBadge(p, QString::number(_count), width(), 0, st, 4);
++	}
++}
++
++struct CornerButton {
++	CornerButton(QWidget *parent, const style::TwoIconButton &st, bool up)
++	: widget(parent, st, up) {
++	}
++
++	object_ptr<JumpButton> widget;
++	Ui::Animations::Simple animation;
++	bool shown = false;
++};
++
++class Corner final {
++public:
++	Corner(
++		not_null<Ui::RpWidget*> column,
++		not_null<QWidget*> scroll,
++		Fn<bool(QEvent*)> scrollViewportEvent,
++		not_null<const Ui::ChatStyle*> st,
++		not_null<HistoryView::CornerButtonsDelegate*> delegate,
++		Fn<void()> updatePositions);
++	~Corner();
++
++	[[nodiscard]] static Corner *Find(not_null<QWidget*> column);
++	[[nodiscard]] static std::vector<not_null<Corner*>> All();
++
++	void update();
++	[[nodiscard]] QRegion place(QRect below, float64 belowShown);
++	void beforeSend(const Api::SendAction &action);
++
++private:
++	struct ScrollState {
++		int top = 0;
++		int height = 0;
++		int max = 0;
++		QWidget *list = nullptr;
++	};
++	using Found = std::pair<HistoryView::Element*, int>;
++
++	[[nodiscard]] static base::flat_map<
++		not_null<QWidget*>,
++		not_null<Corner*>> &Registry();
++
++	[[nodiscard]] Data::Thread *thread() const;
++	[[nodiscard]] ScrollState scrollState() const;
++	[[nodiscard]] Found viewAt(const ScrollState &state, int top) const;
++	[[nodiscard]] HistoryItem *topVisible(const ScrollState &state) const;
++	[[nodiscard]] bool visible(FullMsgId id, const ScrollState &state) const;
++	void setShown(CornerButton &button, bool shown);
++	void bookmarksClick();
++	void returnClick();
++	void jump(FullMsgId id, bool removeMissing);
++
++	const not_null<Ui::RpWidget*> _column;
++	const not_null<QWidget*> _scroll;
++	const Fn<bool(QEvent*)> _scrollViewportEvent;
++	const not_null<HistoryView::CornerButtonsDelegate*> _delegate;
++	const Fn<void()> _updatePositions;
++	rpl::lifetime _stLifetime;
++	const style::TwoIconButton &_st;
++	CornerButton _returnPoint;
++	CornerButton _bookmarks;
++	FullMsgId _lastJump;
++	ThreadKey _awayKey;
++	bool _away = false;
++	rpl::lifetime _lifetime;
++
++};
++
++Corner::Corner(
++	not_null<Ui::RpWidget*> column,
++	not_null<QWidget*> scroll,
++	Fn<bool(QEvent*)> scrollViewportEvent,
++	not_null<const Ui::ChatStyle*> st,
++	not_null<HistoryView::CornerButtonsDelegate*> delegate,
++	Fn<void()> updatePositions)
++: _column(column)
++, _scroll(scroll)
++, _scrollViewportEvent(std::move(scrollViewportEvent))
++, _delegate(delegate)
++, _updatePositions(std::move(updatePositions))
++, _st(st->value(_stLifetime, st::historyToDown))
++, _returnPoint(column, _st, true)
++, _bookmarks(column, _st, false) {
++	Registry().emplace(column, this);
++
++	_returnPoint.widget->setAccessibleName(
++		Lower(u"Jump to where you were reading"_q));
++	_bookmarks.widget->setAccessibleName(Lower(u"Jump to bookmark"_q));
++	_returnPoint.widget->setClickedCallback([=] { returnClick(); });
++	_bookmarks.widget->setClickedCallback([=] { bookmarksClick(); });
++	for (const auto button : {
++		_returnPoint.widget.data(),
++		_bookmarks.widget.data(),
++	}) {
++		base::install_event_filter(button, [=](not_null<QEvent*> e) {
++			return (e->type() == QEvent::Wheel
++				&& _scrollViewportEvent(e.get()))
++				? base::EventFilterResult::Cancel
++				: base::EventFilterResult::Continue;
++		});
++	}
++
++	Changes().events(
++	) | rpl::on_next([=] {
++		if (!_delegate->cornerButtonsIgnoreVisibility()) {
++			update();
++		}
++	}, _lifetime);
++}
++
++Corner::~Corner() {
++	Registry().remove(_column);
++}
++
++base::flat_map<
++		not_null<QWidget*>,
++		not_null<Corner*>> &Corner::Registry() {
++	static auto result = base::flat_map<
++		not_null<QWidget*>,
++		not_null<Corner*>>();
++	return result;
++}
++
++Corner *Corner::Find(not_null<QWidget*> column) {
++	const auto &registry = Registry();
++	const auto i = registry.find(column);
++	return (i != end(registry)) ? i->second.get() : nullptr;
++}
++
++std::vector<not_null<Corner*>> Corner::All() {
++	auto result = std::vector<not_null<Corner*>>();
++	for (const auto &[column, corner] : Registry()) {
++		result.push_back(corner);
++	}
++	return result;
++}
++
++Data::Thread *Corner::thread() const {
++	using Type = HistoryView::CornerButtonType;
++	if (!_delegate->cornerButtonsHas(Type::Mentions)) {
++		return nullptr;
++	}
++	const auto result = _delegate->cornerButtonsThread();
++	return (result && (result->asHistory() || result->asTopic()))
++		? result
++		: nullptr;
++}
++
++Corner::ScrollState Corner::scrollState() const {
++	if (const auto area = dynamic_cast<Ui::ScrollArea*>(_scroll.get())) {
++		return {
++			.top = area->scrollTop(),
++			.height = area->height(),
++			.max = area->scrollTopMax(),
++			.list = area->widget(),
++		};
++	} else if (const auto elastic = dynamic_cast<Ui::ElasticScroll*>(
++			_scroll.get())) {
++		return {
++			.top = elastic->scrollTop(),
++			.height = elastic->height(),
++			.max = elastic->scrollTopMax(),
++			.list = elastic->widget(),
++		};
++	}
++	return {};
++}
++
++Corner::Found Corner::viewAt(const ScrollState &state, int top) const {
++	if (const auto inner = dynamic_cast<HistoryInner*>(state.list)) {
++		return inner->findViewForPinnedTracking(top);
++	} else if (const auto list = dynamic_cast<HistoryView::ListWidget*>(
++			state.list)) {
++		return list->findViewForPinnedTracking(top);
++	}
++	return { nullptr, 0 };
++}
++
++HistoryItem *Corner::topVisible(const ScrollState &state) const {
++	const auto [view, offset] = viewAt(state, state.top);
++	if (!view) {
++		return nullptr;
++	} else if (offset > 0) {
++		const auto next = state.top - offset + view->height();
++		if (next < state.top + state.height) {
++			const auto below = viewAt(state, next).first;
++			if (below && below != view) {
++				return below->data();
++			}
++		}
++	}
++	return view->data();
++}
++
++bool Corner::visible(FullMsgId id, const ScrollState &state) const {
++	const auto top = viewAt(state, state.top).first;
++	if (!top) {
++		return false;
++	}
++	const auto from = top->data()->fullId();
++	if (from.peer != id.peer || id.msg < from.msg) {
++		return false;
++	}
++	const auto bottom = viewAt(state, state.top + state.height - 1).first;
++	if (!bottom) {
++		return true;
++	}
++	const auto till = bottom->data()->fullId();
++	return (till.peer != id.peer) || (id.msg <= till.msg);
++}
++
++void Corner::setShown(CornerButton &button, bool shown) {
++	if (button.shown != shown) {
++		button.shown = shown;
++		button.animation.start(
++			_updatePositions,
++			shown ? 0. : 1.,
++			shown ? 1. : 0.,
++			st::historyToDownDuration);
++	}
++}
++
++void Corner::update() {
++	const auto thread = this->thread();
++	const auto store = thread ? Store::Find(&thread->session()) : nullptr;
++	const auto may = store && _delegate->cornerButtonsUnreadMayBeShown();
++
++	const auto count = (store && MessageBookmarks())
++		? int(store->list(thread).size())
++		: 0;
++	if (count > 0) {
++		_bookmarks.widget->setCount(count);
++	}
++	setShown(_bookmarks, may && count > 0);
++
++	const auto key = thread ? KeyOf(thread) : ThreadKey();
++	const auto point = (store && ReturnPoint())
++		? store->returnPoint(key)
++		: FullMsgId();
++	if (point && _scroll->isVisible()) {
++		if (_awayKey != key) {
++			_awayKey = key;
++			_away = false;
++		}
++		if (!visible(point, scrollState())) {
++			_away = true;
++		} else if (_away) {
++			store->clearReturnPoint(key);
++			return;
++		}
++	}
++	setShown(_returnPoint, may && point);
++}
++
++QRegion Corner::place(QRect below, float64 belowShown) {
++	const auto skip = st::historyUnreadThingsSkip;
++	auto bottom = below.y()
++		+ below.height()
++		- anim::interpolate(0, below.height() + skip, belowShown);
++	auto result = QRegion();
++	for (const auto button : { &_returnPoint, &_bookmarks }) {
++		const auto widget = button->widget.data();
++		const auto shown = button->animation.value(button->shown ? 1. : 0.);
++		widget->moveToRight(
++			anim::interpolate(
++				-widget->width(),
++				st::historyToDownPosition.x(),
++				shown),
++			bottom - widget->height());
++		bottom -= anim::interpolate(0, widget->height() + skip, shown);
++		const auto hidden = !button->shown && !button->animation.animating();
++		if (hidden != widget->isHidden()) {
++			widget->setVisible(!hidden);
++		}
++		if (!widget->isHidden()) {
++			result += widget->geometry();
++		}
++	}
++	return result;
++}
++
++void Corner::beforeSend(const Api::SendAction &action) {
++	const auto thread = this->thread();
++	if (!thread || action.history != thread->owningHistory()) {
++		return;
++	} else if (const auto topic = thread->asTopic()) {
++		if (action.replyTo.topicRootId != topic->rootId()) {
++			return;
++		}
++	}
++	if ((action.options.scheduled && !IsGhostScheduled(action))
++		|| action.options.shortcutId
++		|| action.replaceMediaOf
++		|| !_scroll->isVisible()
++		|| _delegate->cornerButtonsIgnoreVisibility()) {
++		return;
++	}
++	const auto state = scrollState();
++	if (!state.list) {
++		return;
++	}
++	const auto unloaded = dynamic_cast<HistoryInner*>(state.list)
++		&& !action.history->loadedAtBottom();
++	if (!unloaded
++		&& state.top + st::historyToDownShownAfter >= state.max) {
++		return;
++	}
++	const auto item = topVisible(state);
++	const auto store = Store::Find(&thread->session());
++	if (!item || !item->isRegular() || !store) {
++		return;
++	}
++	_awayKey = KeyOf(thread);
++	_away = false;
++	store->setReturnPoint(_awayKey, item->fullId());
++}
++
++void Corner::bookmarksClick() {
++	const auto thread = this->thread();
++	const auto store = thread ? Store::Find(&thread->session()) : nullptr;
++	if (!store) {
++		return;
++	}
++	const auto list = store->list(thread);
++	if (list.empty()) {
++		return;
++	}
++	const auto state = scrollState();
++	const auto last = ranges::find(list, _lastJump, &Bookmark::id);
++	auto target = list.back().id;
++	if (last != end(list) && state.list && visible(_lastJump, state)) {
++		if (last != begin(list)) {
++			target = (last - 1)->id;
++		}
++	} else if (state.list) {
++		if (const auto view = viewAt(state, state.top).first) {
++			const auto top = view->data()->fullId();
++			for (auto i = list.rbegin(); i != list.rend(); ++i) {
++				if (i->id.peer == top.peer && i->id.msg <= top.msg) {
++					target = i->id;
++					break;
++				}
++			}
++		}
++	}
++	_lastJump = target;
++	jump(target, true);
++}
++
++void Corner::returnClick() {
++	const auto thread = this->thread();
++	const auto store = thread ? Store::Find(&thread->session()) : nullptr;
++	if (!store) {
++		return;
++	}
++	const auto key = KeyOf(thread);
++	const auto point = store->returnPoint(key);
++	if (!point) {
++		return;
++	}
++	store->clearReturnPoint(key);
++	jump(point, false);
++}
++
++void Corner::jump(FullMsgId id, bool removeMissing) {
++	const auto thread = this->thread();
++	if (!thread) {
++		return;
++	}
++	const auto session = &thread->session();
++	if (const auto item = session->data().message(id)) {
++		_delegate->cornerButtonsShowAtPosition(item->position());
++		return;
++	}
++	const auto weak = base::make_weak(thread);
++	session->api().requestMessageData(
++		session->data().peer(id.peer),
++		id.msg,
++		crl::guard(_column.get(), [=] {
++			const auto strong = weak.get();
++			if (!strong || this->thread() != strong) {
++				return;
++			} else if (const auto item = session->data().message(id)) {
++				_delegate->cornerButtonsShowAtPosition(item->position());
++				return;
++			} else if (removeMissing) {
++				if (const auto store = Store::Find(session)) {
++					store->remove(id);
++				}
++			}
++			Ui::Toast::Show(
++				_scroll.get(),
++				tr::lng_message_not_found(tr::now));
++		}));
++}
++
++[[nodiscard]] int IconSize() {
++	return st::msgDateFont->height;
++}
++
++} // namespace
++
++void SetupBookmarks(not_null<Main::Session*> session) {
++	session->lifetime().make_state<Store>(session);
++}
++
++std::vector<Bookmark> ThreadBookmarks(not_null<Data::Thread*> thread) {
++	const auto store = Store::Find(&thread->session());
++	return (store && MessageBookmarks())
++		? store->list(thread)
++		: std::vector<Bookmark>();
++}
++
++rpl::producer<> BookmarksChanges() {
++	return Changes().events();
++}
++
++void RemoveBookmark(not_null<Main::Session*> session, FullMsgId id) {
++	if (const auto store = Store::Find(session)) {
++		store->remove(id);
++	}
++}
++
++QString BookmarkTitle(
++		not_null<Main::Session*> session,
++		const Bookmark &bookmark) {
++	if (!bookmark.name.isEmpty()) {
++		return bookmark.name;
++	} else if (const auto item = session->data().message(bookmark.id)) {
++		if (const auto preview = PreviewOf(item); !preview.isEmpty()) {
++			return preview;
++		}
++	}
++	return bookmark.preview.isEmpty()
++		? Lower(u"Message"_q)
++		: bookmark.preview;
++}
++
++void JumpToBookmark(
++		not_null<Window::SessionController*> controller,
++		not_null<Data::Thread*> thread,
++		FullMsgId id) {
++	const auto session = &controller->session();
++	const auto weak = base::make_weak(thread);
++	const auto open = [=] {
++		if (const auto strong = weak.get()) {
++			controller->showThread(
++				strong,
++				id.msg,
++				Window::SectionShow::Way::Forward);
++		}
++	};
++	if (session->data().message(id)) {
++		open();
++		return;
++	}
++	session->api().requestMessageData(
++		session->data().peer(id.peer),
++		id.msg,
++		crl::guard(controller, [=] {
++			if (session->data().message(id)) {
++				open();
++			} else {
++				RemoveBookmark(session, id);
++				controller->showToast(tr::lng_message_not_found(tr::now));
++			}
++		}));
++}
++
++void AddBookmarkActions(
++		not_null<Ui::PopupMenu*> menu,
++		std::shared_ptr<Main::SessionShow> show,
++		HistoryItem *item) {
++	if (!MessageBookmarks() || !item || !Bookmarkable(item)) {
++		return;
++	}
++	const auto session = &item->history()->session();
++	const auto store = Store::Find(session);
++	if (!store) {
++		return;
++	}
++	const auto id = item->fullId();
++	if (!store->find(id)) {
++		menu->addAction(Lower(u"Bookmark"_q), [=] {
++			const auto store = Store::Find(session);
++			if (const auto item = session->data().message(id); item && store) {
++				store->add(item);
++			}
++		}, &st::menuIconSavedMessages);
++		return;
++	}
++	menu->addAction(Lower(u"Rename bookmark"_q), [=] {
++		show->showBox(Box(RenameBox, session, id));
++	}, &st::menuIconTagRename);
++	menu->addAction(Lower(u"Remove bookmark"_q), [=] {
++		RemoveBookmark(session, id);
++	}, &st::menuIconTagRemove);
++}
++
++void AddBookmarksAction(
++		not_null<Window::SessionController*> controller,
++		Data::Thread *thread,
++		const Ui::Menu::MenuCallback &addAction) {
++	if (!thread
++		|| (!thread->asHistory() && !thread->asTopic())
++		|| ThreadBookmarks(thread).empty()) {
++		return;
++	}
++	const auto weak = base::make_weak(thread);
++	addAction(Lower(u"Bookmarks"_q), [=] {
++		if (const auto strong = weak.get()) {
++			controller->show(Box(BookmarksBox, controller, strong));
++		}
++	}, &st::menuIconSavedMessages);
++}
++
++bool BookmarkIconShown(not_null<const HistoryItem*> item) {
++	if (!MessageBookmarks()) {
++		return false;
++	}
++	const auto store = Store::Find(&item->history()->session());
++	return store && store->find(item->fullId());
++}
++
++int BookmarkIconWidth() {
++	return IconSize() + style::ConvertScale(1);
++}
++
++int PaintBookmarkIcon(QPainter &p, int right, int top) {
++	const auto size = IconSize();
++	const auto ratio = ShotPixelRatio();
++	const auto color = p.pen().color();
++	auto &icon = CachedIcon();
++	if (icon.image.isNull()
++		|| icon.color != color.rgba()
++		|| icon.size != size * ratio) {
++		icon.color = color.rgba();
++		icon.size = size * ratio;
++		icon.image = st::menuIconSavedMessages.instance(
++			color,
++			std::max(int(style::kScaleMax), style::Scale() * ratio),
++			true
++		).scaled(
++			icon.size,
++			icon.size,
++			Qt::IgnoreAspectRatio,
++			Qt::SmoothTransformation);
++		icon.image.setDevicePixelRatio(ratio);
++	}
++	right -= BookmarkIconWidth();
++	p.drawImage(
++		right,
++		top + (st::msgDateFont->height - size) / 2,
++		icon.image);
++	return right;
++}
++
++void PaintBookmarkServiceIcon(
++		QPainter &p,
++		const Ui::ChatPaintContext &context,
++		not_null<const HistoryView::Element*> view,
++		QRect geometry) {
++	if (!BookmarkIconShown(view->data())) {
++		return;
++	}
++	const auto size = st::msgServicePadding.top()
++		+ st::msgServiceFont->height
++		+ st::msgServicePadding.bottom();
++	const auto skip = st::msgServiceMargin.top();
++	const auto before = geometry.x() - skip - size;
++	const auto rect = QRect(
++		((before >= 0)
++			? before
++			: std::min(
++				geometry.x() + geometry.width() + skip,
++				view->width() - size)),
++		geometry.y(),
++		size,
++		size);
++	{
++		auto hq = PainterHighQualityEnabler(p);
++		p.setPen(Qt::NoPen);
++		p.setBrush(context.st->msgServiceBg());
++		p.drawEllipse(rect);
++	}
++	const auto icon = IconSize();
++	p.setPen(context.st->msgServiceFg());
++	PaintBookmarkIcon(
++		p,
++		rect.x() + (rect.width() - icon) / 2 + BookmarkIconWidth(),
++		rect.y() + (rect.height() - icon) / 2);
++}
++
++void BeforeSendAction(const Api::SendAction &action) {
++	if (!ReturnPoint()) {
++		return;
++	}
++	for (const auto corner : Corner::All()) {
++		corner->beforeSend(action);
++	}
++}
++
++void SetupCornerBookmarks(
++		not_null<Ui::RpWidget*> column,
++		not_null<QWidget*> scroll,
++		Fn<bool(QEvent*)> scrollViewportEvent,
++		not_null<const Ui::ChatStyle*> st,
++		not_null<HistoryView::CornerButtonsDelegate*> delegate,
++		Fn<void()> updatePositions) {
++	column->lifetime().make_state<Corner>(
++		column,
++		scroll,
++		std::move(scrollViewportEvent),
++		st,
++		delegate,
++		std::move(updatePositions));
++}
++
++void UpdateCornerBookmarks(not_null<Ui::RpWidget*> column) {
++	if (const auto corner = Corner::Find(column)) {
++		corner->update();
++	}
++}
++
++QRegion PlaceCornerBookmarks(
++		not_null<Ui::RpWidget*> column,
++		QRect below,
++		float64 belowShown) {
++	const auto corner = Corner::Find(column);
++	return corner ? corner->place(below, belowShown) : QRegion();
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_bookmarks.h b/Telegram/SourceFiles/tele/tele_bookmarks.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..adbb51eefeaff349cb3b49ab67af4250548e60c2
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_bookmarks.h
+@@ -0,0 +1,97 @@
++#pragma once
++
++#include "data/data_msg_id.h"
++
++class HistoryItem;
++
++namespace Api {
++struct SendAction;
++} // namespace Api
++
++namespace Data {
++class Thread;
++} // namespace Data
++
++namespace HistoryView {
++class CornerButtonsDelegate;
++class Element;
++} // namespace HistoryView
++
++namespace Main {
++class Session;
++class SessionShow;
++} // namespace Main
++
++namespace Ui {
++class ChatStyle;
++class PopupMenu;
++class RpWidget;
++struct ChatPaintContext;
++} // namespace Ui
++
++namespace Ui::Menu {
++struct MenuCallback;
++} // namespace Ui::Menu
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++struct Bookmark {
++	FullMsgId id;
++	MsgId topicRootId = 0;
++	QString name;
++	QString preview;
++	TimeId date = 0;
++};
++
++void SetupBookmarks(not_null<Main::Session*> session);
++
++[[nodiscard]] std::vector<Bookmark> ThreadBookmarks(
++	not_null<Data::Thread*> thread);
++[[nodiscard]] rpl::producer<> BookmarksChanges();
++void RemoveBookmark(not_null<Main::Session*> session, FullMsgId id);
++[[nodiscard]] QString BookmarkTitle(
++	not_null<Main::Session*> session,
++	const Bookmark &bookmark);
++void JumpToBookmark(
++	not_null<Window::SessionController*> controller,
++	not_null<Data::Thread*> thread,
++	FullMsgId id);
++
++void AddBookmarkActions(
++	not_null<Ui::PopupMenu*> menu,
++	std::shared_ptr<Main::SessionShow> show,
++	HistoryItem *item);
++void AddBookmarksAction(
++	not_null<Window::SessionController*> controller,
++	Data::Thread *thread,
++	const Ui::Menu::MenuCallback &addAction);
++
++[[nodiscard]] bool BookmarkIconShown(not_null<const HistoryItem*> item);
++[[nodiscard]] int BookmarkIconWidth();
++int PaintBookmarkIcon(QPainter &p, int right, int top);
++void PaintBookmarkServiceIcon(
++	QPainter &p,
++	const Ui::ChatPaintContext &context,
++	not_null<const HistoryView::Element*> view,
++	QRect geometry);
++
++void BeforeSendAction(const Api::SendAction &action);
++
++void SetupCornerBookmarks(
++	not_null<Ui::RpWidget*> column,
++	not_null<QWidget*> scroll,
++	Fn<bool(QEvent*)> scrollViewportEvent,
++	not_null<const Ui::ChatStyle*> st,
++	not_null<HistoryView::CornerButtonsDelegate*> delegate,
++	Fn<void()> updatePositions);
++void UpdateCornerBookmarks(not_null<Ui::RpWidget*> column);
++[[nodiscard]] QRegion PlaceCornerBookmarks(
++	not_null<Ui::RpWidget*> column,
++	QRect below,
++	float64 belowShown);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_bookmarks_box.cpp b/Telegram/SourceFiles/tele/tele_bookmarks_box.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..f336d148ca73ac06871b989ea3f433bb88a44302
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_bookmarks_box.cpp
+@@ -0,0 +1,143 @@
++#include "tele/tele_bookmarks_box.h"
++
++#include "base/unixtime.h"
++#include "data/data_thread.h"
++#include "lang/lang_keys.h"
++#include "main/main_session.h"
++#include "tele/tele_bookmarks.h"
++#include "tele/tele_lowercase.h"
++#include "ui/layers/generic_box.h"
++#include "ui/painter.h"
++#include "ui/widgets/buttons.h"
++#include "ui/widgets/labels.h"
++#include "ui/wrap/vertical_layout.h"
++#include "window/window_session_controller.h"
++#include "styles/style_boxes.h"
++#include "styles/style_chat_helpers.h"
++#include "styles/style_layers.h"
++#include "styles/style_widgets.h"
++
++namespace Tele {
++namespace {
++
++class Row final : public Ui::RippleButton {
++public:
++	Row(QWidget *parent, QString title, QString date, Fn<void()> remove);
++
++private:
++	void paintEvent(QPaintEvent *e) override;
++	int resizeGetHeight(int newWidth) override;
++
++	const QString _title;
++	const QString _date;
++	object_ptr<Ui::IconButton> _remove;
++
++};
++
++[[nodiscard]] int RowSkip() {
++	return st::lineWidth * 10;
++}
++
++Row::Row(QWidget *parent, QString title, QString date, Fn<void()> remove)
++: RippleButton(parent, st::defaultRippleAnimation)
++, _title(std::move(title))
++, _date(std::move(date))
++, _remove(this, st::stickersRemove) {
++	_remove->setClickedCallback(std::move(remove));
++	_remove->setAccessibleName(Lower(u"Remove bookmark"_q));
++	setAccessibleName(_title);
++}
++
++int Row::resizeGetHeight(int newWidth) {
++	const auto height = RowSkip() * 2
++		+ st::semiboldFont->height
++		+ st::normalFont->height;
++	_remove->moveToRight(
++		st::boxRowPadding.right() / 2,
++		(height - _remove->height()) / 2,
++		newWidth);
++	return height;
++}
++
++void Row::paintEvent(QPaintEvent *e) {
++	auto p = QPainter(this);
++	if (isOver() || isDown()) {
++		p.fillRect(rect(), st::windowBgOver);
++	}
++	paintRipple(p, 0, 0);
++	const auto left = st::boxRowPadding.left();
++	const auto available = std::max(_remove->x() - left, 0);
++	p.setPen(st::windowFg);
++	p.setFont(st::semiboldFont);
++	p.drawText(
++		left,
++		RowSkip() + st::semiboldFont->ascent,
++		st::semiboldFont->elided(_title, available));
++	p.setPen(st::windowSubTextFg);
++	p.setFont(st::normalFont);
++	p.drawText(
++		left,
++		RowSkip() + st::semiboldFont->height + st::normalFont->ascent,
++		st::normalFont->elided(_date, available));
++}
++
++} // namespace
++
++void BookmarksBox(
++		not_null<Ui::GenericBox*> box,
++		not_null<Window::SessionController*> controller,
++		not_null<Data::Thread*> thread) {
++	box->setWidth(st::boxWideWidth);
++	box->setMaxHeight(st::boxMaxListHeight);
++	box->setTitle(rpl::single(Lower(u"Bookmarks"_q)));
++	const auto session = &controller->session();
++	const auto weak = base::make_weak(thread);
++	const auto list = box->addRow(
++		object_ptr<Ui::VerticalLayout>(box),
++		style::margins());
++	const auto rebuild = [=] {
++		list->clear();
++		const auto strong = weak.get();
++		const auto bookmarks = strong
++			? ThreadBookmarks(strong)
++			: std::vector<Bookmark>();
++		if (bookmarks.empty()) {
++			list->add(
++				object_ptr<Ui::FlatLabel>(
++					list,
++					Lower(u"No bookmarks"_q),
++					st::boxDividerLabel),
++				st::boxRowPadding);
++			return;
++		}
++		for (auto i = bookmarks.rbegin(); i != bookmarks.rend(); ++i) {
++			const auto id = i->id;
++			const auto row = list->add(object_ptr<Row>(
++				list,
++				BookmarkTitle(session, *i),
++				langDateTime(base::unixtime::parse(i->date)),
++				[=] {
++					crl::on_main(box, [=] {
++						RemoveBookmark(session, id);
++					});
++				}));
++			row->setClickedCallback([=] {
++				const auto window = controller;
++				const auto target = weak.get();
++				const auto msgId = id;
++				box->closeBox();
++				if (target) {
++					JumpToBookmark(window, target, msgId);
++				}
++			});
++		}
++	};
++	rebuild();
++	BookmarksChanges(
++	) | rpl::on_next([=] {
++		rebuild();
++	}, box->lifetime());
++	box->addButton(tr::lng_close(), [=] { box->closeBox(); });
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_bookmarks_box.h b/Telegram/SourceFiles/tele/tele_bookmarks_box.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7f949fd395b05ba7d9f14dde1feb0f1708f8094
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_bookmarks_box.h
+@@ -0,0 +1,22 @@
++#pragma once
++
++namespace Data {
++class Thread;
++} // namespace Data
++
++namespace Ui {
++class GenericBox;
++} // namespace Ui
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++void BookmarksBox(
++	not_null<Ui::GenericBox*> box,
++	not_null<Window::SessionController*> controller,
++	not_null<Data::Thread*> thread);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_menu_order.cpp b/Telegram/SourceFiles/tele/tele_menu_order.cpp
+index afc99640a6d1ccfcf0e596ff41118030ef55045e..598214820dd1bdf3d2f09192bacdc7cfe4457298 100644
+--- a/Telegram/SourceFiles/tele/tele_menu_order.cpp
++++ b/Telegram/SourceFiles/tele/tele_menu_order.cpp
+@@ -113,6 +113,16 @@ struct Found {
+ 			{ [](int) { return Lower(u"Mark as read up to here"_q); },
+ 				&st::menuIconMarkRead },
+ 		} },
++		{ u"rename_bookmark"_q, {
++			{ [](int) { return Lower(u"Rename bookmark"_q); },
++				&st::menuIconTagRename },
++		} },
++		{ u"bookmark"_q, {
++			{ [](int) { return Lower(u"Bookmark"_q); },
++				&st::menuIconSavedMessages },
++			{ [](int) { return Lower(u"Remove bookmark"_q); },
++				&st::menuIconTagRemove },
++		} },
+ 		{ u"factcheck"_q, {
+ 			{ [](int) { return tr::lng_context_add_factcheck(tr::now); },
+ 				&st::menuIconFactcheck },
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 4a3d3c7acb764ca5a2e56971ad0421311d23dbae..ee5e91a0b8844733a83eeec40df849c6e7afa789 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -99,6 +99,8 @@ const char kOptionLocalPins[] = "tele-local-pins";
+ const char kOptionDockedAttachments[] = "tele-docked-attachments";
+ const char kOptionDockedGrid[] = "tele-docked-grid";
+ const char kOptionLocalFolders[] = "tele-local-folders";
++const char kOptionBookmarks[] = "tele-bookmarks";
++const char kOptionReturnPoint[] = "tele-return-point";
+ 
+ namespace {
+ 
+@@ -688,6 +690,17 @@ base::options::toggle LocalFoldersOption({
+ 		"device.",
+ });
+ 
++base::options::toggle BookmarksOption({
++	.id = kOptionBookmarks,
++	.name = "Message bookmarks",
++});
++
++base::options::toggle ReturnPointOption({
++	.id = kOptionReturnPoint,
++	.name = "Return to where you were reading",
++	.description = "After you send a message while scrolled up.",
++});
++
+ void MigrateHideCalls() {
+ 	if (!HideCallsOption.value()) {
+ 		return;
+@@ -1509,4 +1522,20 @@ rpl::producer<bool> LocalFoldersValue() {
+ 	});
+ }
+ 
++bool MessageBookmarks() {
++	return BookmarksOption.value();
++}
++
++rpl::producer<> MessageBookmarksChanges() {
++	return BookmarksOption.changes();
++}
++
++bool ReturnPoint() {
++	return ReturnPointOption.value();
++}
++
++rpl::producer<> ReturnPointChanges() {
++	return ReturnPointOption.changes();
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index f6c012515987acc30a120551d73f08fa118ad2b8..61fda25282fb0b8976a6cbb571fcb1cbd7f71ae1 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -95,6 +95,8 @@ extern const char kOptionLocalPins[];
+ extern const char kOptionDockedAttachments[];
+ extern const char kOptionDockedGrid[];
+ extern const char kOptionLocalFolders[];
++extern const char kOptionBookmarks[];
++extern const char kOptionReturnPoint[];
+ 
+ [[nodiscard]] bool HideStories();
+ [[nodiscard]] bool InvisibleStories();
+@@ -252,5 +254,9 @@ void SetDockedGrid(bool enabled);
+ [[nodiscard]] rpl::producer<> DockedGridChanges();
+ [[nodiscard]] bool LocalFolders();
+ [[nodiscard]] rpl::producer<bool> LocalFoldersValue();
++[[nodiscard]] bool MessageBookmarks();
++[[nodiscard]] rpl::producer<> MessageBookmarksChanges();
++[[nodiscard]] bool ReturnPoint();
++[[nodiscard]] rpl::producer<> ReturnPointChanges();
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 776d5b6b40034f79f05cb14d3c225197cba22612..aa4469beb7d8a5af437d98b3f9cb74965d484344 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -138,6 +138,8 @@ struct Spec {
+ 		Toggle(kOptionDeletedIcon),
+ 		Toggle(kOptionRevealSpoilers),
+ 		Toggle(kOptionCopyProtected),
++		Toggle(kOptionBookmarks),
++		Toggle(kOptionReturnPoint),
+ 		Toggle(kOptionKeepSecretMedia),
+ 		Toggle(kOptionScreenshotSecretMedia),
+ 		Toggle(kOptionAllowScreenCapture),
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 5f1e3a80d4ede71f80c4f7c8b5ffcf28a084d265..8fb7042be4b56a8184737eb3765f329cd1d06fe3 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "settings/settings_common.h"
+ #include "support/support_helper.h"
++#include "tele/tele_bookmarks.h"
+ #include "tele/tele_changelog_chat.h"
+ #include "tele/tele_chat_backgrounds.h"
+ #include "tele/tele_deleted_section.h"
+@@ -1984,6 +1985,7 @@ void Filler::fillHistoryActions() {
+ 	addCreateTopic();
+ 	addInfo();
+ 	Tele::AddJumpToFirstAction(_controller, _thread, _addAction);
++	Tele::AddBookmarksAction(_controller, _thread, _addAction);
+ 	Tele::AddUsernameAliasAction(_controller, _peer, _addAction);
+ 	Tele::AddLocalNameAction(_controller, _peer, _addAction);
+ 	addViewAsTopics();
+@@ -2047,6 +2049,7 @@ void Filler::fillRepliesActions() {
+ 	if (_topic) {
+ 		addInfo();
+ 		Tele::AddJumpToFirstAction(_controller, _topic, _addAction);
++		Tele::AddBookmarksAction(_controller, _topic, _addAction);
+ 		addManageTopic();
+ 		Tele::AddChatBackgroundAction(_controller, _peer, _addAction);
+ 	}

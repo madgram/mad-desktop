@@ -28,10 +28,10 @@ Subject: [PATCH] feat: show checkmarks and custom verification everywhere
  create mode 100644 Telegram/SourceFiles/tele/tele_bubble_badges.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f816ec236a592a4c20296eec0e768a80bb4b3ba0..74687a9a0651ce32ec5660e343f2648426a969e3 100644
+index 02d683f04fe81122e33fee0d6aa20bd7d4657404..3324f9131b27b6bb7038c83b2a108af059876123 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2642,10 +2642,14 @@ nice_target_sources(Telegram ${src_loc}
+@@ -2790,10 +2790,14 @@ nice_target_sources(Telegram ${src_loc}
  PRIVATE
      settings/settings_tele.cpp
      settings/settings_tele.h
@@ -47,10 +47,10 @@ index f816ec236a592a4c20296eec0e768a80bb4b3ba0..74687a9a0651ce32ec5660e343f26484
      tele/tele_button_payload.h
      tele/tele_options.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_chat_preview.cpp b/Telegram/SourceFiles/history/view/history_view_chat_preview.cpp
-index ad73644d916bdc6ec6f39af559e9b9ab88373da2..28ca8b6f65722f30bcf30bca06820a0375cb8f1d 100644
+index 10dc0bdc8ebaf7de3ddbdbaed0e36a67c4cb182c..d231ec064a2dffa280e8ab13317a621a9e4e92de 100644
 --- a/Telegram/SourceFiles/history/view/history_view_chat_preview.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_chat_preview.cpp
-@@ -204,6 +204,7 @@ private:
+@@ -208,6 +208,7 @@ private:
  	const std::unique_ptr<Ui::FlatButton> _markRead;
  
  	Info::Profile::Badge _badge;
@@ -58,7 +58,7 @@ index ad73644d916bdc6ec6f39af559e9b9ab88373da2..28ca8b6f65722f30bcf30bca06820a03
  
  	QPointer<ListWidget> _inner;
  	std::unique_ptr<AboutView> _aboutView;
-@@ -264,22 +265,17 @@ struct StatusFields {
+@@ -268,22 +269,17 @@ struct StatusFields {
  }
  
  [[nodiscard]] rpl::producer<Info::Profile::Badge::Content> ContentForPeer(
@@ -86,7 +86,7 @@ index ad73644d916bdc6ec6f39af559e9b9ab88373da2..28ca8b6f65722f30bcf30bca06820a03
  }
  
  Item::Item(not_null<Ui::Menu::Menu*> parent, not_null<Data::Thread*> thread)
-@@ -304,7 +300,15 @@ Item::Item(not_null<Ui::Menu::Menu*> parent, not_null<Data::Thread*> thread)
+@@ -308,7 +304,15 @@ Item::Item(not_null<Ui::Menu::Menu*> parent, not_null<Data::Thread*> thread)
  		_top.get(),
  		st::settingsInfoPeerBadge,
  		_session,
@@ -103,7 +103,7 @@ index ad73644d916bdc6ec6f39af559e9b9ab88373da2..28ca8b6f65722f30bcf30bca06820a03
  		nullptr,
  		nullptr,
  		1) {
-@@ -403,13 +407,18 @@ void Item::setupTop() {
+@@ -446,13 +450,18 @@ void Item::setupTop() {
  	rpl::combine(
  		_top->widthValue(),
  		std::move(nameValue),
@@ -124,7 +124,7 @@ index ad73644d916bdc6ec6f39af559e9b9ab88373da2..28ca8b6f65722f30bcf30bca06820a03
  		if (status) {
  			name->move(st::previewTop.namePosition);
  		} else {
-@@ -421,6 +430,10 @@ void Item::setupTop() {
+@@ -464,6 +473,10 @@ void Item::setupTop() {
  			name->x() + name->width() + st::normalFont->spacew,
  			name->y(),
  			name->y() + name->height());
@@ -136,18 +136,18 @@ index ad73644d916bdc6ec6f39af559e9b9ab88373da2..28ca8b6f65722f30bcf30bca06820a03
  
  	_top->geometryValue() | rpl::on_next([=](QRect geometry) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e131397ff84d1d 100644
+index 04348b3e00ee321887fe5ead42c6a72c67f330e0..2838a7e47cd0b09496bb2bee91f223a35f3351e8 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "window/window_session_controller.h"
- #include "apiwrap.h"
- #include "api/api_rich_tasks.h"
+@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "iv/markdown/iv_markdown_prepare_links.h"
+ #include "iv/iv_instance.h"
+ #include "iv/iv_rich_page.h"
 +#include "tele/tele_bubble_badges.h"
- #include "styles/style_chat.h"
- #include "styles/style_chat_helpers.h"
- #include "styles/style_chat_style.h"
-@@ -1621,6 +1622,7 @@ QSize Message::performCountOptimalSize() {
+ #include "ui/chat/torn_edge.h"
+ #include "ui/effects/reaction_fly_animation.h"
+ #include "ui/effects/ripple_animation.h"
+@@ -1622,6 +1623,7 @@ QSize Message::performCountOptimalSize() {
  					+ (_fromNameStatus
  						? st::dialogsPremiumIcon.icon.width()
  						: 0)
@@ -155,7 +155,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  					+ st::msgPadding.right();
  				if (via && !displayForwardedFrom()) {
  					namew += st::msgServiceFont->spacew + via->maxWidth
-@@ -2589,6 +2591,9 @@ void Message::paintFromName(
+@@ -2590,6 +2592,9 @@ void Message::paintFromName(
  	const auto statusWidth = _fromNameStatus
  		? st::dialogsPremiumIcon.icon.width()
  		: 0;
@@ -165,7 +165,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  	const auto via = item->Get<HistoryMessageVia>();
  	const auto viaShown = via && !displayForwardedFrom() && via->width;
  	const auto viaSkipWidth = viaShown
-@@ -2597,7 +2602,7 @@ void Message::paintFromName(
+@@ -2598,7 +2603,7 @@ void Message::paintFromName(
  	const auto nameAvailableWidth = std::max(
  		((statusWidth && availableWidth > statusWidth)
  			? (availableWidth - statusWidth)
@@ -174,7 +174,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  		0);
  	if (statusWidth && availableWidth > statusWidth) {
  		const auto x = availableLeft
-@@ -2636,6 +2641,17 @@ void Message::paintFromName(
+@@ -2637,6 +2642,17 @@ void Message::paintFromName(
  			st::dialogsPremiumIcon.icon.paint(p, x, y, width(), color);
  		}
  	}
@@ -192,7 +192,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  	p.setFont(st::msgNameFont);
  	p.setPen(nameFg);
  	const auto nameLinkHandler = fromLink();
-@@ -2666,9 +2682,12 @@ void Message::paintFromName(
+@@ -2667,9 +2683,12 @@ void Message::paintFromName(
  		trect.topLeft(),
  		nameFg,
  		context.now);
@@ -205,7 +205,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  		.elisionLines = 1,
  	});
  	const auto skipWidth = nameWidth
-@@ -2676,6 +2695,7 @@ void Message::paintFromName(
+@@ -2677,6 +2696,7 @@ void Message::paintFromName(
  			? (st::dialogsPremiumIcon.icon.width()
  				+ st::msgServiceFont->spacew)
  			: 0)
@@ -213,7 +213,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  		+ st::msgServiceFont->spacew;
  	availableLeft += skipWidth;
  	availableWidth -= skipWidth;
-@@ -3904,6 +3924,7 @@ void Message::unloadHeavyPart() {
+@@ -3907,6 +3927,7 @@ void Message::unloadHeavyPart() {
  	Element::unloadHeavyPart();
  	_comments = nullptr;
  	_fromNameVerification = nullptr;
@@ -221,7 +221,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  	if (_fromNameStatus) {
  		_fromNameStatus->custom = nullptr;
  		_fromNameStatus->id = EmojiStatusId();
-@@ -4328,6 +4349,9 @@ bool Message::getStateFromName(
+@@ -4331,6 +4352,9 @@ bool Message::getStateFromName(
  		const auto statusWidth = (from && _fromNameStatus)
  			? st::dialogsPremiumIcon.icon.width()
  			: 0;
@@ -231,7 +231,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  		const auto via = item->Get<HistoryMessageVia>();
  		const auto viaShown = via && !displayForwardedFrom() && via->width;
  		const auto viaSkipWidth = viaShown
-@@ -4336,7 +4360,7 @@ bool Message::getStateFromName(
+@@ -4339,7 +4363,7 @@ bool Message::getStateFromName(
  		const auto nameAvailableWidth = std::max(
  			((statusWidth && availableWidth > statusWidth)
  				? (availableWidth - statusWidth)
@@ -240,7 +240,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  			0);
  		const auto nameWidth = std::min(
  			nameText->maxWidth(),
-@@ -4370,6 +4394,7 @@ bool Message::getStateFromName(
+@@ -4373,6 +4397,7 @@ bool Message::getStateFromName(
  				? (st::dialogsPremiumIcon.icon.width()
  					+ st::msgServiceFont->spacew)
  				: 0)
@@ -248,7 +248,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  			+ st::msgServiceFont->spacew;
  		availableLeft += skipWidth;
  		availableWidth -= skipWidth;
-@@ -5550,12 +5575,21 @@ void Message::validateFromNameText(PeerData *from) const {
+@@ -5553,12 +5578,21 @@ void Message::validateFromNameText(PeerData *from) const {
  		return;
  	}
  	const auto version = from->nameVersion();
@@ -275,7 +275,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  	}
  	if (from->isPremium()
  		|| (from->isChannel()
-@@ -6472,7 +6506,8 @@ void Message::fromNameUpdated(int width) const {
+@@ -6477,7 +6511,8 @@ void Message::fromNameUpdated(int width) const {
  		- (_fromNameStatus
  			? (st::dialogsPremiumIcon.icon.width()
  				+ st::msgServiceFont->spacew)
@@ -286,7 +286,7 @@ index 9e2a0cfc5aa411382d3674e1ac83a0be89c363bb..d03a698b3d4e6597470960e1b8e13139
  	if (via && !displayForwardedFrom()) {
  		via->resize(available - st::msgServiceFont->spacew);
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.h b/Telegram/SourceFiles/history/view/history_view_message.h
-index 10d7d686d247df5fea44483b6a3ff47bc0aed883..78ba64ddcca4674ba50ce03dc5cb69eb3f3b24e8 100644
+index 7ba1676409ea47821a65863664d4df14c12afbe1..7f2d3e4393598741cc372626f69ab9d31097222f 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.h
 +++ b/Telegram/SourceFiles/history/view/history_view_message.h
 @@ -558,6 +558,7 @@ private:
@@ -298,10 +298,10 @@ index 10d7d686d247df5fea44483b6a3ff47bc0aed883..78ba64ddcca4674ba50ce03dc5cb69eb
  	mutable uint32 _fromNameVersion : 16 = 0;
  	uint32 _nonTextMaxWidth : 16 = 0;
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_badge.cpp b/Telegram/SourceFiles/info/profile/info_profile_badge.cpp
-index 6bdfb5dcbcc6590c8a32b058a01d687159a4f4d4..5160162190325c12762e4e43f3539f6ec0c9b449 100644
+index d19e583b69017dab6ec6cd637372e482e9b8bcff..b89e356db3e258284df02bdee05ce3fa3e599b60 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_badge.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_badge.cpp
-@@ -282,7 +282,10 @@ rpl::producer<Badge::Content> BadgeContentForPeer(not_null<PeerData*> peer) {
+@@ -283,7 +283,10 @@ rpl::producer<Badge::Content> BadgeContentForPeer(not_null<PeerData*> peer) {
  			return Badge::Content{ BadgeType::Premium, emojiStatusId };
  		}
  		if (badge == BadgeType::Verified) {
@@ -314,18 +314,18 @@ index 6bdfb5dcbcc6590c8a32b058a01d687159a4f4d4..5160162190325c12762e4e43f3539f6e
  		if (statusOnlyForPremium && badge != BadgeType::Premium) {
  			emojiStatusId = EmojiStatusId();
 diff --git a/Telegram/SourceFiles/settings/sections/settings_information.cpp b/Telegram/SourceFiles/settings/sections/settings_information.cpp
-index 8982b515b5a30600f5565c3b7e81dc5218c96950..41ba51ad2bc0466bf9e073795497c2554d83499a 100644
+index bcb974f7b408806d6619d591b023dfccb4db49f8..00d3667b3690d6e0a962d52e3321c83d96690848 100644
 --- a/Telegram/SourceFiles/settings/sections/settings_information.cpp
 +++ b/Telegram/SourceFiles/settings/sections/settings_information.cpp
-@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "info/profile/info_profile_values.h"
- #include "info/profile/info_profile_badge.h"
- #include "info/profile/info_profile_phone_menu.h"
+@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_main.h"
+ #include "settings/settings_builder.h"
+ #include "settings/settings_common_session.h"
 +#include "tele/tele_account_badges.h"
- #include "lang/lang_keys.h"
- #include "menu/menu_mark_as_read.h"
- #include "main/main_account.h"
-@@ -110,9 +111,11 @@ public:
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/controls/button_context_menu.h"
+ #include "ui/controls/userpic_button.h"
+@@ -111,9 +112,11 @@ public:
  private:
  	rpl::variable<QString> _text;
  	rpl::event_stream<int> _unreadWidth;
@@ -337,7 +337,7 @@ index 8982b515b5a30600f5565c3b7e81dc5218c96950..41ba51ad2bc0466bf9e073795497c255
  	Info::Profile::Badge _badge;
  
  };
-@@ -126,6 +129,15 @@ ComposedBadge::ComposedBadge(
+@@ -127,6 +130,15 @@ ComposedBadge::ComposedBadge(
  	Fn<bool()> animationPaused)
  : Ui::RpWidget(parent)
  , _text(std::move(text))
@@ -353,7 +353,7 @@ index 8982b515b5a30600f5565c3b7e81dc5218c96950..41ba51ad2bc0466bf9e073795497c255
  , _badge(
  		this,
  		st::settingsInfoPeerBadge,
-@@ -155,6 +167,16 @@ ComposedBadge::ComposedBadge(
+@@ -156,6 +168,16 @@ ComposedBadge::ComposedBadge(
  		}) | rpl::start_to_stream(_unreadWidth, _unread->lifetime());
  	}
  
@@ -370,7 +370,7 @@ index 8982b515b5a30600f5565c3b7e81dc5218c96950..41ba51ad2bc0466bf9e073795497c255
  	_badge.updated(
  	) | rpl::on_next([=] {
  		if (const auto button = _badge.widget()) {
-@@ -170,6 +192,9 @@ ComposedBadge::ComposedBadge(
+@@ -171,6 +193,9 @@ ComposedBadge::ComposedBadge(
  	});
  	rpl::combine(
  		_unreadWidth.events_starting_with(_unread ? _unread->width() : 0),
@@ -380,7 +380,7 @@ index 8982b515b5a30600f5565c3b7e81dc5218c96950..41ba51ad2bc0466bf9e073795497c255
  		_premiumWidth.events_starting_with(_badge.widget()
  			? _badge.widget()->width()
  			: 0),
-@@ -177,6 +202,7 @@ ComposedBadge::ComposedBadge(
+@@ -178,6 +203,7 @@ ComposedBadge::ComposedBadge(
  		button->sizeValue()
  	) | rpl::on_next([=](
  			int unreadWidth,
@@ -388,7 +388,7 @@ index 8982b515b5a30600f5565c3b7e81dc5218c96950..41ba51ad2bc0466bf9e073795497c255
  			int premiumWidth,
  			int textWidth,
  			const QSize &buttonSize) {
-@@ -185,7 +211,7 @@ ComposedBadge::ComposedBadge(
+@@ -186,7 +212,7 @@ ComposedBadge::ComposedBadge(
  		const auto textRightPosition = st.padding.left()
  			+ textWidth
  			+ skip;
@@ -397,7 +397,7 @@ index 8982b515b5a30600f5565c3b7e81dc5218c96950..41ba51ad2bc0466bf9e073795497c255
  		const auto maxTextWidth = buttonSize.width()
  			- minWidth
  			- st.padding.right();
-@@ -200,6 +226,10 @@ ComposedBadge::ComposedBadge(
+@@ -201,6 +227,10 @@ ComposedBadge::ComposedBadge(
  			0,
  			st.padding.top(),
  			buttonSize.height() - st.padding.top());
@@ -408,7 +408,7 @@ index 8982b515b5a30600f5565c3b7e81dc5218c96950..41ba51ad2bc0466bf9e073795497c255
  		if (_unread) {
  			_unread->moveToRight(
  				0,
-@@ -820,8 +850,11 @@ void SetupAccountsWrap(
+@@ -821,8 +851,11 @@ void SetupAccountsWrap(
  	auto result = object_ptr<Ui::SettingsButton>(
  		parent,
  		rpl::duplicate(text),
@@ -422,18 +422,18 @@ index 8982b515b5a30600f5565c3b7e81dc5218c96950..41ba51ad2bc0466bf9e073795497c255
  	{
  		const auto container = Badge::AddRight(raw, st::mainMenuAccountLine);
 diff --git a/Telegram/SourceFiles/settings/sections/settings_main.cpp b/Telegram/SourceFiles/settings/sections/settings_main.cpp
-index db7b733a2886383904e5789dd3bb015ae8530c6e..83abcc6b3b9b2b0037fb92461651b2e6b9e1eaeb 100644
+index 7d2079c74d09843856f6015ec0ea768f71a8539b..93b61d99c0636236380b0610c98183594230071d 100644
 --- a/Telegram/SourceFiles/settings/sections/settings_main.cpp
 +++ b/Telegram/SourceFiles/settings/sections/settings_main.cpp
-@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "settings/sections/settings_main.h"
- 
- #include "settings/settings_common_session.h"
+@@ -63,6 +63,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/settings_scale_preview.h"
+ #include "settings/settings_tele.h"
+ #include "storage/localstorage.h"
 +#include "tele/tele_account_badges.h"
- 
- #include "api/api_cloud_password.h"
- #include "api/api_credits.h"
-@@ -128,6 +129,7 @@ private:
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/boxes/peer_qr_box.h"
+ #include "ui/controls/userpic_button.h"
+@@ -127,6 +128,7 @@ private:
  	const not_null<UserData*> _user;
  	Info::Profile::EmojiStatusPanel _emojiStatusPanel;
  	Info::Profile::Badge _badge;
@@ -441,7 +441,7 @@ index db7b733a2886383904e5789dd3bb015ae8530c6e..83abcc6b3b9b2b0037fb92461651b2e6
  
  	object_ptr<Ui::UserpicButton> _userpic;
  	object_ptr<Ui::FlatLabel> _name = { nullptr };
-@@ -161,6 +163,9 @@ Cover::Cover(
+@@ -160,6 +162,9 @@ Cover::Cover(
  	},
  	0, // customStatusLoopsLimit
  	Info::Profile::BadgeType::Premium)
@@ -451,7 +451,7 @@ index db7b733a2886383904e5789dd3bb015ae8530c6e..83abcc6b3b9b2b0037fb92461651b2e6
  , _userpic(
  	this,
  	controller,
-@@ -223,7 +228,7 @@ Cover::Cover(
+@@ -222,7 +227,7 @@ Cover::Cover(
  			_badge.widget(),
  			_badge.sizeTag());
  	});
@@ -460,7 +460,7 @@ index db7b733a2886383904e5789dd3bb015ae8530c6e..83abcc6b3b9b2b0037fb92461651b2e6
  		refreshNameGeometry(width());
  	}, _name->lifetime());
  
-@@ -303,7 +308,7 @@ void Cover::initViewers() {
+@@ -302,7 +307,7 @@ void Cover::initViewers() {
  }
  
  void Cover::refreshNameGeometry(int newWidth) {
@@ -469,7 +469,7 @@ index db7b733a2886383904e5789dd3bb015ae8530c6e..83abcc6b3b9b2b0037fb92461651b2e6
  	const auto nameTop = st::settingsNameTop;
  	const auto qrButtonWidth = (_qrButton && !_qrButton->isHidden())
  		? (_qrButton->width() + st::infoProfileCover.rightSkip)
-@@ -311,7 +316,8 @@ void Cover::refreshNameGeometry(int newWidth) {
+@@ -310,7 +315,8 @@ void Cover::refreshNameGeometry(int newWidth) {
  	auto nameWidth = newWidth
  		- nameLeft
  		- st::infoProfileCover.rightSkip
@@ -479,7 +479,7 @@ index db7b733a2886383904e5789dd3bb015ae8530c6e..83abcc6b3b9b2b0037fb92461651b2e6
  	if (const auto width = _badge.widget() ? _badge.widget()->width() : 0) {
  		nameWidth -= st::infoVerifiedCheckPosition.x() + width;
  	}
-@@ -321,6 +327,13 @@ void Cover::refreshNameGeometry(int newWidth) {
+@@ -320,6 +326,13 @@ void Cover::refreshNameGeometry(int newWidth) {
  	const auto badgeTop = nameTop;
  	const auto badgeBottom = nameTop + _name->height();
  	_badge.move(badgeLeft, badgeTop, badgeBottom);
@@ -849,10 +849,10 @@ index e9c02d9d15db82825e0f07d17908db92e7fa0ed6..f331dae73618b0814fed9f6c9cce9f74
  void SetServerUrl(const QString &url);
  [[nodiscard]] rpl::producer<QString> ServerUrlValue();
 diff --git a/Telegram/SourceFiles/ui/unread_badge.cpp b/Telegram/SourceFiles/ui/unread_badge.cpp
-index 1f7afedec511fb70d8040d11c9d72f24b6c1dae8..08596e3a22e60616b195530c2ee7f696cd9d7251 100644
+index 8d78bba1feb25059e798faa176be7fabd8b4ad74..e320c5ed676b2e80f7a514ec11242adb73d4cb62 100644
 --- a/Telegram/SourceFiles/ui/unread_badge.cpp
 +++ b/Telegram/SourceFiles/ui/unread_badge.cpp
-@@ -263,22 +263,20 @@ int PeerBadge::drawGetWidth(Painter &p, Descriptor &&descriptor) {
+@@ -264,22 +264,20 @@ int PeerBadge::drawGetWidth(Painter &p, Descriptor &&descriptor) {
  		&& !emojiStatus
  		&& peer->isPremium();
  
@@ -886,7 +886,7 @@ index 1f7afedec511fb70d8040d11c9d72f24b6c1dae8..08596e3a22e60616b195530c2ee7f696
  		if (!paintVerify) {
  			return result;
  		}
-@@ -289,11 +287,8 @@ int PeerBadge::drawGetWidth(Painter &p, Descriptor &&descriptor) {
+@@ -290,11 +288,8 @@ int PeerBadge::drawGetWidth(Painter &p, Descriptor &&descriptor) {
  	}
  	if (paintVerify) {
  		result += drawVerifyCheck(p, descriptor);
@@ -900,18 +900,18 @@ index 1f7afedec511fb70d8040d11c9d72f24b6c1dae8..08596e3a22e60616b195530c2ee7f696
  
  int PeerBadge::drawTextBadge(Painter &p, const Descriptor &descriptor) {
 diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
-index 3752e32e83aeeaabc913c4bfc0af6907967af8ac..05c377c5622e67542de8a1b45282ab01f2a6319a 100644
+index a0c32d24eac509423caec1e571b8194fb1220d40..e4420944506ff9b8b8bac664a3f3dad4726a690c 100644
 --- a/Telegram/SourceFiles/window/window_main_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_main_menu.cpp
-@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_user.h"
- #include "info/info_memento.h"
- #include "info/profile/info_profile_badge.h"
+@@ -47,6 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "support/support_templates.h"
+ #include "tde2e/tde2e_api.h"
+ #include "tde2e/tde2e_integration.h"
 +#include "tele/tele_account_badges.h"
- #include "settings/settings_common.h"
- #include "info/profile/info_profile_emoji_status_panel.h"
- #include "info/profile/info_profile_icon.h"
-@@ -328,6 +329,10 @@ MainMenu::MainMenu(
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/chat_theme.h"
+ #include "ui/controls/swipe_handler.h"
+@@ -329,6 +330,10 @@ MainMenu::MainMenu(
  	[=] { return controller->isGifPausedAtLeastFor(GifPauseReason::Layer); },
  	kPlayStatusLimit,
  	Info::Profile::BadgeType::Premium))
@@ -922,7 +922,7 @@ index 3752e32e83aeeaabc913c4bfc0af6907967af8ac..05c377c5622e67542de8a1b45282ab01
  , _scroll(this, st::defaultSolidScroll)
  , _inner(_scroll->setOwnedWidget(
  	object_ptr<Ui::VerticalLayout>(_scroll.data())))
-@@ -416,7 +421,8 @@ MainMenu::MainMenu(
+@@ -417,7 +422,8 @@ MainMenu::MainMenu(
  
  	rpl::combine(
  		_toggleAccounts->rightSkipValue(),
@@ -932,7 +932,7 @@ index 3752e32e83aeeaabc913c4bfc0af6907967af8ac..05c377c5622e67542de8a1b45282ab01
  	) | rpl::on_next([=] {
  		moveBadge();
  	}, lifetime());
-@@ -473,19 +479,19 @@ MainMenu::MainMenu(
+@@ -474,19 +480,19 @@ MainMenu::MainMenu(
  MainMenu::~MainMenu() = default;
  
  void MainMenu::moveBadge() {
@@ -962,7 +962,7 @@ index 3752e32e83aeeaabc913c4bfc0af6907967af8ac..05c377c5622e67542de8a1b45282ab01
  }
  
  void MainMenu::setupArchive() {
-@@ -927,9 +933,11 @@ void MainMenu::drawName(Painter &p) {
+@@ -928,9 +934,11 @@ void MainMenu::drawName(Painter &p) {
  	p.setPen(st::windowBoldFg);
  	_name.drawLeftElided(
  		p,
@@ -976,7 +976,7 @@ index 3752e32e83aeeaabc913c4bfc0af6907967af8ac..05c377c5622e67542de8a1b45282ab01
  				? (st::semiboldFont->spacew + _badge->widget()->width())
  				: 0)),
 diff --git a/Telegram/SourceFiles/window/window_main_menu.h b/Telegram/SourceFiles/window/window_main_menu.h
-index 5975e0e60d089e31bdd2858b60b7b031d928ba9a..2ca25fad0bb941041fbb296965f65926b5abbd3c 100644
+index 06fcdb529bc2d4e546d3293de3d3a7b4eaee749e..3791fb289707bbe5be4f9d203ac689997cd5914c 100644
 --- a/Telegram/SourceFiles/window/window_main_menu.h
 +++ b/Telegram/SourceFiles/window/window_main_menu.h
 @@ -33,6 +33,10 @@ template <typename Widget>

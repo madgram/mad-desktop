@@ -1,0 +1,495 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 18:40:26 +0300
+Subject: [PATCH] feat: compute messages starting with = via calcmula
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/SourceFiles/api/api_sending.cpp      |  11 +
+ Telegram/SourceFiles/apiwrap.cpp              |   7 +
+ .../SourceFiles/settings/settings_tele.cpp    |   1 +
+ Telegram/SourceFiles/tele/tele_calcmula.cpp   | 295 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_calcmula.h     |  27 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  12 +
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ 8 files changed, 357 insertions(+)
+ create mode 100644 Telegram/SourceFiles/tele/tele_calcmula.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_calcmula.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index cadb49b6491df4540b9092fbc5b8689cf8c34f83..5a9cab8e5a356b48f2f75989f9af29d45552e7c1 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2802,6 +2802,8 @@ PRIVATE
+     tele/tele_bubble_badges.h
+     tele/tele_button_payload.cpp
+     tele/tele_button_payload.h
++    tele/tele_calcmula.cpp
++    tele/tele_calcmula.h
+     tele/tele_changelog.cpp
+     tele/tele_changelog.h
+     tele/tele_crash.cpp
+diff --git a/Telegram/SourceFiles/api/api_sending.cpp b/Telegram/SourceFiles/api/api_sending.cpp
+index b1bc0487f1045ca5b1b4ef1c33b9186066eaa689..b9e294d86ff33ccccf6764fd309112819de4a01a 100644
+--- a/Telegram/SourceFiles/api/api_sending.cpp
++++ b/Telegram/SourceFiles/api/api_sending.cpp
+@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "mainwidget.h"
+ #include "storage/file_upload.h"
+ #include "storage/localimageloader.h"
++#include "tele/tele_calcmula.h"
+ #include "tele/tele_ghost.h"
+ #include "ui/chat/attach/attach_prepare.h"
+ #include "ui/text/text_entity.h" // TextWithEntities.
+@@ -200,6 +201,16 @@ void SendExistingMedia(
+ 		Fn<MTPInputMedia()> inputMedia,
+ 		Data::FileOrigin origin,
+ 		std::optional<MsgId> localMessageId) {
++	if (Tele::CalcmulaCaption(message, [=](MessageToSend &&message) {
++		SendExistingMedia(
++			std::move(message),
++			media,
++			inputMedia,
++			origin,
++			std::nullopt);
++	})) {
++		return;
++	}
+ 	const auto history = message.action.history;
+ 	const auto peer = history->peer;
+ 	const auto session = &history->session();
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 86936006ecd21d7724077163dbeaa2522f53db66..80dc7d3a29eb51652cc9bc68d5d2c17428e1ef55 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -99,6 +99,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/localimageloader.h"
+ #include "storage/storage_account.h"
+ #include "support/support_helper.h"
++#include "tele/tele_calcmula.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_secret_media.h"
+ #include "tgw/tgw_storage.h"
+@@ -4408,6 +4409,9 @@ void ApiWrap::sendFiles(
+ 		SendMediaType type,
+ 		std::shared_ptr<SendingAlbum> album,
+ 		SendAction action) {
++	if (Tele::CalcmulaFiles(list, type, album, action)) {
++		return;
++	}
+ 	const auto &ephemeral = _session->ephemeralMessages();
+ 	if (album && !ephemeral.isEphemeralBotReply(action.replyTo.messageId)) {
+ 		const auto peer = action.history->peer;
+@@ -4816,6 +4820,9 @@ void ApiWrap::sendRichMessage(
+ void ApiWrap::sendMessage(
+ 		MessageToSend &&message,
+ 		std::optional<MsgId> localMessageId) {
++	if (Tele::CalcmulaMessage(message)) {
++		return;
++	}
+ 	const auto history = message.action.history;
+ 	const auto peer = history->peer;
+ 	const auto &textWithTags = message.textWithTags;
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index b78a3d6ad94c720d920058ab93ab9a8c8c9fe970..fa798e0af6ab33bed7d8a0846bd1ba58fb5d8d85 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -958,6 +958,7 @@ void FillChats(SectionBuilder &builder) {
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Sending"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionParallelUploads);
++	AddOptionToggle(builder, ::Tele::kOptionCalcmula);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Disappearing media"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionKeepSecretMedia);
+diff --git a/Telegram/SourceFiles/tele/tele_calcmula.cpp b/Telegram/SourceFiles/tele/tele_calcmula.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..205d1f2734a702dc9c9bf7ebd949d34c7d794c90
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_calcmula.cpp
+@@ -0,0 +1,295 @@
++#include "tele/tele_calcmula.h"
++
++#include "api/api_common.h"
++#include "apiwrap.h"
++#include "data/components/ephemeral_messages.h"
++#include "data/data_changes.h"
++#include "data/data_drafts.h"
++#include "data/data_thread.h"
++#include "history/history.h"
++#include "main/main_session.h"
++#include "storage/localimageloader.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/chat/attach/attach_prepare.h"
++#include "ui/text/text.h"
++#include "ui/text/text_entity.h"
++#include "window/window_session_controller.h"
++
++#include <QtCore/QCoreApplication>
++#include <QtCore/QJsonDocument>
++#include <QtCore/QJsonObject>
++#include <QtNetwork/QNetworkAccessManager>
++#include <QtNetwork/QNetworkReply>
++#include <QtNetwork/QNetworkRequest>
++
++namespace Tele {
++namespace {
++
++constexpr auto kTransferTimeout = 10 * 1000;
++constexpr auto kMaxSize = qint64(64 * 1024);
++constexpr auto kUrl = "https://calcmula.app/api/calc?q=";
++
++struct Result {
++	QString value;
++	QString error;
++};
++
++bool Resending = false;
++
++[[nodiscard]] QString Query(const QString &text) {
++	return text.startsWith(u"= "_q) ? text.mid(2).trimmed() : QString();
++}
++
++[[nodiscard]] QNetworkAccessManager *Manager() {
++	static const auto result = new QNetworkAccessManager(
++		QCoreApplication::instance());
++	return result;
++}
++
++[[nodiscard]] Result Parse(const QByteArray &data) {
++	auto error = QJsonParseError();
++	const auto document = QJsonDocument::fromJson(data, &error);
++	if (error.error != QJsonParseError::NoError || !document.isObject()) {
++		return {};
++	}
++	const auto object = document.object();
++	if (!object.value(u"ok"_q).toBool()) {
++		const auto text = object.value(u"error"_q).toString().trimmed();
++		return { .error = text.isEmpty() ? u"unknown error"_q : text };
++	}
++	const auto result = object.value(u"result"_q).toObject();
++	auto value = result.value(u"formatted"_q).toString().trimmed();
++	if (value.isEmpty()) {
++		value = result.value(
++			u"doc"_q
++		).toObject().value(u"summary"_q).toString().trimmed();
++	}
++	return value.isEmpty()
++		? Result{ .error = u"empty result"_q }
++		: Result{ .value = value };
++}
++
++void Compute(
++		not_null<Main::Session*> session,
++		const QString &query,
++		Fn<void(Result)> done) {
++	auto request = QNetworkRequest(QUrl::fromEncoded(
++		QByteArray(kUrl) + QUrl::toPercentEncoding(query)));
++	request.setAttribute(
++		QNetworkRequest::RedirectPolicyAttribute,
++		QNetworkRequest::NoLessSafeRedirectPolicy);
++	request.setTransferTimeout(std::chrono::milliseconds(kTransferTimeout));
++	const auto reply = Manager()->get(request);
++	const auto tooLarge = std::make_shared<bool>(false);
++	QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [=](
++			qint64 ready,
++			qint64 total) {
++		if (ready > kMaxSize || total > kMaxSize) {
++			*tooLarge = true;
++			reply->abort();
++		}
++	});
++	const auto guarded = crl::guard(session.get(), std::move(done));
++	QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
++		reply->deleteLater();
++		auto result = *tooLarge
++			? Result{ .error = u"response is too large"_q }
++			: Parse(reply->readAll());
++		if (result.value.isEmpty() && result.error.isEmpty()) {
++			const auto error = reply->error();
++			result.error = (error == QNetworkReply::OperationCanceledError
++				|| error == QNetworkReply::TimeoutError)
++				? u"request timed out"_q
++				: (error != QNetworkReply::NoError)
++				? reply->errorString()
++				: u"malformed response"_q;
++		}
++		if (!result.error.isEmpty()) {
++			LOG(("Tele Calcmula Error: %1").arg(result.error));
++		}
++		guarded(std::move(result));
++	});
++}
++
++[[nodiscard]] TextWithTags Compose(
++		const QString &query,
++		const QString &value) {
++	return {
++		query + u"\n= "_q + value,
++		TextUtilities::ConvertEntitiesToTextTags({
++			EntityInText(EntityType::Blockquote, 0, int(query.size())),
++		}),
++	};
++}
++
++void ShowError(not_null<History*> history, const QString &error) {
++	const auto session = &history->session();
++	if (const auto window = session->tryResolveWindow(history->peer)) {
++		window->showToast(Lower(u"calcmula: "_q + error));
++	}
++}
++
++void RestoreDraft(const Api::MessageToSend &message) {
++	const auto history = message.action.history;
++	const auto topicRootId = message.action.replyTo.topicRootId;
++	const auto monoforumPeerId = message.action.replyTo.monoforumPeerId;
++	auto text = message.textWithTags;
++	auto reply = message.action.replyTo;
++	auto suggest = SuggestOptions();
++	auto webpage = message.webPage;
++	if (const auto existing = history->localDraft(
++			topicRootId,
++			monoforumPeerId)) {
++		if (!Data::DraftStringIsEmpty(existing->textWithTags.text)) {
++			const auto shift = int(text.text.size()) + 1;
++			text.text += '\n' + existing->textWithTags.text;
++			for (auto tag : existing->textWithTags.tags) {
++				tag.offset += shift;
++				text.tags.push_back(std::move(tag));
++			}
++			webpage = existing->webpage;
++		}
++		if (existing->reply.messageId) {
++			reply = existing->reply;
++		}
++		suggest = existing->suggest;
++	}
++	const auto size = int(text.text.size());
++	history->setLocalDraft(std::make_unique<Data::Draft>(
++		text,
++		reply,
++		suggest,
++		MessageCursor{ size, size, Ui::kQFixedMax },
++		webpage));
++	if (const auto thread = history->threadFor(
++			topicRootId,
++			monoforumPeerId)) {
++		history->session().api().saveDraftToCloudDelayed(thread);
++		history->session().changes().entryUpdated(
++			thread,
++			Data::EntryUpdate::Flag::LocalDraftSet);
++	}
++}
++
++void Resend(FnMut<void()> callback) {
++	Resending = true;
++	callback();
++	Resending = false;
++}
++
++} // namespace
++
++bool CalcmulaMessage(const Api::MessageToSend &message) {
++	const auto query = Query(message.textWithTags.text);
++	if (Resending
++		|| !Calcmula()
++		|| query.isEmpty()
++		|| message.action.options.suggest.exists
++		|| message.action.replaceMediaOf) {
++		return false;
++	}
++	const auto history = message.action.history;
++	const auto session = &history->session();
++	if (session->ephemeralMessages().wouldSend(message)) {
++		return false;
++	}
++	const auto original = std::make_shared<Api::MessageToSend>(message);
++	Compute(session, query, [=](Result result) {
++		if (!result.error.isEmpty()) {
++			ShowError(history, result.error);
++			RestoreDraft(*original);
++			return;
++		}
++		auto copy = *original;
++		copy.textWithTags = Compose(query, result.value);
++		Resend([&] {
++			session->api().sendMessage(std::move(copy));
++		});
++	});
++	return true;
++}
++
++bool CalcmulaCaption(
++		const Api::MessageToSend &message,
++		Fn<void(Api::MessageToSend&&)> send) {
++	const auto query = Query(message.textWithTags.text);
++	if (Resending
++		|| !Calcmula()
++		|| query.isEmpty()
++		|| message.action.replaceMediaOf) {
++		return false;
++	}
++	const auto history = message.action.history;
++	const auto original = std::make_shared<Api::MessageToSend>(message);
++	Compute(&history->session(), query, [=](Result result) {
++		auto copy = *original;
++		if (!result.error.isEmpty()) {
++			ShowError(history, result.error);
++		} else {
++			copy.textWithTags = Compose(query, result.value);
++		}
++		Resend([&] {
++			send(std::move(copy));
++		});
++	});
++	return true;
++}
++
++bool CalcmulaFiles(
++		Ui::PreparedList &list,
++		SendMediaType type,
++		const std::shared_ptr<SendingAlbum> &album,
++		const Api::SendAction &action) {
++	if (Resending || !Calcmula() || action.replaceMediaOf) {
++		return false;
++	}
++	auto queries = std::vector<std::pair<int, QString>>();
++	for (auto i = 0, count = int(list.files.size()); i != count; ++i) {
++		auto query = Query(list.files[i].caption.text);
++		if (!query.isEmpty()) {
++			queries.emplace_back(i, std::move(query));
++		}
++	}
++	if (queries.empty()) {
++		return false;
++	}
++	struct State {
++		Ui::PreparedList list;
++		int left = 0;
++		QString error;
++	};
++	const auto state = std::make_shared<State>();
++	state->list = std::move(list);
++	state->left = int(queries.size());
++	const auto history = action.history;
++	const auto session = &history->session();
++	for (const auto &entry : queries) {
++		const auto index = entry.first;
++		const auto query = entry.second;
++		Compute(session, query, [=](Result result) {
++			if (!result.error.isEmpty()) {
++				state->error = result.error;
++			} else {
++				state->list.files[index].caption = Compose(
++					query,
++					result.value);
++			}
++			if (--state->left) {
++				return;
++			} else if (!state->error.isEmpty()) {
++				ShowError(history, state->error);
++			}
++			Resend([&] {
++				session->api().sendFiles(
++					std::move(state->list),
++					type,
++					album,
++					action);
++			});
++		});
++	}
++	return true;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_calcmula.h b/Telegram/SourceFiles/tele/tele_calcmula.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..bee8aaeb68ce3c15cc6d2608fe2d622d5ff01c83
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_calcmula.h
+@@ -0,0 +1,27 @@
++#pragma once
++
++struct SendingAlbum;
++enum class SendMediaType;
++
++namespace Api {
++struct MessageToSend;
++struct SendAction;
++} // namespace Api
++
++namespace Ui {
++struct PreparedList;
++} // namespace Ui
++
++namespace Tele {
++
++[[nodiscard]] bool CalcmulaMessage(const Api::MessageToSend &message);
++[[nodiscard]] bool CalcmulaCaption(
++	const Api::MessageToSend &message,
++	Fn<void(Api::MessageToSend&&)> send);
++[[nodiscard]] bool CalcmulaFiles(
++	Ui::PreparedList &list,
++	SendMediaType type,
++	const std::shared_ptr<SendingAlbum> &album,
++	const Api::SendAction &action);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 69149320b4222096be4f3a384b363afe667ccfcb..77936b07bf533e95851a7cce10f097eb89d09be4 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -44,6 +44,7 @@ const char kOptionKeepSecretMedia[] = "tele-keep-secret-media";
+ const char kOptionScreenshotSecretMedia[] = "tele-screenshot-secret-media";
+ const char kOptionViewAsTl[] = "tele-view-as-tl";
+ const char kOptionParallelUploads[] = "tele-parallel-uploads";
++const char kOptionCalcmula[] = "tele-calcmula";
+ const char kOptionServerUrl[] = "tele-server-url";
+ const char kOptionTitleTemplate[] = "tele-title";
+ const char kOptionWindowTitleTemplate[] = "tele-window-title";
+@@ -301,6 +302,13 @@ base::options::toggle ParallelUploadsOption({
+ 	.description = "Files in one chat still go one after another.",
+ });
+ 
++base::options::toggle CalcmulaOption({
++	.id = kOptionCalcmula,
++	.name = "Calculate with calcmula.app",
++	.description = "Messages and captions starting with \"= \" are sent with "
++		"the result.",
++});
++
+ base::options::option<QString> ServerUrlOption({
+ 	.id = kOptionServerUrl,
+ 	.name = "tele server",
+@@ -612,6 +620,10 @@ bool ParallelUploads() {
+ 	return ParallelUploadsOption.value();
+ }
+ 
++bool Calcmula() {
++	return CalcmulaOption.value();
++}
++
+ QString ServerUrl() {
+ 	return ServerUrlOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 1a09cbbc6eba92dba635da85c8e2391dc8653776..901d34fd66b440a4995aa53513612939ee004618 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -42,6 +42,7 @@ extern const char kOptionKeepSecretMedia[];
+ extern const char kOptionScreenshotSecretMedia[];
+ extern const char kOptionViewAsTl[];
+ extern const char kOptionParallelUploads[];
++extern const char kOptionCalcmula[];
+ extern const char kOptionServerUrl[];
+ extern const char kOptionTitleTemplate[];
+ extern const char kOptionWindowTitleTemplate[];
+@@ -103,6 +104,7 @@ void SetIgnoredList(const QString &value);
+ [[nodiscard]] bool ScreenshotSecretMedia();
+ [[nodiscard]] bool ViewAsTl();
+ [[nodiscard]] bool ParallelUploads();
++[[nodiscard]] bool Calcmula();
+ [[nodiscard]] QString ServerUrl();
+ void SetServerUrl(const QString &url);
+ [[nodiscard]] rpl::producer<QString> ServerUrlValue();

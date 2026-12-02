@@ -1,0 +1,621 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 03:21:19 +0300
+Subject: [PATCH] feat: set your own app and tray icons
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ .../SourceFiles/platform/linux/tray_linux.cpp |   6 +-
+ .../SourceFiles/platform/win/tray_win.cpp     |   4 +-
+ .../SourceFiles/settings/settings_tele.cpp    | 106 +++++++++
+ Telegram/SourceFiles/tele/tele_app_icons.cpp  | 205 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_app_icons.h    |  36 +++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  52 +++++
+ Telegram/SourceFiles/tele/tele_options.h      |   8 +
+ Telegram/SourceFiles/window/main_window.cpp   |  10 +
+ 9 files changed, 427 insertions(+), 2 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_app_icons.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_app_icons.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index df54a2ae229cb6584a2c974a1c9ff293ee4eff68..507d3453a98594e03af399b62cd3a0ec92a1a2c7 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2792,6 +2792,8 @@ PRIVATE
+     settings/settings_tele.h
+     tele/tele_account_badges.cpp
+     tele/tele_account_badges.h
++    tele/tele_app_icons.cpp
++    tele/tele_app_icons.h
+     tele/tele_app_links.cpp
+     tele/tele_app_links.h
+     tele/tele_app_name.cpp
+diff --git a/Telegram/SourceFiles/platform/linux/tray_linux.cpp b/Telegram/SourceFiles/platform/linux/tray_linux.cpp
+index 6b154a49ec2d35a86c14fd6a55ed6c66c8e846ab..830192b4f02ad3217fdb3bb7ae9110ba6016a463 100644
+--- a/Telegram/SourceFiles/platform/linux/tray_linux.cpp
++++ b/Telegram/SourceFiles/platform/linux/tray_linux.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/sandbox.h"
+ #include "core/version.h"
+ #include "platform/platform_specific.h"
++#include "tele/tele_app_icons.h"
+ #include "tray.h"
+ #include "ui/ui_utility.h"
+ #include "ui/widgets/popup_menu.h"
+@@ -80,6 +81,9 @@ IconGraphic::IconGraphic()
+ IconGraphic::~IconGraphic() = default;
+ 
+ QIcon IconGraphic::systemIcon() const {
++	if (Tele::HasCustomTrayIcon()) {
++		return QIcon();
++	}
+ 	if (_new.iconThemeName == _current.iconThemeName
+ 		&& _new.monochrome == _current.monochrome
+ 		&& (_new.counter > 0) == (_current.counter > 0)
+@@ -193,7 +197,7 @@ QIcon IconGraphic::trayIcon() {
+ 			}
+ 
+ 			if (currentImageBack.isNull()) {
+-				currentImageBack = Window::Logo();
++				currentImageBack = Tele::TrayLogo(Window::Logo());
+ 			}
+ 
+ 			if (dprSize(currentImageBack) != desiredSize) {
+diff --git a/Telegram/SourceFiles/platform/win/tray_win.cpp b/Telegram/SourceFiles/platform/win/tray_win.cpp
+index be54999ea3ad5d30d187ae2f9cd31a53b99f012b..5f20ce0c18f21995387a9de95cfcad7bf208068d 100644
+--- a/Telegram/SourceFiles/platform/win/tray_win.cpp
++++ b/Telegram/SourceFiles/platform/win/tray_win.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "storage/localstorage.h"
++#include "tele/tele_app_icons.h"
+ #include "tray.h"
+ #include "ui/painter.h"
+ #include "ui/ui_utility.h"
+@@ -110,6 +111,7 @@ bool DarkTasbarValueValid/* = false*/;
+ 	static auto ScaledLogoNoMargin = base::flat_map<int, QImage>();
+ 	static auto ScaledLogoDark = base::flat_map<int, QImage>();
+ 	static auto ScaledLogoLight = base::flat_map<int, QImage>();
++	Tele::ValidateLogoCaches(ScaledLogo, ScaledLogoNoMargin);
+ 
+ 	const auto darkMode = IsDarkTaskbar();
+ 	auto &scaled = (monochrome && darkMode)
+@@ -220,7 +222,7 @@ void Tray::updateIcon() {
+ 	// Force Qt to use right icon size, not the larger one.
+ 	QIcon forTrayIcon;
+ 	forTrayIcon.addPixmap(
+-		Tray::IconWithCounter(
++		Tele::TrayIconWithCounter(
+ 			CounterLayerArgs(
+ 				GetSystemMetrics(SM_CXSMICON),
+ 				Core::App().unreadBadge(),
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index c0129cc6a26dfa5eb07c8547e51ed40d790aac83..3ad54ab2b46173dc56b0cce423c1fd94efc0883b 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -6,6 +6,7 @@
+ #include "boxes/peer_list_controllers.h"
+ #include "core/application.h"
+ #include "core/deep_links/deep_links_settings.h"
++#include "core/file_utilities.h"
+ #include "core/version.h"
+ #include "data/data_channel.h"
+ #include "data/data_chat.h"
+@@ -18,6 +19,7 @@
+ #include "settings/sections/settings_main.h"
+ #include "settings/settings_builder.h"
+ #include "settings/settings_common_session.h"
++#include "tele/tele_app_icons.h"
+ #include "tele/tele_badges.h"
+ #include "tele/tele_build.h"
+ #include "tele/tele_chat_backgrounds.h"
+@@ -1448,11 +1450,115 @@ void AddLocalNames(SectionBuilder &builder) {
+ 	AddAbout(builder, description);
+ }
+ 
++void ChooseIconFile(
++		not_null<Window::SessionController*> controller,
++		::Tele::IconSlot slot) {
++	FileDialog::GetOpenPath(
++		Core::App().getFileDialogParent(),
++		::Tele::Lower(u"Choose an image"_q),
++		FileDialog::ImagesOrAllFilter(),
++		crl::guard(controller, [=](const FileDialog::OpenResult &result) {
++			if (result.paths.isEmpty() && result.remoteContent.isEmpty()) {
++				return;
++			}
++			const auto path = result.paths.isEmpty()
++				? QString()
++				: result.paths.front();
++			if (!::Tele::SetCustomIcon(slot, path, result.remoteContent)) {
++				controller->showToast(
++					::Tele::Lower(u"Couldn't read this image."_q));
++			}
++		}));
++}
++
++void AddIconButton(
++		SectionBuilder &builder,
++		const char id[],
++		rpl::producer<QString> label,
++		Fn<void(not_null<Ui::PopupMenu*>)> fill) {
++	const auto &option = base::options::lookup<QString>(id);
++	const auto description = ::Tele::Lower(option.description());
++	const auto button = builder.addButton({
++		.id = option.id(),
++		.title = rpl::single(::Tele::Lower(option.name())),
++		.st = &st::settingsButtonNoIcon,
++		.label = std::move(label),
++		.keywords = { description, u"logo"_q, u"image"_q },
++	});
++	if (button) {
++		const auto menu = button->lifetime().make_state<
++			base::unique_qptr<Ui::PopupMenu>>();
++		button->addClickHandler([=] {
++			*menu = base::make_unique_q<Ui::PopupMenu>(
++				button,
++				st::popupMenuWithIcons);
++			fill(menu->get());
++			(*menu)->popup(QCursor::pos());
++		});
++		SetupLink(button, option.id());
++	}
++	AddAbout(builder, description);
++}
++
++void AddAppIcons(SectionBuilder &builder) {
++	using Slot = ::Tele::IconSlot;
++	const auto controller = builder.controller();
++	const auto custom = u"custom"_q;
++	AddIconButton(
++		builder,
++		::Tele::kOptionAppIcon,
++		::Tele::AppIconValue() | rpl::map([=](const QString &value) {
++			return ::Tele::Lower((value == custom)
++				? u"Custom"_q
++				: u"Default"_q);
++		}),
++		[=](not_null<Ui::PopupMenu*> menu) {
++			menu->addAction(::Tele::Lower(u"Choose an image..."_q), [=] {
++				ChooseIconFile(controller, Slot::App);
++			}, &st::menuIconPhoto);
++			if (::Tele::AppIcon() == custom) {
++				menu->addAction(::Tele::Lower(u"Reset to default"_q), [] {
++					::Tele::ResetIcon(Slot::App);
++				}, &st::menuIconRestore);
++			}
++		});
++	AddIconButton(
++		builder,
++		::Tele::kOptionTrayIcon,
++		::Tele::TrayIconValue() | rpl::map([=](const QString &value) {
++			return ::Tele::Lower((value == custom)
++				? u"Custom"_q
++				: (value == u"default"_q)
++				? u"Default"_q
++				: u"Same as app"_q);
++		}),
++		[=](not_null<Ui::PopupMenu*> menu) {
++			const auto tray = ::Tele::TrayIcon();
++			menu->addAction(::Tele::Lower(u"Choose an image..."_q), [=] {
++				ChooseIconFile(controller, Slot::Tray);
++			}, &st::menuIconPhoto);
++			if (!tray.isEmpty()) {
++				menu->addAction(
++					::Tele::Lower(u"Same as the app icon"_q),
++					[] { ::Tele::SetTraySameAsApp(); },
++					&st::menuIconPhotoSet);
++			}
++			if (tray != u"default"_q && ::Tele::AppIcon() == custom) {
++				menu->addAction(::Tele::Lower(u"Reset to default"_q), [] {
++					::Tele::ResetIcon(Slot::Tray);
++				}, &st::menuIconRestore);
++			}
++		});
++}
++
+ void FillInterface(SectionBuilder &builder) {
+ 	builder.addSkip();
+ 	AddGroupTitle(builder, u"Title bar"_q);
+ 	AddTitle(builder);
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"App icon"_q);
++	AddAppIcons(builder);
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Chat list"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideAllChats);
+ 	AddOptionToggle(builder, ::Tele::kOptionStaticUserpicsList);
+diff --git a/Telegram/SourceFiles/tele/tele_app_icons.cpp b/Telegram/SourceFiles/tele/tele_app_icons.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..41dc1871539a668d592bffdba4a8b7968a4c454e
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_app_icons.cpp
+@@ -0,0 +1,205 @@
++#include "tele/tele_app_icons.h"
++
++#include "core/application.h"
++#include "mainwindow.h"
++#include "tele/tele_options.h"
++#include "tray.h"
++#include "ui/image/image_prepare.h"
++#include "ui/ui_utility.h"
++#include "window/main_window.h"
++#include "window/window_controller.h"
++
++#ifdef Q_OS_WIN
++#include "platform/win/tray_win.h"
++#endif // Q_OS_WIN
++
++namespace Tele {
++namespace {
++
++constexpr auto kIconSide = 256;
++
++struct LoadedIcon {
++	QImage image;
++	bool ready = false;
++};
++
++int Generation = 0;
++
++[[nodiscard]] QString IconPath(IconSlot slot) {
++	return cWorkingDir() + ((slot == IconSlot::App)
++		? u"tdata/tele_app_icon.png"_q
++		: u"tdata/tele_tray_icon.png"_q);
++}
++
++[[nodiscard]] LoadedIcon &Loaded(IconSlot slot) {
++	static auto app = LoadedIcon();
++	static auto tray = LoadedIcon();
++	return (slot == IconSlot::App) ? app : tray;
++}
++
++[[nodiscard]] const QImage *Load(IconSlot slot) {
++	auto &loaded = Loaded(slot);
++	if (!loaded.ready) {
++		loaded.ready = true;
++		auto image = QImage(IconPath(slot));
++		loaded.image = image.isNull()
++			? QImage()
++			: std::move(image).convertToFormat(
++				QImage::Format_ARGB32_Premultiplied);
++	}
++	return loaded.image.isNull() ? nullptr : &loaded.image;
++}
++
++[[nodiscard]] const QImage &DefaultLogoNoMargin() {
++	static const auto result = QImage(
++		u":/gui/art/logo_256_no_margin.png"_q);
++	return result;
++}
++
++void Forget(IconSlot slot) {
++	QFile::remove(IconPath(slot));
++	Loaded(slot) = LoadedIcon();
++}
++
++void Apply() {
++	++Generation;
++	if (!Core::IsAppLaunched()) {
++		return;
++	}
++	Core::App().refreshApplicationIcon();
++	Core::App().enumerateWindows([](not_null<Window::Controller*> window) {
++		window->widget()->updateWindowIcon();
++	});
++	Core::App().tray().updateIconCounters();
++}
++
++} // namespace
++
++const QImage *CustomAppLogo() {
++	return (AppIcon() == u"custom"_q) ? Load(IconSlot::App) : nullptr;
++}
++
++const QImage *CustomTrayLogo() {
++	const auto tray = TrayIcon();
++	if (tray == u"custom"_q) {
++		return Load(IconSlot::Tray);
++	} else if (tray == u"default"_q && CustomAppLogo()) {
++		return &DefaultLogoNoMargin();
++	}
++	return nullptr;
++}
++
++bool HasCustomTrayIcon() {
++	return CustomTrayLogo() || CustomAppLogo();
++}
++
++const QImage &TrayLogo(const QImage &fallback) {
++	const auto custom = CustomTrayLogo();
++	return custom ? *custom : fallback;
++}
++
++void ValidateLogoCaches(
++		base::flat_map<int, QImage> &logo,
++		base::flat_map<int, QImage> &noMargin) {
++	static auto seen = 0;
++	if (seen != Generation) {
++		seen = Generation;
++		logo.clear();
++		noMargin.clear();
++	}
++}
++
++#ifdef Q_OS_WIN
++QPixmap TrayIconWithCounter(
++		Window::CounterLayerArgs &&args,
++		bool smallIcon,
++		bool monochrome,
++		bool supportMode) {
++	const auto custom = CustomTrayLogo();
++	if (!custom || (monochrome && Platform::IsDarkTaskbar().has_value())) {
++		return Platform::Tray::IconWithCounter(
++			std::move(args),
++			smallIcon,
++			monochrome,
++			supportMode);
++	}
++	static auto cache = base::flat_map<int, QImage>();
++	static auto seen = 0;
++	if (seen != Generation) {
++		seen = Generation;
++		cache.clear();
++	}
++	const auto size = int(args.size);
++	auto i = cache.find(size);
++	if (i == cache.end()) {
++		i = cache.emplace(
++			size,
++			custom->scaledToWidth(size, Qt::SmoothTransformation)).first;
++	}
++	auto result = i->second;
++	if (supportMode) {
++		Window::ConvertIconToBlack(result);
++	}
++	if (args.count) {
++		result = Window::WithSmallCounter(std::move(result), std::move(args));
++	}
++	return Ui::PixmapFromImage(std::move(result));
++}
++#endif // Q_OS_WIN
++
++bool SetCustomIcon(
++		IconSlot slot,
++		const QString &path,
++		const QByteArray &content) {
++	auto image = Images::Read({
++		.path = path,
++		.content = content,
++	}).image;
++	if (image.isNull() || image.width() <= 0 || image.height() <= 0) {
++		return false;
++	}
++	const auto side = std::min(image.width(), image.height());
++	image = image.copy(
++		(image.width() - side) / 2,
++		(image.height() - side) / 2,
++		side,
++		side
++	).scaled(
++		kIconSide,
++		kIconSide,
++		Qt::IgnoreAspectRatio,
++		Qt::SmoothTransformation
++	).convertToFormat(QImage::Format_ARGB32);
++	image.setDevicePixelRatio(1.);
++	const auto target = IconPath(slot);
++	QDir().mkpath(QFileInfo(target).absolutePath());
++	if (!image.save(target, "PNG")) {
++		return false;
++	}
++	Loaded(slot) = LoadedIcon();
++	if (slot == IconSlot::App) {
++		SetAppIcon(u"custom"_q);
++	} else {
++		SetTrayIcon(u"custom"_q);
++	}
++	Apply();
++	return true;
++}
++
++void SetTraySameAsApp() {
++	Forget(IconSlot::Tray);
++	SetTrayIcon(QString());
++	Apply();
++}
++
++void ResetIcon(IconSlot slot) {
++	Forget(slot);
++	if (slot == IconSlot::App) {
++		SetAppIcon(QString());
++	} else {
++		SetTrayIcon(u"default"_q);
++	}
++	Apply();
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_app_icons.h b/Telegram/SourceFiles/tele/tele_app_icons.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd564006dbeabc32edf43dfeba6f157ab91d4e8d
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_app_icons.h
+@@ -0,0 +1,36 @@
++#pragma once
++
++namespace Window {
++struct CounterLayerArgs;
++} // namespace Window
++
++namespace Tele {
++
++enum class IconSlot {
++	App,
++	Tray,
++};
++
++[[nodiscard]] const QImage *CustomAppLogo();
++[[nodiscard]] const QImage *CustomTrayLogo();
++[[nodiscard]] bool HasCustomTrayIcon();
++[[nodiscard]] const QImage &TrayLogo(const QImage &fallback);
++void ValidateLogoCaches(
++	base::flat_map<int, QImage> &logo,
++	base::flat_map<int, QImage> &noMargin);
++#ifdef Q_OS_WIN
++[[nodiscard]] QPixmap TrayIconWithCounter(
++	Window::CounterLayerArgs &&args,
++	bool smallIcon,
++	bool monochrome,
++	bool supportMode);
++#endif // Q_OS_WIN
++
++[[nodiscard]] bool SetCustomIcon(
++	IconSlot slot,
++	const QString &path,
++	const QByteArray &content);
++void SetTraySameAsApp();
++void ResetIcon(IconSlot slot);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 66c6a5d2ebdc44aee5f50ca049756eeaac883137..aa4f6bee7ad0a45f970a00a8c2e437bc3480c73f 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -77,6 +77,8 @@ const char kOptionNoPhoneInHeader[] = "tele-no-phone-in-header";
+ const char kOptionNftPurchasePrice[] = "tele-nft-purchase-price";
+ const char kOptionLinkRewrites[] = "tele-link-rewrites";
+ const char kOptionLocalNames[] = "tele-local-names";
++const char kOptionAppIcon[] = "tele-app-icon";
++const char kOptionTrayIcon[] = "tele-tray-icon";
+ 
+ namespace {
+ 
+@@ -551,6 +553,20 @@ base::options::option<QString> LocalNamesOption({
+ 		"menu. Nothing is sent to Telegram.",
+ });
+ 
++base::options::option<QString> AppIconOption({
++	.id = kOptionAppIcon,
++	.name = "App icon",
++	.description = "Your own image for the windows, taskbar, Alt+Tab and "
++		"dock. The exe file and pinned shortcuts keep the original icon.",
++});
++
++base::options::option<QString> TrayIconOption({
++	.id = kOptionTrayIcon,
++	.name = "Tray icon",
++	.description = "Your own image for the notification area. The "
++		"monochrome tray icon setting takes priority.",
++});
++
+ void MigrateHideCalls() {
+ 	if (!HideCallsOption.value()) {
+ 		return;
+@@ -1144,4 +1160,40 @@ rpl::producer<QString> LocalNamesValue() {
+ 	});
+ }
+ 
++QString AppIcon() {
++	return AppIconOption.value();
++}
++
++void SetAppIcon(const QString &value) {
++	AppIconOption.set(value);
++}
++
++rpl::producer<QString> AppIconValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		AppIconOption.changes()
++	) | rpl::map([] {
++		return AppIconOption.value();
++	});
++}
++
++QString TrayIcon() {
++	return TrayIconOption.value();
++}
++
++void SetTrayIcon(const QString &value) {
++	TrayIconOption.set(value);
++}
++
++rpl::producer<QString> TrayIconValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		TrayIconOption.changes()
++	) | rpl::map([] {
++		return TrayIconOption.value();
++	});
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index e54a94749195c2f5e0258644ea513dd32c7d84c9..bad61335f0e9a10c4f59bccbed3bf061947c4d8f 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -74,6 +74,8 @@ extern const char kOptionNoPhoneInHeader[];
+ extern const char kOptionNftPurchasePrice[];
+ extern const char kOptionLinkRewrites[];
+ extern const char kOptionLocalNames[];
++extern const char kOptionAppIcon[];
++extern const char kOptionTrayIcon[];
+ 
+ [[nodiscard]] bool HideStories();
+ [[nodiscard]] bool InvisibleStories();
+@@ -187,5 +189,11 @@ void SetLinkRewrites(const QString &value);
+ [[nodiscard]] rpl::producer<QString> LinkRewritesValue();
+ void SetLocalNames(const QString &value);
+ [[nodiscard]] rpl::producer<QString> LocalNamesValue();
++[[nodiscard]] QString AppIcon();
++void SetAppIcon(const QString &value);
++[[nodiscard]] rpl::producer<QString> AppIconValue();
++[[nodiscard]] QString TrayIcon();
++void SetTrayIcon(const QString &value);
++[[nodiscard]] rpl::producer<QString> TrayIconValue();
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/window/main_window.cpp b/Telegram/SourceFiles/window/main_window.cpp
+index d67ab1993ef7d730011255355912ba30d07be514..801abab0a5c4d5fbd32f1a1a499a088dd2c9f16c 100644
+--- a/Telegram/SourceFiles/window/main_window.cpp
++++ b/Telegram/SourceFiles/window/main_window.cpp
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "platform/platform_specific.h"
+ #include "platform/platform_window_title.h"
+ #include "storage/localstorage.h"
++#include "tele/tele_app_icons.h"
+ #include "tele/tele_title.h"
+ #include "tray.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -148,11 +149,17 @@ const char kOptionNewWindowsSizeAsFirst[] = "new-windows-size-as-first";
+ const char kOptionDisableTouchbar[] = "touchbar-disabled";
+ 
+ const QImage &Logo() {
++	if (const auto custom = Tele::CustomAppLogo()) {
++		return *custom;
++	}
+ 	static const auto result = QImage(u":/gui/art/logo_256.png"_q);
+ 	return result;
+ }
+ 
+ const QImage &LogoNoMargin() {
++	if (const auto custom = Tele::CustomAppLogo()) {
++		return *custom;
++	}
+ 	static const auto result = QImage(u":/gui/art/logo_256_no_margin.png"_q);
+ 	return result;
+ }
+@@ -223,6 +230,9 @@ QIcon CreateSupportIcon(Main::Session *session) {
+ 
+ QIcon CreateIcon(Main::Session *session, bool returnNullIfDefault) {
+ 	const auto supportIcon = CreateSupportIcon(session);
++	if (supportIcon.isNull() && Tele::CustomAppLogo()) {
++		return QIcon(Ui::PixmapFromImage(base::duplicate(Logo())));
++	}
+ 	if (!supportIcon.isNull() || returnNullIfDefault) {
+ 		return supportIcon;
+ 	}

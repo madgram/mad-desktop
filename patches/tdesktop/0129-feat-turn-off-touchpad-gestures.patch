@@ -1,0 +1,185 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 29 Sep 2026 17:01:25 +0300
+Subject: [PATCH] feat: turn off touchpad gestures
+
+---
+ .../history/history_inner_widget.cpp          |  3 +++
+ .../view/history_view_chat_section.cpp        |  4 +++
+ .../SourceFiles/settings/settings_tele.cpp    | 14 ++++++++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 27 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  5 ++++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  3 +++
+ .../SourceFiles/ui/controls/swipe_handler.cpp |  5 +++-
+ 7 files changed, 60 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 388cc5a1bad88d87e2a999cadbb407328ecdf40c..7b1cb67f818c0e3558a85e506ed2a170d70629bc 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -764,6 +764,9 @@ void HistoryInner::setupSwipeReplyAndBack() {
+ 		if (inSelectionMode().inSelectionMode) {
+ 			return result;
+ 		}
++		if (Tele::NoSwipeReply()) {
++			return result;
++		}
+ 		enumerateItems<EnumItemsDirection::BottomToTop>([&](
+ 				not_null<Element*> view,
+ 				int itemtop,
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index abe22b7051acd24180175a3cfa0f75feeb5fbce2..a86ba9578fb1d031fa1b0bea5ca972066cc5f2a2 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "support/support_preload.h"
+ #include "tele/tele_deleted_reply.h"
+ #include "tele/tele_ghost.h"
++#include "tele/tele_options.h"
+ #include "tele/tele_shortcuts.h"
+ #include "tele/tele_silent.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -1985,6 +1986,9 @@ void ChatWidget::setupSwipeReplyAndBack() {
+ 		if (_inner->elementInSelectionMode(nullptr).inSelectionMode) {
+ 			return result;
+ 		}
++		if (Tele::NoSwipeReply()) {
++			return result;
++		}
+ 		const auto view = _inner->lookupItemByY(data.cursorPosition.y());
+ 		if (!view
+ 			|| (!view->data()->isRegular()
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 5c7466a7bfdec4666e11ce751c86ce9764fbccc6..edb51e57313a354cb03d25194e581085c94042d2 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -1897,6 +1897,20 @@ void FillInterface(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionAttachMenuClick,
+ 		{ u"hover"_q, u"paperclip"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNoGestures,
++		{ u"swipe"_q, u"trackpad"_q, u"touchscreen"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNoSwipeReply,
++		{ u"gesture"_q },
++		::Tele::kOptionNoGestures);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNoSwipeBack,
++		{ u"gesture"_q, u"navigation"_q },
++		::Tele::kOptionNoGestures);
+ 	AddCallButtons(builder);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Text"_q);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 695de6c46cb64b2a652465ebefc8127fa0e7f8ce..0715403451954be32a5a607c0446bfe5434b07f0 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -109,6 +109,9 @@ const char kOptionDockedGrid[] = "tele-docked-grid";
+ const char kOptionLocalFolders[] = "tele-local-folders";
+ const char kOptionBookmarks[] = "tele-bookmarks";
+ const char kOptionReturnPoint[] = "tele-return-point";
++const char kOptionNoGestures[] = "tele-no-gestures";
++const char kOptionNoSwipeReply[] = "tele-no-swipe-reply";
++const char kOptionNoSwipeBack[] = "tele-no-swipe-back";
+ 
+ namespace {
+ 
+@@ -755,6 +758,22 @@ base::options::toggle ReturnPointOption({
+ 	.description = "After you send a message while scrolled up.",
+ });
+ 
++base::options::toggle NoGesturesOption({
++	.id = kOptionNoGestures,
++	.name = "Turn off touchpad gestures",
++});
++
++base::options::toggle NoSwipeReplyOption({
++	.id = kOptionNoSwipeReply,
++	.name = "Swipe to reply",
++});
++
++base::options::toggle NoSwipeBackOption({
++	.id = kOptionNoSwipeBack,
++	.name = "Swipe back",
++	.description = "Also covers swiping between tabs, folders and photos.",
++});
++
+ void MigrateHideCalls() {
+ 	if (!HideCallsOption.value()) {
+ 		return;
+@@ -1636,4 +1655,12 @@ rpl::producer<> ReturnPointChanges() {
+ 	return ReturnPointOption.changes();
+ }
+ 
++bool NoSwipeReply() {
++	return NoGesturesOption.value() && NoSwipeReplyOption.value();
++}
++
++bool NoSwipeBack() {
++	return NoGesturesOption.value() && NoSwipeBackOption.value();
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 8e2930a8c9c38a610e7808a72e3b29f841360e33..0171c791b54ed17418be687300c61e04a255b22e 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -105,6 +105,9 @@ extern const char kOptionDockedGrid[];
+ extern const char kOptionLocalFolders[];
+ extern const char kOptionBookmarks[];
+ extern const char kOptionReturnPoint[];
++extern const char kOptionNoGestures[];
++extern const char kOptionNoSwipeReply[];
++extern const char kOptionNoSwipeBack[];
+ 
+ [[nodiscard]] bool HideStories();
+ [[nodiscard]] bool InvisibleStories();
+@@ -277,5 +280,7 @@ void SetDockedGrid(bool enabled);
+ [[nodiscard]] rpl::producer<> MessageBookmarksChanges();
+ [[nodiscard]] bool ReturnPoint();
+ [[nodiscard]] rpl::producer<> ReturnPointChanges();
++[[nodiscard]] bool NoSwipeReply();
++[[nodiscard]] bool NoSwipeBack();
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index eae5813f3fdced9d39d6c9a55c8c2bfef24167fa..50cb0df711ec66a6f9547100a869a92427437767 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -142,6 +142,9 @@ struct Spec {
+ 		Toggle(kOptionCopyProtected),
+ 		Toggle(kOptionBookmarks),
+ 		Toggle(kOptionReturnPoint),
++		Toggle(kOptionNoGestures),
++		Toggle(kOptionNoSwipeReply),
++		Toggle(kOptionNoSwipeBack),
+ 		Toggle(kOptionKeepSecretMedia),
+ 		Toggle(kOptionScreenshotSecretMedia),
+ 		Toggle(kOptionAllowScreenCapture),
+diff --git a/Telegram/SourceFiles/ui/controls/swipe_handler.cpp b/Telegram/SourceFiles/ui/controls/swipe_handler.cpp
+index ee54a86acfde883370d236f59640a9a715347d7c..a3a8e37f06cf360fdca66caf4c9916ad3e72559f 100644
+--- a/Telegram/SourceFiles/ui/controls/swipe_handler.cpp
++++ b/Telegram/SourceFiles/ui/controls/swipe_handler.cpp
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/platform/base_platform_info.h"
+ #include "base/qt/qt_common_adapters.h"
+ #include "base/event_filter.h"
++#include "tele/tele_options.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/controls/swipe_handler_data.h"
+ #include "ui/widgets/elastic_scroll.h"
+@@ -250,7 +251,9 @@ void SetupSwipeHandler(SwipeHandlerArgs &&args) {
+ 				* state->finishByTopData.speedRatio;
+ 			if (!state->finishByTopData.callback
+ 				|| (state->finishByTopData.msgBareId == kMsgBareIdSwipeBack
+-					&& !base::Platform::IsSwipeBackEnabled())) {
++					&& !base::Platform::IsSwipeBackEnabled())
++				|| (state->finishByTopData.msgBareId == kMsgBareIdSwipeBack
++					&& Tele::NoSwipeBack())) {
+ 				setOrientation(Qt::Vertical);
+ 			}
+ 		};

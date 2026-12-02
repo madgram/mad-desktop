@@ -1,0 +1,513 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 29 Sep 2026 17:08:55 +0300
+Subject: [PATCH] feat: hide unread counters
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/SourceFiles/core/application.cpp     |   3 +-
+ .../SourceFiles/data/data_unread_value.cpp    |   8 +-
+ Telegram/SourceFiles/main/main_domain.cpp     |  11 +-
+ .../sections/settings_information.cpp         |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |  21 +++
+ Telegram/SourceFiles/tele/tele_counters.cpp   | 124 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_counters.h     |  37 ++++++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  68 ++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  13 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |   5 +
+ .../SourceFiles/window/window_main_menu.cpp   |   3 +-
+ 12 files changed, 288 insertions(+), 9 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_counters.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_counters.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 1d4130e644d48428cb90c89ba640ad37182032f1..842cc09a9f9d10bbf49aa6bde9073c26efaace6b 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2834,6 +2834,8 @@ PRIVATE
+     tele/tele_communities.h
+     tele/tele_corner_buttons.cpp
+     tele/tele_corner_buttons.h
++    tele/tele_counters.cpp
++    tele/tele_counters.h
+     tele/tele_crash.cpp
+     tele/tele_crash.h
+     tele/tele_custom_emoji.cpp
+diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
+index e0b547517750d462819fa10449ef08ea72bb228e..61c7db0baf61995d2406cb31c09197493fa2bf5f 100644
+--- a/Telegram/SourceFiles/core/application.cpp
++++ b/Telegram/SourceFiles/core/application.cpp
+@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_updater.h"
+ #include "tele/tele_changelog.h"
+ #include "tele/tele_badges.h"
++#include "tele/tele_counters.h"
+ 
+ #include <QtCore/QStandardPaths>
+ #include <QtCore/QMimeDatabase>
+@@ -1263,7 +1264,7 @@ bool Application::preventsQuit(QuitReason reason) {
+ }
+ 
+ int Application::unreadBadge() const {
+-	return _domain->unreadBadge();
++	return Tele::AppUnreadBadge(_domain->unreadBadge());
+ }
+ 
+ bool Application::unreadBadgeMuted() const {
+diff --git a/Telegram/SourceFiles/data/data_unread_value.cpp b/Telegram/SourceFiles/data/data_unread_value.cpp
+index 00a275275e79309d247a468a3d5efeb03e08823d..becfbcf275fac0092909b7715188819d1d634ea0 100644
+--- a/Telegram/SourceFiles/data/data_unread_value.cpp
++++ b/Telegram/SourceFiles/data/data_unread_value.cpp
+@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_folder.h"
+ #include "data/data_session.h"
+ #include "main/main_session.h"
++#include "tele/tele_counters.h"
+ #include "window/notifications_manager.h"
+ 
+ namespace Data {
+@@ -44,13 +45,14 @@ rpl::producer<Dialogs::UnreadState> UnreadStateValue(
+ 		FilterId filterId) {
+ 	if (filterId > 0) {
+ 		const auto filters = &session->data().chatsFilters();
+-		return MainListUnreadState(filters->chatsList(filterId));
++		return Tele::FolderTabUnreadState(
++			MainListUnreadState(filters->chatsList(filterId)));
+ 	}
+-	return MainListUnreadState(
++	return Tele::FolderTabUnreadState(MainListUnreadState(
+ 		session->data().chatsList()
+ 	) | rpl::map([=](const Dialogs::UnreadState &state) {
+ 		return MainListMapUnreadState(session, state);
+-	});
++	}));
+ }
+ 
+ rpl::producer<bool> IncludeMutedCounterFoldersValue() {
+diff --git a/Telegram/SourceFiles/main/main_domain.cpp b/Telegram/SourceFiles/main/main_domain.cpp
+index a49a60dab94fdd98045b791b144ce895cdfae85f..fb96d5b846544ae49d13271767cfd60286a6f252 100644
+--- a/Telegram/SourceFiles/main/main_domain.cpp
++++ b/Telegram/SourceFiles/main/main_domain.cpp
+@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/localstorage.h"
+ #include "storage/storage_account.h"
+ #include "storage/storage_domain.h"
++#include "tele/tele_counters.h"
+ #include "wallet/wallet_unlock.h"
+ #include "wallet/wallet_vault.h"
+ #include "window/notifications_manager.h"
+@@ -303,10 +304,10 @@ void Domain::updateUnreadBadge() {
+ 	_unreadBadge = 0;
+ 	_unreadBadgeMuted = true;
+ 	for (const auto &[index, account] : _accounts) {
+-		if (const auto session = account->maybeSession()) {
++		if (const auto session = Tele::CountedSession(account.get())) {
+ 			const auto data = &session->data();
+-			_unreadBadge += data->unreadBadge();
+-			if (!data->unreadBadgeMuted()) {
++			_unreadBadge += Tele::UnreadBadge(data);
++			if (!Tele::UnreadBadgeMuted(data)) {
+ 				_unreadBadgeMuted = false;
+ 			}
+ 		}
+@@ -402,7 +403,9 @@ void Domain::watchSession(not_null<Account*> account) {
+ 	) | rpl::filter([=](Session *session) {
+ 		return session != nullptr;
+ 	}) | rpl::on_next([=](Session *session) {
+-		session->data().unreadBadgeChanges(
++		rpl::merge(
++			session->data().unreadBadgeChanges(),
++			Tele::AppUnreadBadgeChanges()
+ 		) | rpl::on_next([=] {
+ 			scheduleUpdateUnreadBadge();
+ 		}, session->lifetime());
+diff --git a/Telegram/SourceFiles/settings/sections/settings_information.cpp b/Telegram/SourceFiles/settings/sections/settings_information.cpp
+index d885d8dacecad155a2c5cf9866907400409e2759..7745a667122b389632dcbbd4b7eeeea7eb963e92 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_information.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_information.cpp
+@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/settings_builder.h"
+ #include "settings/settings_common_session.h"
+ #include "tele/tele_account_badges.h"
++#include "tele/tele_counters.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/controls/button_context_menu.h"
+ #include "ui/controls/userpic_button.h"
+@@ -949,6 +950,7 @@ void SetupAccountsWrap(
+ 				window->uiShow(),
+ 				addAction);
+ 		}
++		Tele::AddAccountCounterAction(session, addAction);
+ 
+ 		if (!isActive) {
+ 			auto logoutCallback = crl::guard(session, [=] {
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 20afc0abdef7033c2a231a877ba3d96a3d77aa1b..9b2ab3efbc11284c697e6845694ac843af33bdbe 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -1877,6 +1877,27 @@ void FillInterface(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionChatListNoReorderAnimation);
+ 	AddOptionToggle(builder, ::Tele::kOptionLocalFolders);
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Unread counters"_q);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHideCounters,
++		{ u"badge"_q, u"unread"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHideFolderCounters,
++		{ u"filters"_q },
++		::Tele::kOptionHideCounters);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHideAppCounter,
++		{ u"dock"_q, u"icon"_q },
++		::Tele::kOptionHideCounters);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionCounterSkipArchive,
++		{ u"archived"_q },
++		::Tele::kOptionHideCounters);
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Chats and profiles"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionBubbleBadges);
+ 	AddOptionToggle(builder, ::Tele::kOptionStaticUserpicsChats);
+diff --git a/Telegram/SourceFiles/tele/tele_counters.cpp b/Telegram/SourceFiles/tele/tele_counters.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a01a9856653392c6b21fb71e9256c4fd6adc577
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_counters.cpp
+@@ -0,0 +1,124 @@
++#include "tele/tele_counters.h"
++
++#include "data/data_folder.h"
++#include "data/data_session.h"
++#include "dialogs/dialogs_common.h"
++#include "dialogs/dialogs_key.h"
++#include "main/main_account.h"
++#include "main/main_session.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/widgets/menu/menu_add_action_callback.h"
++#include "ui/widgets/menu/menu_toggle.h"
++#include "ui/widgets/popup_menu.h"
++#include "styles/style_menu_icons.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] base::flat_set<uint64> ParseAccounts(const QString &value) {
++	auto result = base::flat_set<uint64>();
++	for (const auto &part : value.split(QChar(','), Qt::SkipEmptyParts)) {
++		auto ok = false;
++		const auto id = part.trimmed().toULongLong(&ok);
++		if (ok && id) {
++			result.emplace(id);
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] QString SerializeAccounts(const base::flat_set<uint64> &ids) {
++	auto parts = QStringList();
++	parts.reserve(ids.size());
++	for (const auto id : ids) {
++		parts.push_back(QString::number(id));
++	}
++	return parts.join(QChar(','));
++}
++
++[[nodiscard]] bool Uncounted(not_null<Main::Session*> session) {
++	const auto value = UncountedAccounts();
++	return !value.isEmpty() && ParseAccounts(value).contains(
++		session->uniqueId());
++}
++
++void SetUncounted(not_null<Main::Session*> session, bool uncounted) {
++	auto ids = ParseAccounts(UncountedAccounts());
++	if (uncounted) {
++		ids.emplace(session->uniqueId());
++	} else {
++		ids.remove(session->uniqueId());
++	}
++	SetUncountedAccounts(SerializeAccounts(ids));
++}
++
++[[nodiscard]] Data::Folder *SkippedArchive(not_null<Data::Session*> data) {
++	return CounterSkipArchive()
++		? data->folderLoaded(Data::Folder::kId)
++		: nullptr;
++}
++
++} // namespace
++
++rpl::producer<Dialogs::UnreadState> FolderTabUnreadState(
++		rpl::producer<Dialogs::UnreadState> state) {
++	auto hidden = rpl::single(rpl::empty) | rpl::then(
++		CountersChanges()
++	) | rpl::map([] {
++		return HideFolderCounters();
++	}) | rpl::distinct_until_changed();
++	return rpl::combine(
++		std::move(state),
++		std::move(hidden)
++	) | rpl::map([](const Dialogs::UnreadState &state, bool hidden) {
++		return hidden ? Dialogs::UnreadState() : state;
++	});
++}
++
++int AppUnreadBadge(int badge) {
++	return HideAppCounter() ? 0 : badge;
++}
++
++rpl::producer<> AppUnreadBadgeChanges() {
++	return rpl::merge(CountersChanges(), UncountedAccountsChanges());
++}
++
++Main::Session *CountedSession(not_null<Main::Account*> account) {
++	const auto session = account->maybeSession();
++	return (session && !Uncounted(session)) ? session : nullptr;
++}
++
++int UnreadBadge(not_null<Data::Session*> data) {
++	if (const auto archive = SkippedArchive(data)) {
++		return data->unreadBadgeIgnoreOne(archive);
++	}
++	return data->unreadBadge();
++}
++
++bool UnreadBadgeMuted(not_null<Data::Session*> data) {
++	if (const auto archive = SkippedArchive(data)) {
++		return data->unreadBadgeMutedIgnoreOne(archive);
++	}
++	return data->unreadBadgeMuted();
++}
++
++void AddAccountCounterAction(
++		not_null<Main::Session*> session,
++		const Ui::Menu::MenuCallback &addAction) {
++	const auto uncounted = Uncounted(session);
++	addAction({ .make = [=](not_null<Ui::PopupMenu*> menu) {
++		auto result = base::make_unique_q<Ui::Menu::Toggle>(
++			menu->menu(),
++			menu->st().menu,
++			Lower(u"Don't count this account"_q),
++			[=] { SetUncounted(session, !uncounted); },
++			&st::menuIconMarkUnread,
++			&st::menuIconMarkUnread);
++		result->action()->setCheckable(true);
++		result->action()->setChecked(uncounted);
++		return base::unique_qptr<Ui::Menu::ItemBase>(std::move(result));
++	} });
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_counters.h b/Telegram/SourceFiles/tele/tele_counters.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..c1db7e84342bb022eb1ec14c6252872a2057f61c
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_counters.h
+@@ -0,0 +1,37 @@
++#pragma once
++
++namespace Data {
++class Session;
++} // namespace Data
++
++namespace Dialogs {
++struct UnreadState;
++} // namespace Dialogs
++
++namespace Main {
++class Account;
++class Session;
++} // namespace Main
++
++namespace Ui::Menu {
++struct MenuCallback;
++} // namespace Ui::Menu
++
++namespace Tele {
++
++[[nodiscard]] rpl::producer<Dialogs::UnreadState> FolderTabUnreadState(
++	rpl::producer<Dialogs::UnreadState> state);
++
++[[nodiscard]] int AppUnreadBadge(int badge);
++[[nodiscard]] rpl::producer<> AppUnreadBadgeChanges();
++
++[[nodiscard]] Main::Session *CountedSession(
++	not_null<Main::Account*> account);
++[[nodiscard]] int UnreadBadge(not_null<Data::Session*> data);
++[[nodiscard]] bool UnreadBadgeMuted(not_null<Data::Session*> data);
++
++void AddAccountCounterAction(
++	not_null<Main::Session*> session,
++	const Ui::Menu::MenuCallback &addAction);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 8d74c96a7edbc4061d8273b0d3f86f268b8eaff4..0fb9700254e174d86e9c45e886fd6f3e640c3296 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -115,6 +115,11 @@ const char kOptionReturnPoint[] = "tele-return-point";
+ const char kOptionNoGestures[] = "tele-no-gestures";
+ const char kOptionNoSwipeReply[] = "tele-no-swipe-reply";
+ const char kOptionNoSwipeBack[] = "tele-no-swipe-back";
++const char kOptionHideCounters[] = "tele-hide-counters";
++const char kOptionHideFolderCounters[] = "tele-hide-folder-counters";
++const char kOptionHideAppCounter[] = "tele-hide-app-counter";
++const char kOptionCounterSkipArchive[] = "tele-counter-skip-archive";
++const char kOptionUncountedAccounts[] = "tele-uncounted-accounts";
+ 
+ namespace {
+ 
+@@ -792,6 +797,33 @@ base::options::toggle NoSwipeBackOption({
+ 	.description = "Also covers swiping between tabs, folders and photos.",
+ });
+ 
++base::options::toggle HideCountersOption({
++	.id = kOptionHideCounters,
++	.name = "Hide unread counters",
++});
++
++base::options::toggle HideFolderCountersOption({
++	.id = kOptionHideFolderCounters,
++	.name = "Folder tabs",
++});
++
++base::options::toggle HideAppCounterOption({
++	.id = kOptionHideAppCounter,
++	.name = "Taskbar and tray",
++});
++
++base::options::toggle CounterSkipArchiveOption({
++	.id = kOptionCounterSkipArchive,
++	.name = "Leave out the archive",
++	.description = "Archived chats don't add to the taskbar and tray count.",
++});
++
++base::options::option<QString> UncountedAccountsOption({
++	.id = kOptionUncountedAccounts,
++	.name = "Uncounted accounts",
++	.description = "Accounts left out of the app's unread count.",
++});
++
+ void MigrateHideCalls() {
+ 	if (!HideCallsOption.value()) {
+ 		return;
+@@ -1689,4 +1721,40 @@ bool NoSwipeBack() {
+ 	return NoGesturesOption.value() && NoSwipeBackOption.value();
+ }
+ 
++bool HideCounters() {
++	return HideCountersOption.value();
++}
++
++bool HideFolderCounters() {
++	return HideCountersOption.value() && HideFolderCountersOption.value();
++}
++
++bool HideAppCounter() {
++	return HideCountersOption.value() && HideAppCounterOption.value();
++}
++
++bool CounterSkipArchive() {
++	return HideCountersOption.value() && CounterSkipArchiveOption.value();
++}
++
++rpl::producer<> CountersChanges() {
++	return rpl::merge(
++		HideCountersOption.changes(),
++		HideFolderCountersOption.changes(),
++		HideAppCounterOption.changes(),
++		CounterSkipArchiveOption.changes());
++}
++
++QString UncountedAccounts() {
++	return UncountedAccountsOption.value();
++}
++
++void SetUncountedAccounts(const QString &value) {
++	UncountedAccountsOption.set(value);
++}
++
++rpl::producer<> UncountedAccountsChanges() {
++	return UncountedAccountsOption.changes();
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 0f942c9cf6c5ce6a99aa0576fc895784398ec17d..76fc6c081dcabd19b9df7b4d786140d808cb59bb 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -111,6 +111,11 @@ extern const char kOptionReturnPoint[];
+ extern const char kOptionNoGestures[];
+ extern const char kOptionNoSwipeReply[];
+ extern const char kOptionNoSwipeBack[];
++extern const char kOptionHideCounters[];
++extern const char kOptionHideFolderCounters[];
++extern const char kOptionHideAppCounter[];
++extern const char kOptionCounterSkipArchive[];
++extern const char kOptionUncountedAccounts[];
+ 
+ [[nodiscard]] bool HideStories();
+ [[nodiscard]] bool InvisibleStories();
+@@ -287,5 +292,13 @@ void SetDockedGrid(bool enabled);
+ [[nodiscard]] rpl::producer<> ReturnPointChanges();
+ [[nodiscard]] bool NoSwipeReply();
+ [[nodiscard]] bool NoSwipeBack();
++[[nodiscard]] bool HideCounters();
++[[nodiscard]] bool HideFolderCounters();
++[[nodiscard]] bool HideAppCounter();
++[[nodiscard]] bool CounterSkipArchive();
++[[nodiscard]] rpl::producer<> CountersChanges();
++[[nodiscard]] QString UncountedAccounts();
++void SetUncountedAccounts(const QString &value);
++[[nodiscard]] rpl::producer<> UncountedAccountsChanges();
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 41c580a17e799a73a77992cd9a6e902e70ecfd30..8505fe4f33a42e86387843dcd06b8c622d14f4da 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -179,6 +179,10 @@ struct Spec {
+ 		Toggle(kOptionNftPurchasePrice),
+ 		Toggle(kOptionLocalDrafts),
+ 		Toggle(kOptionLocalPins),
++		Toggle(kOptionHideCounters),
++		Toggle(kOptionHideFolderCounters),
++		Toggle(kOptionHideAppCounter),
++		Toggle(kOptionCounterSkipArchive),
+ 		Spec{
+ 			.id = kOptionCallButton,
+ 			.kind = Kind::Choice,
+@@ -209,6 +213,7 @@ struct Spec {
+ 		Internal(kOptionChangelogShown),
+ 		Internal(kOptionChangelogAccounts),
+ 		Internal(kOptionKnownSettings),
++		Internal(kOptionUncountedAccounts),
+ 		Internal("tele-hide-calls"),
+ 		Internal("tele-open-links-in-apps"),
+ 		Internal(kOptionShotView),
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index 48245946e1f3730458b335d7a2d3675a809125c1..f946bfb38f8a2a2d7fcc34a636eb53135996d4b3 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tde2e/tde2e_integration.h"
+ #include "tele/tele_account_badges.h"
+ #include "tele/tele_build.h"
++#include "tele/tele_counters.h"
+ #include "tele/tele_ghost.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/chat_theme.h"
+@@ -990,7 +991,7 @@ OthersUnreadState OtherAccountsUnreadStateCurrent(
+ 	for (const auto &[index, account] : domain.accounts()) {
+ 		if (account.get() == current) {
+ 			continue;
+-		} else if (const auto session = account->maybeSession()) {
++		} else if (const auto session = Tele::CountedSession(account.get())) {
+ 			counter += session->data().unreadWithMentionsBadge();
+ 			if (!session->data().unreadWithMentionsBadgeMuted()) {
+ 				allMuted = false;

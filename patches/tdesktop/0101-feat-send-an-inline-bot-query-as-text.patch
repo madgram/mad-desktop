@@ -1,0 +1,233 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 07:04:23 +0300
+Subject: [PATCH] feat: send an inline bot query as text
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ .../SourceFiles/history/history_widget.cpp    |   9 ++
+ .../history_view_compose_controls.cpp         |  11 ++
+ .../SourceFiles/tele/tele_inline_text.cpp     | 102 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_inline_text.h  |  21 ++++
+ 5 files changed, 145 insertions(+)
+ create mode 100644 Telegram/SourceFiles/tele/tele_inline_text.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_inline_text.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index af2e2c5154091798af4bdf112f67b1a4e5924895..59cf8dcdd1f687aa87736412f888d195ae23b2eb 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2864,6 +2864,8 @@ PRIVATE
+     tele/tele_ghost.h
+     tele/tele_ignored.cpp
+     tele/tele_ignored.h
++    tele/tele_inline_text.cpp
++    tele/tele_inline_text.h
+     tele/tele_inline_via.cpp
+     tele/tele_inline_via.h
+     tele/tele_local_drafts.cpp
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 29c2a061adc8353a7e563e6d569d7e2d03e2a130..1f44aad5a2f210811733e2cb643405267b06be3b 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -174,6 +174,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_drafts_compose.h"
+ #include "tele/tele_emoji_panel.h"
+ #include "tele/tele_ghost.h"
++#include "tele/tele_inline_text.h"
+ #include "tele/tele_link_previews.h"
+ #include "tele/tele_shortcuts.h"
+ #include "tgw/tgw_scroll.h"
+@@ -544,6 +545,10 @@ HistoryWidget::HistoryWidget(
+ 		},
+ 		.send = [=] { sendWithModifiers(Qt::KeyboardModifiers()); },
+ 	});
++	Tele::SetupInlineAsText(
++		_field.data(),
++		[=] { return _isInlineBot; },
++		[=] { send({}); });
+ 	Tele::SetupAddLinkPreview({
+ 		.field = _field.data(),
+ 		.show = controller->uiShow(),
+@@ -6367,6 +6372,10 @@ SendMenu::Details HistoryWidget::sendButtonMenuDetails() const {
+ 		auto result = saveMenuDetails();
+ 		Tele::ComposeDraftsMenu(_teleDrafts.get(), result);
+ 		return result;
++	} else if (type == Type::Cancel) {
++		return Tele::InlineAsTextMenu(
++			_field.data(),
++			sendButtonDefaultDetails());
+ 	} else if (type != Type::Send) {
+ 		return {};
+ 	}
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 7fadb057759dd52854ac3b866b53b8e0008f4757..10033a7f70116ea0dc3853122cf48b8ca10b7472 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -115,6 +115,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_deleted_reply.h"
+ #include "tele/tele_drafts_compose.h"
+ #include "tele/tele_emoji_panel.h"
++#include "tele/tele_inline_text.h"
+ #include "support/support_helper.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/choose_send_as.h"
+@@ -3335,6 +3336,10 @@ void ComposeControls::initField() {
+ 		},
+ 		.send = [=] { _fieldSubmits.fire({}); },
+ 	});
++	Tele::SetupInlineAsText(
++		_field,
++		[=] { return _isInlineBot; },
++		[=] { _sendCustomRequests.fire({}); });
+ 	Tele::SetupAddLinkPreview({
+ 		.field = _field,
+ 		.show = _show,
+@@ -5065,6 +5070,12 @@ SendMenu::Details ComposeControls::sendButtonMenuDetails() const {
+ 		auto result = saveMenuDetails();
+ 		Tele::ComposeDraftsMenu(_teleDrafts.get(), result);
+ 		return result;
++	} else if (type == Ui::SendButton::Type::Cancel) {
++		auto result = sendMenuDetails();
++		if (!hasSendableContent() && !_previewShown) {
++			result.effectAllowed = false;
++		}
++		return Tele::InlineAsTextMenu(_field, std::move(result));
+ 	} else if (type != Ui::SendButton::Type::Send) {
+ 		return SendMenu::Details();
+ 	}
+diff --git a/Telegram/SourceFiles/tele/tele_inline_text.cpp b/Telegram/SourceFiles/tele/tele_inline_text.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a7dc7269968a18544be0b5fa6d97fa09693993e
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_inline_text.cpp
+@@ -0,0 +1,102 @@
++#include "tele/tele_inline_text.h"
++
++#include "base/event_filter.h"
++#include "menu/menu_send_details.h"
++#include "tele/tele_lowercase.h"
++#include "ui/widgets/fields/input_field.h"
++#include "ui/widgets/popup_menu.h"
++#include "styles/style_menu_icons.h"
++
++#include <QtGui/QKeyEvent>
++#include <QtWidgets/QTextEdit>
++
++namespace Tele {
++namespace {
++
++class Handler final : public QObject {
++public:
++	Handler(
++		not_null<Ui::InputField*> field,
++		Fn<bool()> active,
++		Fn<void()> send)
++	: QObject(field)
++	, _active(std::move(active))
++	, _send(std::move(send)) {
++	}
++
++	[[nodiscard]] bool active() const {
++		return _active();
++	}
++	void send() const {
++		_send();
++	}
++
++private:
++	const Fn<bool()> _active;
++	const Fn<void()> _send;
++
++};
++
++[[nodiscard]] Handler *FindHandler(not_null<Ui::InputField*> field) {
++	for (const auto child : field->children()) {
++		if (const auto handler = dynamic_cast<Handler*>(child)) {
++			return handler;
++		}
++	}
++	return nullptr;
++}
++
++[[nodiscard]] bool IsShortcut(not_null<QKeyEvent*> event) {
++	const auto key = event->key();
++	const auto modifiers = event->modifiers()
++		& ~(Qt::KeypadModifier | Qt::GroupSwitchModifier);
++	return (key == Qt::Key_Enter || key == Qt::Key_Return)
++		&& (modifiers == (Qt::ControlModifier | Qt::ShiftModifier));
++}
++
++} // namespace
++
++void SetupInlineAsText(
++		not_null<Ui::InputField*> field,
++		Fn<bool()> active,
++		Fn<void()> send) {
++	const auto handler = new Handler(
++		field,
++		std::move(active),
++		std::move(send));
++	base::install_event_filter(
++		handler,
++		field->rawTextEdit(),
++		[=](not_null<QEvent*> e) {
++			if (e->type() != QEvent::KeyPress
++				|| !IsShortcut(static_cast<QKeyEvent*>(e.get()))
++				|| !handler->active()) {
++				return base::EventFilterResult::Continue;
++			}
++			handler->send();
++			return base::EventFilterResult::Cancel;
++		});
++}
++
++SendMenu::Details InlineAsTextMenu(
++		not_null<Ui::InputField*> field,
++		SendMenu::Details details) {
++	const auto handler = FindHandler(field);
++	if (!handler || !handler->active()) {
++		return {};
++	}
++	details.teleMenu = crl::guard(handler, [=](
++			not_null<Ui::PopupMenu*> menu) {
++		if (!menu->empty()) {
++			menu->addSeparator();
++		}
++		menu->addAction(Lower(u"Send as text"_q), crl::guard(handler, [=] {
++			if (handler->active()) {
++				handler->send();
++			}
++		}), &st::menuIconSend);
++	});
++	return details;
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_inline_text.h b/Telegram/SourceFiles/tele/tele_inline_text.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..a883e27530c3289171ca6c8ad261c2c28a97e9f2
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_inline_text.h
+@@ -0,0 +1,21 @@
++#pragma once
++
++namespace Ui {
++class InputField;
++} // namespace Ui
++
++namespace SendMenu {
++struct Details;
++} // namespace SendMenu
++
++namespace Tele {
++
++void SetupInlineAsText(
++	not_null<Ui::InputField*> field,
++	Fn<bool()> active,
++	Fn<void()> send);
++[[nodiscard]] SendMenu::Details InlineAsTextMenu(
++	not_null<Ui::InputField*> field,
++	SendMenu::Details details);
++
++} // namespace Tele

@@ -1,0 +1,1637 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 22:55:59 +0300
+Subject: [PATCH] feat: folders past the limit
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/SourceFiles/api/api_chat_filters.cpp |   4 +
+ .../api/api_chat_filters_remove_manager.cpp   |   5 +-
+ .../SourceFiles/boxes/choose_filter_box.cpp   |  18 +-
+ .../boxes/filters/edit_filter_box.cpp         |  21 +-
+ .../boxes/filters/edit_filter_chats_list.cpp  |   3 +-
+ .../boxes/filters/edit_filter_links.cpp       |   8 +-
+ .../boxes/moderate_messages_box.cpp           |   4 +
+ .../SourceFiles/data/data_chat_filters.cpp    |  26 +-
+ Telegram/SourceFiles/data/data_session.cpp    |   7 +-
+ .../settings/sections/settings_folders.cpp    |  13 +-
+ .../SourceFiles/settings/settings_tele.cpp    |   1 +
+ .../SourceFiles/tele/tele_local_folders.cpp   | 919 ++++++++++++++++++
+ .../SourceFiles/tele/tele_local_folders.h     |  60 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  22 +
+ Telegram/SourceFiles/tele/tele_options.h      |   3 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ .../ui/widgets/chat_filters_tabs_strip.cpp    |   7 +-
+ .../window/window_filters_menu.cpp            |   4 +-
+ .../window/window_session_controller.cpp      |   2 +
+ 20 files changed, 1095 insertions(+), 35 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_local_folders.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_local_folders.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index c7d4a86a5ae9a2e418b3603e91d93286bbf865d5..6c90440373e4b6fef71316b34e01cc7f97ebec25 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2876,6 +2876,8 @@ PRIVATE
+     tele/tele_inline_via.h
+     tele/tele_local_drafts.cpp
+     tele/tele_local_drafts.h
++    tele/tele_local_folders.cpp
++    tele/tele_local_folders.h
+     tele/tele_local_names.cpp
+     tele/tele_local_names.h
+     tele/tele_local_pins.cpp
+diff --git a/Telegram/SourceFiles/api/api_chat_filters.cpp b/Telegram/SourceFiles/api/api_chat_filters.cpp
+index 2ed1a4c62242ef024ab331d4f8ec24faf1cf003a..0fe6447959f50d001028cc899a14a875d948b582 100644
+--- a/Telegram/SourceFiles/api/api_chat_filters.cpp
++++ b/Telegram/SourceFiles/api/api_chat_filters.cpp
+@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
++#include "tele/tele_local_folders.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/controls/filter_link_header.h"
+ #include "ui/effects/ripple_animation.h"
+@@ -874,6 +875,9 @@ void SaveNewFilterPinned(
+ 	const auto &order = session->data().pinnedChatsOrder(filterId);
+ 	auto &filters = session->data().chatsFilters();
+ 	const auto &filter = filters.applyUpdatedPinned(filterId, order);
++	if (Tele::IsLocalFolder(filterId)) {
++		return;
++	}
+ 	session->api().request(MTPmessages_UpdateDialogFilter(
+ 		MTP_flags(MTPmessages_UpdateDialogFilter::Flag::f_filter),
+ 		MTP_int(filterId),
+diff --git a/Telegram/SourceFiles/api/api_chat_filters_remove_manager.cpp b/Telegram/SourceFiles/api/api_chat_filters_remove_manager.cpp
+index 582a744f776e0ff1e1fb726c149b265d89bd80d9..8ffa84597aa9aeb50fe70f23a5a06041387c17fa 100644
+--- a/Telegram/SourceFiles/api/api_chat_filters_remove_manager.cpp
++++ b/Telegram/SourceFiles/api/api_chat_filters_remove_manager.cpp
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
++#include "tele/tele_local_folders.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/ui_utility.h"
+ #include "window/window_controller.h"
+@@ -33,7 +34,9 @@ void RemoveChatFilter(
+ 		MTP_flags(MTPDupdateDialogFilter::Flag(0)),
+ 		MTP_int(filterId),
+ 		MTPDialogFilter()));
+-	if (leave.empty()) {
++	if (Tele::IsLocalFolder(filterId)) {
++		return;
++	} else if (leave.empty()) {
+ 		api->request(MTPmessages_UpdateDialogFilter(
+ 			MTP_flags(MTPmessages_UpdateDialogFilter::Flag(0)),
+ 			MTP_int(filterId),
+diff --git a/Telegram/SourceFiles/boxes/choose_filter_box.cpp b/Telegram/SourceFiles/boxes/choose_filter_box.cpp
+index ebb74b1b5fab4f80e8070a3904bc187f14d34b09..33b783df86886c4e0a15cc89bec8369bd3a4427a 100644
+--- a/Telegram/SourceFiles/boxes/choose_filter_box.cpp
++++ b/Telegram/SourceFiles/boxes/choose_filter_box.cpp
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
++#include "tele/tele_local_folders.h"
+ #include "ui/text/text_utilities.h" // tr::bold
+ #include "ui/toast/toast.h"
+ #include "ui/widgets/menu/menu_action.h"
+@@ -213,6 +214,9 @@ void ChangeFilterById(
+ 		const auto was = *i;
+ 		const auto filter = ChangedFilter(was, history, add);
+ 		history->owner().chatsFilters().set(filter);
++		if (Tele::IsLocalFolder(filter.id())) {
++			return;
++		}
+ 		history->session().api().request(MTPmessages_UpdateDialogFilter(
+ 			MTP_flags(MTPmessages_UpdateDialogFilter::Flag::f_filter),
+ 			MTP_int(filter.id()),
+@@ -394,7 +398,8 @@ void FillChooseFilterMenu(
+ 	}
+ 
+ 	const auto limit = [session = &controller->session()] {
+-		return Data::PremiumLimits(session).dialogFiltersCurrent();
++		return Tele::FolderCountLimit(
++			Data::PremiumLimits(session).dialogFiltersCurrent());
+ 	};
+ 	if ((list.size() - 1) < limit()) {
+ 		menu->addAction(tr::lng_filters_create(tr::now), [=] {
+@@ -414,11 +419,18 @@ void FillChooseFilterMenu(
+ 				}
+ 				return id;
+ 			};
+-			auto filter =
+-				Data::ChatFilter({}, {}, {}, {}, {}, { history }, {}, {});
++			auto filter = Data::ChatFilter(
++				Tele::NewFolderId(session),
++				{}, {}, {}, {}, { history }, {}, {});
+ 			const auto saveAnd = [=](
+ 					const Data::ChatFilter &filter,
+ 					Fn<void(Data::ChatFilter)> next) {
++				if (Tele::SaveLocalFolder(session, filter)) {
++					if (next) {
++						next(filter);
++					}
++					return;
++				}
+ 				const auto updated = filter.withId(
+ 					filter.id() ? filter.id() : chooseNextId());
+ 				session->api().request(MTPmessages_UpdateDialogFilter(
+diff --git a/Telegram/SourceFiles/boxes/filters/edit_filter_box.cpp b/Telegram/SourceFiles/boxes/filters/edit_filter_box.cpp
+index ae947b436069f3c46caafd8fed56179d6fd8f386..ece8ff375b0800edfed8652b383a614d806c0fdb 100644
+--- a/Telegram/SourceFiles/boxes/filters/edit_filter_box.cpp
++++ b/Telegram/SourceFiles/boxes/filters/edit_filter_box.cpp
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "settings/settings_common.h"
++#include "tele/tele_local_folders.h"
+ #include "ui/chat/chats_filter_tag.h"
+ #include "ui/controls/emoji_button.h"
+ #include "ui/controls/emoji_button_factory.h"
+@@ -144,9 +145,9 @@ void EditExceptions(
+ 	const auto include = (options & Flag::Contacts) != Flags(0);
+ 	const auto rules = data->current();
+ 	const auto session = &window->session();
+-	const auto limit = Data::PremiumLimits(
++	const auto limit = Tele::FolderChatsLimit(Data::PremiumLimits(
+ 		session
+-	).dialogFiltersChatsCurrent();
++	).dialogFiltersChatsCurrent());
+ 	const auto showLimitReached = [=] {
+ 		window->show(Box(FilterChatsLimitBox, session, limit, include));
+ 	};
+@@ -1061,8 +1062,9 @@ void EditFilterBox(
+ 		).withColorIndex(colorIndex);
+ 	};
+ 
++	const auto links = Tele::FolderLinksContainer(content, filter.id());
+ 	Ui::AddSubsectionTitle(
+-		content,
++		links,
+ 		rpl::conditional(
+ 			state->hasLinks.value(),
+ 			tr::lng_filters_link_has(),
+@@ -1078,20 +1080,20 @@ void EditFilterBox(
+ 	}
+ 
+ 	const auto createLink = AddToggledButton(
+-		content,
++		links,
+ 		state->hasLinks.value() | rpl::map(!rpl::mappers::_1),
+ 		tr::lng_filters_link_create(),
+ 		st::settingsButtonActive,
+ 		{ &st::settingsFolderShareIcon, IconType::Simple });
+ 	const auto addLink = AddToggledButton(
+-		content,
++		links,
+ 		state->hasLinks.value(),
+ 		tr::lng_group_invite_add(),
+ 		st::settingsButtonActive,
+ 		{ &st::settingsIconAdd, IconType::Round, &st::windowBgActive });
+ 
+ 	SetupFilterLinks(
+-		content,
++		links,
+ 		window,
+ 		state->links.value(),
+ 		[=] { return collect().value_or(Data::ChatFilter()); });
+@@ -1141,9 +1143,9 @@ void EditFilterBox(
+ 			}));
+ 		}));
+ 	}, createLink->lifetime());
+-	Ui::AddSkip(content);
++	Ui::AddSkip(links);
+ 	Ui::AddDividerText(
+-		content,
++		links,
+ 		rpl::conditional(
+ 			state->hasLinks.value(),
+ 			tr::lng_filters_link_about_many(),
+@@ -1212,6 +1214,9 @@ void EditExistingFilter(
+ 			MTP_flags(MTPDupdateDialogFilter::Flag::f_filter),
+ 			MTP_int(id),
+ 			tl));
++		if (Tele::IsLocalFolder(id)) {
++			return;
++		}
+ 		session->api().request(MTPmessages_UpdateDialogFilter(
+ 			MTP_flags(MTPmessages_UpdateDialogFilter::Flag::f_filter),
+ 			MTP_int(id),
+diff --git a/Telegram/SourceFiles/boxes/filters/edit_filter_chats_list.cpp b/Telegram/SourceFiles/boxes/filters/edit_filter_chats_list.cpp
+index 939e12a9174fa5dde045bf23647cd1e29e572a85..f62f9d27a3e23bed9cafa6bc592bcf817da94a38 100644
+--- a/Telegram/SourceFiles/boxes/filters/edit_filter_chats_list.cpp
++++ b/Telegram/SourceFiles/boxes/filters/edit_filter_chats_list.cpp
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
+ #include "tele/tele_changelog_chat.h"
++#include "tele/tele_local_folders.h"
+ #include "ui/widgets/labels.h"
+ #include "ui/wrap/vertical_layout.h"
+ #include "ui/painter.h"
+@@ -573,6 +574,6 @@ auto EditFilterChatsListController::createRow(not_null<History*> history)
+ void EditFilterChatsListController::updateTitle() {
+ 	const auto count = delegate()->peerListSelectedRowsCount()
+ 		- selectedTypesCount();
+-	const auto additional = u"%1 / %2"_q.arg(count).arg(_limit);
++	const auto additional = Tele::FolderChatsCount(count, _limit);
+ 	delegate()->peerListSetAdditionalTitle(rpl::single(additional));
+ }
+diff --git a/Telegram/SourceFiles/boxes/filters/edit_filter_links.cpp b/Telegram/SourceFiles/boxes/filters/edit_filter_links.cpp
+index cd5926face75f1597f25792ab79fd376c62484ac..e364049a4766138416b4bac559c914202cd49648 100644
+--- a/Telegram/SourceFiles/boxes/filters/edit_filter_links.cpp
++++ b/Telegram/SourceFiles/boxes/filters/edit_filter_links.cpp
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lottie/lottie_icon.h"
+ #include "main/main_session.h"
+ #include "settings/settings_common.h"
++#include "tele/tele_local_folders.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/controls/invite_link_buttons.h"
+ #include "ui/controls/invite_link_label.h"
+@@ -992,7 +993,7 @@ void LinksController::rowPaintIcon(
+ 
+ std::vector<not_null<PeerData*>> CollectFilterLinkChats(
+ 		const Data::ChatFilter &filter) {
+-	return filter.always() | ranges::views::filter([](
++	return Tele::ServerFolder(filter).always() | ranges::views::filter([](
+ 			not_null<History*> history) {
+ 		return !ErrorForSharing(history);
+ 	}) | ranges::views::transform(&History::peer) | ranges::to_vector;
+@@ -1072,7 +1073,10 @@ object_ptr<Ui::BoxContent> ShowLinkBox(
+ 		not_null<Window::SessionController*> window,
+ 		const Data::ChatFilter &filter,
+ 		const Data::ChatFilterLink &link) {
+-	auto controller = std::make_unique<LinkController>(window, filter, link);
++	auto controller = std::make_unique<LinkController>(
++		window,
++		Tele::ServerFolder(filter),
++		link);
+ 	controller->setStyleOverrides(&st::inviteLinkChatList);
+ 	const auto raw = controller.get();
+ 	auto initBox = [=](not_null<Ui::BoxContent*> box) {
+diff --git a/Telegram/SourceFiles/boxes/moderate_messages_box.cpp b/Telegram/SourceFiles/boxes/moderate_messages_box.cpp
+index a424b512816dbc11f64d0e6ce4e9364128b7e4a1..87b2f5855260785d29c2102ae5daac6b91d2e88b 100644
+--- a/Telegram/SourceFiles/boxes/moderate_messages_box.cpp
++++ b/Telegram/SourceFiles/boxes/moderate_messages_box.cpp
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
+ #include "tele/tele_communities.h"
++#include "tele/tele_local_folders.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/controls/userpic_button.h"
+ #include "ui/effects/ripple_animation.h"
+@@ -448,6 +449,9 @@ void RemoveChatFromFilters(not_null<PeerData*> peer) {
+ 			MTP_flags(MTPDupdateDialogFilter::Flag::f_filter),
+ 			MTP_int(filter.id()),
+ 			tl));
++		if (Tele::IsLocalFolder(filter.id())) {
++			continue;
++		}
+ 		peer->session().api().request(MTPmessages_UpdateDialogFilter(
+ 			MTP_flags(MTPmessages_UpdateDialogFilter::Flag::f_filter),
+ 			MTP_int(filter.id()),
+diff --git a/Telegram/SourceFiles/data/data_chat_filters.cpp b/Telegram/SourceFiles/data/data_chat_filters.cpp
+index 29ef9eb3d693b521762f1baeabf94259da481207..f6fd16e7e30b2209a89a6a17dc2f178197d1dc1b 100644
+--- a/Telegram/SourceFiles/data/data_chat_filters.cpp
++++ b/Telegram/SourceFiles/data/data_chat_filters.cpp
+@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
+ #include "tele/tele_folders.h"
++#include "tele/tele_local_folders.h"
+ #include "ui/chat/more_chats_bar.h"
+ #include "ui/ui_utility.h"
+ 
+@@ -227,10 +228,12 @@ ChatFilter ChatFilter::withoutAlways(not_null<History*> history) const {
+ }
+ 
+ MTPDialogFilter ChatFilter::tl(FilterId replaceId) const {
+-	auto always = _always;
++	const auto split = Tele::ServerFolderPart(*this, replaceId);
++	const auto &source = split ? *split : *this;
++	auto always = source._always;
+ 	auto pinned = QVector<MTPInputPeer>();
+-	pinned.reserve(_pinned.size());
+-	for (const auto &history : _pinned) {
++	pinned.reserve(source._pinned.size());
++	for (const auto &history : source._pinned) {
+ 		pinned.push_back(history->peer->input());
+ 		always.remove(history);
+ 	}
+@@ -274,8 +277,8 @@ MTPDialogFilter ChatFilter::tl(FilterId replaceId) const {
+ 			? TLFlag::f_exclude_archived
+ 			: TLFlag(0));
+ 	auto never = QVector<MTPInputPeer>();
+-	never.reserve(_never.size());
+-	for (const auto &history : _never) {
++	never.reserve(source._never.size());
++	for (const auto &history : source._never) {
+ 		never.push_back(history->peer->input());
+ 	}
+ 	return MTP_dialogFilter(
+@@ -492,8 +495,7 @@ void ChatFilters::requestToggleTags(bool value, Fn<void()> fail) {
+ void ChatFilters::received(const QVector<MTPDialogFilter> &list) {
+ 	auto position = 0;
+ 	auto changed = false;
+-	for (const auto &filter : list) {
+-		auto parsed = ChatFilter::FromTL(filter, _owner);
++	for (auto &parsed : Tele::WithLocalFolders(_owner, list)) {
+ 		const auto b = begin(_list) + position;
+ 		const auto e = end(_list);
+ 		const auto i = ranges::find(b, e, parsed.id(), &ChatFilter::id);
+@@ -528,14 +530,16 @@ void ChatFilters::received(const QVector<MTPDialogFilter> &list) {
+ void ChatFilters::apply(const MTPUpdate &update) {
+ 	update.match([&](const MTPDupdateDialogFilter &data) {
+ 		if (const auto filter = data.vfilter()) {
+-			set(ChatFilter::FromTL(*filter, _owner));
++			set(Tele::WithLocalPart(
++				_owner,
++				ChatFilter::FromTL(*filter, _owner)));
+ 		} else {
+ 			remove(data.vid().v);
+ 		}
+ 	}, [&](const MTPDupdateDialogFilters &data) {
+ 		load(true);
+ 	}, [&](const MTPDupdateDialogFilterOrder &data) {
+-		if (applyOrder(data.vorder().v)) {
++		if (applyOrder(Tele::WithLocalOrder(_owner, data.vorder().v))) {
+ 			_listChanged.fire({});
+ 		} else {
+ 			load(true);
+@@ -657,6 +661,7 @@ void ChatFilters::set(ChatFilter filter) {
+ 	if (!filter.id()) {
+ 		return;
+ 	}
++	Tele::KeepFolder(_owner, filter);
+ 	const auto i = ranges::find(_list, filter.id(), &ChatFilter::id);
+ 	if (i == end(_list)) {
+ 		applyInsert(std::move(filter), _list.size());
+@@ -676,6 +681,7 @@ void ChatFilters::applyInsert(ChatFilter filter, int position) {
+ }
+ 
+ void ChatFilters::remove(FilterId id) {
++	Tele::ForgetFolder(_owner, id);
+ 	const auto i = ranges::find(_list, id, &ChatFilter::id);
+ 	if (i == end(_list)) {
+ 		return;
+@@ -885,7 +891,7 @@ void ChatFilters::saveOrder(
+ 
+ 	apply(MTP_updateDialogFilterOrder(wrapped));
+ 	_saveOrderRequestId = api->request(MTPmessages_UpdateDialogFiltersOrder(
+-		wrapped
++		Tele::ServerFolderOrder(wrapped)
+ 	)).afterRequest(_saveOrderAfterId).send();
+ }
+ 
+diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
+index 6c4c742010c8b0a91d01afa74e812ef89f01283e..7a4210b2e815b5a0da7954273cd5d5dabd3a9f10 100644
+--- a/Telegram/SourceFiles/data/data_session.cpp
++++ b/Telegram/SourceFiles/data/data_session.cpp
+@@ -90,6 +90,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_encrypted_file.h"
+ #include "tele/tele_badges.h"
+ #include "tele/tele_deleted.h"
++#include "tele/tele_local_folders.h"
+ #include "tele/tele_local_pins.h"
+ #include "tgw/tgw_storage.h"
+ #include "ui/image/image_location_factory.h" // Images::FromPhotoSize
+@@ -2960,7 +2961,7 @@ int Session::pinnedChatsLimit(Data::Folder *folder) const {
+ 
+ int Session::pinnedChatsLimit(FilterId filterId) const {
+ 	const auto limits = Data::PremiumLimits(_session);
+-	return limits.dialogFiltersChatsCurrent();
++	return Tele::FolderChatsLimit(limits.dialogFiltersChatsCurrent());
+ }
+ 
+ int Session::pinnedChatsLimit(not_null<Data::Forum*> forum) const {
+@@ -2996,10 +2997,10 @@ rpl::producer<int> Session::maxPinnedChatsLimitValue(
+ 	// We always use premium limit in the MainList limit producer,
+ 	// because it slices the list to that limit. We don't want to slice
+ 	// premium-ly added chats from the pinned list because of sync issues.
+-	return _session->appConfig().value(
++	return Tele::FolderChatsLimitValue(_session->appConfig().value(
+ 	) | rpl::map([limits = Data::PremiumLimits(_session)] {
+ 		return limits.dialogFiltersChatsPremium();
+-	});
++	}));
+ }
+ 
+ rpl::producer<int> Session::maxPinnedChatsLimitValue(
+diff --git a/Telegram/SourceFiles/settings/sections/settings_folders.cpp b/Telegram/SourceFiles/settings/sections/settings_folders.cpp
+index aab1b7395d569873c4b025784afb121990c45024..5b852c52dbd82f9ccad65327e9fe08dd48911c65 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_folders.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_folders.cpp
+@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
+ #include "settings/settings_builder.h"
+ #include "settings/settings_common_session.h"
++#include "tele/tele_local_folders.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/layers/generic_box.h"
+ #include "ui/text/text_utilities.h"
+@@ -175,7 +176,7 @@ struct FilterRow {
+ 		? (result
+ 			+ (' ' + Ui::kQBullet + ' ')
+ 			+ tr::lng_filters_shareable_status(tr::now))
+-		: result;
++		: Tele::FolderStatus(session, filter, result);
+ }
+ 
+ FilterRowButton::FilterRowButton(
+@@ -442,7 +443,8 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
+ 	const auto weak = base::make_weak(container);
+ 	const auto session = &controller->session();
+ 	const auto limit = [=] {
+-		return Data::PremiumLimits(session).dialogFiltersCurrent();
++		return Tele::FolderCountLimit(
++			Data::PremiumLimits(session).dialogFiltersCurrent());
+ 	};
+ 
+ 	const auto find = [=](not_null<FilterRowButton*> button) {
+@@ -633,7 +635,8 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
+ 		controller->window().show(Box(
+ 			EditFilterBox,
+ 			controller,
+-			Data::ChatFilter(),
++			Data::ChatFilter().withId(
++				Tele::NewFolderId(session, int(state->rows.size()))),
+ 			crl::guard(container, doneCallback),
+ 			crl::guard(container, saveAnd)));
+ 	});
+@@ -652,7 +655,7 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
+ 		auto result = base::flat_map<not_null<FilterRowButton*>, FilterId>();
+ 		for (auto &row : state->rows) {
+ 			const auto id = row.filter.id();
+-			if (row.removed) {
++			if (row.removed || Tele::IsLocalFolder(id)) {
+ 				continue;
+ 			} else if (!id
+ 				|| !ranges::contains(list, id, &Data::ChatFilter::id)) {
+@@ -715,6 +718,8 @@ not_null<Ui::VerticalLayout*> SetupFoldersList(
+ 					MTPchatlists_LeaveChatlist(
+ 						MTP_inputChatlistDialogFilter(MTP_int(newId)),
+ 						MTP_vector<MTPInputPeer>(std::move(inputs))));
++			} else if (Tele::IsLocalFolder(newId)) {
++				order.push_back(newId);
+ 			} else {
+ 				const auto request = MTPmessages_UpdateDialogFilter(
+ 					MTP_flags(removed
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index d224a1ddc4938fbd3160494e67f070fae309217b..29ea26a63e6f3b4f5d3f1781ea2e739b55d1e93d 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -1871,6 +1871,7 @@ void FillInterface(SectionBuilder &builder) {
+ 		{ u"pinned"_q, u"limit"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionStaticUserpicsList);
+ 	AddOptionToggle(builder, ::Tele::kOptionChatListNoReorderAnimation);
++	AddOptionToggle(builder, ::Tele::kOptionLocalFolders);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Chats and profiles"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionBubbleBadges);
+diff --git a/Telegram/SourceFiles/tele/tele_local_folders.cpp b/Telegram/SourceFiles/tele/tele_local_folders.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..68081d20c8884f9f406943b469b178e853dae95e
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_local_folders.cpp
+@@ -0,0 +1,919 @@
++#include "tele/tele_local_folders.h"
++
++#include "core/application.h"
++#include "data/data_chat_filters.h"
++#include "data/data_peer.h"
++#include "data/data_premium_limits.h"
++#include "data/data_session.h"
++#include "history/history.h"
++#include "main/main_account.h"
++#include "main/main_domain.h"
++#include "main/main_session.h"
++#include "storage/details/storage_file_utilities.h"
++#include "storage/storage_account.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/text/text.h"
++#include "ui/wrap/slide_wrap.h"
++#include "ui/wrap/vertical_layout.h"
++
++#include <QtCore/QFileInfo>
++
++namespace Tele {
++namespace {
++
++constexpr auto kLocalFolderBase = FilterId(0x40000000);
++constexpr auto kNoLimit = 0x00FFFFFF;
++constexpr auto kMagic = quint32(0x444C4654);
++constexpr auto kVersion = qint32(1);
++constexpr auto kMaxStored = quint32(1 << 20);
++
++using namespace Storage::details;
++using Histories = base::flat_set<not_null<History*>>;
++using HistoryList = std::vector<not_null<History*>>;
++using Flags = Data::ChatFilter::Flags;
++
++struct StoredFolder {
++	FilterId id = 0;
++	TextWithEntities title;
++	QString emoji;
++	qint32 color = -1;
++	quint32 flags = 0;
++	std::vector<PeerId> always;
++	std::vector<PeerId> pinned;
++	std::vector<PeerId> never;
++
++	friend inline bool operator==(
++		const StoredFolder &a,
++		const StoredFolder &b) = default;
++};
++
++struct Overflow {
++	std::vector<PeerId> always;
++	std::vector<PeerId> pinned;
++	std::vector<PeerId> never;
++
++	[[nodiscard]] bool empty() const {
++		return always.empty() && never.empty();
++	}
++
++	friend inline bool operator==(
++		const Overflow &a,
++		const Overflow &b) = default;
++};
++
++struct ServerPart {
++	Histories always;
++	Histories never;
++};
++
++struct Split {
++	Data::ChatFilter server;
++	Overflow local;
++};
++
++class Store final {
++public:
++	explicit Store(not_null<Main::Session*> session);
++
++	[[nodiscard]] not_null<Main::Session*> session() const;
++	[[nodiscard]] const std::vector<StoredFolder> &folders() const;
++	[[nodiscard]] const Overflow *overflow(FilterId id) const;
++	[[nodiscard]] const std::vector<FilterId> &order() const;
++	[[nodiscard]] const ServerPart *server(FilterId id) const;
++
++	void setFolder(StoredFolder folder);
++	void setOverflow(FilterId id, Overflow overflow);
++	void setOrder(std::vector<FilterId> order);
++	void setServer(FilterId id, ServerPart part);
++	void forget(FilterId id);
++	void prune(const base::flat_set<FilterId> &server);
++	[[nodiscard]] FilterId nextId(const std::vector<Data::ChatFilter> &list);
++
++private:
++	[[nodiscard]] QString folder() const;
++	void read();
++	void write();
++
++	const not_null<Main::Session*> _session;
++	std::vector<StoredFolder> _folders;
++	base::flat_map<FilterId, Overflow> _overflow;
++	std::vector<FilterId> _order;
++	base::flat_map<FilterId, ServerPart> _server;
++	FilterId _lastId = kLocalFolderBase - 1;
++	rpl::lifetime _lifetime;
++
++};
++
++[[nodiscard]] std::map<
++		not_null<Main::Session*>,
++		std::unique_ptr<Store>> &Stores() {
++	static auto result = std::map<
++		not_null<Main::Session*>,
++		std::unique_ptr<Store>>();
++	return result;
++}
++
++[[nodiscard]] Store &Lookup(not_null<Main::Session*> session) {
++	auto &stores = Stores();
++	const auto i = stores.find(session);
++	if (i != end(stores)) {
++		return *i->second;
++	}
++	session->lifetime().add([=] {
++		Stores().erase(session);
++	});
++	return *stores.emplace(
++		session,
++		std::make_unique<Store>(session)).first->second;
++}
++
++template <typename Range>
++[[nodiscard]] std::vector<PeerId> Ids(const Range &histories) {
++	auto result = std::vector<PeerId>();
++	result.reserve(histories.size());
++	for (const auto &history : histories) {
++		result.push_back(history->peer->id);
++	}
++	return result;
++}
++
++[[nodiscard]] HistoryList ToList(
++		not_null<Main::Session*> session,
++		const std::vector<PeerId> &ids) {
++	auto result = HistoryList();
++	result.reserve(ids.size());
++	for (const auto id : ids) {
++		if (id) {
++			result.push_back(session->data().history(id));
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] Histories ToSet(
++		not_null<Main::Session*> session,
++		const std::vector<PeerId> &ids) {
++	const auto list = ToList(session, ids);
++	return { list.begin(), list.end() };
++}
++
++void WriteIds(QDataStream &stream, const std::vector<PeerId> &ids) {
++	stream << quint32(ids.size());
++	for (const auto id : ids) {
++		stream << SerializePeerId(id);
++	}
++}
++
++[[nodiscard]] bool ReadIds(QDataStream &stream, std::vector<PeerId> &ids) {
++	auto count = quint32();
++	stream >> count;
++	if (!CheckStreamStatus(stream) || count > kMaxStored) {
++		return false;
++	}
++	ids.reserve(count);
++	for (auto i = quint32(); i != count; ++i) {
++		auto id = quint64();
++		stream >> id;
++		ids.push_back(DeserializePeerId(id));
++	}
++	return CheckStreamStatus(stream);
++}
++
++void WriteFolder(QDataStream &stream, const StoredFolder &folder) {
++	stream
++		<< qint32(folder.id)
++		<< folder.title.text
++		<< quint32(folder.title.entities.size());
++	for (const auto &entity : folder.title.entities) {
++		stream
++			<< qint32(entity.type())
++			<< qint32(entity.offset())
++			<< qint32(entity.length())
++			<< entity.data();
++	}
++	stream << folder.emoji << folder.color << folder.flags;
++	WriteIds(stream, folder.always);
++	WriteIds(stream, folder.pinned);
++	WriteIds(stream, folder.never);
++}
++
++[[nodiscard]] std::optional<StoredFolder> ReadFolder(QDataStream &stream) {
++	auto result = StoredFolder();
++	auto id = qint32();
++	auto entities = quint32();
++	stream >> id >> result.title.text >> entities;
++	if (!CheckStreamStatus(stream) || entities > kMaxStored) {
++		return std::nullopt;
++	}
++	result.id = id;
++	for (auto i = quint32(); i != entities; ++i) {
++		auto type = qint32();
++		auto offset = qint32();
++		auto length = qint32();
++		auto data = QString();
++		stream >> type >> offset >> length >> data;
++		result.title.entities.push_back(EntityInText(
++			EntityType(type),
++			offset,
++			length,
++			data));
++	}
++	stream >> result.emoji >> result.color >> result.flags;
++	if (!CheckStreamStatus(stream)
++		|| !ReadIds(stream, result.always)
++		|| !ReadIds(stream, result.pinned)
++		|| !ReadIds(stream, result.never)) {
++		return std::nullopt;
++	}
++	return result;
++}
++
++[[nodiscard]] StoredFolder ToStored(const Data::ChatFilter &filter) {
++	const auto color = filter.colorIndex();
++	return {
++		.id = filter.id(),
++		.title = filter.titleText(),
++		.emoji = filter.iconEmoji(),
++		.color = color ? qint32(*color) : qint32(-1),
++		.flags = quint32(filter.flags().value()),
++		.always = Ids(filter.always()),
++		.pinned = Ids(filter.pinned()),
++		.never = Ids(filter.never()),
++	};
++}
++
++[[nodiscard]] Data::ChatFilter ToFilter(
++		not_null<Main::Session*> session,
++		const StoredFolder &folder) {
++	using Flag = Data::ChatFilter::Flag;
++	const auto flags = Flags::from_raw(ushort(folder.flags));
++	auto pinned = ToList(session, folder.pinned);
++	auto always = ToSet(session, folder.always);
++	for (const auto history : pinned) {
++		always.emplace(history);
++	}
++	return Data::ChatFilter(
++		folder.id,
++		{ folder.title, bool(flags & Flag::StaticTitle) },
++		folder.emoji,
++		((folder.color >= 0)
++			? std::make_optional(uint8(folder.color))
++			: std::nullopt),
++		flags & ~(Flag::Chatlist | Flag::HasMyLinks),
++		std::move(always),
++		std::move(pinned),
++		ToSet(session, folder.never));
++}
++
++[[nodiscard]] Data::ChatFilter Merge(
++		const Store &store,
++		const Data::ChatFilter &filter) {
++	const auto local = store.overflow(filter.id());
++	if (!local) {
++		return filter;
++	}
++	const auto session = store.session();
++	const auto localAlways = ToSet(session, local->always);
++	auto always = filter.always();
++	for (const auto history : localAlways) {
++		always.emplace(history);
++	}
++	auto never = filter.never();
++	for (const auto history : ToList(session, local->never)) {
++		never.emplace(history);
++	}
++	auto pinned = HistoryList();
++	for (const auto history : ToList(session, local->pinned)) {
++		if ((ranges::contains(filter.pinned(), history)
++				|| localAlways.contains(history))
++			&& !ranges::contains(pinned, history)) {
++			pinned.push_back(history);
++		}
++	}
++	for (const auto history : filter.pinned()) {
++		if (!ranges::contains(pinned, history)) {
++			pinned.push_back(history);
++		}
++	}
++	return Data::ChatFilter(
++		filter.id(),
++		filter.title(),
++		filter.iconEmoji(),
++		filter.colorIndex(),
++		filter.flags(),
++		std::move(always),
++		std::move(pinned),
++		std::move(never));
++}
++
++[[nodiscard]] Split ComputeSplit(
++		const Store &store,
++		const Data::ChatFilter &filter,
++		FilterId id) {
++	const auto session = store.session();
++	const auto limit = Data::PremiumLimits(
++		session
++	).dialogFiltersChatsCurrent();
++	const auto stored = store.overflow(id);
++	const auto known = store.server(id);
++	const auto &pinned = filter.pinned();
++	const auto pick = [&](
++			HistoryList list,
++			const Histories *server,
++			const std::vector<PeerId> *local) {
++		const auto isLocal = [&](not_null<History*> history) {
++			return local && ranges::contains(*local, history->peer->id);
++		};
++		const auto rank = [&](not_null<History*> history) {
++			const auto onServer = server
++				? server->contains(history)
++				: !isLocal(history);
++			return onServer ? 0 : isLocal(history) ? 1 : 2;
++		};
++		const auto key = [&](not_null<History*> history) {
++			const auto i = ranges::find(pinned, history);
++			return std::make_pair(rank(history), int(i - begin(pinned)));
++		};
++		ranges::stable_sort(list, [&](
++				not_null<History*> a,
++				not_null<History*> b) {
++			return key(a) < key(b);
++		});
++		const auto count = std::min(int(list.size()), limit);
++		return std::make_pair(
++			Histories(list.begin(), list.begin() + count),
++			HistoryList(list.begin() + count, list.end()));
++	};
++	auto [serverAlways, localAlways] = pick(
++		HistoryList(filter.always().begin(), filter.always().end()),
++		known ? &known->always : nullptr,
++		stored ? &stored->always : nullptr);
++	auto [serverNever, localNever] = pick(
++		HistoryList(filter.never().begin(), filter.never().end()),
++		known ? &known->never : nullptr,
++		stored ? &stored->never : nullptr);
++	auto serverPinned = pinned | ranges::views::filter([&](
++			not_null<History*> history) {
++		return serverAlways.contains(history);
++	}) | ranges::to_vector;
++	auto local = Overflow{
++		.always = Ids(localAlways),
++		.never = Ids(localNever),
++	};
++	if (serverPinned.size() != pinned.size()) {
++		local.pinned = Ids(pinned);
++	}
++	return {
++		.server = Data::ChatFilter(
++			filter.id(),
++			filter.title(),
++			filter.iconEmoji(),
++			filter.colorIndex(),
++			filter.flags(),
++			std::move(serverAlways),
++			std::move(serverPinned),
++			std::move(serverNever)),
++		.local = std::move(local),
++	};
++}
++
++[[nodiscard]] Main::Session *SessionFor(const Data::ChatFilter &filter) {
++	if (!filter.always().empty()) {
++		return &(*filter.always().begin())->session();
++	} else if (!filter.never().empty()) {
++		return &(*filter.never().begin())->session();
++	}
++	return Core::App().domain().active().maybeSession();
++}
++
++[[nodiscard]] std::vector<FilterId> MergeOrder(
++		std::vector<FilterId> result,
++		const std::vector<FilterId> &locals,
++		const std::vector<FilterId> &stored) {
++	result.erase(ranges::remove_if(result, [&](FilterId id) {
++		return IsLocalFolder(id) && !ranges::contains(locals, id);
++	}), end(result));
++	auto pending = stored | ranges::views::filter([&](FilterId id) {
++		return ranges::contains(locals, id);
++	}) | ranges::to_vector;
++	for (const auto id : locals) {
++		if (!ranges::contains(pending, id)) {
++			pending.push_back(id);
++		}
++	}
++	for (const auto id : pending) {
++		if (ranges::contains(result, id)) {
++			continue;
++		}
++		auto position = int(result.size());
++		const auto s = ranges::find(stored, id);
++		if (s != end(stored)) {
++			position = 0;
++			for (auto k = s; k != begin(stored);) {
++				const auto r = ranges::find(result, *--k);
++				if (r != end(result)) {
++					position = int(r - begin(result)) + 1;
++					break;
++				}
++			}
++		}
++		result.insert(begin(result) + position, id);
++	}
++	return result;
++}
++
++Store::Store(not_null<Main::Session*> session)
++: _session(session) {
++	read();
++	LocalFoldersValue(
++	) | rpl::skip(1) | rpl::on_next([=] {
++		_session->data().chatsFilters().reload();
++	}, _lifetime);
++}
++
++not_null<Main::Session*> Store::session() const {
++	return _session;
++}
++
++const std::vector<StoredFolder> &Store::folders() const {
++	return _folders;
++}
++
++const Overflow *Store::overflow(FilterId id) const {
++	const auto i = _overflow.find(id);
++	return (i != end(_overflow)) ? &i->second : nullptr;
++}
++
++const std::vector<FilterId> &Store::order() const {
++	return _order;
++}
++
++const ServerPart *Store::server(FilterId id) const {
++	const auto i = _server.find(id);
++	return (i != end(_server)) ? &i->second : nullptr;
++}
++
++void Store::setFolder(StoredFolder folder) {
++	const auto i = ranges::find(_folders, folder.id, &StoredFolder::id);
++	if (i == end(_folders)) {
++		_folders.push_back(std::move(folder));
++	} else if (*i != folder) {
++		*i = std::move(folder);
++	} else {
++		return;
++	}
++	write();
++}
++
++void Store::setOverflow(FilterId id, Overflow overflow) {
++	const auto i = _overflow.find(id);
++	if (overflow.empty()) {
++		if (i == end(_overflow)) {
++			return;
++		}
++		_overflow.erase(i);
++	} else if (i == end(_overflow)) {
++		_overflow.emplace(id, std::move(overflow));
++	} else if (i->second != overflow) {
++		i->second = std::move(overflow);
++	} else {
++		return;
++	}
++	write();
++}
++
++void Store::setOrder(std::vector<FilterId> order) {
++	if (_order != order) {
++		_order = std::move(order);
++		write();
++	}
++}
++
++void Store::setServer(FilterId id, ServerPart part) {
++	_server[id] = std::move(part);
++}
++
++void Store::forget(FilterId id) {
++	_server.remove(id);
++	const auto i = ranges::find(_folders, id, &StoredFolder::id);
++	if (i != end(_folders)) {
++		_folders.erase(i);
++		_order.erase(ranges::remove(_order, id), end(_order));
++		write();
++	} else if (_overflow.remove(id)) {
++		write();
++	}
++}
++
++void Store::prune(const base::flat_set<FilterId> &server) {
++	for (auto i = begin(_server); i != end(_server);) {
++		if (server.contains(i->first)) {
++			++i;
++		} else {
++			i = _server.erase(i);
++		}
++	}
++	auto changed = false;
++	for (auto i = begin(_overflow); i != end(_overflow);) {
++		if (server.contains(i->first)) {
++			++i;
++		} else {
++			i = _overflow.erase(i);
++			changed = true;
++		}
++	}
++	if (changed) {
++		write();
++	}
++}
++
++FilterId Store::nextId(const std::vector<Data::ChatFilter> &list) {
++	for (const auto &folder : _folders) {
++		_lastId = std::max(_lastId, folder.id);
++	}
++	for (const auto &filter : list) {
++		if (IsLocalFolder(filter.id())) {
++			_lastId = std::max(_lastId, filter.id());
++		}
++	}
++	return ++_lastId;
++}
++
++QString Store::folder() const {
++	const auto support = _session->local().supportModePath();
++	return QFileInfo(support).absolutePath() + u"/tele_folders/"_q;
++}
++
++void Store::read() {
++	auto file = FileReadDescriptor();
++	const auto key = _session->local().peekLegacyLocalKey();
++	if (!key || !ReadEncryptedFile(file, u"index"_q, folder(), key)) {
++		return;
++	}
++	auto magic = quint32();
++	auto version = qint32();
++	auto owner = quint64();
++	auto count = quint32();
++	file.stream >> magic >> version >> owner >> count;
++	if (!CheckStreamStatus(file.stream)
++		|| magic != kMagic
++		|| version != kVersion
++		|| owner != _session->uniqueId()
++		|| count > kMaxStored) {
++		return;
++	}
++	auto folders = std::vector<StoredFolder>();
++	for (auto i = quint32(); i != count; ++i) {
++		auto folder = ReadFolder(file.stream);
++		if (!folder) {
++			return;
++		} else if (IsLocalFolder(folder->id)) {
++			folders.push_back(std::move(*folder));
++		}
++	}
++	file.stream >> count;
++	if (!CheckStreamStatus(file.stream) || count > kMaxStored) {
++		return;
++	}
++	auto overflow = base::flat_map<FilterId, Overflow>();
++	for (auto i = quint32(); i != count; ++i) {
++		auto id = qint32();
++		auto entry = Overflow();
++		file.stream >> id;
++		if (!CheckStreamStatus(file.stream)
++			|| !ReadIds(file.stream, entry.always)
++			|| !ReadIds(file.stream, entry.pinned)
++			|| !ReadIds(file.stream, entry.never)) {
++			return;
++		} else if (id && !IsLocalFolder(id) && !entry.empty()) {
++			overflow.emplace(id, std::move(entry));
++		}
++	}
++	file.stream >> count;
++	if (!CheckStreamStatus(file.stream) || count > kMaxStored) {
++		return;
++	}
++	auto order = std::vector<FilterId>();
++	for (auto i = quint32(); i != count; ++i) {
++		auto id = qint32();
++		file.stream >> id;
++		order.push_back(id);
++	}
++	if (!CheckStreamStatus(file.stream)) {
++		return;
++	}
++	_folders = std::move(folders);
++	_overflow = std::move(overflow);
++	_order = std::move(order);
++}
++
++void Store::write() {
++	const auto key = _session->local().peekLegacyLocalKey();
++	if (!key) {
++		return;
++	}
++	auto size = sizeof(quint32) * 5 + sizeof(quint64);
++	const auto ids = [](const std::vector<PeerId> &list) {
++		return sizeof(quint32) + list.size() * sizeof(quint64);
++	};
++	for (const auto &folder : _folders) {
++		size += 64
++			+ (folder.title.text.size() + folder.emoji.size())
++				* sizeof(QChar)
++			+ folder.title.entities.size() * 64
++			+ ids(folder.always)
++			+ ids(folder.pinned)
++			+ ids(folder.never);
++	}
++	for (const auto &[id, entry] : _overflow) {
++		size += sizeof(qint32)
++			+ ids(entry.always)
++			+ ids(entry.pinned)
++			+ ids(entry.never);
++	}
++	size += _order.size() * sizeof(qint32);
++	auto data = EncryptedDescriptor(size);
++	data.stream
++		<< kMagic
++		<< kVersion
++		<< quint64(_session->uniqueId())
++		<< quint32(_folders.size());
++	for (const auto &folder : _folders) {
++		WriteFolder(data.stream, folder);
++	}
++	data.stream << quint32(_overflow.size());
++	for (const auto &[id, entry] : _overflow) {
++		data.stream << qint32(id);
++		WriteIds(data.stream, entry.always);
++		WriteIds(data.stream, entry.pinned);
++		WriteIds(data.stream, entry.never);
++	}
++	data.stream << quint32(_order.size());
++	for (const auto id : _order) {
++		data.stream << qint32(id);
++	}
++	auto file = FileWriteDescriptor(u"index"_q, folder());
++	file.writeEncrypted(data, key);
++}
++
++} // namespace
++
++bool IsLocalFolder(FilterId id) {
++	return (id >= kLocalFolderBase);
++}
++
++int LocalFolderTabs(not_null<Main::Session*> session) {
++	return int(ranges::count_if(
++		session->data().chatsFilters().list(),
++		IsLocalFolder,
++		&Data::ChatFilter::id));
++}
++
++int FolderCountLimit(int serverLimit) {
++	return LocalFolders() ? kNoLimit : serverLimit;
++}
++
++int FolderChatsLimit(int serverLimit) {
++	return LocalFolders() ? kNoLimit : serverLimit;
++}
++
++rpl::producer<int> FolderChatsLimitValue(rpl::producer<int> serverLimit) {
++	return rpl::combine(
++		std::move(serverLimit),
++		LocalFoldersValue()
++	) | rpl::map([](int limit, bool local) {
++		return local ? kNoLimit : limit;
++	});
++}
++
++QString FolderChatsCount(int count, int limit) {
++	return (limit >= kNoLimit)
++		? QString::number(count)
++		: u"%1 / %2"_q.arg(count).arg(limit);
++}
++
++FilterId NewFolderId(not_null<Main::Session*> session, int rows) {
++	if (!LocalFolders()) {
++		return 0;
++	}
++	const auto &list = session->data().chatsFilters().list();
++	auto server = 0;
++	auto listed = 0;
++	for (const auto &filter : list) {
++		if (const auto id = filter.id()) {
++			++listed;
++			if (!IsLocalFolder(id)) {
++				++server;
++			}
++		}
++	}
++	const auto pending = std::max(rows - listed, 0);
++	const auto limit = Data::PremiumLimits(session).dialogFiltersCurrent();
++	return (server + pending < limit) ? 0 : Lookup(session).nextId(list);
++}
++
++bool SaveLocalFolder(
++		not_null<Main::Session*> session,
++		const Data::ChatFilter &filter) {
++	if (!IsLocalFolder(filter.id())) {
++		return false;
++	}
++	session->data().chatsFilters().set(filter);
++	return true;
++}
++
++QString FolderStatus(
++		not_null<Main::Session*> session,
++		const Data::ChatFilter &filter,
++		QString status) {
++	const auto separator = ' ' + Ui::kQBullet + ' ';
++	if (IsLocalFolder(filter.id())) {
++		return status + separator + Lower(u"Local"_q);
++	} else if (!LocalFolders() || !filter.id()) {
++		return status;
++	}
++	const auto local = Lookup(session).overflow(filter.id());
++	const auto count = local
++		? int(local->always.size() + local->never.size())
++		: 0;
++	return count
++		? (status + separator + Lower(u"%1 on this device"_q).arg(count))
++		: status;
++}
++
++not_null<Ui::VerticalLayout*> FolderLinksContainer(
++		not_null<Ui::VerticalLayout*> content,
++		FilterId id) {
++	if (!IsLocalFolder(id)) {
++		return content;
++	}
++	const auto wrap = content->add(
++		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
++			content,
++			object_ptr<Ui::VerticalLayout>(content)));
++	wrap->hide(anim::type::instant);
++	return wrap->entity();
++}
++
++Data::ChatFilter ServerFolder(const Data::ChatFilter &filter) {
++	const auto id = filter.id();
++	const auto session = SessionFor(filter);
++	if (!id || IsLocalFolder(id) || !LocalFolders() || !session) {
++		return filter;
++	}
++	return ComputeSplit(Lookup(session), filter, id).server;
++}
++
++std::optional<Data::ChatFilter> ServerFolderPart(
++		const Data::ChatFilter &filter,
++		FilterId replaceId) {
++	const auto id = replaceId ? replaceId : filter.id();
++	if (!id || IsLocalFolder(id) || !LocalFolders()) {
++		return std::nullopt;
++	}
++	const auto session = SessionFor(filter);
++	if (!session) {
++		return std::nullopt;
++	}
++	auto &store = Lookup(session);
++	auto split = ComputeSplit(store, filter, id);
++	store.setServer(id, {
++		.always = split.server.always(),
++		.never = split.server.never(),
++	});
++	const auto local = !split.local.empty();
++	store.setOverflow(id, std::move(split.local));
++	return local ? std::make_optional(std::move(split.server)) : std::nullopt;
++}
++
++MTPVector<MTPint> ServerFolderOrder(const MTPVector<MTPint> &order) {
++	auto result = QVector<MTPint>();
++	result.reserve(order.v.size());
++	for (const auto &id : order.v) {
++		if (!IsLocalFolder(id.v)) {
++			result.push_back(id);
++		}
++	}
++	return MTP_vector<MTPint>(std::move(result));
++}
++
++std::vector<Data::ChatFilter> WithLocalFolders(
++		not_null<Data::Session*> owner,
++		const QVector<MTPDialogFilter> &list) {
++	const auto session = &owner->session();
++	auto &store = Lookup(session);
++	auto result = std::vector<Data::ChatFilter>();
++	result.reserve(list.size());
++	auto ids = base::flat_set<FilterId>();
++	for (const auto &data : list) {
++		auto parsed = Data::ChatFilter::FromTL(data, owner);
++		if (const auto id = parsed.id()) {
++			ids.emplace(id);
++			store.setServer(id, {
++				.always = parsed.always(),
++				.never = parsed.never(),
++			});
++		}
++		result.push_back(std::move(parsed));
++	}
++	store.prune(ids);
++	if (!LocalFolders()) {
++		return result;
++	}
++	for (auto &filter : result) {
++		filter = Merge(store, filter);
++	}
++	if (store.folders().empty()) {
++		return result;
++	}
++	auto locals = std::vector<FilterId>();
++	for (const auto &folder : store.folders()) {
++		locals.push_back(folder.id);
++	}
++	const auto order = MergeOrder(
++		ranges::views::all(
++			result
++		) | ranges::views::transform(
++			&Data::ChatFilter::id
++		) | ranges::to_vector,
++		locals,
++		store.order());
++	auto merged = std::vector<Data::ChatFilter>();
++	merged.reserve(order.size());
++	for (const auto id : order) {
++		const auto i = ranges::find(result, id, &Data::ChatFilter::id);
++		if (i != end(result)) {
++			merged.push_back(std::move(*i));
++		} else {
++			const auto j = ranges::find(
++				store.folders(),
++				id,
++				&StoredFolder::id);
++			merged.push_back(ToFilter(session, *j));
++		}
++	}
++	return merged;
++}
++
++Data::ChatFilter WithLocalPart(
++		not_null<Data::Session*> owner,
++		Data::ChatFilter filter) {
++	const auto id = filter.id();
++	if (!id || IsLocalFolder(id)) {
++		return filter;
++	}
++	auto &store = Lookup(&owner->session());
++	store.setServer(id, {
++		.always = filter.always(),
++		.never = filter.never(),
++	});
++	return LocalFolders() ? Merge(store, filter) : filter;
++}
++
++QVector<MTPint> WithLocalOrder(
++		not_null<Data::Session*> owner,
++		const QVector<MTPint> &order) {
++	if (!LocalFolders()) {
++		return order;
++	}
++	auto locals = std::vector<FilterId>();
++	for (const auto &filter : owner->chatsFilters().list()) {
++		if (IsLocalFolder(filter.id())) {
++			locals.push_back(filter.id());
++		}
++	}
++	auto ids = std::vector<FilterId>();
++	ids.reserve(order.size());
++	for (const auto &id : order) {
++		ids.push_back(id.v);
++	}
++	if (locals.empty() && !ranges::any_of(ids, IsLocalFolder)) {
++		return order;
++	}
++	auto &store = Lookup(&owner->session());
++	auto merged = MergeOrder(std::move(ids), locals, store.order());
++	auto result = QVector<MTPint>();
++	result.reserve(merged.size());
++	for (const auto id : merged) {
++		result.push_back(MTP_int(id));
++	}
++	store.setOrder(std::move(merged));
++	return result;
++}
++
++void KeepFolder(
++		not_null<Data::Session*> owner,
++		const Data::ChatFilter &filter) {
++	if (IsLocalFolder(filter.id())) {
++		Lookup(&owner->session()).setFolder(ToStored(filter));
++	}
++}
++
++void ForgetFolder(not_null<Data::Session*> owner, FilterId id) {
++	if (id) {
++		Lookup(&owner->session()).forget(id);
++	}
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_local_folders.h b/Telegram/SourceFiles/tele/tele_local_folders.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..9d0f05c05c307987374eb12e2d5038b4315e6952
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_local_folders.h
+@@ -0,0 +1,60 @@
++#pragma once
++
++namespace Data {
++class ChatFilter;
++class Session;
++} // namespace Data
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Ui {
++class VerticalLayout;
++} // namespace Ui
++
++namespace Tele {
++
++[[nodiscard]] bool IsLocalFolder(FilterId id);
++[[nodiscard]] int LocalFolderTabs(not_null<Main::Session*> session);
++[[nodiscard]] int FolderCountLimit(int serverLimit);
++[[nodiscard]] int FolderChatsLimit(int serverLimit);
++[[nodiscard]] rpl::producer<int> FolderChatsLimitValue(
++	rpl::producer<int> serverLimit);
++[[nodiscard]] QString FolderChatsCount(int count, int limit);
++[[nodiscard]] FilterId NewFolderId(
++	not_null<Main::Session*> session,
++	int rows = 0);
++bool SaveLocalFolder(
++	not_null<Main::Session*> session,
++	const Data::ChatFilter &filter);
++[[nodiscard]] QString FolderStatus(
++	not_null<Main::Session*> session,
++	const Data::ChatFilter &filter,
++	QString status);
++[[nodiscard]] not_null<Ui::VerticalLayout*> FolderLinksContainer(
++	not_null<Ui::VerticalLayout*> content,
++	FilterId id);
++
++[[nodiscard]] Data::ChatFilter ServerFolder(const Data::ChatFilter &filter);
++[[nodiscard]] std::optional<Data::ChatFilter> ServerFolderPart(
++	const Data::ChatFilter &filter,
++	FilterId replaceId);
++[[nodiscard]] MTPVector<MTPint> ServerFolderOrder(
++	const MTPVector<MTPint> &order);
++
++[[nodiscard]] std::vector<Data::ChatFilter> WithLocalFolders(
++	not_null<Data::Session*> owner,
++	const QVector<MTPDialogFilter> &list);
++[[nodiscard]] Data::ChatFilter WithLocalPart(
++	not_null<Data::Session*> owner,
++	Data::ChatFilter filter);
++[[nodiscard]] QVector<MTPint> WithLocalOrder(
++	not_null<Data::Session*> owner,
++	const QVector<MTPint> &order);
++void KeepFolder(
++	not_null<Data::Session*> owner,
++	const Data::ChatFilter &filter);
++void ForgetFolder(not_null<Data::Session*> owner, FilterId id);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index d8fd2ce255c7d83ece7d0e6df824bf4031a10569..a7b088e7b3aaaac26482a806b835e9e531213f9c 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -97,6 +97,7 @@ const char kOptionLocalDrafts[] = "tele-local-drafts";
+ const char kOptionLocalPins[] = "tele-local-pins";
+ const char kOptionDockedAttachments[] = "tele-docked-attachments";
+ const char kOptionDockedGrid[] = "tele-docked-grid";
++const char kOptionLocalFolders[] = "tele-local-folders";
+ 
+ namespace {
+ 
+@@ -674,6 +675,13 @@ base::options::toggle DockedGridOption({
+ 	.name = "Docked media as album grid",
+ });
+ 
++base::options::toggle LocalFoldersOption({
++	.id = kOptionLocalFolders,
++	.name = "Folders past the limit",
++	.description = "What doesn't fit the server limit stays on this "
++		"device.",
++});
++
+ void MigrateHideCalls() {
+ 	if (!HideCallsOption.value()) {
+ 		return;
+@@ -1473,4 +1481,18 @@ rpl::producer<> DockedGridChanges() {
+ 	return DockedGridOption.changes();
+ }
+ 
++bool LocalFolders() {
++	return LocalFoldersOption.value();
++}
++
++rpl::producer<bool> LocalFoldersValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		LocalFoldersOption.changes()
++	) | rpl::map([] {
++		return LocalFoldersOption.value();
++	});
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 9f53887314b36ae23da49cc5f71fc9e4beb57746..88d868851d17127e3ee5329d921933695b068eb6 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -93,6 +93,7 @@ extern const char kOptionLocalDrafts[];
+ extern const char kOptionLocalPins[];
+ extern const char kOptionDockedAttachments[];
+ extern const char kOptionDockedGrid[];
++extern const char kOptionLocalFolders[];
+ 
+ [[nodiscard]] bool HideStories();
+ [[nodiscard]] bool InvisibleStories();
+@@ -246,5 +247,7 @@ void SetTrayIcon(const QString &value);
+ [[nodiscard]] bool DockedGrid();
+ void SetDockedGrid(bool enabled);
+ [[nodiscard]] rpl::producer<> DockedGridChanges();
++[[nodiscard]] bool LocalFolders();
++[[nodiscard]] rpl::producer<bool> LocalFoldersValue();
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 32a6b46cc1e024f6446affe579e4414c36ce3489..691eec09becb7e4a77a578fdf78b7b821fd0b46b 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -116,6 +116,7 @@ struct Spec {
+ 		Toggle(kOptionJumpToFirst),
+ 		Toggle(kOptionStaticUserpicsList),
+ 		Toggle(kOptionChatListNoReorderAnimation),
++		Toggle(kOptionLocalFolders),
+ 		Toggle(kOptionStaticUserpicsChats),
+ 		Toggle(kOptionHideMentionsButton),
+ 		Toggle(kOptionHideReactionsButton),
+diff --git a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
+index 5666806e9700c9822101d698d02e2336940cf96f..9e0f27da177ad509e837f5fc651815864f3f2aa2 100644
+--- a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
++++ b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
+@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_mark_as_read.h"
+ #include "settings/sections/settings_folders.h"
+ #include "tele/tele_folders.h"
++#include "tele/tele_local_folders.h"
+ #include "tele/tele_view_tl.h"
+ #include "ui/widgets/menu/menu_action.h"
+ #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+@@ -154,7 +155,8 @@ void ShowFiltersListMenu(
+ 
+ 	const auto reorderAll = session->user()->isPremium();
+ 	const auto maxLimit = (reorderAll ? 1 : 0)
+-		+ Data::PremiumLimits(session).dialogFiltersCurrent();
++		+ Data::PremiumLimits(session).dialogFiltersCurrent()
++		+ Tele::LocalFolderTabs(session);
+ 	const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit
+ 		- Tele::HiddenFolderTabs(session);
+ 
+@@ -452,7 +454,8 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+ 		{
+ 			const auto reorderAll = session->user()->isPremium();
+ 			const auto maxLimit = (reorderAll ? 1 : 0)
+-				+ Data::PremiumLimits(session).dialogFiltersCurrent();
++				+ Data::PremiumLimits(session).dialogFiltersCurrent()
++				+ Tele::LocalFolderTabs(session);
+ 			const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit
+ 				- Tele::HiddenFolderTabs(session);
+ 			slider->setLockedFrom((premiumFrom >= list.size())
+diff --git a/Telegram/SourceFiles/window/window_filters_menu.cpp b/Telegram/SourceFiles/window/window_filters_menu.cpp
+index 482bb896e5f7857deb685ad66a8061b022d670fd..4d705e28b31d4ed20b6ddd117f1b5f9fb81d38e9 100644
+--- a/Telegram/SourceFiles/window/window_filters_menu.cpp
++++ b/Telegram/SourceFiles/window/window_filters_menu.cpp
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_folders.h"
+ #include "storage/storage_media_prepare.h"
+ #include "tele/tele_folders.h"
++#include "tele/tele_local_folders.h"
+ #include "tele/tele_view_tl.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+@@ -363,7 +364,8 @@ void FiltersMenu::refresh() {
+ 
+ 	_reorder->clearPinnedIntervals();
+ 	const auto maxLimit = (reorderAll ? 1 : 0)
+-		+ Data::PremiumLimits(&_session->session()).dialogFiltersCurrent();
++		+ Data::PremiumLimits(&_session->session()).dialogFiltersCurrent()
++		+ Tele::LocalFolderTabs(&_session->session());
+ 	const auto hidden = Tele::HiddenFolderTabs(&_session->session());
+ 	const auto &list = Tele::FolderTabs(&_session->session());
+ 	const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit - hidden;
+diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
+index bdeaf21579ae219b1fc38422bc29d23ae4aa7c60..8cff5b1102c3420cf6b441f022b10b9ed665abe6 100644
+--- a/Telegram/SourceFiles/window/window_session_controller.cpp
++++ b/Telegram/SourceFiles/window/window_session_controller.cpp
+@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_changelog_chat.h"
+ #include "tele/tele_communities.h"
+ #include "tele/tele_folders.h"
++#include "tele/tele_local_folders.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_username_aliases.h"
+ #include "ui/boxes/boost_box.h"
+@@ -4386,6 +4387,7 @@ bool CheckAndJumpToNearChatsFilter(
+ 		return false;
+ 	}
+ 	if (changed > Data::PremiumLimits(session).dialogFiltersCurrent()
++			+ Tele::LocalFolderTabs(session)
+ 			- Tele::HiddenFolderTabs(session)) {
+ 		return false;
+ 	}

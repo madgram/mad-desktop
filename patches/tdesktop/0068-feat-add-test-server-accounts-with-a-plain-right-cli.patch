@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 23:18:11 +0300
+Subject: [PATCH] feat: add test server accounts with a plain right-click
+
+---
+ .../settings/sections/settings_information.cpp      | 13 +------------
+ 1 file changed, 1 insertion(+), 12 deletions(-)
+
+diff --git a/Telegram/SourceFiles/settings/sections/settings_information.cpp b/Telegram/SourceFiles/settings/sections/settings_information.cpp
+index 00d3667b3690d6e0a962d52e3321c83d96690848..d885d8dacecad155a2c5cf9866907400409e2759 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_information.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_information.cpp
+@@ -827,10 +827,6 @@ void SetupAccountsWrap(
+ 	}
+ }
+ 
+-[[nodiscard]] bool IsAltShift(Qt::KeyboardModifiers modifiers) {
+-	return (modifiers & Qt::ShiftModifier) && (modifiers & Qt::AltModifier);
+-}
+-
+ [[nodiscard]] object_ptr<Ui::SettingsButton> MakeAccountButton(
+ 		QWidget *parent,
+ 		not_null<Window::SessionController*> window,
+@@ -1079,15 +1075,8 @@ not_null<Ui::SlideWrap<Ui::SettingsButton>*> AccountsList::setupAdd() {
+ 			const auto newWindow = (modifiers & Qt::ControlModifier);
+ 			add(Environment::Production, newWindow);
+ 			return;
+-		} else if (which != Qt::RightButton
+-			|| !IsAltShift(button->clickModifiers())) {
+-#ifdef _DEBUG
+-			if (which != Qt::RightButton) {
+-				return;
+-			}
+-#else // _DEBUG
++		} else if (which != Qt::RightButton) {
+ 			return;
+-#endif // !_DEBUG
+ 		}
+ 		_contextMenu = base::make_unique_q<Ui::PopupMenu>(_outer);
+ 		_contextMenu->addAction("Production Server", [=] {

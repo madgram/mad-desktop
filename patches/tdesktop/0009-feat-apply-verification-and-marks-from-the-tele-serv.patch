@@ -23,10 +23,10 @@ Subject: [PATCH] feat: apply verification and marks from the tele server
  create mode 100644 Telegram/SourceFiles/tele/tele_badges.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 67ecbe4bb91f3200b6dc240a22c2fabb80fa8e92..239c4c559526ff30bf7aa6b7df2a6fc4783a8ac1 100644
+index 9359bf2de428e2d9d6e0979bf0db0c33cab424c3..32e499ddc4c120b3840eb978fce5e7b7d2fd788c 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2642,6 +2642,8 @@ nice_target_sources(Telegram ${src_loc}
+@@ -2790,6 +2790,8 @@ nice_target_sources(Telegram ${src_loc}
  PRIVATE
      settings/settings_tele.cpp
      settings/settings_tele.h
@@ -36,10 +36,10 @@ index 67ecbe4bb91f3200b6dc240a22c2fabb80fa8e92..239c4c559526ff30bf7aa6b7df2a6fc4
      tele/tele_build.h
      tele/tele_button_payload.cpp
 diff --git a/Telegram/SourceFiles/boxes/peer_list_box.cpp b/Telegram/SourceFiles/boxes/peer_list_box.cpp
-index f0a3ef7b3d0e1f4c2d536c282d9eaf2deb45660e..ba5c76cdfab45ab90b605bbcb9fbbdc651a5c639 100644
+index 40ba006380da79023833e4c3c21aff022b0933d7..4fc055ce407161e291d5204eac0dd9d73a8f0cfd 100644
 --- a/Telegram/SourceFiles/boxes/peer_list_box.cpp
 +++ b/Telegram/SourceFiles/boxes/peer_list_box.cpp
-@@ -1201,6 +1201,7 @@ PeerListContent::PeerListContent(
+@@ -1209,6 +1209,7 @@ PeerListContent::PeerListContent(
  		| UpdateFlag::Photo
  		| UpdateFlag::EmojiStatus
  		| UpdateFlag::BarSettings
@@ -47,7 +47,7 @@ index f0a3ef7b3d0e1f4c2d536c282d9eaf2deb45660e..ba5c76cdfab45ab90b605bbcb9fbbdc6
  	) | rpl::on_next([=](const Data::PeerUpdate &update) {
  		if (update.flags & UpdateFlag::Name) {
  			handleNameChanged(update.peer);
-@@ -1208,6 +1209,8 @@ PeerListContent::PeerListContent(
+@@ -1216,6 +1217,8 @@ PeerListContent::PeerListContent(
  		if (update.flags & UpdateFlag::Photo) {
  			invalidateLoadedUserpics();
  			this->update();
@@ -57,10 +57,10 @@ index f0a3ef7b3d0e1f4c2d536c282d9eaf2deb45660e..ba5c76cdfab45ab90b605bbcb9fbbdc6
  		if (update.flags & UpdateFlag::BarSettings) {
  			const auto byPeer = _rowsByPeer.find(update.peer);
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index 26914a527168546c89bcd97ec001fb8067e70f5d..45ada6f36cf90e3224b8f2d13b33aacbff1db43b 100644
+index 7997d1c179f566e2e6068ab823b2bcb433ab5acd..41b59386d36dad299d221057a162c4a9a8dc235c 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
-@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -108,6 +108,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "core/cached_webview_availability.h"
  #include "test/test_agent.h"
  #include "tele/tele_updater.h"
@@ -68,7 +68,7 @@ index 26914a527168546c89bcd97ec001fb8067e70f5d..45ada6f36cf90e3224b8f2d13b33aacb
  
  #include <QtCore/QStandardPaths>
  #include <QtCore/QMimeDatabase>
-@@ -359,6 +360,7 @@ void Application::run() {
+@@ -364,6 +365,7 @@ void Application::run() {
  	Storage::ClearStaleArchiveFiles();
  	Webview::ClearStaleTemporaryStorage();
  	Tele::StartUpdater();
@@ -77,11 +77,11 @@ index 26914a527168546c89bcd97ec001fb8067e70f5d..45ada6f36cf90e3224b8f2d13b33aacb
  	if (MediaControlsManager::Supported()) {
  		_mediaControlsManager = std::make_unique<MediaControlsManager>();
 diff --git a/Telegram/SourceFiles/data/data_channel.cpp b/Telegram/SourceFiles/data/data_channel.cpp
-index 6444659d325d8f583095d86f14d7e8299e2be03d..93993edf85386d156fdda704a1a30372306744d7 100644
+index 69a98fd2e4511ccab78e4eab3872a785d6565065..ec5adddee0e1eb5ca6060a10d785a14a1ded3b64 100644
 --- a/Telegram/SourceFiles/data/data_channel.cpp
 +++ b/Telegram/SourceFiles/data/data_channel.cpp
 @@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "apiwrap.h"
+ #include "main/main_session.h"
  #include "storage/storage_account.h"
  #include "tgw/tgw_storage.h"
 +#include "tele/tele_badges.h"
@@ -97,17 +97,17 @@ index 6444659d325d8f583095d86f14d7e8299e2be03d..93993edf85386d156fdda704a1a30372
  		if (_botVerifyDetails) {
  			_botVerifyDetails = nullptr;
 diff --git a/Telegram/SourceFiles/data/data_peer_values.cpp b/Telegram/SourceFiles/data/data_peer_values.cpp
-index d43652efdee6c597ca9bb81e6df9280018ec280b..ede3e14049321fb5bd9a40342fed8b74b6c82942 100644
+index e89caaddf671beecfb361344a1094b72b67418ad..e4768f6dabb83a6515b6de9dcbb0f6a500a2fd36 100644
 --- a/Telegram/SourceFiles/data/data_peer_values.cpp
 +++ b/Telegram/SourceFiles/data/data_peer_values.cpp
-@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
  #include "main/main_app_config.h"
- #include "ui/image/image_prepare.h"
- #include "base/unixtime.h"
+ #include "main/main_session.h"
 +#include "tele/tele_badges.h"
+ #include "ui/image/image_prepare.h"
  
  namespace Data {
- namespace {
 @@ -52,6 +53,9 @@ int OnlinePhraseChangeInSeconds(LastseenStatus status, TimeId now) {
  }
  
@@ -127,18 +127,18 @@ index d43652efdee6c597ca9bb81e6df9280018ec280b..ede3e14049321fb5bd9a40342fed8b74
  }
  
 diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
-index 9a9d1a2ed06494d7ff816eeec6631cf11e1fecc3..ad7b8ab0d904cba723bd1cc640f2cde2d9466002 100644
+index 99b83fab75d93cde343dac6c8865530c3a779118..980f7f8e56ceb2d58a0f2084205e558cea88c4b5 100644
 --- a/Telegram/SourceFiles/data/data_session.cpp
 +++ b/Telegram/SourceFiles/data/data_session.cpp
-@@ -95,6 +95,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "base/call_delayed.h"
- #include "base/random.h"
+@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "spellcheck/spellcheck_highlight_syntax.h"
+ #include "storage/storage_account.h"
+ #include "storage/storage_encrypted_file.h"
 +#include "tele/tele_badges.h"
- 
- namespace Data {
- namespace {
-@@ -770,9 +771,9 @@ not_null<UserData*> Session::processUser(const MTPUser &data) {
+ #include "tgw/tgw_storage.h"
+ #include "ui/image/image_location_factory.h" // Images::FromPhotoSize
+ #include "ui/text/format_values.h" // Ui::FormatPhone
+@@ -772,9 +773,9 @@ not_null<UserData*> Session::processUser(const MTPUser &data) {
  			? std::optional<Data::Stories::PeerSourceState>()
  			: stories().peerSourceState(result, *data.vstories_max_id());
  		const auto flagsSet = (data.is_deleted() ? Flag::Deleted : Flag())
@@ -151,7 +151,7 @@ index 9a9d1a2ed06494d7ff816eeec6631cf11e1fecc3..ad7b8ab0d904cba723bd1cc640f2cde2
  			| (data.is_bot_inline_geo() ? Flag::BotInlineGeo : Flag())
  			| (data.is_bot_forum_view() ? Flag::Forum : Flag())
  			| (data.is_premium() ? Flag::Premium : Flag())
-@@ -1181,9 +1182,9 @@ not_null<PeerData*> Session::processChat(const MTPChat &data) {
+@@ -1184,9 +1185,9 @@ not_null<PeerData*> Session::processChat(const MTPChat &data) {
  			? std::optional<Data::Stories::PeerSourceState>()
  			: stories().peerSourceState(channel, *data.vstories_max_id());
  		const auto flagsSet = (data.is_broadcast() ? Flag::Broadcast : Flag())
@@ -165,18 +165,18 @@ index 9a9d1a2ed06494d7ff816eeec6631cf11e1fecc3..ad7b8ab0d904cba723bd1cc640f2cde2
  			| (data.is_gigagroup() ? Flag::Gigagroup : Flag())
  			| (hasUsername ? Flag::Username : Flag())
 diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
-index a912e38becb513ae1a64ac28ef3da9f9a51c0702..ac613a80d2997190a3957ea52badc6d9c9e85cc9 100644
+index cac0e60628aa303443cc8ada68b9111274f22a2a..c5dc4089053c41d7a535dd7cbf73086c8257faf9 100644
 --- a/Telegram/SourceFiles/data/data_user.cpp
 +++ b/Telegram/SourceFiles/data/data_user.cpp
 @@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "api/api_peer_photo.h"
- #include "apiwrap.h"
- #include "lang/lang_keys.h"
+ #include "storage/localstorage.h"
+ #include "storage/storage_account.h"
+ #include "storage/storage_user_photos.h"
 +#include "tele/tele_badges.h"
  #include "wallet/wallet_own_card.h"
  #include "wallet/wallet_session.h"
  #include "window/notifications_manager.h"
-@@ -786,6 +787,7 @@ bool UserData::isOldWalletBot() const {
+@@ -791,6 +792,7 @@ bool UserData::isOldWalletBot() const {
  }
  
  void UserData::setBotVerifyDetails(Ui::BotVerifyDetails details) {
@@ -185,10 +185,10 @@ index a912e38becb513ae1a64ac28ef3da9f9a51c0702..ac613a80d2997190a3957ea52badc6d9
  		if (_botVerifyDetails) {
  			_botVerifyDetails = nullptr;
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_badge.cpp b/Telegram/SourceFiles/info/profile/info_profile_badge.cpp
-index a7b8945cb8cf1d50821f520e65c2ebd75834158f..6bdfb5dcbcc6590c8a32b058a01d687159a4f4d4 100644
+index eca052bb068a160a3bfa2915242224cbf3eae1c4..d19e583b69017dab6ec6cd637372e482e9b8bcff 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_badge.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_badge.cpp
-@@ -126,10 +126,8 @@ void Badge::setContent(Content content) {
+@@ -127,10 +127,8 @@ void Badge::setContent(Content content) {
  				Data::EmojiStatusCustomId(id),
  				[raw = _view.data()] { raw->update(); },
  				sizeTag());
@@ -1304,10 +1304,10 @@ index f26f4c43d836e20b3190a6432e52c3209a38e5a9..9fcfcd4a00d5ea22082f6e214ad8b4b6
  
  } // namespace Tele
 diff --git a/Telegram/SourceFiles/ui/unread_badge.cpp b/Telegram/SourceFiles/ui/unread_badge.cpp
-index 38860169212dc2eb3d123a028e73cf955e045bc7..1f7afedec511fb70d8040d11c9d72f24b6c1dae8 100644
+index 1d558ab6f8304997707ebf9b2821d284c4fa2c91..8d78bba1feb25059e798faa176be7fabd8b4ad74 100644
 --- a/Telegram/SourceFiles/ui/unread_badge.cpp
 +++ b/Telegram/SourceFiles/ui/unread_badge.cpp
-@@ -46,7 +46,6 @@ private:
+@@ -47,7 +47,6 @@ private:
  	const int _innerSize = 0;
  	const int _outerSize = 0;
  	QImage _frame;
@@ -1315,7 +1315,7 @@ index 38860169212dc2eb3d123a028e73cf955e045bc7..1f7afedec511fb70d8040d11c9d72f24
  
  };
  
-@@ -68,35 +67,30 @@ QString ScaledBotVerifiedEmoji::entityData() {
+@@ -69,35 +68,30 @@ QString ScaledBotVerifiedEmoji::entityData() {
  }
  
  void ScaledBotVerifiedEmoji::paint(QPainter &p, const Context &context) {
@@ -1369,7 +1369,7 @@ index 38860169212dc2eb3d123a028e73cf955e045bc7..1f7afedec511fb70d8040d11c9d72f24
  }
  
  void ScaledBotVerifiedEmoji::unload() {
-@@ -490,6 +484,7 @@ int PeerBadge::drawVerified(
+@@ -491,6 +485,7 @@ int PeerBadge::drawVerified(
  			.textColor = st.color->c,
  			.now = crl::now(),
  			.position = position + st.position,

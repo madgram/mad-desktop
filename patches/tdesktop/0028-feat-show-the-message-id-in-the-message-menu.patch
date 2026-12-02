@@ -1,0 +1,248 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 05:06:44 +0300
+Subject: [PATCH] feat: show the message id in the message menu
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ .../history/history_inner_widget.cpp          |  5 ++
+ .../view/history_view_context_menu.cpp        |  5 ++
+ .../SourceFiles/settings/settings_tele.cpp    |  1 +
+ .../SourceFiles/tele/tele_message_menu.cpp    | 70 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_message_menu.h | 20 ++++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 12 ++++
+ Telegram/SourceFiles/tele/tele_options.h      |  2 +
+ 8 files changed, 117 insertions(+)
+ create mode 100644 Telegram/SourceFiles/tele/tele_message_menu.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_message_menu.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 784e7fb34f2fe022863e21d876cec7421081d8d1..fc5b4cb7b9906075a49c114b72809ff7aa5bad47 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2812,6 +2812,8 @@ PRIVATE
+     tele/tele_ignored.h
+     tele/tele_lowercase.cpp
+     tele/tele_lowercase.h
++    tele/tele_message_menu.cpp
++    tele/tele_message_menu.h
+     tele/tele_options.cpp
+     tele/tele_options.h
+     tele/tele_peer_id.cpp
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 4f2ec06eaffbe960100ee5744d9c6c170e2ae7bc..e59f73705e849597dcc4d5791b651751b826af05 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_deleted.h"
+ #include "tele/tele_edit_history.h"
+ #include "tele/tele_ignored.h"
++#include "tele/tele_message_menu.h"
+ #include "tele/tele_secret_media.h"
+ #include "tgw/tgw_log_box.h"
+ #include "tgw/tgw_scroll.h"
+@@ -3974,6 +3975,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 				poll);
+ 		}
+ 	}
++	Tele::InsertMessageTools(
++		_menu.get(),
++		controller->uiShow(),
++		_dragStateItem);
+ 
+ 	if (_menu->empty()) {
+ 		_menu = nullptr;
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 4e202dbe110bb10886cfad103d8741b23ce91bf8..0ffea40f4a18559766102e27be046f0c14c78898 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_button_payload.h"
+ #include "tele/tele_deleted.h"
+ #include "tele/tele_edit_history.h"
++#include "tele/tele_message_menu.h"
+ #include "tele/tele_secret_media.h"
+ #include "tgw/tgw_log_box.h"
+ #include "tgw/tgw_selection.h"
+@@ -2003,6 +2004,10 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
+ 			InsertPollVoteRestrictionsLabel(result.get(), item, poll);
+ 		}
+ 	}
++	Tele::InsertMessageTools(
++		result.get(),
++		list->controller()->uiShow(),
++		item);
+ 
+ 	if (hasPollOption) {
+ 		const auto raw = result.get();
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index b5599484d0391312c19e5181c240681b52aa7e44..1a02580fcfd7bd251d05f48bdcb862b0fa840106 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -659,6 +659,7 @@ void TeleSection::setupContent() {
+ 		::Tele::kOptionPeerIdsWithoutSpaces);
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionBotApiPeerIds);
+ 	AddOptionToggle(content, controller(), ::Tele::kOptionShowDc);
++	AddOptionToggle(content, controller(), ::Tele::kOptionMessageIdMenu);
+ 	Ui::AddSkip(content);
+ 	Ui::AddDivider(content);
+ 	Ui::AddSkip(content);
+diff --git a/Telegram/SourceFiles/tele/tele_message_menu.cpp b/Telegram/SourceFiles/tele/tele_message_menu.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..40745765e85fe9cc4ed4ac5806507fda8b926294
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_message_menu.cpp
+@@ -0,0 +1,70 @@
++#include "tele/tele_message_menu.h"
++
++#include "history/history_item.h"
++#include "main/session/session_show.h"
++#include "tele/tele_options.h"
++#include "ui/toast/toast.h"
++#include "ui/widgets/menu/menu_action.h"
++#include "ui/widgets/menu/menu_common.h"
++#include "ui/widgets/menu/menu_separator.h"
++#include "ui/widgets/popup_menu.h"
++#include "styles/style_chat_helpers.h"
++
++#include <QtGui/QClipboard>
++#include <QtGui/QGuiApplication>
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] base::unique_qptr<Ui::Menu::ItemBase> MakeIdAction(
++		not_null<Ui::PopupMenu*> menu,
++		std::shared_ptr<Main::SessionShow> show,
++		MsgId id) {
++	const auto text = QString::number(id.bare);
++	const auto parent = menu->menu();
++	const auto action = Ui::Menu::CreateAction(
++		parent,
++		u"ID: "_q + text,
++		[=] {
++			QGuiApplication::clipboard()->setText(text);
++			show->showToast({
++				.text = { u"Message ID copied to clipboard."_q },
++				.iconLottie = u"toast/copy"_q,
++				.iconLottieSize = st::toastLottieIconSize,
++			});
++		});
++	return base::make_unique_q<Ui::Menu::Action>(
++		parent,
++		st::whoSentItem,
++		action,
++		nullptr,
++		nullptr);
++}
++
++} // namespace
++
++void InsertMessageTools(
++		not_null<Ui::PopupMenu*> menu,
++		std::shared_ptr<Main::SessionShow> show,
++		HistoryItem *item) {
++	if (!item || menu->empty() || !IsServerMsgId(item->id)) {
++		return;
++	}
++	auto position = 0;
++	if (MessageIdMenu()) {
++		menu->insertAction(position++, MakeIdAction(menu, show, item->id));
++	}
++	if (!position) {
++		return;
++	}
++	const auto parent = menu->menu();
++	const auto separator = new QAction(parent);
++	separator->setSeparator(true);
++	menu->insertAction(position, base::make_unique_q<Ui::Menu::Separator>(
++		parent,
++		menu->st().menu,
++		menu->st().menu.separator,
++		separator));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_message_menu.h b/Telegram/SourceFiles/tele/tele_message_menu.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b7fab34ca678d470c2fed8c0d93fd1f71adc4d5
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_message_menu.h
+@@ -0,0 +1,20 @@
++#pragma once
++
++class HistoryItem;
++
++namespace Main {
++class SessionShow;
++} // namespace Main
++
++namespace Ui {
++class PopupMenu;
++} // namespace Ui
++
++namespace Tele {
++
++void InsertMessageTools(
++	not_null<Ui::PopupMenu*> menu,
++	std::shared_ptr<Main::SessionShow> show,
++	HistoryItem *item);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 00e8044dc07f3ef3d27430b9e9d0053011a90269..145bcbae00517c6448d35466758e502f7301cbfd 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -18,6 +18,7 @@ const char kOptionShowGiftIds[] = "tele-show-gift-ids";
+ const char kOptionPeerIdsWithoutSpaces[] = "tele-peer-ids-without-spaces";
+ const char kOptionBotApiPeerIds[] = "tele-bot-api-peer-ids";
+ const char kOptionShowDc[] = "tele-show-dc";
++const char kOptionMessageIdMenu[] = "tele-message-id-menu";
+ const char kOptionHideIgnored[] = "tele-hide-ignored";
+ const char kOptionIgnoredUsers[] = "tele-ignored-users";
+ const char kOptionMessageSeconds[] = "tele-message-seconds";
+@@ -142,6 +143,13 @@ base::options::toggle ShowDcOption({
+ 		"Click it to copy.",
+ });
+ 
++base::options::toggle MessageIdMenuOption({
++	.id = kOptionMessageIdMenu,
++	.name = "Show message ID in the message menu",
++	.description = "The message menu starts with the ID of the message "
++		"under the cursor. Click it to copy the ID.",
++});
++
+ base::options::toggle HideIgnoredOption({
+ 	.id = kOptionHideIgnored,
+ 	.name = "Hide ignored messages completely",
+@@ -307,6 +315,10 @@ bool ShowDc() {
+ 	return ShowDcOption.value();
+ }
+ 
++bool MessageIdMenu() {
++	return MessageIdMenuOption.value();
++}
++
+ bool HideIgnored() {
+ 	return HideIgnoredOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 8f16c8c4b6eba92ba0de6c229a9071f536c4efed..6a986a4c16f4589ea75fefbcb3894984b1d7ebdf 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -16,6 +16,7 @@ extern const char kOptionShowGiftIds[];
+ extern const char kOptionPeerIdsWithoutSpaces[];
+ extern const char kOptionBotApiPeerIds[];
+ extern const char kOptionShowDc[];
++extern const char kOptionMessageIdMenu[];
+ extern const char kOptionHideIgnored[];
+ extern const char kOptionIgnoredUsers[];
+ extern const char kOptionMessageSeconds[];
+@@ -45,6 +46,7 @@ extern const char kOptionTitleTemplate[];
+ [[nodiscard]] bool BotApiPeerIds();
+ [[nodiscard]] rpl::producer<> PeerIdFormatChanges();
+ [[nodiscard]] bool ShowDc();
++[[nodiscard]] bool MessageIdMenu();
+ [[nodiscard]] bool HideIgnored();
+ [[nodiscard]] rpl::producer<bool> HideIgnoredValue();
+ void SetIgnoredList(const QString &value);

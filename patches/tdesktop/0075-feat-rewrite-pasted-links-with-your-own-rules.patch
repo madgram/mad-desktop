@@ -1,0 +1,1478 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Mon, 28 Sep 2026 01:23:26 +0300
+Subject: [PATCH] feat: rewrite pasted links with your own rules
+
+---
+ Telegram/CMakeLists.txt                       |   4 +
+ .../SourceFiles/boxes/edit_caption_box.cpp    |   5 +-
+ Telegram/SourceFiles/boxes/send_files_box.cpp |   5 +-
+ .../chat_helpers/message_field.cpp            |   5 +-
+ .../SourceFiles/settings/settings_tele.cpp    |  33 +
+ .../SourceFiles/tele/tele_link_rewrites.cpp   | 654 ++++++++++++++++++
+ .../SourceFiles/tele/tele_link_rewrites.h     |  47 ++
+ .../tele/tele_link_rewrites_box.cpp           | 472 +++++++++++++
+ .../SourceFiles/tele/tele_link_rewrites_box.h |  11 +
+ Telegram/SourceFiles/tele/tele_links.cpp      |   2 +-
+ Telegram/SourceFiles/tele/tele_options.cpp    |  26 +
+ Telegram/SourceFiles/tele/tele_options.h      |   4 +
+ 12 files changed, 1261 insertions(+), 7 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_link_rewrites.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_link_rewrites.h
+ create mode 100644 Telegram/SourceFiles/tele/tele_link_rewrites_box.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_link_rewrites_box.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 2a3ce4b1a6000a266f3fcd6b056f17286f4f215d..9e35325683742d56db08b3abade1a7a999d3926f 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2852,6 +2852,10 @@ PRIVATE
+     tele/tele_message_menu.h
+     tele/tele_jump_to_first.cpp
+     tele/tele_jump_to_first.h
++    tele/tele_link_rewrites.cpp
++    tele/tele_link_rewrites.h
++    tele/tele_link_rewrites_box.cpp
++    tele/tele_link_rewrites_box.h
+     tele/tele_links.cpp
+     tele/tele_links.h
+     tele/tele_options.cpp
+diff --git a/Telegram/SourceFiles/boxes/edit_caption_box.cpp b/Telegram/SourceFiles/boxes/edit_caption_box.cpp
+index 04ef598b440dd1d9b188e4a9422e41fc1892ba05..48d6dde5c8380a50c5807b13e5fdb8c61e615ffb 100644
+--- a/Telegram/SourceFiles/boxes/edit_caption_box.cpp
++++ b/Telegram/SourceFiles/boxes/edit_caption_box.cpp
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "chat_helpers/tabbed_selector.h"
+ #include "core/application.h"
+ #include "core/core_settings.h"
++#include "tele/tele_link_rewrites.h"
+ #include "core/file_utilities.h"
+ #include "core/mime_type.h"
+ #include "data/stickers/data_custom_emoji.h"
+@@ -619,7 +620,7 @@ void EditCaptionBox::setupField() {
+ 	) | rpl::on_next([=] {
+ 		captionResized();
+ 	}, _field->lifetime());
+-	_field->setMimeDataHook([=](
++	_field->setMimeDataHook(Tele::WithLinkRewrites(_field.get(), [=](
+ 			not_null<const QMimeData*> data,
+ 			Ui::InputField::MimeAction action) {
+ 		if (action == Ui::InputField::MimeAction::Check) {
+@@ -633,7 +634,7 @@ void EditCaptionBox::setupField() {
+ 			return fileFromClipboard(data);
+ 		}
+ 		Unexpected("Action in MimeData hook.");
+-	});
++	}));
+ 
+ 	_aiButton = Ui::SetupCaptionAiButton({
+ 		.parent = this,
+diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
+index 6d6a698b65c30986b60e2c01bb179e31b69764e2..3dbb498c8b54422d981dea5e1d1921bdd459a712 100644
+--- a/Telegram/SourceFiles/boxes/send_files_box.cpp
++++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
+@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/localstorage.h"
+ #include "storage/storage_folder_archive.h"
+ #include "storage/storage_media_prepare.h"
++#include "tele/tele_link_rewrites.h"
+ #include "ui/boxes/time_picker_box.h"
+ #include "ui/chat/attach/attach_album_preview.h"
+ #include "ui/chat/attach/attach_single_file_preview.h"
+@@ -2349,7 +2350,7 @@ void SendFilesBox::setupCaption() {
+ 		requestToTakeTextWithTags();
+ 		closeBox();
+ 	}, _caption->lifetime());
+-	_caption->setMimeDataHook([=](
++	_caption->setMimeDataHook(Tele::WithLinkRewrites(_caption.data(), [=](
+ 			not_null<const QMimeData*> data,
+ 			Ui::InputField::MimeAction action) {
+ 		if (action == Ui::InputField::MimeAction::Check) {
+@@ -2358,7 +2359,7 @@ void SendFilesBox::setupCaption() {
+ 			return addFiles(data);
+ 		}
+ 		Unexpected("action in MimeData hook.");
+-	});
++	}));
+ 
+ 	updateCaptionVisibility();
+ 	setupEmojiPanel();
+diff --git a/Telegram/SourceFiles/chat_helpers/message_field.cpp b/Telegram/SourceFiles/chat_helpers/message_field.cpp
+index 2106e8d7d4289df8784f61495635bc473d87a7d8..4b309b05205786fd80dd938439f4470056e16986 100644
+--- a/Telegram/SourceFiles/chat_helpers/message_field.cpp
++++ b/Telegram/SourceFiles/chat_helpers/message_field.cpp
+@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "mainwindow.h"
+ #include "settings/sections/settings_premium.h"
+ #include "settings/settings_common.h"
++#include "tele/tele_link_rewrites.h"
+ #include "ui/boxes/calendar_box.h"
+ #include "ui/boxes/choose_date_time.h"
+ #include "ui/chat/chat_style.h"
+@@ -1709,7 +1710,7 @@ void FrozenInfoBox(
+ Ui::InputField::MimeDataHook WrappedMessageFieldMimeHook(
+ 		Ui::InputField::MimeDataHook original,
+ 		not_null<Ui::InputField*> field) {
+-	return [field, originalHook = std::move(original)](
++	return Tele::WithLinkRewrites(field, [field, originalHook = std::move(original)](
+ 			not_null<const QMimeData*> data,
+ 			Ui::InputField::MimeAction action) {
+ 		if (data->hasFormat(u"application/x-telegram-input-field"_q)) {
+@@ -1722,7 +1723,7 @@ Ui::InputField::MimeDataHook WrappedMessageFieldMimeHook(
+ 			return true;
+ 		}
+ 		return originalHook ? originalHook(data, action) : false;
+-	};
++	});
+ }
+ 
+ bool PasteAsPlainTextRequested() {
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index dc760d8d2ff556a6fa1e94e1ef703333652a1f8d..d072c676a17457741f60e357236ff64a408e322a 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -23,6 +23,8 @@
+ #include "tele/tele_chat_backgrounds.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_ignored.h"
++#include "tele/tele_link_rewrites.h"
++#include "tele/tele_link_rewrites_box.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_menu_order.h"
+ #include "tele/tele_options.h"
+@@ -1242,6 +1244,36 @@ void AddUsernameAliases(SectionBuilder &builder) {
+ 	AddAbout(builder, description);
+ }
+ 
++void AddLinkRewrites(SectionBuilder &builder) {
++	const auto &option = base::options::lookup<QString>(
++		::Tele::kOptionLinkRewrites);
++	const auto controller = builder.controller();
++	const auto description = ::Tele::Lower(option.description());
++	const auto button = builder.addButton({
++		.id = option.id(),
++		.title = rpl::single(::Tele::Lower(option.name())),
++		.st = &st::settingsButtonNoIcon,
++		.label = ::Tele::LinkRewritesEnabledCountValue(
++		) | rpl::map([](int count) {
++			return count ? QString::number(count) : u"off"_q;
++		}),
++		.onClick = [=] {
++			controller->show(Box(::Tele::LinkRewritesBox));
++		},
++		.keywords = {
++			description,
++			u"paste"_q,
++			u"twitter"_q,
++			u"fixupx"_q,
++			u"embed"_q,
++		},
++	});
++	if (button) {
++		SetupLink(button, option.id());
++	}
++	AddAbout(builder, description);
++}
++
+ void FillInterface(SectionBuilder &builder) {
+ 	builder.addSkip();
+ 	AddGroupTitle(builder, u"Title bar"_q);
+@@ -1315,6 +1347,7 @@ void FillChats(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionCleanOpenedLinks);
+ 	AddOptionToggle(builder, ::Tele::kOptionCleanSentLinks);
+ 	AddOptionToggle(builder, ::Tele::kOptionOpenLinksInApps);
++	AddLinkRewrites(builder);
+ 	builder.addSkip();
+ }
+ 
+diff --git a/Telegram/SourceFiles/tele/tele_link_rewrites.cpp b/Telegram/SourceFiles/tele/tele_link_rewrites.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..a061f12c6d784583569c883e2db54ff73c92b82a
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_link_rewrites.cpp
+@@ -0,0 +1,654 @@
++#include "tele/tele_link_rewrites.h"
++
++#include "base/random.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/text/text_entity.h"
++#include "ui/toast/toast.h"
++
++#include <QtCore/QJsonArray>
++#include <QtCore/QJsonDocument>
++#include <QtCore/QJsonObject>
++#include <QtCore/QMimeData>
++#include <QtCore/QRegularExpression>
++#include <QtCore/QUrl>
++#include <QtGui/QTextDocument>
++
++namespace Tele {
++namespace {
++
++constexpr auto kMaxToastLines = 3;
++
++struct Compiled {
++	LinkRewriteRule rule;
++	QRegularExpression regex;
++};
++
++struct HostChange {
++	QString from;
++	QString to;
++
++	friend inline bool operator==(
++		const HostChange &,
++		const HostChange &) = default;
++};
++
++struct UrlRewrite {
++	int offset = 0;
++	int length = 0;
++	QString url;
++	QString result;
++};
++
++using Memo = base::flat_map<QString, std::optional<QString>>;
++
++[[nodiscard]] const QRegularExpression &HttpPrefix() {
++	static const auto result = QRegularExpression(
++		u"^https?://([^/?#@\\s]*@)?([^/?#:@\\s]+)"_q,
++		QRegularExpression::CaseInsensitiveOption);
++	return result;
++}
++
++[[nodiscard]] bool IsHttpLink(QStringView url) {
++	return url.startsWith(u"http://"_q, Qt::CaseInsensitive)
++		|| url.startsWith(u"https://"_q, Qt::CaseInsensitive);
++}
++
++[[nodiscard]] QString AceHost(QString host) {
++	host = host.toLower();
++	while (host.endsWith('.')) {
++		host.chop(1);
++	}
++	const auto ace = QUrl::toAce(host);
++	return ace.isEmpty() ? host : QString::fromLatin1(ace).toLower();
++}
++
++[[nodiscard]] QString HostOf(const QString &url) {
++	const auto match = HttpPrefix().match(url);
++	return match.hasMatch() ? AceHost(match.captured(2)) : QString();
++}
++
++[[nodiscard]] QString ExpandTemplate(
++		const QString &replace,
++		const QRegularExpressionMatch &match) {
++	auto result = QString();
++	result.reserve(replace.size());
++	for (auto i = 0, count = int(replace.size()); i != count; ++i) {
++		const auto ch = replace[i];
++		if (ch == '$' && i + 1 < count) {
++			const auto next = replace[i + 1];
++			if (next == '$') {
++				result.append(ch);
++				++i;
++				continue;
++			} else if (next >= '0' && next <= '9') {
++				result.append(match.captured(next.unicode() - '0'));
++				++i;
++				continue;
++			}
++		}
++		result.append(ch);
++	}
++	return result;
++}
++
++[[nodiscard]] std::optional<QString> ApplyDomains(
++		const LinkRewriteRule &rule,
++		const QString &url) {
++	const auto match = HttpPrefix().match(url);
++	if (!match.hasMatch() || rule.to.isEmpty()) {
++		return std::nullopt;
++	}
++	const auto host = AceHost(match.captured(2));
++	for (const auto &domain : rule.from) {
++		auto prefix = QString();
++		if (host == domain) {
++		} else if (host.endsWith('.' + domain)) {
++			prefix = host.left(host.size() - domain.size());
++		} else {
++			continue;
++		}
++		if (prefix == u"www."_q
++			|| prefix == u"m."_q
++			|| prefix == u"mobile."_q) {
++			prefix = QString();
++		}
++		const auto &target = rule.random
++			? rule.to[base::RandomIndex(rule.to.size())]
++			: rule.to.front();
++		return url.left(match.capturedStart(2))
++			+ prefix
++			+ target
++			+ url.mid(match.capturedEnd(2));
++	}
++	return std::nullopt;
++}
++
++[[nodiscard]] std::optional<QString> ApplyPattern(
++		const QRegularExpression &regex,
++		const QString &replace,
++		const QString &url) {
++	if (!regex.isValid()) {
++		return std::nullopt;
++	}
++	const auto match = regex.match(url);
++	if (!match.hasMatch()) {
++		return std::nullopt;
++	}
++	return url.left(match.capturedStart(0))
++		+ ExpandTemplate(replace, match)
++		+ url.mid(match.capturedEnd(0));
++}
++
++[[nodiscard]] QStringList ParseDomains(const QJsonValue &value) {
++	auto result = QStringList();
++	const auto add = [&](const QString &entry) {
++		const auto domain = NormalizeRewriteDomain(entry);
++		if (domain && !result.contains(*domain)) {
++			result.push_back(*domain);
++		}
++	};
++	if (value.isArray()) {
++		for (const auto &entry : value.toArray()) {
++			add(entry.toString());
++		}
++	} else if (value.isString()) {
++		static const auto Separators = QRegularExpression(u"[\\s,]+"_q);
++		for (const auto &entry : value.toString().split(
++				Separators,
++				Qt::SkipEmptyParts)) {
++			add(entry);
++		}
++	}
++	return result;
++}
++
++// Rewrite targets that shut down, with the live service that replaces them.
++[[nodiscard]] QStringList ReplaceGoneTargets(QStringList targets) {
++	static const auto gone = base::flat_map<QString, QString>{
++		{ u"vxtiktok.com"_q, u"tnktok.com"_q },
++	};
++	auto result = QStringList();
++	for (const auto &target : targets) {
++		const auto i = gone.find(target);
++		const auto live = (i != end(gone)) ? i->second : target;
++		if (!result.contains(live)) {
++			result.push_back(live);
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] std::optional<LinkRewriteRule> ParseRule(
++		const QJsonObject &object) {
++	auto result = LinkRewriteRule{
++		.enabled = object.value(u"on"_q).toBool(true),
++	};
++	const auto type = object.value(u"type"_q).toString();
++	if (type == u"domains"_q) {
++		result.type = LinkRewriteType::Domains;
++		result.from = ParseDomains(object.value(u"from"_q));
++		result.to = ReplaceGoneTargets(
++			ParseDomains(object.value(u"to"_q)));
++		result.random = (object.value(u"pick"_q).toString() != u"first"_q);
++		if (result.from.isEmpty() || result.to.isEmpty()) {
++			return std::nullopt;
++		}
++	} else if (type == u"pattern"_q) {
++		result.type = LinkRewriteType::Pattern;
++		result.match = object.value(u"match"_q).toString();
++		result.replace = object.value(u"replace"_q).toString();
++		if (result.match.isEmpty()
++			|| !LinkRewritePatternError(result.match).isEmpty()) {
++			return std::nullopt;
++		}
++	} else {
++		return std::nullopt;
++	}
++	return result;
++}
++
++[[nodiscard]] const std::vector<Compiled> &ActiveRules() {
++	static auto source = QString();
++	static auto ready = false;
++	static auto rules = std::vector<Compiled>();
++	const auto value = LinkRewrites();
++	if (!ready || source != value) {
++		ready = true;
++		source = value;
++		rules.clear();
++		for (auto &rule : ParseLinkRewrites(value)) {
++			if (!rule.enabled) {
++				continue;
++			}
++			auto regex = (rule.type == LinkRewriteType::Pattern)
++				? QRegularExpression(rule.match)
++				: QRegularExpression();
++			rules.push_back({ std::move(rule), std::move(regex) });
++		}
++	}
++	return rules;
++}
++
++[[nodiscard]] std::optional<QString> Rewrite(
++		const QString &url,
++		Memo &memo) {
++	if (const auto i = memo.find(url); i != memo.end()) {
++		return i->second;
++	}
++	auto result = std::optional<QString>();
++	for (const auto &compiled : ActiveRules()) {
++		const auto &rule = compiled.rule;
++		const auto rewritten = (rule.type == LinkRewriteType::Domains)
++			? ApplyDomains(rule, url)
++			: ApplyPattern(compiled.regex, rule.replace, url);
++		if (rewritten) {
++			if (!rewritten->isEmpty() && *rewritten != url) {
++				result = *rewritten;
++			}
++			break;
++		}
++	}
++	memo.emplace(url, result);
++	return result;
++}
++
++void AddChange(
++		std::vector<HostChange> &changes,
++		const QString &from,
++		const QString &to) {
++	const auto change = HostChange{ HostOf(from), HostOf(to) };
++	if (!ranges::contains(changes, change)) {
++		changes.push_back(change);
++	}
++}
++
++[[nodiscard]] bool InCode(
++		const TextWithTags::Tags &tags,
++		int from,
++		int till) {
++	for (const auto &tag : tags) {
++		if (tag.offset >= till || tag.offset + tag.length <= from) {
++			continue;
++		}
++		for (const auto &part : TextUtilities::SplitTags(tag.id)) {
++			if (part == Ui::InputField::kTagCode
++				|| part.startsWith(Ui::InputField::kTagPre)) {
++				return true;
++			}
++		}
++	}
++	return false;
++}
++
++[[nodiscard]] int MapPosition(
++		int position,
++		int from,
++		int till,
++		int length,
++		bool start) {
++	if (start ? (position < from) : (position <= from)) {
++		return position;
++	} else if (position >= till) {
++		return position + length - (till - from);
++	}
++	return start ? from : (from + std::min(position - from, length));
++}
++
++void ReplaceText(
++		TextWithTags &text,
++		int offset,
++		int length,
++		const QString &with) {
++	const auto limit = std::min(length, int(with.size()));
++	auto prefix = 0;
++	while (prefix < limit && text.text[offset + prefix] == with[prefix]) {
++		++prefix;
++	}
++	auto suffix = 0;
++	while (suffix < limit - prefix
++		&& (text.text[offset + length - 1 - suffix]
++			== with[with.size() - 1 - suffix])) {
++		++suffix;
++	}
++	const auto from = offset + prefix;
++	const auto till = offset + length - suffix;
++	const auto middle = with.mid(prefix, with.size() - prefix - suffix);
++	text.text.replace(from, till - from, middle);
++	auto tags = TextWithTags::Tags();
++	tags.reserve(text.tags.size());
++	for (const auto &tag : text.tags) {
++		const auto start = MapPosition(
++			tag.offset,
++			from,
++			till,
++			middle.size(),
++			true);
++		const auto end = MapPosition(
++			tag.offset + tag.length,
++			from,
++			till,
++			middle.size(),
++			false);
++		if (end > start) {
++			tags.push_back({ start, end - start, tag.id });
++		}
++	}
++	text.tags = std::move(tags);
++}
++
++bool RewriteTags(
++		TextWithTags &text,
++		int from,
++		int till,
++		Memo &memo,
++		std::vector<HostChange> &changes) {
++	auto changed = false;
++	for (auto &tag : text.tags) {
++		if (tag.offset < from || tag.offset + tag.length > till) {
++			continue;
++		}
++		auto parts = TextUtilities::SplitTags(tag.id);
++		auto storage = std::vector<QString>();
++		storage.reserve(parts.size());
++		for (auto &part : parts) {
++			if (!IsHttpLink(part)
++				|| !Ui::InputField::IsValidMarkdownLink(part)) {
++				continue;
++			}
++			const auto url = part.toString();
++			if (const auto result = Rewrite(url, memo)) {
++				storage.push_back(*result);
++				part = storage.back();
++				AddChange(changes, url, *result);
++			}
++		}
++		if (!storage.empty()) {
++			tag.id = TextUtilities::JoinTag(parts);
++			changed = true;
++		}
++	}
++	return changed;
++}
++
++bool RewriteUrls(
++		TextWithTags &text,
++		int from,
++		int till,
++		Memo &memo,
++		std::vector<HostChange> &changes) {
++	auto parsed = TextWithEntities{ text.text.mid(from, till - from) };
++	TextUtilities::ParseEntities(parsed, TextParseLinks);
++	auto rewrites = std::vector<UrlRewrite>();
++	for (const auto &entity : parsed.entities) {
++		if (entity.type() != EntityType::Url) {
++			continue;
++		}
++		const auto offset = from + entity.offset();
++		const auto length = entity.length();
++		const auto url = text.text.mid(offset, length);
++		if (!IsHttpLink(url) || InCode(text.tags, offset, offset + length)) {
++			continue;
++		}
++		if (const auto result = Rewrite(url, memo)) {
++			AddChange(changes, url, *result);
++			rewrites.push_back({ offset, length, url, *result });
++		}
++	}
++	ranges::sort(rewrites, ranges::greater(), &UrlRewrite::offset);
++	for (const auto &rewrite : rewrites) {
++		ReplaceText(text, rewrite.offset, rewrite.length, rewrite.result);
++	}
++	return !rewrites.empty();
++}
++
++void ShowChangesToast(
++		not_null<Ui::InputField*> field,
++		const std::vector<HostChange> &changes) {
++	auto lines = QStringList();
++	for (const auto &change : changes) {
++		if (lines.size() == kMaxToastLines) {
++			break;
++		}
++		lines.push_back((change.from != change.to && !change.to.isEmpty())
++			? (change.from + ' ' + QChar(0x2192) + ' ' + change.to)
++			: Lower(u"Rewrote a %1 link"_q).arg(change.from));
++	}
++	if (!lines.isEmpty()) {
++		Ui::Toast::Show(field->window(), lines.join('\n'));
++	}
++}
++
++void RewritePasted(
++		not_null<Ui::InputField*> field,
++		int start,
++		int selected,
++		int before) {
++	const auto document = field->document();
++	const auto cursor = field->textCursor();
++	const auto end = cursor.position();
++	const auto after = document->characterCount();
++	if (cursor.hasSelection()
++		|| end <= start
++		|| (end - start) != (after - before + selected)
++		|| ActiveRules().empty()) {
++		return;
++	}
++	auto full = field->getTextWithTagsPart(0, -1);
++	const auto head = start
++		? int(field->getTextWithTagsPart(0, start).text.size())
++		: 0;
++	const auto pasted = field->getTextWithTagsPart(start, end).text;
++	const auto till = head + int(pasted.size());
++	if (full.text.mid(head, pasted.size()) != pasted) {
++		return;
++	}
++	auto memo = Memo();
++	auto changes = std::vector<HostChange>();
++	const auto tags = RewriteTags(full, head, till, memo, changes);
++	const auto urls = RewriteUrls(full, head, till, memo, changes);
++	if (!tags && !urls) {
++		return;
++	}
++	const auto tail = after - end;
++	field->setTextWithTags(full, Ui::InputField::HistoryAction::NewEntry);
++	field->setCursorPosition(document->characterCount() - tail);
++	field->ensureCursorVisible();
++	ShowChangesToast(field, changes);
++}
++
++void SchedulePasteRewrite(not_null<Ui::InputField*> field) {
++	if (ActiveRules().empty()) {
++		return;
++	}
++	const auto cursor = field->textCursor();
++	const auto start = cursor.selectionStart();
++	const auto selected = cursor.selectionEnd() - start;
++	const auto before = field->document()->characterCount();
++	crl::on_main(field.get(), [=] {
++		RewritePasted(field, start, selected, before);
++	});
++}
++
++[[nodiscard]] LinkRewriteRule DomainsPreset(
++		QStringList from,
++		QStringList to,
++		bool random) {
++	return {
++		.type = LinkRewriteType::Domains,
++		.from = std::move(from),
++		.to = std::move(to),
++		.random = random,
++	};
++}
++
++} // namespace
++
++std::vector<LinkRewriteRule> ParseLinkRewrites(const QString &value) {
++	auto result = std::vector<LinkRewriteRule>();
++	if (value.trimmed().isEmpty()) {
++		return result;
++	}
++	auto error = QJsonParseError();
++	const auto document = QJsonDocument::fromJson(value.toUtf8(), &error);
++	if (error.error != QJsonParseError::NoError || !document.isArray()) {
++		return result;
++	}
++	for (const auto &entry : document.array()) {
++		if (!entry.isObject()) {
++			continue;
++		} else if (auto rule = ParseRule(entry.toObject())) {
++			result.push_back(std::move(*rule));
++		}
++	}
++	return result;
++}
++
++QString SerializeLinkRewrites(const std::vector<LinkRewriteRule> &rules) {
++	auto array = QJsonArray();
++	for (const auto &rule : rules) {
++		auto object = QJsonObject();
++		object.insert(u"on"_q, rule.enabled);
++		if (rule.type == LinkRewriteType::Domains) {
++			object.insert(u"type"_q, u"domains"_q);
++			object.insert(u"from"_q, QJsonArray::fromStringList(rule.from));
++			object.insert(u"to"_q, QJsonArray::fromStringList(rule.to));
++			object.insert(
++				u"pick"_q,
++				rule.random ? u"random"_q : u"first"_q);
++		} else {
++			object.insert(u"type"_q, u"pattern"_q);
++			object.insert(u"match"_q, rule.match);
++			object.insert(u"replace"_q, rule.replace);
++		}
++		array.push_back(object);
++	}
++	return QString::fromUtf8(
++		QJsonDocument(array).toJson(QJsonDocument::Compact));
++}
++
++std::vector<LinkRewriteRule> LinkRewriteRules() {
++	return ParseLinkRewrites(LinkRewrites());
++}
++
++void SetLinkRewriteRules(const std::vector<LinkRewriteRule> &rules) {
++	SetLinkRewrites(rules.empty() ? QString() : SerializeLinkRewrites(rules));
++}
++
++rpl::producer<int> LinkRewritesEnabledCountValue() {
++	return LinkRewritesValue() | rpl::map([](const QString &value) {
++		return int(ranges::count(
++			ParseLinkRewrites(value),
++			true,
++			&LinkRewriteRule::enabled));
++	});
++}
++
++const std::vector<LinkRewritePreset> &LinkRewritePresets() {
++	static const auto result = std::vector<LinkRewritePreset>{
++		{
++			u"X / Twitter"_q,
++			DomainsPreset(
++				{ u"x.com"_q, u"twitter.com"_q },
++				{
++					u"fixupx.com"_q,
++					u"fxtwitter.com"_q,
++					u"vxtwitter.com"_q,
++					u"fixvx.com"_q,
++					u"samekosabax.com"_q,
++				},
++				true),
++		},
++		{
++			u"Instagram"_q,
++			DomainsPreset(
++				{ u"instagram.com"_q },
++				{ u"ddinstagram.com"_q, u"kkinstagram.com"_q },
++				false),
++		},
++		{
++			u"TikTok"_q,
++			DomainsPreset(
++				{ u"tiktok.com"_q },
++				{ u"tnktok.com"_q },
++				false),
++		},
++		{
++			u"Reddit"_q,
++			DomainsPreset(
++				{ u"reddit.com"_q },
++				{ u"rxddit.com"_q, u"vxreddit.com"_q },
++				false),
++		},
++		{
++			u"Bluesky"_q,
++			DomainsPreset(
++				{ u"bsky.app"_q },
++				{ u"fxbsky.app"_q, u"bskx.app"_q },
++				false),
++		},
++		{
++			u"Pixiv"_q,
++			DomainsPreset({ u"pixiv.net"_q }, { u"phixiv.net"_q }, false),
++		},
++	};
++	return result;
++}
++
++std::optional<QString> NormalizeRewriteDomain(const QString &value) {
++	static const auto Scheme = QRegularExpression(
++		u"^[a-z][a-z0-9+.\\-]*://"_q);
++	static const auto Tail = QRegularExpression(u"[/?#]"_q);
++	static const auto Valid = QRegularExpression(
++		u"^(?:[a-z0-9](?:[a-z0-9\\-]*[a-z0-9])?\\.)+[a-z0-9\\-]{2,}$"_q);
++	auto result = value.trimmed().toLower();
++	result.remove(Scheme);
++	if (const auto index = result.indexOf(Tail); index >= 0) {
++		result = result.left(index);
++	}
++	if (const auto index = result.lastIndexOf('@'); index >= 0) {
++		result = result.mid(index + 1);
++	}
++	if (const auto index = result.indexOf(':'); index >= 0) {
++		result = result.left(index);
++	}
++	if (result.startsWith(u"*."_q)) {
++		result = result.mid(2);
++	}
++	result = AceHost(result);
++	if (!Valid.match(result).hasMatch()) {
++		return std::nullopt;
++	}
++	return result;
++}
++
++QString LinkRewritePatternError(const QString &pattern) {
++	const auto regex = QRegularExpression(pattern);
++	return regex.isValid() ? QString() : regex.errorString();
++}
++
++std::optional<QString> RewriteLinkWith(
++		const LinkRewriteRule &rule,
++		const QString &url) {
++	if (!IsHttpLink(url)) {
++		return std::nullopt;
++	} else if (rule.type == LinkRewriteType::Domains) {
++		return ApplyDomains(rule, url);
++	}
++	return ApplyPattern(QRegularExpression(rule.match), rule.replace, url);
++}
++
++Ui::InputField::MimeDataHook WithLinkRewrites(
++		not_null<Ui::InputField*> field,
++		Ui::InputField::MimeDataHook hook) {
++	return [=](
++			not_null<const QMimeData*> data,
++			Ui::InputField::MimeAction action) {
++		if (action == Ui::InputField::MimeAction::Insert && data->hasText()) {
++			SchedulePasteRewrite(field);
++		}
++		return hook ? hook(data, action) : false;
++	};
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_link_rewrites.h b/Telegram/SourceFiles/tele/tele_link_rewrites.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..904df32f783f685a170bd0a1039baa4f2610344f
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_link_rewrites.h
+@@ -0,0 +1,47 @@
++#pragma once
++
++#include "ui/widgets/fields/input_field.h"
++
++namespace Tele {
++
++enum class LinkRewriteType {
++	Domains,
++	Pattern,
++};
++
++struct LinkRewriteRule {
++	bool enabled = true;
++	LinkRewriteType type = LinkRewriteType::Domains;
++	QStringList from;
++	QStringList to;
++	bool random = true;
++	QString match;
++	QString replace;
++};
++
++struct LinkRewritePreset {
++	QString name;
++	LinkRewriteRule rule;
++};
++
++[[nodiscard]] std::vector<LinkRewriteRule> ParseLinkRewrites(
++	const QString &value);
++[[nodiscard]] QString SerializeLinkRewrites(
++	const std::vector<LinkRewriteRule> &rules);
++[[nodiscard]] std::vector<LinkRewriteRule> LinkRewriteRules();
++void SetLinkRewriteRules(const std::vector<LinkRewriteRule> &rules);
++[[nodiscard]] rpl::producer<int> LinkRewritesEnabledCountValue();
++[[nodiscard]] const std::vector<LinkRewritePreset> &LinkRewritePresets();
++
++[[nodiscard]] std::optional<QString> NormalizeRewriteDomain(
++	const QString &value);
++[[nodiscard]] QString LinkRewritePatternError(const QString &pattern);
++[[nodiscard]] std::optional<QString> RewriteLinkWith(
++	const LinkRewriteRule &rule,
++	const QString &url);
++
++[[nodiscard]] Ui::InputField::MimeDataHook WithLinkRewrites(
++	not_null<Ui::InputField*> field,
++	Ui::InputField::MimeDataHook hook);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_link_rewrites_box.cpp b/Telegram/SourceFiles/tele/tele_link_rewrites_box.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1af9e8183c186cd2fd2f0bdb238c9701ac516f1
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_link_rewrites_box.cpp
+@@ -0,0 +1,472 @@
++#include "tele/tele_link_rewrites_box.h"
++
++#include "lang/lang_keys.h"
++#include "settings/settings_common.h"
++#include "tele/tele_link_rewrites.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/layers/generic_box.h"
++#include "ui/layers/show.h"
++#include "ui/vertical_list.h"
++#include "ui/widgets/buttons.h"
++#include "ui/widgets/checkbox.h"
++#include "ui/widgets/fields/input_field.h"
++#include "ui/widgets/labels.h"
++#include "ui/widgets/popup_menu.h"
++#include "ui/wrap/slide_wrap.h"
++#include "ui/wrap/vertical_layout.h"
++#include "styles/style_boxes.h"
++#include "styles/style_edit_peer_members.h"
++#include "styles/style_layers.h"
++#include "styles/style_menu_icons.h"
++#include "styles/style_settings.h"
++#include "styles/style_widgets.h"
++
++#include <QtCore/QRegularExpression>
++#include <QtGui/QCursor>
++
++namespace Tele {
++namespace {
++
++using Type = LinkRewriteType;
++
++struct DomainList {
++	QStringList list;
++	bool valid = true;
++};
++
++[[nodiscard]] DomainList ReadDomains(const QString &text) {
++	static const auto Separators = QRegularExpression(u"[\\s,]+"_q);
++	auto result = DomainList();
++	for (const auto &entry : text.split(Separators, Qt::SkipEmptyParts)) {
++		if (const auto domain = NormalizeRewriteDomain(entry)) {
++			if (!result.list.contains(*domain)) {
++				result.list.push_back(*domain);
++			}
++		} else {
++			result.valid = false;
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] QString Arrow() {
++	return u" "_q + QChar(0x2192) + u" "_q;
++}
++
++[[nodiscard]] QString RuleTitle(const LinkRewriteRule &rule) {
++	if (rule.type == Type::Pattern) {
++		return Lower(u"Pattern: "_q) + rule.match;
++	}
++	auto result = rule.from.join(u", "_q) + Arrow() + rule.to.value(0);
++	if (rule.to.size() > 1) {
++		result += u" +"_q
++			+ QString::number(rule.to.size() - 1)
++			+ u" "_q
++			+ QChar(0x00B7)
++			+ u" "_q
++			+ (rule.random ? u"random"_q : u"first"_q);
++	}
++	return result;
++}
++
++[[nodiscard]] not_null<Ui::InputField*> AddField(
++		not_null<Ui::VerticalLayout*> container,
++		const QString &placeholder,
++		const QString &value,
++		bool multiline = false) {
++	const auto result = container->add(multiline
++		? object_ptr<Ui::InputField>(
++			container,
++			st::newGroupDescription,
++			Ui::InputField::Mode::MultiLine,
++			rpl::single(Lower(placeholder)),
++			value)
++		: object_ptr<Ui::InputField>(
++			container,
++			st::defaultInputField,
++			rpl::single(Lower(placeholder)),
++			value));
++	Ui::AddSkip(container);
++	return result;
++}
++
++void RuleBox(
++		not_null<Ui::GenericBox*> box,
++		LinkRewriteRule rule,
++		bool existing,
++		Fn<void(std::optional<LinkRewriteRule>)> done) {
++	box->setWidth(st::boxWideWidth);
++	box->setTitle(rpl::single(Lower(existing
++		? u"Edit rule"_q
++		: u"New rule"_q)));
++
++	const auto type = std::make_shared<Ui::RadioenumGroup<Type>>(rule.type);
++	box->addRow(object_ptr<Ui::Radioenum<Type>>(
++		box,
++		type,
++		Type::Domains,
++		Lower(u"Replace the domain"_q),
++		st::defaultBoxCheckbox));
++	Ui::AddSkip(box->verticalLayout());
++	box->addRow(object_ptr<Ui::Radioenum<Type>>(
++		box,
++		type,
++		Type::Pattern,
++		Lower(u"Pattern, for advanced rewrites"_q),
++		st::defaultBoxCheckbox));
++	Ui::AddSkip(box->verticalLayout());
++
++	const auto domains = box->addRow(
++		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
++			box,
++			object_ptr<Ui::VerticalLayout>(box)));
++	const auto domainsInner = domains->entity();
++	const auto from = AddField(
++		domainsInner,
++		u"From, one domain per line"_q,
++		rule.from.join('\n'),
++		true);
++	const auto to = AddField(
++		domainsInner,
++		u"To, one domain per line"_q,
++		rule.to.join('\n'),
++		true);
++	domainsInner->add(object_ptr<Ui::FlatLabel>(
++		domainsInner,
++		Lower(u"Subdomains match too, www., m. and mobile. are dropped. "
++			"Only the domain changes, the rest of the link stays."_q),
++		st::boxDividerLabel));
++	Ui::AddSkip(domainsInner);
++	const auto pick = std::make_shared<Ui::RadiobuttonGroup>(
++		rule.random ? 0 : 1);
++	domainsInner->add(object_ptr<Ui::Radiobutton>(
++		domainsInner,
++		pick,
++		0,
++		Lower(u"Random replacement each time"_q),
++		st::defaultBoxCheckbox));
++	Ui::AddSkip(domainsInner);
++	domainsInner->add(object_ptr<Ui::Radiobutton>(
++		domainsInner,
++		pick,
++		1,
++		Lower(u"Always the first one"_q),
++		st::defaultBoxCheckbox));
++	Ui::AddSkip(domainsInner);
++
++	const auto pattern = box->addRow(
++		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
++			box,
++			object_ptr<Ui::VerticalLayout>(box)));
++	const auto patternInner = pattern->entity();
++	const auto match = not_null<Ui::InputField*>(
++		patternInner->add(object_ptr<Ui::InputField>(
++			patternInner,
++			st::defaultInputField,
++			rpl::single(Lower(u"Match, a regular expression"_q)),
++			rule.match)));
++	const auto error = patternInner->add(
++		object_ptr<Ui::SlideWrap<Ui::FlatLabel>>(
++			patternInner,
++			object_ptr<Ui::FlatLabel>(
++				patternInner,
++				QString(),
++				st::boxAttentionDividerLabel)));
++	Ui::AddSkip(patternInner);
++	const auto replace = AddField(
++		patternInner,
++		u"Replace with"_q,
++		rule.replace);
++	patternInner->add(object_ptr<Ui::FlatLabel>(
++		patternInner,
++		Lower(u"The first match in the link is replaced. $1 to $9 insert "
++			"the groups, $0 the whole match, $$ a dollar sign."_q),
++		st::boxDividerLabel));
++	Ui::AddSkip(patternInner);
++
++	const auto test = not_null<Ui::InputField*>(
++		box->addRow(object_ptr<Ui::InputField>(
++			box,
++			st::defaultInputField,
++			rpl::single(Lower(u"Test a link"_q)),
++			QString())));
++	Ui::AddSkip(box->verticalLayout());
++	const auto result = box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		QString(),
++		st::boxDividerLabel));
++
++	const auto collect = [=] {
++		auto current = LinkRewriteRule{
++			.enabled = rule.enabled,
++			.type = type->current(),
++		};
++		if (current.type == Type::Domains) {
++			current.from = ReadDomains(from->getLastText()).list;
++			current.to = ReadDomains(to->getLastText()).list;
++			current.random = (pick->current() == 0);
++		} else {
++			current.match = match->getLastText();
++			current.replace = replace->getLastText();
++		}
++		return current;
++	};
++	const auto refresh = [=] {
++		const auto current = collect();
++		const auto invalid = (current.type == Type::Pattern)
++			? LinkRewritePatternError(current.match)
++			: QString();
++		error->entity()->setText(invalid);
++		error->toggle(!invalid.isEmpty(), anim::type::instant);
++		if (invalid.isEmpty()) {
++			match->hideError();
++		} else {
++			match->showErrorNoFocus();
++		}
++		const auto url = test->getLastText().trimmed();
++		result->setText([&] {
++			if (url.isEmpty()) {
++				return Lower(u"Paste a link above to see what it turns into."_q);
++			} else if (!invalid.isEmpty()) {
++				return Lower(u"Fix the pattern first."_q);
++			}
++			const auto rewritten = RewriteLinkWith(current, url);
++			return !rewritten
++				? Lower(u"No match, the link stays as it is."_q)
++				: (*rewritten == url)
++				? Lower(u"Matches, but nothing changes."_q)
++				: (QString(QChar(0x2192)) + ' ' + *rewritten);
++		}());
++	};
++	for (const auto field : { from, to, match, replace, test }) {
++		field->changes() | rpl::on_next(refresh, field->lifetime());
++	}
++	const auto toggleSections = [=](Type value, anim::type animated) {
++		domains->toggle(value == Type::Domains, animated);
++		pattern->toggle(value == Type::Pattern, animated);
++	};
++	type->setChangedCallback([=](Type value) {
++		toggleSections(value, anim::type::normal);
++		refresh();
++	});
++	pick->setChangedCallback([=](int) {
++		refresh();
++	});
++	toggleSections(rule.type, anim::type::instant);
++	refresh();
++
++	const auto save = [=] {
++		const auto current = collect();
++		if (current.type == Type::Domains) {
++			const auto fromList = ReadDomains(from->getLastText());
++			const auto toList = ReadDomains(to->getLastText());
++			if (!fromList.valid || fromList.list.isEmpty()) {
++				from->showError();
++				return;
++			} else if (!toList.valid || toList.list.isEmpty()) {
++				to->showError();
++				return;
++			}
++		} else if (current.match.isEmpty()
++			|| !LinkRewritePatternError(current.match).isEmpty()) {
++			match->showError();
++			return;
++		}
++		done(current);
++		box->closeBox();
++	};
++	for (const auto field : { from, to, match, replace }) {
++		field->submits(
++		) | rpl::on_next([=](Qt::KeyboardModifiers) {
++			save();
++		}, field->lifetime());
++	}
++	box->setFocusCallback([=] {
++		((type->current() == Type::Domains) ? from : match)->setFocusFast();
++	});
++	box->addButton(tr::lng_settings_save(), save);
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++	if (existing) {
++		box->addLeftButton(tr::lng_box_delete(), [=] {
++			done(std::nullopt);
++			box->closeBox();
++		});
++	}
++}
++
++} // namespace
++
++void LinkRewritesBox(not_null<Ui::GenericBox*> box) {
++	struct State {
++		std::vector<LinkRewriteRule> rules;
++		base::unique_qptr<Ui::PopupMenu> menu;
++		bool toggling = false;
++	};
++	const auto state = box->lifetime().make_state<State>();
++	const auto show = box->uiShow();
++
++	box->setWidth(st::boxWideWidth);
++	box->setTitle(rpl::single(Lower(u"Link rewrites"_q)));
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Lower(u"Links you paste into a message are rewritten by the first "
++			"matching rule, Ctrl+Z brings the original back. Opened links, "
++			"incoming messages and typed text stay as they are."_q),
++		st::boxDividerLabel));
++	Ui::AddSkip(box->verticalLayout());
++	const auto list = box->addRow(
++		object_ptr<Ui::VerticalLayout>(box),
++		style::margins());
++	const auto actions = box->addRow(
++		object_ptr<Ui::VerticalLayout>(box),
++		style::margins());
++
++	const auto apply = [=](std::vector<LinkRewriteRule> rules) {
++		SetLinkRewriteRules(rules);
++	};
++	const auto edit = [=](int index) {
++		const auto existing = (index >= 0)
++			&& (index < int(state->rules.size()));
++		const auto done = [=](std::optional<LinkRewriteRule> result) {
++			auto rules = state->rules;
++			if (existing && index < int(rules.size())) {
++				if (result) {
++					rules[index] = std::move(*result);
++				} else {
++					rules.erase(begin(rules) + index);
++				}
++			} else if (result) {
++				rules.push_back(std::move(*result));
++			}
++			apply(std::move(rules));
++		};
++		show->showBox(Box(
++			RuleBox,
++			existing ? state->rules[index] : LinkRewriteRule(),
++			existing,
++			crl::guard(box, done)));
++	};
++	const auto remove = [=](int index) {
++		auto rules = state->rules;
++		if (index >= 0 && index < int(rules.size())) {
++			rules.erase(begin(rules) + index);
++			apply(std::move(rules));
++		}
++	};
++	const auto showMenu = [=](int index) {
++		state->menu = base::make_unique_q<Ui::PopupMenu>(
++			box,
++			st::popupMenuWithIcons);
++		state->menu->addAction(Lower(u"Edit"_q), [=] {
++			edit(index);
++		}, &st::menuIconEdit);
++		state->menu->addAction(Lower(u"Delete"_q), [=] {
++			remove(index);
++		}, &st::menuIconDelete);
++		state->menu->popup(QCursor::pos());
++	};
++	const auto addRow = [=](int index) {
++		const auto &rule = state->rules[index];
++		const auto wrap = list->add(object_ptr<Ui::VerticalLayout>(list));
++		const auto button = Settings::AddButtonWithIcon(
++			wrap,
++			rpl::single(RuleTitle(rule)),
++			st::settingsButton,
++			{ (rule.type == Type::Domains)
++				? &st::menuIconLink
++				: &st::menuIconReplace });
++		auto padding = st::settingsButton.padding;
++		padding.setRight(padding.right() + st::rightsButtonToggleWidth);
++		button->setPaddingOverride(padding);
++		const auto [toggle, checkView] = Settings::AddSeparatedToggle(
++			button,
++			st::settingsButton,
++			rule.enabled);
++		toggle->clicks() | rpl::on_next([=, view = checkView] {
++			const auto enabled = !view->checked();
++			view->setChecked(enabled, anim::type::normal);
++			if (index < int(state->rules.size())) {
++				state->rules[index].enabled = enabled;
++				state->toggling = true;
++				apply(state->rules);
++				state->toggling = false;
++			}
++		}, toggle->lifetime());
++		button->setAcceptBoth(true);
++		button->clicks() | rpl::on_next([=](Qt::MouseButton which) {
++			if (which == Qt::RightButton) {
++				showMenu(index);
++			} else {
++				edit(index);
++			}
++		}, button->lifetime());
++	};
++	const auto rebuild = [=] {
++		list->clear();
++		if (state->rules.empty()) {
++			list->add(
++				object_ptr<Ui::FlatLabel>(
++					list,
++					Lower(u"No rules yet. Add your own or start from a "
++						"preset."_q),
++					st::boxDividerLabel),
++				st::boxRowPadding);
++			Ui::AddSkip(list);
++		}
++		for (auto i = 0; i != int(state->rules.size()); ++i) {
++			addRow(i);
++		}
++	};
++	LinkRewritesValue(
++	) | rpl::on_next([=](const QString &value) {
++		if (state->toggling) {
++			return;
++		}
++		state->rules = ParseLinkRewrites(value);
++		rebuild();
++	}, box->lifetime());
++
++	const auto addIcon = [] {
++		return Settings::IconDescriptor{
++			&st::settingsIconAdd,
++			Settings::IconType::Round,
++			&st::windowBgActive,
++		};
++	};
++	Settings::AddButtonWithIcon(
++		actions,
++		rpl::single(Lower(u"Add rule"_q)),
++		st::settingsButtonActive,
++		addIcon()
++	)->setClickedCallback([=] {
++		edit(-1);
++	});
++	Settings::AddButtonWithIcon(
++		actions,
++		rpl::single(Lower(u"Add preset"_q)),
++		st::settingsButtonActive,
++		addIcon()
++	)->setClickedCallback([=] {
++		state->menu = base::make_unique_q<Ui::PopupMenu>(
++			box,
++			st::popupMenuWithIcons);
++		for (const auto &preset : LinkRewritePresets()) {
++			const auto rule = preset.rule;
++			state->menu->addAction(Lower(preset.name), [=] {
++				auto rules = state->rules;
++				rules.push_back(rule);
++				apply(std::move(rules));
++			}, &st::menuIconLink);
++		}
++		state->menu->popup(QCursor::pos());
++	});
++
++	box->addButton(tr::lng_close(), [=] {
++		box->closeBox();
++	});
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_link_rewrites_box.h b/Telegram/SourceFiles/tele/tele_link_rewrites_box.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..3deddb80121f79dd7fe1a7fc1e1633f7da81fcee
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_link_rewrites_box.h
+@@ -0,0 +1,11 @@
++#pragma once
++
++namespace Ui {
++class GenericBox;
++} // namespace Ui
++
++namespace Tele {
++
++void LinkRewritesBox(not_null<Ui::GenericBox*> box);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_links.cpp b/Telegram/SourceFiles/tele/tele_links.cpp
+index ca549c235a462c9b036481753fe9ec84827922b5..572ea9585e80181913cd25ef1e0b49c6693a3ece 100644
+--- a/Telegram/SourceFiles/tele/tele_links.cpp
++++ b/Telegram/SourceFiles/tele/tele_links.cpp
+@@ -81,7 +81,7 @@ using Rules = std::vector<const QRegularExpression*>;
+ 			}
+ 		},
+ 		{
+-			u"(?:^|\\.)(?:twitter\\.com|x\\.com|fxtwitter\\.com|vxtwitter\\.com|fixupx\\.com|fixvx\\.com)$"_q,
++			u"(?:^|\\.)(?:twitter\\.com|x\\.com|fxtwitter\\.com|vxtwitter\\.com|fixupx\\.com|fixvx\\.com|samekosabax\\.com)$"_q,
+ 			{
+ 				u"s"_q, u"t"_q, u"src"_q, u"ref_src"_q, u"ref_url"_q, u"cn"_q
+ 			}
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 84f26d93b79a83bac7a1cbaf7c85382e2171f84d..f48b696e5eb39f3295230e2b1f8a6ebd508251e1 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -72,6 +72,7 @@ const char kOptionNoRichPastePrompt[] = "tele-no-rich-paste-prompt";
+ const char kOptionChatBackgrounds[] = "tele-chat-backgrounds";
+ const char kOptionUsernameAliases[] = "tele-username-aliases";
+ const char kOptionNoPhoneInHeader[] = "tele-no-phone-in-header";
++const char kOptionLinkRewrites[] = "tele-link-rewrites";
+ 
+ namespace {
+ 
+@@ -509,6 +510,13 @@ base::options::toggle NoPhoneInHeaderOption({
+ 		"in their profile.",
+ });
+ 
++base::options::option<QString> LinkRewritesOption({
++	.id = kOptionLinkRewrites,
++	.name = "Link rewrites",
++	.description = "Your own rules that rewrite links you paste into a "
++		"message, like x.com to fixupx.com.",
++});
++
+ void MigrateHideCalls() {
+ 	if (!HideCallsOption.value()) {
+ 		return;
+@@ -1058,4 +1066,22 @@ rpl::producer<bool> NoPhoneInHeaderValue() {
+ 	});
+ }
+ 
++QString LinkRewrites() {
++	return LinkRewritesOption.value();
++}
++
++void SetLinkRewrites(const QString &value) {
++	LinkRewritesOption.set(value);
++}
++
++rpl::producer<QString> LinkRewritesValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		LinkRewritesOption.changes()
++	) | rpl::map([] {
++		return LinkRewritesOption.value();
++	});
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index faaa2738ae018e7302680fd771890abf1be2ddb0..86b3175a449f33886ac8b9ddb865d8e98f769a1f 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -69,6 +69,7 @@ extern const char kOptionNoRichPastePrompt[];
+ extern const char kOptionChatBackgrounds[];
+ extern const char kOptionUsernameAliases[];
+ extern const char kOptionNoPhoneInHeader[];
++extern const char kOptionLinkRewrites[];
+ 
+ [[nodiscard]] bool HideStories();
+ [[nodiscard]] bool InvisibleStories();
+@@ -174,5 +175,8 @@ void SetUsernameAliases(const QString &value);
+ [[nodiscard]] rpl::producer<QString> UsernameAliasesValue();
+ [[nodiscard]] bool NoPhoneInHeader();
+ [[nodiscard]] rpl::producer<bool> NoPhoneInHeaderValue();
++[[nodiscard]] QString LinkRewrites();
++void SetLinkRewrites(const QString &value);
++[[nodiscard]] rpl::producer<QString> LinkRewritesValue();
+ 
+ } // namespace Tele

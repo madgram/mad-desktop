@@ -1,0 +1,253 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 27 Sep 2026 18:45:55 +0300
+Subject: [PATCH] feat: move late-sent messages to the bottom
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/SourceFiles/api/api_updates.cpp      |  2 +
+ Telegram/SourceFiles/history/history.h        |  5 +
+ .../SourceFiles/settings/settings_tele.cpp    |  1 +
+ Telegram/SourceFiles/tele/tele_options.cpp    | 11 +++
+ Telegram/SourceFiles/tele/tele_options.h      |  2 +
+ Telegram/SourceFiles/tele/tele_send_order.cpp | 93 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_send_order.h   |  9 ++
+ 8 files changed, 125 insertions(+)
+ create mode 100644 Telegram/SourceFiles/tele/tele_send_order.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_send_order.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 5a9cab8e5a356b48f2f75989f9af29d45552e7c1..c7f44772e18df8c98a42bb8819309b03c4089426 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2836,6 +2836,8 @@ PRIVATE
+     tele/tele_rich_timestamps.h
+     tele/tele_secret_media.cpp
+     tele/tele_secret_media.h
++    tele/tele_send_order.cpp
++    tele/tele_send_order.h
+     tele/tele_shortcuts.cpp
+     tele/tele_shortcuts.h
+     tele/tele_time.cpp
+diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
+index 3fe68512679d625ff6dab8ad14708bb979e2e0f3..10ff7b39c3b040e6576ccf9472c5b430f6f7f673 100644
+--- a/Telegram/SourceFiles/api/api_updates.cpp
++++ b/Telegram/SourceFiles/api/api_updates.cpp
+@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_shared_media.h"
+ #include "storage/storage_user_photos.h"
+ #include "tele/tele_ghost.h"
++#include "tele/tele_send_order.h"
+ #include "tgw/tgw_state.h"
+ #include "tgw/tgw_storage.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -1819,6 +1820,7 @@ void Updates::feedUpdate(const MTPUpdate &update) {
+ 								local->date());
+ 						}
+ 						local->setRealId(newId);
++						Tele::MoveSentToBottom(local);
+ 						if (const auto topic = local->topic()) {
+ 							topic->applyMaybeLast(local);
+ 						}
+diff --git a/Telegram/SourceFiles/history/history.h b/Telegram/SourceFiles/history/history.h
+index 95f84e084acb8516c12adea51b885373b399da3f..423583cd905ceae1110a3fd8152f65bdbc461bc5 100644
+--- a/Telegram/SourceFiles/history/history.h
++++ b/Telegram/SourceFiles/history/history.h
+@@ -50,6 +50,10 @@ namespace HistoryView {
+ class Element;
+ } // namespace HistoryView
+ 
++namespace Tele {
++void MoveSentToBottom(not_null<HistoryItem*> item);
++} // namespace Tele
++
+ enum class NewMessageType {
+ 	Unread,
+ 	Last,
+@@ -579,6 +583,7 @@ private:
+ 	void applyStreamedDraftFinish(not_null<HistoryItem*> item);
+ 
+ 	friend class Data::SponsoredMessages;
++	friend void Tele::MoveSentToBottom(not_null<HistoryItem*> item);
+ 	not_null<HistoryItem*> addNewInTheMiddle(
+ 		not_null<HistoryItem*> item,
+ 		int blockIndex,
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index d1bcc0d0d1d5ad663bf2de1e4300f73febde84ee..32fea520f63ed3beb1d6416de56352cce24cdb78 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -960,6 +960,7 @@ void FillChats(SectionBuilder &builder) {
+ 	AddGroupTitle(builder, u"Sending"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionParallelUploads);
+ 	AddOptionToggle(builder, ::Tele::kOptionCalcmula);
++	AddOptionToggle(builder, ::Tele::kOptionSentToBottom);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Disappearing media"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionKeepSecretMedia);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 0e3d18d806568a31dafd3b013457493366227234..bf0171ccf96a021e17e312550cf3b9895b75b2f2 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -49,6 +49,7 @@ const char kOptionCalcmula[] = "tele-calcmula";
+ const char kOptionServerUrl[] = "tele-server-url";
+ const char kOptionTitleTemplate[] = "tele-title";
+ const char kOptionWindowTitleTemplate[] = "tele-window-title";
++const char kOptionSentToBottom[] = "tele-sent-to-bottom";
+ 
+ namespace {
+ 
+@@ -338,6 +339,12 @@ base::options::option<QString> WindowTitleTemplateOption({
+ 		"default title.",
+ });
+ 
++base::options::toggle SentToBottomOption({
++	.id = kOptionSentToBottom,
++	.name = "Move late-sent messages to the bottom",
++	.description = "When a slow upload finishes after newer messages.",
++});
++
+ } // namespace
+ 
+ bool HideStories() {
+@@ -689,4 +696,8 @@ rpl::producer<QString> WindowTitleTemplateValue() {
+ 	});
+ }
+ 
++bool SentToBottom() {
++	return SentToBottomOption.value();
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 389169bd6a0b4b1e14ada3671fc5f66ea20ffab5..20491f09d7876144197fcab9de127e86e311f77d 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -47,6 +47,7 @@ extern const char kOptionCalcmula[];
+ extern const char kOptionServerUrl[];
+ extern const char kOptionTitleTemplate[];
+ extern const char kOptionWindowTitleTemplate[];
++extern const char kOptionSentToBottom[];
+ 
+ [[nodiscard]] bool HideStories();
+ [[nodiscard]] bool InvisibleStories();
+@@ -116,5 +117,6 @@ void SetTitleTemplate(const QString &value);
+ [[nodiscard]] QString WindowTitleTemplate();
+ void SetWindowTitleTemplate(const QString &value);
+ [[nodiscard]] rpl::producer<QString> WindowTitleTemplateValue();
++[[nodiscard]] bool SentToBottom();
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_send_order.cpp b/Telegram/SourceFiles/tele/tele_send_order.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..da15effac4bc92d1bc5d9ccb9d1d5715453c8f63
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_send_order.cpp
+@@ -0,0 +1,93 @@
++#include "tele/tele_send_order.h"
++
++#include "data/data_groups.h"
++#include "data/data_session.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "history/view/history_view_element.h"
++#include "tele/tele_options.h"
++
++namespace Tele {
++namespace {
++
++using Element = HistoryView::Element;
++
++[[nodiscard]] std::vector<not_null<HistoryItem*>> CollectMoving(
++		not_null<HistoryItem*> item) {
++	const auto group = item->history()->owner().groups().find(item);
++	if (!group) {
++		return { item };
++	}
++	auto result = std::vector<not_null<HistoryItem*>>();
++	result.reserve(group->items.size());
++	for (const auto &member : group->items) {
++		if (!IsServerMsgId(member->id) || !member->mainView()) {
++			return {};
++		}
++		result.push_back(member);
++	}
++	return result;
++}
++
++[[nodiscard]] Element *FindLastSent(
++		not_null<History*> history,
++		const std::vector<not_null<HistoryItem*>> &moving) {
++	for (auto i = history->blocks.rbegin(); i != history->blocks.rend(); ++i) {
++		const auto &messages = (*i)->messages;
++		for (auto j = messages.rbegin(); j != messages.rend(); ++j) {
++			const auto view = j->get();
++			const auto data = view->data();
++			if (IsServerMsgId(data->id) && !ranges::contains(moving, data)) {
++				return view;
++			}
++		}
++	}
++	return nullptr;
++}
++
++[[nodiscard]] bool Below(not_null<Element*> view, not_null<Element*> than) {
++	const auto block = view->block()->indexInHistory();
++	const auto thanBlock = than->block()->indexInHistory();
++	return (block > thanBlock)
++		|| (block == thanBlock && view->indexInBlock() > than->indexInBlock());
++}
++
++} // namespace
++
++void MoveSentToBottom(not_null<HistoryItem*> item) {
++	if (!SentToBottom() || !item->mainView()) {
++		return;
++	}
++	const auto history = item->history();
++	if (history->isBuildingFrontBlock()) {
++		return;
++	}
++	const auto moving = CollectMoving(item);
++	if (moving.empty()) {
++		return;
++	}
++	auto anchor = FindLastSent(history, moving);
++	if (!anchor) {
++		return;
++	}
++	const auto below = [&](not_null<HistoryItem*> member) {
++		return Below(member->mainView(), anchor);
++	};
++	if (ranges::all_of(moving, below)) {
++		return;
++	}
++	for (const auto member : moving) {
++		member->removeMainView(Data::ViewRemovalReason::Detached);
++		history->addNewInTheMiddle(
++			member,
++			anchor->block()->indexInHistory(),
++			anchor->indexInBlock() + 1);
++		anchor = member->mainView();
++	}
++	if (moving.size() > 1) {
++		history->owner().groups().refreshMessage(moving.back(), true);
++	}
++	history->owner().notifyHistoryChangeDelayed(history);
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_send_order.h b/Telegram/SourceFiles/tele/tele_send_order.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..e1a6f0f9853db0b9e7ea5181a284d497c0a4abfc
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_send_order.h
+@@ -0,0 +1,9 @@
++#pragma once
++
++class HistoryItem;
++
++namespace Tele {
++
++void MoveSentToBottom(not_null<HistoryItem*> item);
++
++} // namespace Tele

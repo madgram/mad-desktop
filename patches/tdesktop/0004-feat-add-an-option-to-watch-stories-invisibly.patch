@@ -12,10 +12,10 @@ Subject: [PATCH] feat: add an option to watch stories invisibly
  5 files changed, 28 insertions(+), 2 deletions(-)
 
 diff --git a/Telegram/SourceFiles/data/data_stories.cpp b/Telegram/SourceFiles/data/data_stories.cpp
-index fe383a63ef6ae699c9c393a3969a7407137979b8..3a4486fcdf7ff97f8a5710048252c104bffc0802 100644
+index 5b9434b2a93dcdffcc7dff3614ba108cace647a6..fbb639defb1610ea1da3ea5819822ac3d1c5ef61 100644
 --- a/Telegram/SourceFiles/data/data_stories.cpp
 +++ b/Telegram/SourceFiles/data/data_stories.cpp
-@@ -1238,13 +1238,14 @@ void Stories::markAsRead(FullStoryId id, bool viewed) {
+@@ -1269,13 +1269,14 @@ void Stories::markAsRead(FullStoryId id, bool viewed) {
  		return;
  	}
  	const auto story = *maybeStory;
@@ -33,10 +33,10 @@ index fe383a63ef6ae699c9c393a3969a7407137979b8..3a4486fcdf7ff97f8a5710048252c104
  	}
  	if (!_markReadPending.contains(id.peer)) {
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index 2eb09de8149e2d032d5d85ac2989aa23e2fb140d..21c7d842242d1365f82f0d2787228c80faa7316f 100644
+index 7e01ac632d6f3ee99b64067be6e81250650ff9b5..fe4516815486f3ece10a39e23fa07d019d03e891 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -4585,6 +4585,9 @@ void OverlayWidget::show(OpenRequest request) {
+@@ -4684,6 +4684,9 @@ void OverlayWidget::show(OpenRequest request) {
  	const auto story = request.story();
  	if (story && Tele::HideStories()) {
  		return;
@@ -46,7 +46,7 @@ index 2eb09de8149e2d032d5d85ac2989aa23e2fb140d..21c7d842242d1365f82f0d2787228c80
  	}
  	const auto document = story ? story->document() : request.document();
  	const auto photo = story ? story->photo() : request.photo();
-@@ -4945,6 +4948,11 @@ void OverlayWidget::displayDocument(
+@@ -5056,6 +5059,11 @@ void OverlayWidget::displayDocument(
  void OverlayWidget::displayVideoStream(
  		const std::shared_ptr<Data::GroupCall> &call,
  		anim::activation activation) {

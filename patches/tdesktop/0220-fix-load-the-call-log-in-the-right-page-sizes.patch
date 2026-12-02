@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 4 Oct 2026 11:15:27 +0300
+Subject: [PATCH] fix: load the call log in the right page sizes
+
+---
+ .../SourceFiles/calls/calls_box_controller.cpp     | 14 +++++++++++---
+ Telegram/SourceFiles/calls/calls_box_controller.h  |  3 +++
+ 2 files changed, 14 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/SourceFiles/calls/calls_box_controller.cpp b/Telegram/SourceFiles/calls/calls_box_controller.cpp
+index 953222b397d3c98c52eff4d172a484aa4084aa7c..090351c3e1ea890153df1985bc7cfc515b0a468b 100644
+--- a/Telegram/SourceFiles/calls/calls_box_controller.cpp
++++ b/Telegram/SourceFiles/calls/calls_box_controller.cpp
+@@ -57,6 +57,8 @@ namespace {
+ 
+ constexpr auto kFirstPageCount = 20;
+ constexpr auto kPerPageCount = 100;
++constexpr auto kFirstRetryDelay = crl::time(1000);
++constexpr auto kMaxRetryDelay = crl::time(30000);
+ 
+ class GroupCallRow final : public PeerListRow {
+ public:
+@@ -507,7 +509,8 @@ void BoxController::Row::rightActionStopLastRipple() {
+ 
+ BoxController::BoxController(not_null<::Window::SessionController*> window)
+ : _window(window)
+-, _api(&_window->session().mtp()) {
++, _api(&_window->session().mtp())
++, _retryTimer([=] { loadMoreRows(); }) {
+ }
+ 
+ Main::Session &BoxController::session() const {
+@@ -546,7 +549,7 @@ void BoxController::prepare() {
+ }
+ 
+ void BoxController::loadMoreRows() {
+-	if (_loadRequestId || _allLoaded) {
++	if (_loadRequestId || _allLoaded || _retryTimer.isActive()) {
+ 		return;
+ 	}
+ 
+@@ -563,12 +566,13 @@ void BoxController::loadMoreRows() {
+ 		MTP_int(0), // max_date
+ 		MTP_int(_offsetId),
+ 		MTP_int(0), // add_offset
+-		MTP_int(_offsetId ? kFirstPageCount : kPerPageCount),
++		MTP_int(_offsetId ? kPerPageCount : kFirstPageCount),
+ 		MTP_int(0), // max_id
+ 		MTP_int(0), // min_id
+ 		MTP_long(0) // hash
+ 	)).done([this](const MTPmessages_Messages &result) {
+ 		_loadRequestId = 0;
++		_retryDelay = 0;
+ 
+ 		auto handleResult = [&](auto &data) {
+ 			session().data().processUsers(data.vusers());
+@@ -590,6 +594,10 @@ void BoxController::loadMoreRows() {
+ 		}
+ 	}).fail([this] {
+ 		_loadRequestId = 0;
++		_retryDelay = _retryDelay
++			? std::min(_retryDelay * 2, kMaxRetryDelay)
++			: kFirstRetryDelay;
++		_retryTimer.callOnce(_retryDelay);
+ 	}).send();
+ }
+ 
+diff --git a/Telegram/SourceFiles/calls/calls_box_controller.h b/Telegram/SourceFiles/calls/calls_box_controller.h
+index bd3838fa31981217b3487979781c4f04cdb48aac..0dd8d88c10ca785d2cab31edae7b54007b2b9338 100644
+--- a/Telegram/SourceFiles/calls/calls_box_controller.h
++++ b/Telegram/SourceFiles/calls/calls_box_controller.h
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #pragma once
+ 
++#include "base/timer.h"
+ #include "boxes/peer_list_box.h"
+ #include "mtproto/sender.h"
+ #include "ui/layers/generic_box.h"
+@@ -74,6 +75,8 @@ private:
+ 	MsgId _offsetId = 0;
+ 	int _loadRequestId = 0; // Not a real mtpRequestId.
+ 	bool _allLoaded = false;
++	base::Timer _retryTimer;
++	crl::time _retryDelay = 0;
+ 
+ };
+ 
