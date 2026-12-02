@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 24 Nov 2026 08:26:43 +0300
+Subject: [PATCH] fix: stalled media downloads fall back to the regular
+ connection
+
+---
+ .../SourceFiles/mtproto/session_private.cpp   | 21 ++++++++++++++++++-
+ .../SourceFiles/mtproto/session_private.h     |  1 +
+ 2 files changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/mtproto/session_private.cpp b/Telegram/SourceFiles/mtproto/session_private.cpp
+index 102b2d2264b3c075264ffab3d197513c2e687cd9..183d4f1e5a477abbcf34d2fd77751600b769a1eb 100644
+--- a/Telegram/SourceFiles/mtproto/session_private.cpp
++++ b/Telegram/SourceFiles/mtproto/session_private.cpp
+@@ -34,6 +34,7 @@ constexpr auto kIntSize = static_cast<int>(sizeof(mtpPrime));
+ constexpr auto kWaitForBetterTimeout = crl::time(2000);
+ constexpr auto kMinConnectedTimeout = crl::time(1000);
+ constexpr auto kMaxConnectedTimeout = crl::time(8000);
++constexpr auto kMediaConnectTimeoutsBeforeFallback = 2;
+ constexpr auto kMinReceiveTimeout = crl::time(4000);
+ constexpr auto kMaxReceiveTimeout = crl::time(64000);
+ constexpr auto kMarkConnectionOldTimeout = crl::time(192000);
+@@ -462,7 +463,11 @@ uint32 SessionPrivate::nextRequestSeqNumber(bool needAck) {
+ }
+ 
+ bool SessionPrivate::realDcTypeChanged() {
+-	const auto now = _instance->dcOptions().dcType(_shiftedDcId);
++	const auto configured = _instance->dcOptions().dcType(_shiftedDcId);
++	const auto now = (configured == DcType::MediaCluster
++		&& _mediaConnectTimeouts == kMediaConnectTimeoutsBeforeFallback)
++		? DcType::Regular
++		: configured;
+ 	if (_realDcType == now) {
+ 		return false;
+ 	}
+@@ -1290,6 +1295,17 @@ void SessionPrivate::waitConnectedFailed() {
+ 	}
+ 
+ 	connectingTimedOut();
++	if (_currentDcType == DcType::MediaCluster
++		&& isDownloadDcId(_shiftedDcId)
++		&& ++_mediaConnectTimeouts == kMediaConnectTimeoutsBeforeFallback) {
++		DEBUG_LOG(("MTP Info: Media route timed out, trying regular DC %1."
++			).arg(BareDcId(_shiftedDcId)));
++		// The regular route uses its own temporary key. Keep the media key
++		// cached for future sessions, but don't carry it to the new route.
++		releaseKeyCreationOnFail();
++		applyAuthKey(nullptr);
++		_waitForConnected = kMinConnectedTimeout;
++	}
+ 
+ 	DEBUG_LOG(("MTP Info: immediate restart!"));
+ 	InvokeQueued(this, [=] { connectToServer(); });
+@@ -2422,6 +2438,9 @@ void SessionPrivate::onConnected(
+ 		return restart();
+ 	}
+ 
++	if (_currentDcType == DcType::MediaCluster) {
++		_mediaConnectTimeouts = 0;
++	}
+ 	_waitForConnected = kMinConnectedTimeout;
+ 	_waitForConnectedTimer.cancel();
+ 
+diff --git a/Telegram/SourceFiles/mtproto/session_private.h b/Telegram/SourceFiles/mtproto/session_private.h
+index 37dcb467c6dc36137a84f452f7d55acb3472305f..e47105a4809f2773b6db36980049f961d13dd650 100644
+--- a/Telegram/SourceFiles/mtproto/session_private.h
++++ b/Telegram/SourceFiles/mtproto/session_private.h
+@@ -189,6 +189,7 @@ private:
+ 	const ShiftedDcId _shiftedDcId = 0;
+ 	DcType _realDcType = DcType();
+ 	DcType _currentDcType = DcType();
++	int _mediaConnectTimeouts = 0;
+ 
+ 	mutable QReadWriteLock _stateMutex;
+ 	int _state = DisconnectedState;
