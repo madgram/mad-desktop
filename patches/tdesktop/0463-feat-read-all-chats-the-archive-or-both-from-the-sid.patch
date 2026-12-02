@@ -1,0 +1,360 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:32:48 +0300
+Subject: [PATCH] feat: read all chats, the archive or both from the side menu
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   7 +-
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ Telegram/SourceFiles/tele/tele_ghost.cpp      |  17 +++
+ Telegram/SourceFiles/tele/tele_ghost.h        |   1 +
+ .../tele/tele_gift_studio_menu.cpp            |   2 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  13 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ Telegram/SourceFiles/tele/tele_read_all.cpp   | 135 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_read_all.h     |  17 +++
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ 11 files changed, 200 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_read_all.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_read_all.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 49ce0d39bdda00dbe2a77481a47b3ae82b6933bb..456fd72526dd8f27468f78924671ec7c84eaa9e7 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3431,6 +3431,8 @@ PRIVATE
+     tele/tele_tgs_rules.h
+     tele/tele_quick_modes.cpp
+     tele/tele_quick_modes.h
++    tele/tele_read_all.cpp
++    tele/tele_read_all.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index f1a71731e48a6797d9fba8463a2fa41a8b4b8906..fa1c476bfea59054a7d6e09fea24f22a69760569 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2593,5 +2593,10 @@
+   "Hide on this device": "Скрыть на этом устройстве",
+   "There are no folders yet.": "Папок пока нет.",
+   "Ignore themes and wallpapers others set for chats": "Не ставить чужие темы и обои чатов",
+-  "Backgrounds you set for a chat here still apply.": "Фоны, которые вы поставили чату здесь, остаются."
++  "Backgrounds you set for a chat here still apply.": "Фоны, которые вы поставили чату здесь, остаются.",
++  "Read all in the side menu": "«Прочитать всё» в боковом меню",
++  "Asks whether to read chats, the archive or both.": "Спрашивает, что читать: чаты, архив или всё.",
++  "Read all": "Прочитать всё",
++  "Chats without the archive": "Чаты без архива",
++  "Send read receipts for ghost chats": "Отправить прочтение в чатах призрака"
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 7e07f9d50fa4363249d767e078e639c9649ade3b..4d52e9b765bb7335907109d8b117985c1c5a78fc 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -2955,6 +2955,10 @@ void FillInterface(SectionBuilder &builder) {
+ 	AddSkip(builder);
+ 	AddGroupTitle(builder, u"Side menu"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideMadSettingsMenu);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionReadAllMenu,
++		{ u"read"_q, u"unread"_q, u"mark"_q, u"archive"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Title bar"_q);
+ 	AddTitle(builder);
+diff --git a/Telegram/SourceFiles/tele/tele_ghost.cpp b/Telegram/SourceFiles/tele/tele_ghost.cpp
+index 05b5bb8b11d731ef2e97f8c444310341222292c9..b17444c0ed5ed875569209f7f36944bc4d1f7bb0 100644
+--- a/Telegram/SourceFiles/tele/tele_ghost.cpp
++++ b/Telegram/SourceFiles/tele/tele_ghost.cpp
+@@ -10,6 +10,7 @@
+ #include "data/components/ephemeral_messages.h"
+ #include "data/data_changes.h"
+ #include "data/data_channel.h"
++#include "data/data_forum.h"
+ #include "data/data_forum_topic.h"
+ #include "data/data_message_reactions.h"
+ #include "data/data_peer.h"
+@@ -450,6 +451,22 @@ void ReadOnSend(const Api::SendAction &action) {
+ 	}
+ }
+ 
++void ReadOnServer(not_null<History*> history) {
++	if (const auto forum = history->peer->forum()) {
++		forum->enumerateTopics([&](not_null<Data::ForumTopic*> topic) {
++			if (topic->chatListBadgesState().unread) {
++				SendRead(
++					history,
++					topic->rootId(),
++					nullptr,
++					topic->lastKnownServerMessageId());
++			}
++		});
++	} else if (!history->amMonoforumAdmin()) {
++		SendRead(history, 0, nullptr, LastServerId(history));
++	}
++}
++
+ void OfflineAfterSend(not_null<Main::Session*> session) {
+ 	if (!HideOnline()) {
+ 		return;
+diff --git a/Telegram/SourceFiles/tele/tele_ghost.h b/Telegram/SourceFiles/tele/tele_ghost.h
+index a827fe083a37154879dac0ccfa22fb3a9bf689cf..9e2f5f4dfa0f91bad32a72edbef70a23fbd4f080 100644
+--- a/Telegram/SourceFiles/tele/tele_ghost.h
++++ b/Telegram/SourceFiles/tele/tele_ghost.h
+@@ -54,6 +54,7 @@ void ApplyLocalReactionsRead(
+ 		std::vector<Data::RecentReaction>> &recent,
+ 	bool min);
+ void ReadOnSend(const Api::SendAction &action);
++void ReadOnServer(not_null<History*> history);
+ void OfflineAfterSend(not_null<Main::Session*> session);
+ 
+ void ApplyGhostSchedule(
+diff --git a/Telegram/SourceFiles/tele/tele_gift_studio_menu.cpp b/Telegram/SourceFiles/tele/tele_gift_studio_menu.cpp
+index 5a503e853659cc62f1a7c7e4d964d75d9933711c..74b620717857e27d76d0c82dffeb966a51ee3107 100644
+--- a/Telegram/SourceFiles/tele/tele_gift_studio_menu.cpp
++++ b/Telegram/SourceFiles/tele/tele_gift_studio_menu.cpp
+@@ -12,6 +12,7 @@
+ #include "tele/tele_notices_section.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_quick_modes.h"
++#include "tele/tele_read_all.h"
+ #include "tele/tele_streamer_mode.h"
+ #include "ui/widgets/buttons.h"
+ #include "ui/widgets/shadow.h"
+@@ -46,6 +47,7 @@ void AddMainMenuItems(
+ 		not_null<Ui::VerticalLayout*> menu,
+ 		not_null<Window::SessionController*> controller) {
+ 	AddQuickModesMenu(menu);
++	AddReadAllMenuEntry(menu, controller);
+ 	const auto studio = GiftStudioMainMenu() && !OfflineForLaunch();
+ 	if (!studio) {
+ 		return;
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 85ebdde0bc703b8a6e9a61c1343250b5ad70b72d..5c9a99a048a477f5a52a718281cd9565bacc7785 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -9,6 +9,7 @@ namespace Tele {
+ const char kOptionHistorySyncAccounts[] = "tele-history-sync-accounts";
+ 
+ const char kOptionHideMadSettingsMenu[] = "tele-hide-mad-settings-menu";
++const char kOptionReadAllMenu[] = "tele-read-all-menu";
+ 
+ const char kOptionMadBadges[] = "tele-mad-badges";
+ const char kOptionLinkedAccounts[] = "tele-linked-accounts";
+@@ -371,6 +372,12 @@ base::options::toggle HideMadSettingsMenuOption({
+ 	.description = "The mad section remains available in Settings.",
+ });
+ 
++base::options::toggle ReadAllMenuOption({
++	.id = kOptionReadAllMenu,
++	.name = "Read all in the side menu",
++	.description = "Asks whether to read chats, the archive or both.",
++});
++
+ base::options::toggle MadBadgesOption({
+ 	.id = kOptionMadBadges,
+ 	.name = "mad badges",
+@@ -2829,6 +2836,12 @@ bool HideMadSettingsMenu() {
+ 	return HideMadSettingsMenuOption.value();
+ }
+ 
++rpl::producer<bool> ReadAllMenuValue() {
++	return rpl::single(
++		ReadAllMenuOption.value()
++	) | rpl::then(ReadAllMenuOption.changes());
++}
++
+ bool MadBadgesEnabled() {
+ 	return MadBadgesOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index fb5d8c587f363bab1785c11d5f1ad8a2222dabee..48565093d150f6b4b0214b20fb0350245e17d1e8 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -4,7 +4,9 @@ namespace Tele {
+ 
+ extern const char kOptionHistorySyncAccounts[];
+ extern const char kOptionHideMadSettingsMenu[];
++extern const char kOptionReadAllMenu[];
+ [[nodiscard]] bool HideMadSettingsMenu();
++[[nodiscard]] rpl::producer<bool> ReadAllMenuValue();
+ 
+ extern const char kOptionMadBadges[];
+ extern const char kOptionLinkedAccounts[];
+diff --git a/Telegram/SourceFiles/tele/tele_read_all.cpp b/Telegram/SourceFiles/tele/tele_read_all.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..656aeef44dd92e47d1a751e0872369922137ffc1
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_read_all.cpp
+@@ -0,0 +1,135 @@
++#include "tele/tele_read_all.h"
++
++#include "data/data_folder.h"
++#include "data/data_session.h"
++#include "dialogs/dialogs_indexed_list.h"
++#include "dialogs/dialogs_main_list.h"
++#include "dialogs/dialogs_row.h"
++#include "history/history.h"
++#include "lang/lang_keys.h"
++#include "main/main_session.h"
++#include "menu/menu_mark_as_read.h"
++#include "settings/settings_common.h"
++#include "tele/tele_ghost.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/layers/generic_box.h"
++#include "ui/vertical_list.h"
++#include "ui/widgets/buttons.h"
++#include "ui/widgets/checkbox.h"
++#include "ui/wrap/slide_wrap.h"
++#include "ui/wrap/vertical_layout.h"
++#include "window/window_session_controller.h"
++#include "styles/style_layers.h"
++#include "styles/style_menu_icons.h"
++#include "styles/style_settings.h"
++#include "styles/style_window.h"
++
++namespace Tele {
++namespace {
++
++enum class ReadAllKind {
++	Chats,
++	Archive,
++	All,
++};
++
++void ReadList(not_null<Dialogs::MainList*> list, bool server) {
++	auto histories = std::vector<not_null<History*>>();
++	for (const auto &row : list->indexed()->all()) {
++		if (const auto history = row->history()) {
++			histories.push_back(history);
++		}
++	}
++	for (const auto &history : histories) {
++		if (!MarkAsReadMenu::IsUnreadThread(history)) {
++			continue;
++		} else if (server && HideRead(history->peer)) {
++			ReadOnServer(history);
++		}
++		MarkAsReadMenu::MarkAsReadThread(history);
++	}
++}
++
++void ReadAll(
++		not_null<Main::Session*> session,
++		ReadAllKind kind,
++		bool server) {
++	const auto owner = &session->data();
++	if (kind != ReadAllKind::Archive) {
++		ReadList(owner->chatsList(), server);
++	}
++	if (kind != ReadAllKind::Chats) {
++		if (const auto folder = owner->folderLoaded(Data::Folder::kId)) {
++			ReadList(folder->chatsList(), server);
++		}
++	}
++}
++
++[[nodiscard]] bool GhostHidesReads(not_null<Main::Session*> session) {
++	return GhostRead()
++		&& (Ghost()
++			|| !GhostChatPeers(session, GhostOverride::Always).empty());
++}
++
++void ReadAllBox(
++		not_null<Ui::GenericBox*> box,
++		not_null<Window::SessionController*> controller) {
++	const auto session = &controller->session();
++	const auto content = box->verticalLayout();
++	const auto server = box->lifetime().make_state<bool>(false);
++	box->setTitle(rpl::single(Tr(u"Read all"_q)));
++	const auto add = [&](const QString &text, ReadAllKind kind) {
++		const auto button = content->add(object_ptr<Ui::SettingsButton>(
++			content,
++			rpl::single(text),
++			st::settingsButtonNoIcon));
++		button->setClickedCallback([=] {
++			ReadAll(session, kind, *server);
++			box->closeBox();
++		});
++	};
++	add(Tr(u"Chats without the archive"_q), ReadAllKind::Chats);
++	add(Tr(u"Archive"_q), ReadAllKind::Archive);
++	add(Tr(u"All chats"_q), ReadAllKind::All);
++	if (GhostHidesReads(session)) {
++		Ui::AddSkip(content);
++		const auto checkbox = content->add(
++			object_ptr<Ui::Checkbox>(
++				content,
++				Tr(u"Send read receipts for ghost chats"_q),
++				false,
++				st::defaultBoxCheckbox),
++			st::boxRowPadding);
++		checkbox->checkedChanges(
++		) | rpl::on_next([=](bool checked) {
++			*server = checked;
++		}, checkbox->lifetime());
++	}
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++}
++
++} // namespace
++
++void AddReadAllMenuEntry(
++		not_null<Ui::VerticalLayout*> menu,
++		not_null<Window::SessionController*> controller) {
++	const auto wrap = menu->add(
++		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
++			menu,
++			object_ptr<Ui::VerticalLayout>(menu)));
++	Settings::AddButtonWithIcon(
++		wrap->entity(),
++		rpl::single(Tr(u"Read all"_q)),
++		st::mainMenuButton,
++		{ &st::menuIconMarkRead }
++	)->setClickedCallback([=] {
++		controller->show(Box(ReadAllBox, controller));
++	});
++	wrap->toggleOn(ReadAllMenuValue());
++	wrap->finishAnimating();
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_read_all.h b/Telegram/SourceFiles/tele/tele_read_all.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..98e7c1455fd65af0f7d3bbd27dd30018f2f6d58c
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_read_all.h
+@@ -0,0 +1,17 @@
++#pragma once
++
++namespace Ui {
++class VerticalLayout;
++} // namespace Ui
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++void AddReadAllMenuEntry(
++	not_null<Ui::VerticalLayout*> menu,
++	not_null<Window::SessionController*> controller);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 3421ffe0e2a60822703b7d7cc7457f7dbf6d957b..12a3d12176bd910f8ccf1f6a6a3886febdd0c9f8 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -114,6 +114,7 @@ struct Spec {
+ 		Internal(kOptionHistorySyncAccounts),
+ 		Toggle(kOptionMadBadges),
+ 		Toggle(kOptionHideMadSettingsMenu),
++		Toggle(kOptionReadAllMenu),
+ 		Toggle(kOptionHideStories),
+ 		Toggle(kOptionInvisibleStories),
+ 		Toggle(kOptionHideBotPreviews),
