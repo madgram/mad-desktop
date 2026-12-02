@@ -1,0 +1,500 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:26:46 +0300
+Subject: [PATCH] feat: hide folders only on this device
+
+---
+ Telegram/Resources/langs/mad_ru.json          |   7 +-
+ .../SourceFiles/settings/settings_tele.cpp    |  25 +++
+ Telegram/SourceFiles/tele/tele_folders.cpp    | 201 +++++++++++++++---
+ Telegram/SourceFiles/tele/tele_folders.h      |  16 ++
+ Telegram/SourceFiles/tele/tele_mute.cpp       |   2 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  36 ++++
+ Telegram/SourceFiles/tele/tele_options.h      |   6 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   2 +
+ 8 files changed, 267 insertions(+), 28 deletions(-)
+
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index fe5e8c8dc2ce1e534bd8d030b51cb7c7d3a1431e..e4de7999fa9d4fea6495b751ef8963159a8fde48 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2586,5 +2586,10 @@
+   "Don't notify about their messages in groups": "Не уведомлять о его сообщениях в группах",
+   "Select all from the sender in the message menu": "Выделить все сообщения отправителя в меню сообщения",
+   "Selects their messages loaded in the group.": "Выделяет его сообщения, загруженные в группе.",
+-  "Select all from %1": "Выделить все от %1"
++  "Select all from %1": "Выделить все от %1",
++  "Hide folders on this device": "Скрывать папки на этом устройстве",
++  "Adds hiding to a folder's menu. Other devices still show it.": "Добавляет «Скрыть» в меню папки. На других устройствах она остаётся.",
++  "Folders hidden on this device": "Папки, скрытые на этом устройстве",
++  "Hide on this device": "Скрыть на этом устройстве",
++  "There are no folders yet.": "Папок пока нет."
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index cb0b8983c43002290740e889a29ce3f9f7c36f37..c9cb48039111cf5f2a646f07fe7417bfbf2ffdfc 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -66,6 +66,7 @@
+ #include "tele/tele_mtp_log.h"
+ #include "tele/tele_new_settings.h"
+ #include "tele/tele_deleted_chats.h"
++#include "tele/tele_folders.h"
+ #include "tele/tele_kept_chats_box.h"
+ #include "tele/tele_muted_senders.h"
+ #include "tele/tele_options.h"
+@@ -3046,6 +3047,30 @@ void FillInterface(SectionBuilder &builder) {
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Chat list"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideAllChats);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHideFoldersHere,
++		{ u"folder"_q, u"filter"_q, u"local"_q, u"device"_q },
++		{},
++		[&] {
++			const auto controller = builder.controller();
++			const auto id = u"tele-hidden-folders"_q;
++			const auto name = ::Tele::Tr(u"Folders hidden on this device"_q);
++			WithParent(builder, id, name, ::Tele::kOptionHideFoldersHere, [&] {
++				const auto button = AddButton(builder, {
++					.id = id,
++					.title = rpl::single(name),
++					.st = &st::settingsButtonNoIcon,
++					.onClick = [=] {
++						::Tele::ShowHiddenFoldersBox(controller);
++					},
++					.keywords = { u"folder"_q, u"hidden"_q, u"show"_q },
++				});
++				if (button) {
++					SetupLink(button, id);
++				}
++			});
++		});
+ 	AddOptionToggle(builder, ::Tele::kOptionHideCommunities);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_folders.cpp b/Telegram/SourceFiles/tele/tele_folders.cpp
+index ef9d0e1c1f667446feed9769f89a4816a26f3c29..cd5bf47c8758c5e5e909310ccb7722bc2b4dc986 100644
+--- a/Telegram/SourceFiles/tele/tele_folders.cpp
++++ b/Telegram/SourceFiles/tele/tele_folders.cpp
+@@ -3,8 +3,16 @@
+ #include "data/data_chat_filters.h"
+ #include "data/data_session.h"
+ #include "main/main_session.h"
++#include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
++#include "ui/layers/generic_box.h"
++#include "ui/widgets/checkbox.h"
++#include "ui/widgets/labels.h"
++#include "ui/widgets/menu/menu_add_action_callback.h"
+ #include "window/window_session_controller.h"
++#include "styles/style_boxes.h"
++#include "styles/style_layers.h"
++#include "styles/style_menu_icons.h"
+ 
+ namespace Tele {
+ namespace {
+@@ -16,10 +24,67 @@ using Tabs = std::vector<Data::ChatFilter>;
+ 	return result;
+ }
+ 
+-[[nodiscard]] bool SameTabs(const Tabs &tabs, const Tabs &list) {
++[[nodiscard]] QString AccountTag(not_null<Main::Session*> session) {
++	return QString::number(session->userId().bare);
++}
++
++[[nodiscard]] base::flat_map<QString, base::flat_set<FilterId>> Parse(
++		const QString &value) {
++	auto result = base::flat_map<QString, base::flat_set<FilterId>>();
++	for (const auto &part : value.split(QChar(','), Qt::SkipEmptyParts)) {
++		const auto pair = part.trimmed().split(QChar(':'));
++		if (pair.size() != 2) {
++			continue;
++		}
++		auto ok = false;
++		const auto id = pair[1].toInt(&ok);
++		if (ok && id > 0) {
++			result[pair[0]].emplace(FilterId(id));
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] QString Serialize(
++		const base::flat_map<QString, base::flat_set<FilterId>> &value) {
++	auto list = QStringList();
++	for (const auto &[account, ids] : value) {
++		for (const auto id : ids) {
++			list.push_back(account + ':' + QString::number(id));
++		}
++	}
++	return list.join(QChar(','));
++}
++
++[[nodiscard]] base::flat_set<FilterId> LocallyHidden(
++		not_null<Main::Session*> session) {
++	const auto all = Parse(HiddenFoldersList());
++	const auto i = all.find(AccountTag(session));
++	return (i != end(all)) ? i->second : base::flat_set<FilterId>();
++}
++
++[[nodiscard]] bool HiddenTab(
++		const Data::ChatFilter &filter,
++		const base::flat_set<FilterId> &hidden,
++		bool allChats) {
++	return filter.id() ? hidden.contains(filter.id()) : allChats;
++}
++
++[[nodiscard]] bool AllChatsHidden(not_null<Main::Session*> session) {
++	const auto &list = session->data().chatsFilters().list();
++	return HideAllChats()
++		&& list.size() > 1
++		&& ranges::contains(list, FilterId(), &Data::ChatFilter::id);
++}
++
++[[nodiscard]] bool SameTabs(
++		const Tabs &tabs,
++		const Tabs &list,
++		const base::flat_set<FilterId> &hidden,
++		bool allChats) {
+ 	auto i = begin(tabs);
+ 	for (const auto &filter : list) {
+-		if (!filter.id()) {
++		if (HiddenTab(filter, hidden, allChats)) {
+ 			continue;
+ 		} else if (i == end(tabs)
+ 			|| i->id() != filter.id()
+@@ -36,11 +101,15 @@ using Tabs = std::vector<Data::ChatFilter>;
+ 
+ int HiddenFolderTabs(not_null<Main::Session*> session) {
+ 	const auto &list = session->data().chatsFilters().list();
+-	return (HideAllChats()
+-		&& list.size() > 1
+-		&& ranges::contains(list, FilterId(), &Data::ChatFilter::id))
+-		? 1
+-		: 0;
++	const auto hidden = LocallyHidden(session);
++	const auto allChats = AllChatsHidden(session);
++	auto result = 0;
++	for (const auto &filter : list) {
++		if (HiddenTab(filter, hidden, allChats)) {
++			++result;
++		}
++	}
++	return (result < int(list.size())) ? result : 0;
+ }
+ 
+ const std::vector<Data::ChatFilter> &FolderTabs(
+@@ -49,6 +118,8 @@ const std::vector<Data::ChatFilter> &FolderTabs(
+ 	if (!HiddenFolderTabs(session)) {
+ 		return list;
+ 	}
++	const auto hidden = LocallyHidden(session);
++	const auto allChats = AllChatsHidden(session);
+ 	auto &cache = TabsCache();
+ 	auto i = cache.find(session);
+ 	if (i == end(cache)) {
+@@ -58,10 +129,10 @@ const std::vector<Data::ChatFilter> &FolderTabs(
+ 		});
+ 	}
+ 	auto &tabs = i->second;
+-	if (!SameTabs(tabs, list)) {
++	if (!SameTabs(tabs, list, hidden, allChats)) {
+ 		tabs.clear();
+ 		for (const auto &filter : list) {
+-			if (filter.id()) {
++			if (!HiddenTab(filter, hidden, allChats)) {
+ 				tabs.push_back(filter);
+ 			}
+ 		}
+@@ -82,37 +153,113 @@ std::optional<FilterId> FolderTabId(
+ void RestoreHiddenFolderTabs(
+ 		not_null<Main::Session*> session,
+ 		std::vector<FilterId> &order) {
+-	if (ranges::contains(order, FilterId())) {
+-		return;
+-	}
+ 	const auto &list = session->data().chatsFilters().list();
+-	const auto i = ranges::find(list, FilterId(), &Data::ChatFilter::id);
+-	if (i == end(list)) {
+-		return;
++	for (auto i = 0, count = int(list.size()); i != count; ++i) {
++		const auto id = list[i].id();
++		if (!ranges::contains(order, id)) {
++			const auto position = std::min(i, int(order.size()));
++			order.insert(begin(order) + position, id);
++		}
+ 	}
+-	const auto position = std::min(
+-		int(i - begin(list)),
+-		int(order.size()));
+-	order.insert(begin(order) + position, FilterId());
+ }
+ 
+ rpl::producer<> FolderTabsChanges(not_null<Main::Session*> session) {
+ 	return rpl::merge(
+ 		session->data().chatsFilters().changed(),
+-		HideAllChatsChanges());
++		HideAllChatsChanges(),
++		HiddenFoldersListValue() | rpl::skip(1) | rpl::to_empty);
++}
++
++bool FolderHiddenHere(not_null<Main::Session*> session, FilterId id) {
++	return id && LocallyHidden(session).contains(id);
++}
++
++void SetFolderHiddenHere(
++		not_null<Main::Session*> session,
++		FilterId id,
++		bool hidden) {
++	if (!id) {
++		return;
++	}
++	auto all = Parse(HiddenFoldersList());
++	auto &ids = all[AccountTag(session)];
++	if (hidden) {
++		ids.emplace(id);
++	} else {
++		ids.remove(id);
++	}
++	SetHiddenFoldersList(Serialize(all));
++}
++
++void AddHideFolderAction(
++		not_null<Main::Session*> session,
++		FilterId id,
++		const Ui::Menu::MenuCallback &addAction) {
++	if (!id || !HideFoldersHere()) {
++		return;
++	}
++	addAction(
++		Tr(u"Hide on this device"_q),
++		crl::guard(session, [=] {
++			SetFolderHiddenHere(session, id, true);
++		}),
++		&st::menuIconArchive);
++}
++
++void ShowHiddenFoldersBox(not_null<Window::SessionController*> controller) {
++	const auto session = &controller->session();
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(rpl::single(Tr(u"Folders hidden on this device"_q)));
++		auto any = false;
++		for (const auto &filter : session->data().chatsFilters().list()) {
++			const auto id = filter.id();
++			if (!id) {
++				continue;
++			}
++			any = true;
++			const auto checkbox = box->addRow(object_ptr<Ui::Checkbox>(
++				box,
++				filter.title().text,
++				FolderHiddenHere(session, id),
++				st::defaultBoxCheckbox));
++			checkbox->checkedChanges(
++			) | rpl::on_next([=](bool checked) {
++				SetFolderHiddenHere(session, id, checked);
++			}, checkbox->lifetime());
++		}
++		if (!any) {
++			box->addRow(object_ptr<Ui::FlatLabel>(
++				box,
++				Tr(u"There are no folders yet."_q),
++				st::boxLabel));
++		}
++		box->addButton(rpl::single(Tr(u"Close"_q)), [=] {
++			box->closeBox();
++		});
++	}));
+ }
+ 
+ void SetupFolderTabs(not_null<Window::SessionController*> controller) {
+ 	const auto session = &controller->session();
+ 	const auto check = [=] {
+ 		const auto filters = &session->data().chatsFilters();
+-		if (controller->isPrimary()
+-			&& filters->loaded()
+-			&& !controller->activeChatsFilterCurrent()
+-			&& !controller->openedFolder().current()
+-			&& !controller->openedCommunity().current()
+-			&& HiddenFolderTabs(session)) {
+-			controller->setActiveChatsFilter(filters->defaultId());
++		if (!controller->isPrimary()
++			|| !filters->loaded()
++			|| controller->openedFolder().current()
++			|| controller->openedCommunity().current()
++			|| !HiddenFolderTabs(session)) {
++			return;
++		}
++		const auto active = controller->activeChatsFilterCurrent();
++		if (!active) {
++			if (AllChatsHidden(session)) {
++				controller->setActiveChatsFilter(filters->defaultId());
++			}
++		} else if (FolderHiddenHere(session, active)) {
++			const auto &tabs = FolderTabs(session);
++			if (!tabs.empty()) {
++				controller->setActiveChatsFilter(tabs.front().id());
++			}
+ 		}
+ 	};
+ 	rpl::merge(
+diff --git a/Telegram/SourceFiles/tele/tele_folders.h b/Telegram/SourceFiles/tele/tele_folders.h
+index d3b96761b106c72a0a024802d0d11190d804d8f8..2a911bac2bc3043355c4d7fb277c36bbca87ce9e 100644
+--- a/Telegram/SourceFiles/tele/tele_folders.h
++++ b/Telegram/SourceFiles/tele/tele_folders.h
+@@ -8,6 +8,10 @@ namespace Main {
+ class Session;
+ } // namespace Main
+ 
++namespace Ui::Menu {
++struct MenuCallback;
++} // namespace Ui::Menu
++
+ namespace Window {
+ class SessionController;
+ } // namespace Window
+@@ -25,6 +29,18 @@ void RestoreHiddenFolderTabs(
+ 	std::vector<FilterId> &order);
+ [[nodiscard]] rpl::producer<> FolderTabsChanges(
+ 	not_null<Main::Session*> session);
++[[nodiscard]] bool FolderHiddenHere(
++	not_null<Main::Session*> session,
++	FilterId id);
++void SetFolderHiddenHere(
++	not_null<Main::Session*> session,
++	FilterId id,
++	bool hidden);
++void AddHideFolderAction(
++	not_null<Main::Session*> session,
++	FilterId id,
++	const Ui::Menu::MenuCallback &addAction);
++void ShowHiddenFoldersBox(not_null<Window::SessionController*> controller);
+ void SetupFolderTabs(not_null<Window::SessionController*> controller);
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_mute.cpp b/Telegram/SourceFiles/tele/tele_mute.cpp
+index 32f1e6d9fd43d00f84242c07b4d7abbd145b2a3b..11b06e65a5f173633a3a57ff302d76d57c8a5672 100644
+--- a/Telegram/SourceFiles/tele/tele_mute.cpp
++++ b/Telegram/SourceFiles/tele/tele_mute.cpp
+@@ -16,6 +16,7 @@
+ #include "storage/storage_account.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_menu_apply.h"
++#include "tele/tele_folders.h"
+ #include "tele/tele_options.h"
+ #include "ui/widgets/menu/menu_add_action_callback.h"
+ #include "ui/widgets/menu/menu_toggle.h"
+@@ -373,6 +374,7 @@ void AddMuteFolderAction(
+ 		not_null<Main::Session*> session,
+ 		FilterId id,
+ 		const Ui::Menu::MenuCallback &addAction) {
++	AddHideFolderAction(session, id, addAction);
+ 	const auto state = State::Find(session);
+ 	if (!id || !state || !MuteFolders()) {
+ 		return;
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 41df215b55fe1a6fb860ab89ce839987e936c2de..6fd203b6418a6d711f77b3880364e27ee6e12b81 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -89,6 +89,8 @@ const char kOptionShareLinkWarning[] = "tele-share-link-warning";
+ const char kOptionLinkPreviews[] = "tele-link-previews";
+ const char kOptionLinkPreviewMenu[] = "tele-link-preview-menu";
+ const char kOptionHideAllChats[] = "tele-hide-all-chats";
++const char kOptionHideFoldersHere[] = "tele-hide-folders-here";
++const char kOptionHiddenFolders[] = "tele-hidden-folders";
+ const char kOptionHideCommunities[] = "tele-hide-communities";
+ const char kOptionHideGiftOffers[] = "tele-hide-gift-offers";
+ const char kOptionHideSimilar[] = "tele-hide-similar";
+@@ -752,6 +754,18 @@ base::options::toggle LinkPreviewMenuOption({
+ 	.defaultValue = true,
+ });
+ 
++base::options::toggle HideFoldersHereOption({
++	.id = kOptionHideFoldersHere,
++	.name = "Hide folders on this device",
++	.description = "Adds hiding to a folder's menu. Other devices still "
++		"show it.",
++});
++
++base::options::option<QString> HiddenFoldersOption({
++	.id = kOptionHiddenFolders,
++	.name = "Folders hidden on this device",
++});
++
+ base::options::toggle HideAllChatsOption({
+ 	.id = kOptionHideAllChats,
+ 	.name = "Hide the All chats folder",
+@@ -3046,6 +3060,28 @@ bool LinkPreviewMenu() {
+ 	return LinkPreviewMenuOption.value();
+ }
+ 
++bool HideFoldersHere() {
++	return HideFoldersHereOption.value();
++}
++
++QString HiddenFoldersList() {
++	return HiddenFoldersOption.value();
++}
++
++void SetHiddenFoldersList(const QString &value) {
++	HiddenFoldersOption.set(value);
++}
++
++rpl::producer<QString> HiddenFoldersListValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		HiddenFoldersOption.changes()
++	) | rpl::map([] {
++		return HiddenFoldersOption.value();
++	});
++}
++
+ bool HideAllChats() {
+ 	return HideAllChatsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 9c9ef4839db23c651cf38fa1e6b1dfd47622b95e..d548465c6f2ee9c30fb24e60843e58cf86a9f98d 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -80,6 +80,8 @@ extern const char kOptionShareLinkWarning[];
+ extern const char kOptionLinkPreviews[];
+ extern const char kOptionLinkPreviewMenu[];
+ extern const char kOptionHideAllChats[];
++extern const char kOptionHideFoldersHere[];
++extern const char kOptionHiddenFolders[];
+ extern const char kOptionHideCommunities[];
+ extern const char kOptionHideGiftOffers[];
+ extern const char kOptionHideSimilar[];
+@@ -434,6 +436,10 @@ void SetLinkPreviews(const QString &value);
+ [[nodiscard]] bool LinkPreviewMenu();
+ [[nodiscard]] bool HideAllChats();
+ [[nodiscard]] rpl::producer<> HideAllChatsChanges();
++[[nodiscard]] bool HideFoldersHere();
++[[nodiscard]] QString HiddenFoldersList();
++void SetHiddenFoldersList(const QString &value);
++[[nodiscard]] rpl::producer<QString> HiddenFoldersListValue();
+ [[nodiscard]] bool HideCommunities();
+ [[nodiscard]] rpl::producer<> HideCommunitiesChanges();
+ [[nodiscard]] bool HideGiftOffers();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 2992a9e8413c96b85d5fd53e96225f56e754b4e7..b13cf158a89420039e940cdf512d12ec2bde130c 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -165,6 +165,7 @@ struct Spec {
+ 		Toggle(kOptionShareLinkWarning),
+ 		Toggle(kOptionRewritePreviewOnly),
+ 		Toggle(kOptionHideAllChats),
++		Toggle(kOptionHideFoldersHere),
+ 		Toggle(kOptionHideCommunities),
+ 		Toggle(kOptionHideGiftOffers),
+ 		Toggle(kOptionHideSimilar),
+@@ -470,6 +471,7 @@ struct Spec {
+ 		Device(kOptionAppIcon, Kind::AppIcon),
+ 		Device(kOptionTrayIcon, Kind::TrayIcon),
+ 		Internal(kOptionChangelogShown),
++		Internal(kOptionHiddenFolders),
+ 		Internal(kOptionRememberedMusicVolume),
+ 		Internal(kOptionRememberedVideoVolume),
+ 		Internal(kOptionRememberedVoiceVolume),
