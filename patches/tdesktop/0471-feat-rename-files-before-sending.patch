@@ -1,0 +1,318 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:01:51 +0300
+Subject: [PATCH] feat: rename files before sending
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   5 +-
+ Telegram/SourceFiles/boxes/send_files_box.cpp |   2 +
+ Telegram/SourceFiles/boxes/send_files_box.h   |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  11 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../SourceFiles/tele/tele_rename_file.cpp     | 120 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_rename_file.h  |  16 +++
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ 10 files changed, 164 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_rename_file.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_rename_file.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 3f59419c829adcb681776b7e90f220df04635b68..e2509c0bda8eaaadffec35b4dab86363cce129bf 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3445,6 +3445,8 @@ PRIVATE
+     tele/tele_extract_audio.h
+     tele/tele_long_text.cpp
+     tele/tele_long_text.h
++    tele/tele_rename_file.cpp
++    tele/tele_rename_file.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 5c8fa5a021b76583fee102288a4f4e4a2066af71..48946e44643b7c960a3ebcbb118b632370bd9a03 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2655,5 +2655,8 @@
+   "There's no sound to save.": "Здесь нет звука.",
+   "Audio saved.": "Звук сохранён.",
+   "Send long text as one .txt file": "Отправлять длинный текст одним .txt",
+-  "Only text over the message length limit.": "Только текст длиннее лимита сообщения."
++  "Only text over the message length limit.": "Только текст длиннее лимита сообщения.",
++  "Rename files before sending": "Переименование файлов перед отправкой",
++  "Right-click a file in the sending window.": "Правый клик по файлу в окне отправки.",
++  "Rename file": "Переименовать файл"
+ }
+diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
+index 282b36f47075237037b5390ebd083509b2e6702d..881f11a4c408f8d2a55c2d99ab1ad4563219825a 100644
+--- a/Telegram/SourceFiles/boxes/send_files_box.cpp
++++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
+@@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_audio_voice.h"
+ #include "tele/tele_drafts_compose.h"
+ #include "tele/tele_link_rewrites.h"
++#include "tele/tele_rename_file.h"
+ #include "tele/tele_send_files.h"
+ #include "ui/boxes/time_picker_box.h"
+ #include "ui/chat/attach/attach_album_preview.h"
+@@ -1975,6 +1976,7 @@ void SendFilesBox::pushBlock(int from, int till) {
+ 				});
+ 			});
+ 		Tele::AddSendAsVoiceAction(this, state->menu.get(), fileIndex);
++		Tele::AddRenameFileAction(this, state->menu.get(), fileIndex);
+ 		const auto ttlUser = _toPeer->asUser();
+ 		const auto canSetTtl = !hasPrice()
+ 			&& (_sendType == Api::SendType::Normal)
+diff --git a/Telegram/SourceFiles/boxes/send_files_box.h b/Telegram/SourceFiles/boxes/send_files_box.h
+index 8d5dfc4c5b99fe6383c14ecd3da75febbb11ecaa..e5aa8379233bb1616208ddc197548b1ee1169b5a 100644
+--- a/Telegram/SourceFiles/boxes/send_files_box.h
++++ b/Telegram/SourceFiles/boxes/send_files_box.h
+@@ -70,6 +70,7 @@ class ReplyPillHeader;
+ namespace Tele {
+ struct SendFilesBoxAccess;
+ struct SendFilesVoiceAccess;
++struct SendFilesRenameAccess;
+ } // namespace Tele
+ 
+ enum class SendFilesAllow {
+@@ -177,6 +178,7 @@ protected:
+ private:
+ 	friend struct Tele::SendFilesBoxAccess;
+ 	friend struct Tele::SendFilesVoiceAccess;
++	friend struct Tele::SendFilesRenameAccess;
+ 
+ 	using MenuAction = SendMenu::Action;
+ 	using MenuDetails = SendMenu::Details;
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 7f4764e01122a3529e88d8208daa605ff127b850..148c970d37f86e79e6bf42065ed40cc7edb4a681 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3913,6 +3913,10 @@ void FillSending(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionLongTextAsFile,
+ 		{ u"long"_q, u"split"_q, u"txt"_q, u"limit"_q, u"4096"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionRenameBeforeSend,
++		{ u"rename"_q, u"file name"_q, u"attach"_q });
+ 	AddSnippets(builder);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Confirmations"_q);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 93534421672a2088a1a785f3cf8ab4192f7aa1e1..d741371f1248a51267eceefbb2fba337c92e0975 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -216,6 +216,7 @@ const char kOptionCalcmulaPreview[] = "tele-calcmula-preview";
+ const char kOptionCalcmulaInline[] = "tele-calcmula-inline";
+ const char kOptionTranslateOut[] = "tele-translate-out";
+ const char kOptionLongTextAsFile[] = "tele-long-text-file";
++const char kOptionRenameBeforeSend[] = "tele-rename-before-send";
+ const char kOptionCopyEmojiId[] = "tele-copy-emoji-id";
+ const char kOptionCopyFilePath[] = "tele-copy-file-path";
+ const char kOptionRestrictMenu[] = "tele-restrict-menu";
+@@ -1688,6 +1689,12 @@ base::options::toggle CalcmulaInlineOption({
+ 	.defaultValue = true,
+ });
+ 
++base::options::toggle RenameBeforeSendOption({
++	.id = kOptionRenameBeforeSend,
++	.name = "Rename files before sending",
++	.description = "Right-click a file in the sending window.",
++});
++
+ base::options::toggle LongTextAsFileOption({
+ 	.id = kOptionLongTextAsFile,
+ 	.name = "Send long text as one .txt file",
+@@ -4242,6 +4249,10 @@ bool CalcmulaInline() {
+ 	return CalcmulaInlineOption.value();
+ }
+ 
++bool RenameBeforeSend() {
++	return RenameBeforeSendOption.value();
++}
++
+ bool LongTextAsFile() {
+ 	return LongTextAsFileOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index c988d234c7bf2267123b0ced526edd914d6bd7fc..0218e5a9304f3d511b4358af9d3f2ea92da34549 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -211,6 +211,7 @@ extern const char kOptionCalcmulaPreview[];
+ extern const char kOptionCalcmulaInline[];
+ extern const char kOptionTranslateOut[];
+ extern const char kOptionLongTextAsFile[];
++extern const char kOptionRenameBeforeSend[];
+ extern const char kOptionCopyEmojiId[];
+ extern const char kOptionCopyFilePath[];
+ extern const char kOptionRestrictMenu[];
+@@ -656,6 +657,7 @@ void SetStreamerMode(bool enabled);
+ [[nodiscard]] bool CalcmulaInline();
+ [[nodiscard]] bool TranslateOut();
+ [[nodiscard]] bool LongTextAsFile();
++[[nodiscard]] bool RenameBeforeSend();
+ [[nodiscard]] bool CopyEmojiId();
+ [[nodiscard]] bool CopyFilePath();
+ [[nodiscard]] bool RestrictMenu();
+diff --git a/Telegram/SourceFiles/tele/tele_rename_file.cpp b/Telegram/SourceFiles/tele/tele_rename_file.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b9e7f8dcb56af66d5ff1dcde6e9f15536d5a3de
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_rename_file.cpp
+@@ -0,0 +1,120 @@
++#include "tele/tele_rename_file.h"
++
++#include "boxes/send_files_box.h"
++#include "chat_helpers/compose/compose_show.h"
++#include "lang/lang_keys.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/chat/attach/attach_prepare.h"
++#include "ui/chat/attach/attach_send_files_way.h"
++#include "ui/layers/generic_box.h"
++#include "ui/widgets/fields/input_field.h"
++#include "ui/widgets/popup_menu.h"
++#include "styles/style_layers.h"
++#include "styles/style_menu_icons.h"
++
++#include <QtCore/QFileInfo>
++
++namespace Tele {
++
++struct SendFilesRenameAccess {
++	static void AddAction(
++		not_null<SendFilesBox*> box,
++		not_null<Ui::PopupMenu*> menu,
++		int index);
++};
++
++namespace {
++
++[[nodiscard]] bool ValidName(const QString &name) {
++	static const auto forbidden = QString::fromLatin1("\\/:*?\"<>|");
++	if (name.isEmpty() || name == u"."_q || name == u".."_q) {
++		return false;
++	}
++	for (const auto &ch : name) {
++		if (forbidden.contains(ch) || ch.unicode() < 32) {
++			return false;
++		}
++	}
++	return true;
++}
++
++void RenameBox(
++		not_null<Ui::GenericBox*> box,
++		QString name,
++		Fn<void(QString)> done) {
++	box->setTitle(rpl::single(Tr(u"Rename file"_q)));
++	const auto field = box->addRow(object_ptr<Ui::InputField>(
++		box,
++		st::defaultInputField,
++		rpl::single(Tr(u"File name"_q)),
++		name));
++	box->setFocusCallback([=] {
++		field->setFocusFast();
++		field->selectAll();
++	});
++	const auto submit = [=] {
++		const auto value = field->getLastText().trimmed();
++		if (!ValidName(value)) {
++			field->showError();
++			return;
++		}
++		done(value);
++		box->closeBox();
++	};
++	field->submits(
++	) | rpl::on_next([=] {
++		submit();
++	}, field->lifetime());
++	box->addButton(tr::lng_settings_save(), submit);
++	box->addButton(tr::lng_cancel(), [=] {
++		box->closeBox();
++	});
++}
++
++} // namespace
++
++void SendFilesRenameAccess::AddAction(
++		not_null<SendFilesBox*> box,
++		not_null<Ui::PopupMenu*> menu,
++		int index) {
++	if (!RenameBeforeSend()
++		|| index < 0
++		|| index >= int(box->_list.files.size())) {
++		return;
++	}
++	const auto &file = box->_list.files[index];
++	using Type = Ui::PreparedFile::Type;
++	const auto asFile = (file.type == Type::File)
++		|| (file.type == Type::Music)
++		|| !box->_sendWay.current().sendImagesAsPhotos();
++	if (!asFile) {
++		return;
++	}
++	const auto current = !file.displayName.isEmpty()
++		? file.displayName
++		: QFileInfo(file.path).fileName();
++	const auto weak = QPointer<SendFilesBox>(box.get());
++	const auto show = box->_show;
++	menu->addAction(Tr(u"Rename"_q), [=] {
++		show->showBox(Box(RenameBox, current, [=](QString name) {
++			const auto strong = weak.data();
++			if (!strong || index >= int(strong->_list.files.size())) {
++				return;
++			}
++			strong->_list.files[index].displayName = name;
++			if (!strong->setDisplayNameInSingleFilePreview(index, name)) {
++				strong->refreshAllAfterChanges(0);
++			}
++		}));
++	}, &st::menuIconEdit);
++}
++
++void AddRenameFileAction(
++		not_null<SendFilesBox*> box,
++		not_null<Ui::PopupMenu*> menu,
++		int index) {
++	SendFilesRenameAccess::AddAction(box, menu, index);
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_rename_file.h b/Telegram/SourceFiles/tele/tele_rename_file.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..9a932946fd543e68a6ec8297e8db07e73374cf1d
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_rename_file.h
+@@ -0,0 +1,16 @@
++#pragma once
++
++class SendFilesBox;
++
++namespace Ui {
++class PopupMenu;
++} // namespace Ui
++
++namespace Tele {
++
++void AddRenameFileAction(
++	not_null<SendFilesBox*> box,
++	not_null<Ui::PopupMenu*> menu,
++	int index);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 6c1661c9b3e78c93c05f058e22ac55c47d035499..c4fed805bf39f42bc863286e6b41664dd2578108 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -287,6 +287,7 @@ struct Spec {
+ 		Toggle(kOptionCalcmulaInline),
+ 		Toggle(kOptionTranslateOut),
+ 		Toggle(kOptionLongTextAsFile),
++		Toggle(kOptionRenameBeforeSend),
+ 		Toggle(kOptionCopyEmojiId),
+ 		Toggle(kOptionCopyFilePath),
+ 		Toggle(kOptionRestrictMenu),
