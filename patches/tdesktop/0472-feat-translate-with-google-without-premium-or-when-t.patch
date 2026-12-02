@@ -1,0 +1,313 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:03:04 +0300
+Subject: [PATCH] feat: translate with google without premium or when telegram
+ can't
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/mad_ru.json          |  8 +-
+ .../SourceFiles/lang/translate_provider.cpp   |  7 +-
+ .../SourceFiles/settings/settings_tele.cpp    | 17 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 36 +++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  6 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  2 +
+ Telegram/SourceFiles/tele/tele_translator.cpp | 81 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_translator.h   | 15 ++++
+ 9 files changed, 172 insertions(+), 2 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_translator.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_translator.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index e2509c0bda8eaaadffec35b4dab86363cce129bf..397c4f81892575ba78396247867afa99bf27b5be 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3447,6 +3447,8 @@ PRIVATE
+     tele/tele_long_text.h
+     tele/tele_rename_file.cpp
+     tele/tele_rename_file.h
++    tele/tele_translator.cpp
++    tele/tele_translator.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 48946e44643b7c960a3ebcbb118b632370bd9a03..4f8611447521a9491c6faf90590ecc2eab22458e 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2658,5 +2658,11 @@
+   "Only text over the message length limit.": "Только текст длиннее лимита сообщения.",
+   "Rename files before sending": "Переименование файлов перед отправкой",
+   "Right-click a file in the sending window.": "Правый клик по файлу в окне отправки.",
+-  "Rename file": "Переименовать файл"
++  "Rename file": "Переименовать файл",
++  "Translation": "Перевод",
++  "Translator": "Переводчик",
++  "Google works without Premium and gets the text.": "Google работает без Premium и получает текст.",
++  "Translate with Google when Telegram can't": "Переводить через Google, если Telegram не может",
++  "The text goes to Google.": "Текст уходит в Google.",
++  "Google": "Google"
+ }
+diff --git a/Telegram/SourceFiles/lang/translate_provider.cpp b/Telegram/SourceFiles/lang/translate_provider.cpp
+index ff6e43e1ecdf39869bb7c9d04cc2a1d1cca58ec5..76a9323c60b2b7969e7c4c9978094758ae570c12 100644
+--- a/Telegram/SourceFiles/lang/translate_provider.cpp
++++ b/Telegram/SourceFiles/lang/translate_provider.cpp
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/translate_mtproto_provider.h"
+ #include "lang/translate_url_provider.h"
+ #include "platform/platform_translate_provider.h"
++#include "tele/tele_translator.h"
+ 
+ namespace {
+ 
+@@ -38,11 +39,15 @@ std::unique_ptr<TranslateProvider> CreateTranslateProvider(
+ 		&& urlTemplate.contains(u"%q"_q)) {
+ 		return CreateUrlTranslateProvider(urlTemplate);
+ 	}
++	if (auto google = Tele::CreateGoogleTranslateProvider()) {
++		return google;
++	}
+ 	if (Core::App().settings().usePlatformTranslation()
+ 		&& Platform::IsTranslateProviderAvailable()) {
+ 		return Platform::CreateTranslateProvider();
+ 	}
+-	return CreateMTProtoTranslateProvider(session);
++	return Tele::WithTranslateFallback(
++		CreateMTProtoTranslateProvider(session));
+ }
+ 
+ TranslateProviderRequest PrepareTranslateProviderRequest(
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 148c970d37f86e79e6bf42065ed40cc7edb4a681..4730cc1e701144640b6efdc50c1b3e6954b21c92 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3602,6 +3602,23 @@ void FillMessages(SectionBuilder &builder) {
+ 		::Tele::kOptionCollapseJoins,
+ 		{ u"service"_q, u"joined"_q, u"left"_q, u"collapse"_q });
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Translation"_q);
++	AddButtonChoice(
++		builder,
++		::Tele::kOptionTranslator,
++		::Tele::Translator,
++		::Tele::SetTranslator,
++		::Tele::TranslatorValue,
++		{
++			{ QString(), u"Telegram"_q },
++			{ u"google"_q, u"Google"_q },
++		},
++		{ u"translate"_q, u"google"_q, u"premium"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionTranslatorFallback,
++		{ u"translate"_q, u"google"_q, u"premium"_q });
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Bubbles"_q);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index d741371f1248a51267eceefbb2fba337c92e0975..ab1db7f5eb86139d71535ba79d19226f13e7238b 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -215,6 +215,8 @@ const char kOptionCalcmula[] = "tele-calcmula";
+ const char kOptionCalcmulaPreview[] = "tele-calcmula-preview";
+ const char kOptionCalcmulaInline[] = "tele-calcmula-inline";
+ const char kOptionTranslateOut[] = "tele-translate-out";
++const char kOptionTranslator[] = "tele-translator";
++const char kOptionTranslatorFallback[] = "tele-translator-fallback";
+ const char kOptionLongTextAsFile[] = "tele-long-text-file";
+ const char kOptionRenameBeforeSend[] = "tele-rename-before-send";
+ const char kOptionCopyEmojiId[] = "tele-copy-emoji-id";
+@@ -1701,6 +1703,18 @@ base::options::toggle LongTextAsFileOption({
+ 	.description = "Only text over the message length limit.",
+ });
+ 
++base::options::option<QString> TranslatorOption({
++	.id = kOptionTranslator,
++	.name = "Translator",
++	.description = "Google works without Premium and gets the text.",
++});
++
++base::options::toggle TranslatorFallbackOption({
++	.id = kOptionTranslatorFallback,
++	.name = "Translate with Google when Telegram can't",
++	.description = "The text goes to Google.",
++});
++
+ base::options::toggle TranslateOutOption({
+ 	.id = kOptionTranslateOut,
+ 	.name = "Translate before sending",
+@@ -4257,6 +4271,28 @@ bool LongTextAsFile() {
+ 	return LongTextAsFileOption.value();
+ }
+ 
++QString Translator() {
++	return TranslatorOption.value();
++}
++
++void SetTranslator(const QString &value) {
++	TranslatorOption.set(value);
++}
++
++rpl::producer<QString> TranslatorValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		TranslatorOption.changes()
++	) | rpl::map([] {
++		return TranslatorOption.value();
++	});
++}
++
++bool TranslatorFallback() {
++	return TranslatorFallbackOption.value();
++}
++
+ bool TranslateOut() {
+ 	return TranslateOutOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 0218e5a9304f3d511b4358af9d3f2ea92da34549..e63ad7f81d9fcdac3084060ee9eeac7a9bfbded1 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -210,6 +210,8 @@ extern const char kOptionCalcmula[];
+ extern const char kOptionCalcmulaPreview[];
+ extern const char kOptionCalcmulaInline[];
+ extern const char kOptionTranslateOut[];
++extern const char kOptionTranslator[];
++extern const char kOptionTranslatorFallback[];
+ extern const char kOptionLongTextAsFile[];
+ extern const char kOptionRenameBeforeSend[];
+ extern const char kOptionCopyEmojiId[];
+@@ -656,6 +658,10 @@ void SetStreamerMode(bool enabled);
+ [[nodiscard]] bool CalcmulaPreview();
+ [[nodiscard]] bool CalcmulaInline();
+ [[nodiscard]] bool TranslateOut();
++[[nodiscard]] QString Translator();
++void SetTranslator(const QString &value);
++[[nodiscard]] rpl::producer<QString> TranslatorValue();
++[[nodiscard]] bool TranslatorFallback();
+ [[nodiscard]] bool LongTextAsFile();
+ [[nodiscard]] bool RenameBeforeSend();
+ [[nodiscard]] bool CopyEmojiId();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index c4fed805bf39f42bc863286e6b41664dd2578108..5d6f1939208f14e8acd6e9ee75af21533d6857d6 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -286,6 +286,8 @@ struct Spec {
+ 		Toggle(kOptionCalcmulaPreview),
+ 		Toggle(kOptionCalcmulaInline),
+ 		Toggle(kOptionTranslateOut),
++		Choice(kOptionTranslator, { QString(), u"google"_q }),
++		Toggle(kOptionTranslatorFallback),
+ 		Toggle(kOptionLongTextAsFile),
+ 		Toggle(kOptionRenameBeforeSend),
+ 		Toggle(kOptionCopyEmojiId),
+diff --git a/Telegram/SourceFiles/tele/tele_translator.cpp b/Telegram/SourceFiles/tele/tele_translator.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..7744e53ab637103bbaad3c4df3dc9d4d1793c45c
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_translator.cpp
+@@ -0,0 +1,81 @@
++#include "tele/tele_translator.h"
++
++#include "lang/translate_url_provider.h"
++#include "tele/tele_launch_flags.h"
++#include "tele/tele_options.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] QString GoogleTemplate() {
++	return u"https://translate.googleapis.com/translate_a/single"
++		"?client=gtx&sl=%f&tl=%t&dt=t&q=%q"_q;
++}
++
++class FallbackProvider final : public Ui::TranslateProvider {
++public:
++	explicit FallbackProvider(std::unique_ptr<Ui::TranslateProvider> primary)
++	: _primary(std::move(primary)) {
++	}
++
++	~FallbackProvider() {
++		*_alive = false;
++	}
++
++	[[nodiscard]] bool supportsMessageId() const override {
++		return _primary->supportsMessageId();
++	}
++
++	void request(
++			Ui::TranslateProviderRequest request,
++			LanguageId to,
++			Fn<void(Ui::TranslateProviderResult)> done) override {
++		auto copy = request;
++		const auto alive = _alive;
++		_primary->request(std::move(request), to, [=](
++				Ui::TranslateProviderResult result) {
++			if (!*alive) {
++				return;
++			} else if ((result.error == Ui::TranslateProviderError::None
++					&& result.text)
++				|| copy.text.text.isEmpty()
++				|| !TranslatorFallback()
++				|| OfflineForLaunch()) {
++				done(std::move(result));
++				return;
++			}
++			if (!_fallback) {
++				_fallback = Ui::CreateUrlTranslateProvider(GoogleTemplate());
++			}
++			auto fallback = copy;
++			fallback.msgId = 0;
++			_fallback->request(std::move(fallback), to, done);
++		});
++	}
++
++private:
++	std::unique_ptr<Ui::TranslateProvider> _primary;
++	std::unique_ptr<Ui::TranslateProvider> _fallback;
++	std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
++
++};
++
++} // namespace
++
++auto CreateGoogleTranslateProvider()
++-> std::unique_ptr<Ui::TranslateProvider> {
++	if (Translator() != u"google"_q || OfflineForLaunch()) {
++		return nullptr;
++	}
++	return Ui::CreateUrlTranslateProvider(GoogleTemplate());
++}
++
++auto WithTranslateFallback(std::unique_ptr<Ui::TranslateProvider> provider)
++-> std::unique_ptr<Ui::TranslateProvider> {
++	if (!TranslatorFallback() || OfflineForLaunch()) {
++		return provider;
++	}
++	return std::make_unique<FallbackProvider>(std::move(provider));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_translator.h b/Telegram/SourceFiles/tele/tele_translator.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6945962dce6e6f8c5b274e009813ecbbd21f532
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_translator.h
+@@ -0,0 +1,15 @@
++#pragma once
++
++namespace Ui {
++class TranslateProvider;
++} // namespace Ui
++
++namespace Tele {
++
++[[nodiscard]] auto CreateGoogleTranslateProvider()
++-> std::unique_ptr<Ui::TranslateProvider>;
++[[nodiscard]] auto WithTranslateFallback(
++	std::unique_ptr<Ui::TranslateProvider> provider)
++-> std::unique_ptr<Ui::TranslateProvider>;
++
++} // namespace Tele
