@@ -1,0 +1,713 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:39:23 +0300
+Subject: [PATCH] feat: hide service messages by type and show joins in one
+ line
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  23 +-
+ Telegram/SourceFiles/history/history_item.cpp |   2 +
+ .../history/view/history_view_element.cpp     |   7 +-
+ Telegram/SourceFiles/main/main_session.cpp    |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |  33 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  73 ++++
+ Telegram/SourceFiles/tele/tele_options.h      |  13 +
+ .../tele/tele_service_messages.cpp            | 340 ++++++++++++++++++
+ .../SourceFiles/tele/tele_service_messages.h  |  32 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |   6 +
+ 11 files changed, 531 insertions(+), 2 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_service_messages.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_service_messages.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 456fd72526dd8f27468f78924671ec7c84eaa9e7..57673b2d340284bdd17cfc1f1f8473aedb30ef77 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3433,6 +3433,8 @@ PRIVATE
+     tele/tele_quick_modes.h
+     tele/tele_read_all.cpp
+     tele/tele_read_all.h
++    tele/tele_service_messages.cpp
++    tele/tele_service_messages.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index fa1c476bfea59054a7d6e09fea24f22a69760569..c24ca1e77e7befdc6f6d22dd8b51eb06f882105e 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2598,5 +2598,26 @@
+   "Asks whether to read chats, the archive or both.": "Спрашивает, что читать: чаты, архив или всё.",
+   "Read all": "Прочитать всё",
+   "Chats without the archive": "Чаты без архива",
+-  "Send read receipts for ghost chats": "Отправить прочтение в чатах призрака"
++  "Send read receipts for ghost chats": "Отправить прочтение в чатах призрака",
++  "Service messages": "Служебные сообщения",
++  "Hide service messages": "Скрывать служебные сообщения",
++  "Joins and leaves": "Вступления и выходы",
++  "Pinned messages": "Закреплённые сообщения",
++  "Photo, title and theme changes": "Смена фото, названия и темы",
++  "Other service messages": "Остальные служебные",
++  "Timers, game scores, topics, boosts, screenshots, checklist and poll changes.": "Таймеры, счёт в играх, темы, бусты, скриншоты, изменения чек-листов и опросов.",
++  "Joins in one line": "Вступления одной строкой",
++  "Joins and leaves in a row become one line that opens on click.": "Вступления и выходы подряд сворачиваются в одну строку, она раскрывается по клику.",
++  "1 member joined": "1 участник вступил",
++  "%1 members joined": [
++    "%1 участник вступил",
++    "%1 участника вступили",
++    "%1 участников вступили"
++  ],
++  "1 member left": "1 участник вышел",
++  "%1 members left": [
++    "%1 участник вышел",
++    "%1 участника вышли",
++    "%1 участников вышли"
++  ]
+ }
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index cc72b404cb55cc44fe267b64903abfb9a6a0eb08..783729cb82a507e732f0019b76e15effba622917 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_mad_links.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_send_order.h"
++#include "tele/tele_service_messages.h"
+ #include "tele/tele_shot.h"
+ #include "tgw/tgw_media.h"
+ #include "ui/text/format_values.h"
+@@ -6298,6 +6299,7 @@ void HistoryItem::applyServiceDateEdition(const MTPDmessageService &data) {
+ }
+ 
+ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
++	Tele::RememberServiceAction(this, action);
+ 	auto prepareChatAddUserText = [this](const MTPDmessageActionChatAddUser &action) {
+ 		auto result = PreparedServiceText();
+ 		const auto &users = action.vusers().v;
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index bf5f1fbc581f0d201cdb4a9d64f37aa57ceea78c..56dd8f4830b40a4c435cfd4d5a9e644eda2103db 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_options.h"
+ #include "tele/tele_recover_forwarded.h"
+ #include "tele/tele_send_order.h"
++#include "tele/tele_service_messages.h"
+ #include "tele/tele_shot.h"
+ #include "tele/tele_shot_sharp.h"
+ #include "tele/tele_time.h"
+@@ -1667,7 +1668,8 @@ bool Element::isHidden() const {
+ 		|| Tele::IgnoredHidden(this)
+ 		|| Tele::Scripting::DecoratedHidden(data())
+ 		|| Tele::CommunityServiceHidden(this)
+-		|| Tele::GiftOfferServiceHidden(this);
++		|| Tele::GiftOfferServiceHidden(this)
++		|| Tele::ServiceMessageHidden(this);
+ }
+ 
+ void Element::overrideMedia(std::unique_ptr<Media> media) {
+@@ -1965,6 +1967,9 @@ int Element::textHeightFor(int textWidth) const {
+ }
+ 
+ auto Element::contextDependentServiceText() -> TextWithLinks {
++	if (auto joins = Tele::CollapsedJoinsText(this); !joins.links.empty()) {
++		return { std::move(joins.text), std::move(joins.links) };
++	}
+ 	const auto item = data();
+ 	if (item->Has<HistoryServiceGramTransfer>() && !Tele::NoMoney()) {
+ 		auto prepared = item->prepareGramTransferText(false);
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 6f580de6dd7bb6185aba090056412413670113d1..846b6802350c04cbe5775adbb9d77e1e506f2d56 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_punctual_scheduled.h"
+ #include "tele/scripting/tele_script_hooks.h"
+ #include "tele/tele_send_order.h"
++#include "tele/tele_service_messages.h"
+ #include "tgw/tgw_storage.h"
+ #include "ui/layers/generic_box.h"
+ #include "ui/text/text_utilities.h"
+@@ -312,6 +313,7 @@ Session::Session(
+ 	Tele::SetupProtectedCopies(this);
+ 	Tele::SetupCommunities(this);
+ 	Tele::SetupGiftOffers(this);
++	Tele::SetupServiceMessages(this);
+ 	Tele::SetupMoneyIncoming(this);
+ 	Tele::SetupLocalPins(this);
+ 	Tele::SetupBookmarks(this);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 4d52e9b765bb7335907109d8b117985c1c5a78fc..a2872b6e6049ade9a4f5a87d157dbcbdde33616c 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3518,6 +3518,39 @@ void FillMessages(SectionBuilder &builder) {
+ 		::Tele::kOptionPromoteReplyQuotes,
+ 		{ u"reply"_q, u"blockquote"_q, u"rich"_q });
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Service messages"_q);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHideService,
++		{ u"service"_q, u"joined"_q, u"pinned"_q, u"system"_q },
++		{},
++		[&] {
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideServiceJoins,
++				{ u"joined"_q, u"left"_q, u"added"_q, u"removed"_q },
++				::Tele::kOptionHideService);
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideServicePins,
++				{ u"pinned"_q },
++				::Tele::kOptionHideService);
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideServicePhotos,
++				{ u"photo"_q, u"title"_q, u"theme"_q, u"wallpaper"_q },
++				::Tele::kOptionHideService);
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideServiceOther,
++				{},
++				::Tele::kOptionHideService);
++		});
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionCollapseJoins,
++		{ u"service"_q, u"joined"_q, u"left"_q, u"collapse"_q });
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Bubbles"_q);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 5c9a99a048a477f5a52a718281cd9565bacc7785..3b83e5c910cd7c03a3aac3623d6c99bc9618e006 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -289,6 +289,12 @@ const char kOptionAudioVoice[] = "tele-audio-voice";
+ const char kOptionDownloadsPerChat[] = "tele-downloads-per-chat";
+ const char kOptionChatBackgrounds[] = "tele-chat-backgrounds";
+ const char kOptionBackgroundMenu[] = "tele-background-menu";
++const char kOptionHideService[] = "tele-hide-service";
++const char kOptionHideServiceJoins[] = "tele-hide-service-joins";
++const char kOptionHideServicePins[] = "tele-hide-service-pins";
++const char kOptionHideServicePhotos[] = "tele-hide-service-photos";
++const char kOptionHideServiceOther[] = "tele-hide-service-other";
++const char kOptionCollapseJoins[] = "tele-collapse-joins";
+ const char kOptionIgnoreChatThemes[] = "tele-ignore-chat-themes";
+ const char kOptionUsernameAliases[] = "tele-username-aliases";
+ const char kOptionAliasMenu[] = "tele-alias-menu";
+@@ -2155,6 +2161,39 @@ base::options::toggle IgnoreChatThemesOption({
+ 	.description = "Backgrounds you set for a chat here still apply.",
+ });
+ 
++base::options::toggle HideServiceOption({
++	.id = kOptionHideService,
++	.name = "Hide service messages",
++});
++
++base::options::toggle HideServiceJoinsOption({
++	.id = kOptionHideServiceJoins,
++	.name = "Joins and leaves",
++	.defaultValue = true,
++});
++
++base::options::toggle HideServicePinsOption({
++	.id = kOptionHideServicePins,
++	.name = "Pinned messages",
++});
++
++base::options::toggle HideServicePhotosOption({
++	.id = kOptionHideServicePhotos,
++	.name = "Photo, title and theme changes",
++});
++
++base::options::toggle HideServiceOtherOption({
++	.id = kOptionHideServiceOther,
++	.name = "Other service messages",
++	.description = "Timers, game scores, topics, boosts, screenshots, checklist and poll changes.",
++});
++
++base::options::toggle CollapseJoinsOption({
++	.id = kOptionCollapseJoins,
++	.name = "Joins in one line",
++	.description = "Joins and leaves in a row become one line that opens on click.",
++});
++
+ base::options::toggle BackgroundMenuOption({
+ 	.id = kOptionBackgroundMenu,
+ 	.name = "Background item in chat menus",
+@@ -4611,6 +4650,40 @@ bool BackgroundMenu() {
+ 	return BackgroundMenuOption.value();
+ }
+ 
++bool HideServiceMessages() {
++	return HideServiceOption.value();
++}
++
++bool HideServiceJoins() {
++	return HideServiceJoinsOption.value();
++}
++
++bool HideServicePins() {
++	return HideServicePinsOption.value();
++}
++
++bool HideServicePhotos() {
++	return HideServicePhotosOption.value();
++}
++
++bool HideServiceOther() {
++	return HideServiceOtherOption.value();
++}
++
++bool CollapseJoins() {
++	return CollapseJoinsOption.value();
++}
++
++rpl::producer<> ServiceMessagesChanges() {
++	return rpl::merge(
++		HideServiceOption.changes() | rpl::to_empty,
++		HideServiceJoinsOption.changes() | rpl::to_empty,
++		HideServicePinsOption.changes() | rpl::to_empty,
++		HideServicePhotosOption.changes() | rpl::to_empty,
++		HideServiceOtherOption.changes() | rpl::to_empty,
++		CollapseJoinsOption.changes() | rpl::to_empty);
++}
++
+ rpl::producer<bool> IgnoreChatThemesValue() {
+ 	return rpl::single(
+ 		IgnoreChatThemesOption.value()
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 48565093d150f6b4b0214b20fb0350245e17d1e8..8aa87ea2b9398459e17599f4504c8c9813a7e407 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -284,6 +284,12 @@ extern const char kOptionAudioVoice[];
+ extern const char kOptionDownloadsPerChat[];
+ extern const char kOptionChatBackgrounds[];
+ extern const char kOptionBackgroundMenu[];
++extern const char kOptionHideService[];
++extern const char kOptionHideServiceJoins[];
++extern const char kOptionHideServicePins[];
++extern const char kOptionHideServicePhotos[];
++extern const char kOptionHideServiceOther[];
++extern const char kOptionCollapseJoins[];
+ extern const char kOptionIgnoreChatThemes[];
+ extern const char kOptionUsernameAliases[];
+ extern const char kOptionAliasMenu[];
+@@ -744,6 +750,13 @@ void SetChatBackgrounds(const QString &value);
+ void SetUsernameAliases(const QString &value);
+ [[nodiscard]] rpl::producer<QString> UsernameAliasesValue();
+ [[nodiscard]] bool BackgroundMenu();
++[[nodiscard]] bool HideServiceMessages();
++[[nodiscard]] bool HideServiceJoins();
++[[nodiscard]] bool HideServicePins();
++[[nodiscard]] bool HideServicePhotos();
++[[nodiscard]] bool HideServiceOther();
++[[nodiscard]] bool CollapseJoins();
++[[nodiscard]] rpl::producer<> ServiceMessagesChanges();
+ [[nodiscard]] rpl::producer<bool> IgnoreChatThemesValue();
+ [[nodiscard]] bool AliasMenu();
+ [[nodiscard]] bool PinnedBarMenu();
+diff --git a/Telegram/SourceFiles/tele/tele_service_messages.cpp b/Telegram/SourceFiles/tele/tele_service_messages.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..8373194bafa3fe5e8cd249c1ba7301051ff891fb
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_service_messages.cpp
+@@ -0,0 +1,340 @@
++#include "tele/tele_service_messages.h"
++
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "history/view/history_view_element.h"
++#include "main/main_session.h"
++#include "tele/tele_ignored.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/text/text_utilities.h"
++
++#include <unordered_map>
++
++namespace Tele {
++namespace {
++
++constexpr auto kMaxRun = 999;
++
++using Context = HistoryView::Context;
++
++enum class Kind : uchar {
++	None,
++	Joins,
++	Signup,
++	Pins,
++	Photos,
++	Other,
++};
++
++struct Remembered {
++	FullMsgId id;
++	Kind kind = Kind::None;
++	int joined = 0;
++	int left = 0;
++};
++
++struct Run {
++	int joined = 0;
++	int left = 0;
++	int length = 0;
++
++	friend inline bool operator==(const Run &, const Run &) = default;
++};
++
++struct Shown {
++	FullMsgId id;
++	Run run;
++};
++
++[[nodiscard]] auto Known()
++-> std::unordered_map<const HistoryItem*, Remembered>& {
++	static auto result = std::unordered_map<
++		const HistoryItem*,
++		Remembered>();
++	return result;
++}
++
++[[nodiscard]] auto ShownRuns()
++-> std::unordered_map<const HistoryItem*, Shown>& {
++	static auto result = std::unordered_map<const HistoryItem*, Shown>();
++	return result;
++}
++
++[[nodiscard]] auto Expanded()
++-> base::flat_map<not_null<Main::Session*>, base::flat_set<PeerId>>& {
++	static auto result = base::flat_map<
++		not_null<Main::Session*>,
++		base::flat_set<PeerId>>();
++	return result;
++}
++
++[[nodiscard]] base::flat_set<FullMsgId> &PendingRefresh() {
++	static auto result = base::flat_set<FullMsgId>();
++	return result;
++}
++
++[[nodiscard]] Kind KindFromAction(
++		const MTPmessageAction &action,
++		int &joined,
++		int &left) {
++	switch (action.type()) {
++	case mtpc_messageActionChatAddUser:
++		joined = std::max(
++			int(action.c_messageActionChatAddUser().vusers().v.size()),
++			1);
++		return Kind::Joins;
++	case mtpc_messageActionChatDeleteUser:
++		left = 1;
++		return Kind::Joins;
++	case mtpc_messageActionChatJoinedByLink:
++	case mtpc_messageActionChatJoinedByRequest:
++	case mtpc_messageActionChatJoinedViaCommunity:
++		joined = 1;
++		return Kind::Joins;
++	case mtpc_messageActionContactSignUp:
++		return Kind::Signup;
++	case mtpc_messageActionPinMessage:
++		return Kind::Pins;
++	case mtpc_messageActionChatEditPhoto:
++	case mtpc_messageActionChatDeletePhoto:
++	case mtpc_messageActionChatEditTitle:
++	case mtpc_messageActionSetChatTheme:
++	case mtpc_messageActionSetChatWallPaper:
++		return Kind::Photos;
++	case mtpc_messageActionSetMessagesTTL:
++	case mtpc_messageActionGameScore:
++	case mtpc_messageActionTopicCreate:
++	case mtpc_messageActionTopicEdit:
++	case mtpc_messageActionBoostApply:
++	case mtpc_messageActionScreenshotTaken:
++	case mtpc_messageActionTodoCompletions:
++	case mtpc_messageActionTodoAppendTasks:
++	case mtpc_messageActionPollAppendAnswer:
++	case mtpc_messageActionPollDeleteAnswer:
++	case mtpc_messageActionGeoProximityReached:
++		return Kind::Other;
++	}
++	return Kind::None;
++}
++
++[[nodiscard]] Remembered Lookup(not_null<const HistoryItem*> item) {
++	if (!item->isService()) {
++		return {};
++	} else if (item->history()->joinedMessageInstance() == item.get()) {
++		return { .id = item->fullId(), .kind = Kind::Joins, .joined = 1 };
++	}
++	const auto &known = Known();
++	const auto i = known.find(item.get());
++	return (i != end(known) && i->second.id == item->fullId())
++		? i->second
++		: Remembered();
++}
++
++[[nodiscard]] bool KindHidden(Kind kind) {
++	switch (kind) {
++	case Kind::Joins:
++	case Kind::Signup: return HideServiceJoins();
++	case Kind::Pins: return HideServicePins();
++	case Kind::Photos: return HideServicePhotos();
++	case Kind::Other: return HideServiceOther();
++	case Kind::None: break;
++	}
++	return false;
++}
++
++[[nodiscard]] bool HidesIn(Context context) {
++	return (context == Context::History)
++		|| (context == Context::Replies)
++		|| (context == Context::Monoforum)
++		|| (context == Context::SavedSublist)
++		|| (context == Context::ChatPreview);
++}
++
++[[nodiscard]] bool CollapsesIn(Context context) {
++	return (context == Context::History) || (context == Context::Replies);
++}
++
++[[nodiscard]] bool Collapsible(const Remembered &info) {
++	return (info.kind == Kind::Joins) && (info.joined || info.left);
++}
++
++[[nodiscard]] bool CollapsibleView(const HistoryView::Element *view) {
++	return view && Collapsible(Lookup(view->data()));
++}
++
++[[nodiscard]] bool ChatExpanded(not_null<const HistoryItem*> item) {
++	const auto history = item->history();
++	const auto &expanded = Expanded();
++	const auto i = expanded.find(&history->session());
++	return (i != end(expanded)) && i->second.contains(history->peer->id);
++}
++
++[[nodiscard]] bool Collapsing(not_null<const HistoryView::Element*> view) {
++	return CollapseJoins()
++		&& CollapsesIn(view->context())
++		&& !ChatExpanded(view->data());
++}
++
++[[nodiscard]] Run CountRun(not_null<const HistoryView::Element*> last) {
++	auto result = Run();
++	for (auto view = (const HistoryView::Element*)last.get()
++		; view && result.length < kMaxRun
++		; view = view->previousInBlocks()) {
++		const auto info = Lookup(view->data());
++		if (!Collapsible(info)) {
++			break;
++		}
++		result.joined += info.joined;
++		result.left += info.left;
++		++result.length;
++	}
++	return result;
++}
++
++void RequestRefresh(not_null<HistoryItem*> item) {
++	const auto id = item->fullId();
++	if (!PendingRefresh().emplace(id).second) {
++		return;
++	}
++	const auto session = &item->history()->session();
++	crl::on_main(session, [=] {
++		PendingRefresh().remove(id);
++		if (const auto item = session->data().message(id)) {
++			session->data().requestItemViewRefresh(item);
++			session->data().sendHistoryChangeNotifications();
++		}
++	});
++}
++
++void CheckShownRun(not_null<const HistoryView::Element*> view) {
++	const auto item = view->data();
++	const auto &shown = ShownRuns();
++	const auto i = shown.find(item.get());
++	if (i == end(shown) || i->second.id != item->fullId()) {
++		return;
++	} else if (i->second.run != CountRun(view)) {
++		RequestRefresh(item);
++	}
++}
++
++void RefreshViews(
++		not_null<Main::Session*> session,
++		PeerId peerId = PeerId()) {
++	auto items = base::flat_set<not_null<HistoryItem*>>();
++	EnumerateViews([&](not_null<HistoryView::Element*> view) {
++		const auto item = view->data();
++		if (&item->history()->session() == session
++			&& (!peerId || item->history()->peer->id == peerId)
++			&& Lookup(item).kind != Kind::None) {
++			items.emplace(item);
++		}
++	});
++	for (const auto &item : items) {
++		session->data().requestItemViewRefresh(item);
++	}
++	session->data().sendHistoryChangeNotifications();
++}
++
++[[nodiscard]] QString RunText(const Run &run) {
++	auto parts = QStringList();
++	if (run.joined) {
++		parts.push_back(TrCount(
++			run.joined,
++			u"1 member joined"_q,
++			u"%1 members joined"_q));
++	}
++	if (run.left) {
++		parts.push_back(TrCount(
++			run.left,
++			u"1 member left"_q,
++			u"%1 members left"_q));
++	}
++	return parts.join(u", "_q);
++}
++
++} // namespace
++
++void RememberServiceAction(
++		not_null<const HistoryItem*> item,
++		const MTPmessageAction &action) {
++	auto joined = 0;
++	auto left = 0;
++	const auto kind = KindFromAction(action, joined, left);
++	auto &known = Known();
++	if (kind == Kind::None) {
++		known.erase(item.get());
++		return;
++	}
++	known[item.get()] = Remembered{
++		.id = item->fullId(),
++		.kind = kind,
++		.joined = joined,
++		.left = left,
++	};
++}
++
++bool ServiceMessageHidden(not_null<const HistoryView::Element*> view) {
++	const auto item = view->data();
++	if (!item->isService()
++		|| (!HideServiceMessages() && !CollapseJoins())
++		|| !HidesIn(view->context())) {
++		return false;
++	}
++	const auto info = Lookup(item);
++	if (info.kind == Kind::None) {
++		return false;
++	} else if (HideServiceMessages() && KindHidden(info.kind)) {
++		return true;
++	} else if (!Collapsible(info) || !Collapsing(view)) {
++		return false;
++	} else if (CollapsibleView(view->nextInBlocks())) {
++		return true;
++	}
++	CheckShownRun(view);
++	return false;
++}
++
++CollapsedJoins CollapsedJoinsText(
++		not_null<const HistoryView::Element*> view) {
++	const auto item = view->data();
++	if (!item->isService()
++		|| !CollapseJoins()
++		|| !Collapsible(Lookup(item))
++		|| !Collapsing(view)) {
++		return {};
++	}
++	const auto run = CountRun(view);
++	ShownRuns()[item.get()] = Shown{ .id = item->fullId(), .run = run };
++	if (run.length < 2) {
++		return {};
++	}
++	const auto session = &item->history()->session();
++	const auto peerId = item->history()->peer->id;
++	const auto weak = base::make_weak(session);
++	auto expand = std::make_shared<LambdaClickHandler>([=] {
++		if (const auto strong = weak.get()) {
++			Expanded()[strong].emplace(peerId);
++			RefreshViews(strong, peerId);
++		}
++	});
++	return {
++		.text = Ui::Text::Link(RunText(run), 1),
++		.links = { std::move(expand) },
++	};
++}
++
++void SetupServiceMessages(not_null<Main::Session*> session) {
++	ServiceMessagesChanges(
++	) | rpl::on_next([=] {
++		Expanded().remove(session);
++		RefreshViews(session);
++	}, session->lifetime());
++	session->lifetime().add([=] {
++		Expanded().remove(session);
++	});
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_service_messages.h b/Telegram/SourceFiles/tele/tele_service_messages.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..b87351ac37924eec61cc2c82b2dee0cd9a658fc5
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_service_messages.h
+@@ -0,0 +1,32 @@
++#pragma once
++
++#include "ui/click_handler.h"
++#include "ui/text/text_entity.h"
++
++class HistoryItem;
++
++namespace HistoryView {
++class Element;
++} // namespace HistoryView
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Tele {
++
++struct CollapsedJoins {
++	TextWithEntities text;
++	std::vector<ClickHandlerPtr> links;
++};
++
++void RememberServiceAction(
++	not_null<const HistoryItem*> item,
++	const MTPmessageAction &action);
++[[nodiscard]] bool ServiceMessageHidden(
++	not_null<const HistoryView::Element*> view);
++[[nodiscard]] CollapsedJoins CollapsedJoinsText(
++	not_null<const HistoryView::Element*> view);
++void SetupServiceMessages(not_null<Main::Session*> session);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 12a3d12176bd910f8ccf1f6a6a3886febdd0c9f8..119abdbe6ee0f2022ca0900e17d2729c79fcc55c 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -380,6 +380,12 @@ struct Spec {
+ 		Toggle(kOptionChainMentions),
+ 		Toggle(kOptionNftPurchasePrice),
+ 		Toggle(kOptionBackgroundMenu),
++		Toggle(kOptionHideService),
++		Toggle(kOptionHideServiceJoins),
++		Toggle(kOptionHideServicePins),
++		Toggle(kOptionHideServicePhotos),
++		Toggle(kOptionHideServiceOther),
++		Toggle(kOptionCollapseJoins),
+ 		Toggle(kOptionIgnoreChatThemes),
+ 		Toggle(kOptionAliasMenu),
+ 		Toggle(kOptionPinnedBarMenu),
