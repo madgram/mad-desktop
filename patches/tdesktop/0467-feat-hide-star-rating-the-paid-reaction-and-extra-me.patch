@@ -1,0 +1,596 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:49:26 +0300
+Subject: [PATCH] feat: hide star rating, the paid reaction and extra message
+ field buttons
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  10 +-
+ .../data/data_message_reactions.cpp           |   2 +
+ .../SourceFiles/history/history_widget.cpp    |  33 +++++-
+ .../history_view_compose_controls.cpp         |  33 ++++++
+ .../info/profile/info_profile_top_bar.cpp     |   4 +-
+ .../SourceFiles/settings/settings_tele.cpp    |  52 +++++++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 102 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  18 ++++
+ .../SourceFiles/tele/tele_paid_clutter.cpp    |  57 ++++++++++
+ Telegram/SourceFiles/tele/tele_paid_clutter.h |  26 +++++
+ .../SourceFiles/tele/tele_settings_io.cpp     |   9 ++
+ 12 files changed, 345 insertions(+), 3 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_paid_clutter.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_paid_clutter.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 56773ca42357f6b9ef83d2cff06051f6544d2190..9e1cfd568275efe21e3ff3b5ccdd33027294515b 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3437,6 +3437,8 @@ PRIVATE
+     tele/tele_service_messages.h
+     tele/tele_gestures.cpp
+     tele/tele_gestures.h
++    tele/tele_paid_clutter.cpp
++    tele/tele_paid_clutter.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 6caeaf60e79bf1c35293036290d96c4e309cd273..98faa8d207bf9337c58eda62d530e950b42a95f8 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2629,5 +2629,13 @@
+   "Save to Saved Messages": "Сохранить в Избранное",
+   "Reply": "Ответить",
+   "Forwarded to Saved Messages": "Переслано в Избранное",
+-  "In shared media of profiles": "В медиа профилей"
++  "In shared media of profiles": "В медиа профилей",
++  "Hide star rating in profiles": "Скрывать звёздный рейтинг в профилях",
++  "Hide the paid star reaction": "Скрывать платную реакцию-звезду",
++  "Others' paid reactions under messages still show.": "Чужие платные реакции под сообщениями остаются.",
++  "Hide extra buttons in the message field": "Скрывать лишние кнопки у поля ввода",
++  "Emoji and stickers": "Эмодзи и стикеры",
++  "Bot commands": "Команды бота",
++  "Bot menu": "Меню бота",
++  "Auto-delete timer": "Таймер автоудаления"
+ }
+diff --git a/Telegram/SourceFiles/data/data_message_reactions.cpp b/Telegram/SourceFiles/data/data_message_reactions.cpp
+index ded2d436db067070a25e8eb3aa3b8d588796c46f..6985b3ac09be261a4ffaccacf46615f749eda363 100644
+--- a/Telegram/SourceFiles/data/data_message_reactions.cpp
++++ b/Telegram/SourceFiles/data/data_message_reactions.cpp
+@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/localimageloader.h"
+ #include "tele/tele_ghost.h"
+ #include "tele/tele_observed_activity.h"
++#include "tele/tele_paid_clutter.h"
+ #include "tele/tele_who_reacted.h"
+ #include "ui/image/image_location_factory.h"
+ #include "ui/animated_icon.h"
+@@ -322,6 +323,7 @@ PossibleItemReactionsRef LookupPossibleReactions(
+ 			toFront(ReactionId::Paid());
+ 		}
+ 	}
++	Tele::DropPaidReaction(result.recent);
+ 	return result;
+ }
+ 
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 31441da4005552e80d6826b8d087f75d61dde4c4..1c65088612b6aaaadc89b4873ab78240bb259955 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -196,6 +196,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_link_previews.h"
+ #include "tele/tele_live_markdown.h"
+ #include "tele/tele_options.h"
++#include "tele/tele_paid_clutter.h"
+ #include "tele/tele_recover_forwarded.h"
+ #include "tele/tele_rich_quote.h"
+ #include "tele/tele_send_order.h"
+@@ -520,6 +521,28 @@ HistoryWidget::HistoryWidget(
+ 	Tele::HideRecordButtonChanges() | rpl::on_next([=] {
+ 		updateSendButtonType();
+ 	}, lifetime());
++	Tele::ComposeButtonsChanges() | rpl::on_next([=] {
++		checkMessagesTTL();
++		updateCmdStartShown();
++		updateControlsVisibility();
++		updateControlsGeometry();
++	}, lifetime());
++	const auto relayoutComposer = [=] {
++		updateFieldSize();
++		moveFieldControls();
++	};
++	Tele::SetupComposerButton(
++		_attachToggle.data(),
++		Tele::ComposerButton::Attach,
++		relayoutComposer);
++	Tele::SetupComposerButton(
++		_tabbedSelectorToggle.data(),
++		Tele::ComposerButton::Emoji,
++		relayoutComposer);
++	Tele::SetupComposerButton(
++		_botCommandStart.data(),
++		Tele::ComposerButton::Commands,
++		relayoutComposer);
+ 	Tele::PinnedBarRulesChanges() | rpl::on_next([=] {
+ 		if (_pinnedTracker && _list && _peer) {
+ 			checkPinnedBarState();
+@@ -4416,6 +4439,13 @@ void HistoryWidget::refreshScheduledToggle() {
+ 		&& (session().scheduledMessages().count(_history) > 0);
+ 	if (!_scheduled && has) {
+ 		_scheduled.create(this, st::historyScheduledToggle);
++		Tele::SetupComposerButton(
++			_scheduled.data(),
++			Tele::ComposerButton::Scheduled,
++			[=] {
++				updateFieldSize();
++				moveFieldControls();
++			});
+ 		_scheduled->setAccessibleName(tr::lng_scheduled_messages(tr::now));
+ 		_scheduled->show();
+ 		_scheduled->addClickHandler([=] {
+@@ -7450,6 +7480,7 @@ bool HistoryWidget::updateCmdStartShown() {
+ 	const auto commandsChanged = (_cmdStartShown != cmdStartShown);
+ 	auto buttonChanged = false;
+ 	if (!bot
++		|| Tele::HideComposeBotMenu()
+ 		|| (bot->botInfo->botMenuButtonUrl.isEmpty()
+ 			&& bot->botInfo->commands.empty())) {
+ 		buttonChanged = (_botMenu != nullptr);
+@@ -10474,7 +10505,7 @@ Ui::PinnedBar *HistoryWidget::visiblePinnedBar() const {
+ }
+ 
+ void HistoryWidget::checkMessagesTTL() {
+-	if (!_peer || !_peer->messagesTTL()) {
++	if (!_peer || !_peer->messagesTTL() || Tele::HideComposeTimer()) {
+ 		if (_ttlInfo) {
+ 			_ttlInfo = nullptr;
+ 			updateControlsGeometry();
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 1c3719b121250dc849bc4cbbc4b8d32695dadcfe..f3ae85e576d7feecd473233bc1866e451c4ed2d5 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -135,6 +135,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_silent.h"
+ #include "tele/tele_username_aliases.h"
+ #include "tele/tele_options.h"
++#include "tele/tele_paid_clutter.h"
+ #include "support/support_helper.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/chat/choose_send_as.h"
+@@ -1345,6 +1346,10 @@ ComposeControls::ComposeControls(
+ 				_scheduled = base::make_unique_q<Ui::IconButton>(
+ 					_wrap.get(),
+ 					st::historyScheduledToggle);
++				Tele::SetupComposerButton(
++					_scheduled.get(),
++					Tele::ComposerButton::Scheduled,
++					[=] { updateControlsGeometry(_wrap->size()); });
+ 				_scheduled->show();
+ 				_scheduled->clicks(
+ 				) | rpl::filter(
+@@ -1776,6 +1781,10 @@ void ComposeControls::updateFeatures(ChatHelpers::ComposeFeatures features) {
+ 			_attachToggle = Ui::CreateChild<Ui::IconButton>(
+ 				_wrap.get(),
+ 				_st.attach);
++			Tele::SetupComposerButton(
++				_attachToggle,
++				Tele::ComposerButton::Attach,
++				[=] { updateControlsGeometry(_wrap->size()); });
+ 			updateControlsVisibility();
+ 		}
+ 		updateAttachBotsMenu();
+@@ -3030,6 +3039,28 @@ void ComposeControls::init() {
+ 	Tele::HideRecordButtonChanges() | rpl::on_next([=] {
+ 		updateSendButtonType();
+ 	}, _wrap->lifetime());
++	Tele::ComposeButtonsChanges() | rpl::on_next([=] {
++		updateMessagesTTLShown();
++		updateBotCommandShown();
++		refreshBotMenuButton();
++		updateControlsVisibility();
++		updateControlsGeometry(_wrap->size());
++	}, _wrap->lifetime());
++	const auto relayoutComposer = [=] {
++		updateControlsGeometry(_wrap->size());
++	};
++	Tele::SetupComposerButton(
++		_attachToggle,
++		Tele::ComposerButton::Attach,
++		relayoutComposer);
++	Tele::SetupComposerButton(
++		_tabbedSelectorToggle.get(),
++		Tele::ComposerButton::Emoji,
++		relayoutComposer);
++	Tele::SetupComposerButton(
++		_botCommandStart,
++		Tele::ComposerButton::Commands,
++		relayoutComposer);
+ 
+ 	_hidden.changes(
+ 	) | rpl::on_next([=] {
+@@ -5890,6 +5921,7 @@ bool ComposeControls::refreshBotMenuButton() {
+ 	auto buttonChanged = false;
+ 	if (!bot
+ 		|| (_mode != Mode::Normal)
++		|| Tele::HideComposeBotMenu()
+ 		|| (bot->botInfo->botMenuButtonUrl.isEmpty()
+ 			&& bot->botInfo->commands.empty())) {
+ 		buttonChanged = (_botMenu != nullptr);
+@@ -5968,6 +6000,7 @@ void ComposeControls::updateOuterGeometry(QRect rect) {
+ void ComposeControls::updateMessagesTTLShown() {
+ 	const auto peer = _history ? _history->peer.get() : nullptr;
+ 	const auto shown = _features.ttlInfo
++		&& !Tele::HideComposeTimer()
+ 		&& peer
+ 		&& ((peer->messagesTTL() > 0)
+ 			|| Tele::Secret::ShowsTimerButton(peer));
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index 762beb6785e73cdf2d694d50971a5822c803cc41..22590822d2926e07546fab678cd35283c2fcc830 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -441,7 +441,9 @@ TopBar::TopBar(
+ 			: st::infoProfileTopBarActionButtonsHeight);
+ }())
+ , _title(this, nameValue(), _st.title)
+-, _starsRating((_peer->isUser() && !_savedMessages)
++, _starsRating((_peer->isUser()
++		&& !_savedMessages
++		&& !Tele::HideStarsRating())
+ 	? std::make_unique<Ui::StarsRating>(
+ 		this,
+ 		descriptor.controller->uiShow(),
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index cd26ffdf8bb5cb6f6bcb9d9c3e0c5f5e861cd805..8bb33aea627fdc8491b2a1c67cbb020f588df18c 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3164,6 +3164,10 @@ void FillChats(SectionBuilder &builder) {
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Reactions"_q);
+ 	AddReactionsMenu(builder);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHidePaidReactions,
++		{ u"stars"_q, u"paid"_q, u"reaction"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Gestures"_q);
+ 	AddOptionToggle(
+@@ -3816,6 +3820,50 @@ void FillSending(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionHideRecordButton,
+ 		{ u"voice"_q, u"microphone"_q, u"record"_q, u"round"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHideComposeButtons,
++		{
++			u"attach"_q,
++			u"emoji"_q,
++			u"stickers"_q,
++			u"commands"_q,
++			u"scheduled"_q,
++			u"timer"_q,
++		},
++		{},
++		[&] {
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideComposeAttach,
++				{},
++				::Tele::kOptionHideComposeButtons);
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideComposeEmoji,
++				{},
++				::Tele::kOptionHideComposeButtons);
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideComposeCommands,
++				{},
++				::Tele::kOptionHideComposeButtons);
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideComposeBotMenu,
++				{},
++				::Tele::kOptionHideComposeButtons);
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideComposeScheduled,
++				{},
++				::Tele::kOptionHideComposeButtons);
++			AddOptionToggle(
++				builder,
++				::Tele::kOptionHideComposeTimer,
++				{},
++				::Tele::kOptionHideComposeButtons);
++		});
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionVoiceNoFade,
+@@ -4348,6 +4396,10 @@ void FillProfiles(SectionBuilder &builder) {
+ 		::Tele::kOptionShowHiddenChars,
+ 		{ u"invisible"_q, u"unicode"_q, u"zero width"_q, u"blank"_q });
+ 	AddHiddenCharsPreview(builder);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHideStarsRating,
++		{ u"stars"_q, u"rating"_q, u"level"_q, u"paid"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Appearance"_q);
+ 	AddOptionToggle(
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 276dcdee0763c0f399f97701f46e72a01cac16f3..7fc4cee97d68e3a2dda5065b437648a5d6111f34 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -251,6 +251,15 @@ const char kOptionIndentSelectedLines[] = "tele-indent-selected-lines";
+ const char kOptionComposerIndentation[] = "tele-composer-indentation";
+ const char kOptionHideGiftButton[] = "tele-hide-gift-button";
+ const char kOptionHideRecordButton[] = "tele-hide-record-button";
++const char kOptionHideStarsRating[] = "tele-hide-stars-rating";
++const char kOptionHidePaidReactions[] = "tele-hide-paid-reactions";
++const char kOptionHideComposeButtons[] = "tele-hide-compose-buttons";
++const char kOptionHideComposeAttach[] = "tele-hide-compose-attach";
++const char kOptionHideComposeEmoji[] = "tele-hide-compose-emoji";
++const char kOptionHideComposeCommands[] = "tele-hide-compose-commands";
++const char kOptionHideComposeBotMenu[] = "tele-hide-compose-bot-menu";
++const char kOptionHideComposeScheduled[] = "tele-hide-compose-scheduled";
++const char kOptionHideComposeTimer[] = "tele-hide-compose-timer";
+ const char kOptionHideForeignAgent[] = "tele-hide-foreign-agent";
+ const char kOptionHideBirthdays[] = "tele-hide-birthdays";
+ const char kOptionSilentByDefault[] = "tele-silent-by-default";
+@@ -1926,6 +1935,56 @@ base::options::toggle HideRecordButtonOption({
+ 		"messages can't be recorded from the message field.",
+ });
+ 
++base::options::toggle HideStarsRatingOption({
++	.id = kOptionHideStarsRating,
++	.name = "Hide star rating in profiles",
++});
++
++base::options::toggle HidePaidReactionsOption({
++	.id = kOptionHidePaidReactions,
++	.name = "Hide the paid star reaction",
++	.description = "Others' paid reactions under messages still show.",
++});
++
++base::options::toggle HideComposeButtonsOption({
++	.id = kOptionHideComposeButtons,
++	.name = "Hide extra buttons in the message field",
++});
++
++base::options::toggle HideComposeAttachOption({
++	.id = kOptionHideComposeAttach,
++	.name = "Attach",
++});
++
++base::options::toggle HideComposeEmojiOption({
++	.id = kOptionHideComposeEmoji,
++	.name = "Emoji and stickers",
++});
++
++base::options::toggle HideComposeCommandsOption({
++	.id = kOptionHideComposeCommands,
++	.name = "Bot commands",
++	.defaultValue = true,
++});
++
++base::options::toggle HideComposeBotMenuOption({
++	.id = kOptionHideComposeBotMenu,
++	.name = "Bot menu",
++	.defaultValue = true,
++});
++
++base::options::toggle HideComposeScheduledOption({
++	.id = kOptionHideComposeScheduled,
++	.name = "Scheduled messages",
++	.defaultValue = true,
++});
++
++base::options::toggle HideComposeTimerOption({
++	.id = kOptionHideComposeTimer,
++	.name = "Auto-delete timer",
++	.defaultValue = true,
++});
++
+ base::options::toggle HideBirthdaysOption({
+ 	.id = kOptionHideBirthdays,
+ 	.name = "Hide birthday banners and effects",
+@@ -4459,6 +4518,49 @@ rpl::producer<> HideRecordButtonChanges() {
+ 	return HideRecordButtonOption.changes();
+ }
+ 
++bool HideStarsRating() {
++	return HideStarsRatingOption.value();
++}
++
++bool HidePaidReactions() {
++	return HidePaidReactionsOption.value();
++}
++
++bool HideComposeAttach() {
++	return HideComposeButtonsOption.value() && HideComposeAttachOption.value();
++}
++
++bool HideComposeEmoji() {
++	return HideComposeButtonsOption.value() && HideComposeEmojiOption.value();
++}
++
++bool HideComposeCommands() {
++	return HideComposeButtonsOption.value() && HideComposeCommandsOption.value();
++}
++
++bool HideComposeBotMenu() {
++	return HideComposeButtonsOption.value() && HideComposeBotMenuOption.value();
++}
++
++bool HideComposeScheduled() {
++	return HideComposeButtonsOption.value() && HideComposeScheduledOption.value();
++}
++
++bool HideComposeTimer() {
++	return HideComposeButtonsOption.value() && HideComposeTimerOption.value();
++}
++
++rpl::producer<> ComposeButtonsChanges() {
++	return rpl::merge(
++		HideComposeButtonsOption.changes() | rpl::to_empty,
++		HideComposeAttachOption.changes() | rpl::to_empty,
++		HideComposeEmojiOption.changes() | rpl::to_empty,
++		HideComposeCommandsOption.changes() | rpl::to_empty,
++		HideComposeBotMenuOption.changes() | rpl::to_empty,
++		HideComposeScheduledOption.changes() | rpl::to_empty,
++		HideComposeTimerOption.changes() | rpl::to_empty);
++}
++
+ bool HideBirthdays() {
+ 	return HideBirthdaysOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 0757e3c0ba49d8f37a813d46be3d9afbf786d337..c0a4f466b4db2676bd7dd59c53377455475571bf 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -246,6 +246,15 @@ extern const char kOptionIndentSelectedLines[];
+ extern const char kOptionComposerIndentation[];
+ extern const char kOptionHideGiftButton[];
+ extern const char kOptionHideRecordButton[];
++extern const char kOptionHideStarsRating[];
++extern const char kOptionHidePaidReactions[];
++extern const char kOptionHideComposeButtons[];
++extern const char kOptionHideComposeAttach[];
++extern const char kOptionHideComposeEmoji[];
++extern const char kOptionHideComposeCommands[];
++extern const char kOptionHideComposeBotMenu[];
++extern const char kOptionHideComposeScheduled[];
++extern const char kOptionHideComposeTimer[];
+ extern const char kOptionHideForeignAgent[];
+ extern const char kOptionHideBirthdays[];
+ extern const char kOptionSilentByDefault[];
+@@ -699,6 +708,15 @@ void SetComposerIndentation(const QString &value);
+ [[nodiscard]] rpl::producer<> HideGiftButtonChanges();
+ [[nodiscard]] bool HideRecordButton();
+ [[nodiscard]] rpl::producer<> HideRecordButtonChanges();
++[[nodiscard]] bool HideStarsRating();
++[[nodiscard]] bool HidePaidReactions();
++[[nodiscard]] bool HideComposeAttach();
++[[nodiscard]] bool HideComposeEmoji();
++[[nodiscard]] bool HideComposeCommands();
++[[nodiscard]] bool HideComposeBotMenu();
++[[nodiscard]] bool HideComposeScheduled();
++[[nodiscard]] bool HideComposeTimer();
++[[nodiscard]] rpl::producer<> ComposeButtonsChanges();
+ [[nodiscard]] bool ChatCompanion();
+ [[nodiscard]] rpl::producer<> ChatCompanionChanges();
+ [[nodiscard]] QString CompanionPlacement();
+diff --git a/Telegram/SourceFiles/tele/tele_paid_clutter.cpp b/Telegram/SourceFiles/tele/tele_paid_clutter.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..7107a15c39dcf7b9528dea56387a1783827e6b6a
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_paid_clutter.cpp
+@@ -0,0 +1,57 @@
++#include "tele/tele_paid_clutter.h"
++
++#include "data/data_message_reactions.h"
++#include "tele/tele_options.h"
++#include "ui/rp_widget.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] bool Hidden(ComposerButton type) {
++	switch (type) {
++	case ComposerButton::Attach: return HideComposeAttach();
++	case ComposerButton::Emoji: return HideComposeEmoji();
++	case ComposerButton::Commands: return HideComposeCommands();
++	case ComposerButton::Scheduled: return HideComposeScheduled();
++	}
++	return false;
++}
++
++} // namespace
++
++void SetupComposerButton(
++		Ui::RpWidget *button,
++		ComposerButton type,
++		Fn<void()> relayout) {
++	if (!button) {
++		return;
++	}
++	const auto width = button->width();
++	const auto apply = [=] {
++		const auto now = Hidden(type) ? 0 : width;
++		if (button->width() == now) {
++			return false;
++		}
++		button->resize(now, button->height());
++		return true;
++	};
++	apply();
++	ComposeButtonsChanges(
++	) | rpl::on_next([=] {
++		if (apply() && relayout) {
++			relayout();
++		}
++	}, button->lifetime());
++}
++
++void DropPaidReaction(std::vector<not_null<const Data::Reaction*>> &list) {
++	if (!HidePaidReactions()) {
++		return;
++	}
++	list.erase(ranges::remove_if(list, [](
++			not_null<const Data::Reaction*> reaction) {
++		return reaction->id.paid();
++	}), end(list));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_paid_clutter.h b/Telegram/SourceFiles/tele/tele_paid_clutter.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..5393803537ada90813d66115a00c4a149cad3d6b
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_paid_clutter.h
+@@ -0,0 +1,26 @@
++#pragma once
++
++namespace Data {
++struct Reaction;
++} // namespace Data
++
++namespace Ui {
++class RpWidget;
++} // namespace Ui
++
++namespace Tele {
++
++enum class ComposerButton : uchar {
++	Attach,
++	Emoji,
++	Commands,
++	Scheduled,
++};
++
++void SetupComposerButton(
++	Ui::RpWidget *button,
++	ComposerButton type,
++	Fn<void()> relayout);
++void DropPaidReaction(std::vector<not_null<const Data::Reaction*>> &list);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 13448a4c8e2c3675b1eff3b4a3ce37729cbd0a4f..de816ea98e6fb17affb424120e640ceda64d6599 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -311,6 +311,15 @@ struct Spec {
+ 		Choice(kOptionComposerIndentation, { u"2"_q, u"4"_q, u"tab"_q }),
+ 		Toggle(kOptionHideGiftButton),
+ 		Toggle(kOptionHideRecordButton),
++		Toggle(kOptionHideStarsRating),
++		Toggle(kOptionHidePaidReactions),
++		Toggle(kOptionHideComposeButtons),
++		Toggle(kOptionHideComposeAttach),
++		Toggle(kOptionHideComposeEmoji),
++		Toggle(kOptionHideComposeCommands),
++		Toggle(kOptionHideComposeBotMenu),
++		Toggle(kOptionHideComposeScheduled),
++		Toggle(kOptionHideComposeTimer),
+ 		Toggle(kOptionSmoothJumps),
+ 		Toggle(kOptionAnimateIncoming),
+ 		Toggle(kOptionChatCrossfade),
