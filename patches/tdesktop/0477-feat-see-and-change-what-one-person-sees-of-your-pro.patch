@@ -1,0 +1,420 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:17:06 +0300
+Subject: [PATCH] feat: see and change what one person sees of your profile
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |  23 +-
+ .../SourceFiles/settings/settings_tele.cpp    |   6 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  12 +
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../SourceFiles/tele/tele_person_privacy.cpp  | 210 ++++++++++++++++++
+ .../SourceFiles/tele/tele_person_privacy.h    |  20 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ .../SourceFiles/window/window_peer_menu.cpp   |   3 +
+ 9 files changed, 278 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_person_privacy.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_person_privacy.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index e9989b63e6fa7578f5b029a15e0a7c7a8c083a31..67431529a5a4b4d2992ca3b0f6077c419d888fe5 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3455,6 +3455,8 @@ PRIVATE
+     tele/tele_panic_code.h
+     tele/tele_chat_locks.cpp
+     tele/tele_chat_locks.h
++    tele/tele_person_privacy.cpp
++    tele/tele_person_privacy.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index f1b5085baddb5205e24fc43d35f891ffc95683b8..e03818734bca5d2e694ae1359ddbfb093f2984a0 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2697,5 +2697,26 @@
+   "Unlock chat": "Открыть доступ к чату",
+   "Lock chat": "Закрыть чат паролем",
+   "Chat unlocked.": "Чат больше не закрыт.",
+-  "Chat locked.": "Чат закрыт паролем."
++  "Chat locked.": "Чат закрыт паролем.",
++  "Privacy for one person": "Приватность для одного человека",
++  "Privacy for one person in their menu": "Приватность для одного человека в его меню",
++  "Shows what they see of your profile and lets you allow or hide each part only for them.": "Показывает, что он видит в вашем профиле, и позволяет открыть или скрыть каждую часть только для него.",
++  "Last seen and online": "Время захода и онлайн",
++  "Profile photo": "Фото профиля",
++  "Phone number": "Номер телефона",
++  "Bio": "О себе",
++  "Birthday": "День рождения",
++  "Link in forwarded messages": "Ссылка в пересланных сообщениях",
++  "Calls": "Звонки",
++  "Invites to groups": "Приглашения в группы",
++  "Sees": "Видит",
++  "Doesn't see": "Не видит",
++  "exception": "исключение",
++  "As set for everyone": "Как для всех",
++  "Always allow": "Всегда разрешать",
++  "Never allow": "Никогда не разрешать",
++  "Privacy for %1": "Приватность для %1",
++  "What %1 sees of your profile. Click a line to allow or hide it only for them.": "Что %1 видит в вашем профиле. Нажмите на строку, чтобы открыть или скрыть её только для него.",
++  "Groups in your exceptions aren't counted.": "Группы в ваших исключениях не учитываются.",
++  "Privacy for this person": "Приватность для этого человека"
+ }
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 0d8bb2899e71ba98de0ed467f5af64fb327a2f42..4cbaca07fcbdf39a962a9092ca719b0b8c9d9740 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -4351,6 +4351,12 @@ void FillPrivacy(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionStreamerModeInMenu);
+ 	AddOptionToggle(builder, ::Tele::kOptionStreamerAtStartup);
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Privacy for one person"_q);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionPersonPrivacy,
++		{ u"privacy"_q, u"exception"_q, u"last seen"_q, u"photo"_q });
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Panic code"_q);
+ 	AddPanicCode(builder);
+ 	AddGroupDivider(builder);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index a706f429af552a2b46a6a235a645b657cd44e2d4..0e149bacd8e6ff09bbba1c41b8f8f4460dcff707 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -384,6 +384,7 @@ const char kOptionLocalPasswordDeleteChats[] = "tele-local-password-delete-chats
+ const char kOptionLocalPasswordDeleted[] = "tele-local-password-deleted";
+ const char kOptionLocalPasswordRelock[] = "tele-local-password-relock";
+ const char kOptionChatLocks[] = "tele-chat-locks";
++const char kOptionPersonPrivacy[] = "tele-person-privacy";
+ const char kOptionLockedChats[] = "tele-locked-chats";
+ const char kOptionInvisibleNames[] = "tele-invisible-names";
+ const char kOptionInvisibleNamesFallback[] = "tele-invisible-names-fallback";
+@@ -2759,6 +2760,13 @@ base::options::toggle ChatLocksOption({
+ 		"and hides its name and text in notifications.",
+ });
+ 
++base::options::toggle PersonPrivacyOption({
++	.id = kOptionPersonPrivacy,
++	.name = "Privacy for one person in their menu",
++	.description = "Shows what they see of your profile and lets you "
++		"allow or hide each part only for them.",
++});
++
+ base::options::option<QString> LockedChatsOption({
+ 	.id = kOptionLockedChats,
+ 	.name = "Locked chats",
+@@ -5448,6 +5456,10 @@ void SetLocalPasswordRelock(const QString &value) {
+ 	LocalPasswordRelockOption.set(value);
+ }
+ 
++bool PersonPrivacy() {
++	return PersonPrivacyOption.value();
++}
++
+ bool ChatLocks() {
+ 	return ChatLocksOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 7c8a7176b0d0b0b0a2642c09e83db72df1ebf5df..aba68dff94e58d78cacec56cdacde57b7d19d9f4 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -379,6 +379,7 @@ extern const char kOptionLocalPasswordDeleteChats[];
+ extern const char kOptionLocalPasswordDeleted[];
+ extern const char kOptionLocalPasswordRelock[];
+ extern const char kOptionChatLocks[];
++extern const char kOptionPersonPrivacy[];
+ extern const char kOptionLockedChats[];
+ extern const char kOptionInvisibleNames[];
+ extern const char kOptionInvisibleNamesFallback[];
+@@ -899,6 +900,7 @@ void SetLocalPasswordHash(const QString &value);
+ void SetLocalPasswordRelock(const QString &value);
+ [[nodiscard]] rpl::producer<QString> LocalPasswordRelockValue();
+ [[nodiscard]] bool ChatLocks();
++[[nodiscard]] bool PersonPrivacy();
+ [[nodiscard]] QString LockedChats();
+ void SetLockedChats(const QString &value);
+ [[nodiscard]] QString PanicCode();
+diff --git a/Telegram/SourceFiles/tele/tele_person_privacy.cpp b/Telegram/SourceFiles/tele/tele_person_privacy.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..174311ee9622b9dc403ceca307784f191846a5f2
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_person_privacy.cpp
+@@ -0,0 +1,210 @@
++#include "tele/tele_person_privacy.h"
++
++#include "api/api_user_privacy.h"
++#include "apiwrap.h"
++#include "base/unique_qptr.h"
++#include "data/data_user.h"
++#include "lang/lang_keys.h"
++#include "main/main_session.h"
++#include "settings/settings_common.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/layers/generic_box.h"
++#include "ui/vertical_list.h"
++#include "ui/widgets/buttons.h"
++#include "ui/widgets/labels.h"
++#include "ui/widgets/menu/menu_add_action_callback.h"
++#include "ui/widgets/popup_menu.h"
++#include "window/window_session_controller.h"
++#include "styles/style_boxes.h"
++#include "styles/style_layers.h"
++#include "styles/style_media_player.h"
++#include "styles/style_menu_icons.h"
++#include "styles/style_settings.h"
++#include "styles/style_widgets.h"
++
++#include <QtGui/QCursor>
++
++namespace Tele {
++namespace {
++
++using Privacy = Api::UserPrivacy;
++using Key = Privacy::Key;
++using Rule = Privacy::Rule;
++
++enum class Exception {
++	None,
++	Always,
++	Never,
++};
++
++struct Part {
++	Key key;
++	QString name;
++};
++
++[[nodiscard]] std::vector<Part> Parts() {
++	return {
++		{ Key::LastSeen, Tr(u"Last seen and online"_q) },
++		{ Key::ProfilePhoto, Tr(u"Profile photo"_q) },
++		{ Key::PhoneNumber, Tr(u"Phone number"_q) },
++		{ Key::About, Tr(u"Bio"_q) },
++		{ Key::Birthday, Tr(u"Birthday"_q) },
++		{ Key::Forwards, Tr(u"Link in forwarded messages"_q) },
++		{ Key::Calls, Tr(u"Calls"_q) },
++		{ Key::Voices, Tr(u"Voice messages"_q) },
++		{ Key::Invites, Tr(u"Invites to groups"_q) },
++	};
++}
++
++[[nodiscard]] bool Contains(
++		const Privacy::Exceptions &exceptions,
++		not_null<UserData*> user) {
++	return ranges::contains(exceptions.peers, not_null<PeerData*>(user))
++		|| (exceptions.premiums && user->isPremium());
++}
++
++[[nodiscard]] Exception ExceptionFor(
++		const Rule &rule,
++		not_null<UserData*> user) {
++	if (ranges::contains(rule.never.peers, not_null<PeerData*>(user))) {
++		return Exception::Never;
++	} else if (ranges::contains(
++			rule.always.peers,
++			not_null<PeerData*>(user))) {
++		return Exception::Always;
++	}
++	return Exception::None;
++}
++
++[[nodiscard]] bool Sees(const Rule &rule, not_null<UserData*> user) {
++	if (!rule.ignoreNever && Contains(rule.never, user)) {
++		return false;
++	} else if (!rule.ignoreAlways && Contains(rule.always, user)) {
++		return true;
++	}
++	switch (rule.option) {
++	case Privacy::Option::Everyone: return true;
++	case Privacy::Option::Contacts: return user->isContact();
++	case Privacy::Option::CloseFriends: return user->isCloseFriend();
++	case Privacy::Option::Nobody: return false;
++	}
++	return false;
++}
++
++[[nodiscard]] Rule WithException(
++		Rule rule,
++		not_null<UserData*> user,
++		Exception exception) {
++	const auto peer = not_null<PeerData*>(user);
++	rule.always.peers.erase(
++		ranges::remove(rule.always.peers, peer),
++		end(rule.always.peers));
++	rule.never.peers.erase(
++		ranges::remove(rule.never.peers, peer),
++		end(rule.never.peers));
++	if (exception == Exception::Always) {
++		rule.always.peers.push_back(peer);
++	} else if (exception == Exception::Never) {
++		rule.never.peers.push_back(peer);
++	}
++	return rule;
++}
++
++void AddPartRow(
++		not_null<Ui::GenericBox*> box,
++		not_null<UserData*> user,
++		const Part &part) {
++	const auto privacy = &user->session().api().userPrivacy();
++	const auto key = part.key;
++	const auto rule = box->lifetime().make_state<std::optional<Rule>>();
++	auto label = rpl::single(
++		Tr(u"Loading..."_q)
++	) | rpl::then(privacy->value(
++		key
++	) | rpl::map([=](const Rule &value) {
++		*rule = value;
++		const auto sees = Sees(value, user);
++		const auto exception = ExceptionFor(value, user);
++		const auto state = sees
++			? Tr(u"Sees"_q)
++			: Tr(u"Doesn't see"_q);
++		return (exception == Exception::None)
++			? state
++			: (state + u" · "_q + Tr(u"exception"_q));
++	}));
++	const auto button = Settings::AddButtonWithLabel(
++		box->verticalLayout(),
++		rpl::single(part.name),
++		std::move(label),
++		st::settingsButtonNoIcon);
++	const auto menu = button->lifetime().make_state<
++		base::unique_qptr<Ui::PopupMenu>>();
++	button->setClickedCallback([=] {
++		if (!*rule) {
++			return;
++		}
++		const auto current = ExceptionFor(**rule, user);
++		*menu = base::make_unique_q<Ui::PopupMenu>(
++			button,
++			st::popupMenuWithIcons);
++		const auto add = [&](const QString &text, Exception exception) {
++			(*menu)->addAction(text, [=] {
++				if (!*rule) {
++					return;
++				}
++				privacy->save(key, WithException(**rule, user, exception));
++			}, (current == exception) ? &st::mediaPlayerMenuCheck : nullptr);
++		};
++		add(Tr(u"As set for everyone"_q), Exception::None);
++		add(Tr(u"Always allow"_q), Exception::Always);
++		add(Tr(u"Never allow"_q), Exception::Never);
++		(*menu)->popup(QCursor::pos());
++	});
++	privacy->reload(key);
++}
++
++void PersonPrivacyBox(
++		not_null<Ui::GenericBox*> box,
++		not_null<UserData*> user) {
++	box->setTitle(rpl::single(Tr(u"Privacy for %1"_q).arg(user->shortName())));
++	box->setWidth(st::boxWideWidth);
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Tr(u"What %1 sees of your profile. Click a line to allow or hide "
++			"it only for them."_q).arg(user->shortName()),
++		st::boxDividerLabel));
++	Ui::AddSkip(box->verticalLayout());
++	for (const auto &part : Parts()) {
++		AddPartRow(box, user, part);
++	}
++	Ui::AddSkip(box->verticalLayout());
++	box->addRow(object_ptr<Ui::FlatLabel>(
++		box,
++		Tr(u"Groups in your exceptions aren't counted."_q),
++		st::boxDividerLabel));
++	box->addButton(tr::lng_close(), [=] {
++		box->closeBox();
++	});
++}
++
++} // namespace
++
++void AddPersonPrivacyAction(
++		not_null<Window::SessionController*> controller,
++		PeerData *peer,
++		const Ui::Menu::MenuCallback &addAction) {
++	const auto user = peer ? peer->asUser() : nullptr;
++	if (!PersonPrivacy()
++		|| !user
++		|| user->isSelf()
++		|| user->isBot()
++		|| user->isServiceUser()) {
++		return;
++	}
++	addAction(Tr(u"Privacy for this person"_q), [=] {
++		controller->show(Box(PersonPrivacyBox, not_null<UserData*>(user)));
++	}, &st::menuIconLock);
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_person_privacy.h b/Telegram/SourceFiles/tele/tele_person_privacy.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..be5d4bf2943ac9812862a14a5ece41b16ab1702a
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_person_privacy.h
+@@ -0,0 +1,20 @@
++#pragma once
++
++class PeerData;
++
++namespace Ui::Menu {
++struct MenuCallback;
++} // namespace Ui::Menu
++
++namespace Window {
++class SessionController;
++} // namespace Window
++
++namespace Tele {
++
++void AddPersonPrivacyAction(
++	not_null<Window::SessionController*> controller,
++	PeerData *peer,
++	const Ui::Menu::MenuCallback &addAction);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 6805a31e4afbe30903b792d4efce54ad28b2e660..4678a00a162ec2cfabefb3330dc37f42a31c3b8f 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -557,6 +557,7 @@ struct Spec {
+ 		Internal(kOptionLocalPasswordDeleted),
+ 		Choice(kOptionLocalPasswordRelock, { QString(), u"5"_q, u"0"_q }),
+ 		Toggle(kOptionChatLocks),
++		Toggle(kOptionPersonPrivacy),
+ 		Internal(kOptionLockedChats),
+ 	};
+ 	return result;
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index f6ea7bb1cf31c1da24cb9b11e3e225d7f8dfc75a..255a73a4936593c20ab34d54f85778e9f13355fd 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_changelog_chat.h"
+ #include "tele/tele_chat_backgrounds.h"
+ #include "tele/tele_chat_locks.h"
++#include "tele/tele_person_privacy.h"
+ #include "tele/tele_local_password.h"
+ #include "tele/tele_deleted_section.h"
+ #include "tele/tele_kept_chats.h"
+@@ -2005,6 +2006,7 @@ void Filler::fillHistoryActions() {
+ 	Tele::AddOnlineNotifyAction(_peer, _addAction);
+ 	Tele::AddPeekLastSeenAction(_peer, _addAction);
+ 	Tele::AddChatLockAction(_controller, _peer, _addAction);
++	Tele::AddPersonPrivacyAction(_controller, _peer, _addAction);
+ 	addCreateTopic();
+ 	addInfo();
+ 	Tele::Secret::AddStartAction(_controller, _peer, _addAction);
+@@ -2055,6 +2057,7 @@ void Filler::fillProfileActions() {
+ 	Tele::AddDownloadFolderAction(_controller, _peer, _addAction);
+ 	Tele::AddOnlineNotifyAction(_peer, _addAction);
+ 	Tele::AddPeekLastSeenAction(_peer, _addAction);
++	Tele::AddPersonPrivacyAction(_controller, _peer, _addAction);
+ 	Tele::AddPinnedBarAction(_controller, _thread, _addAction);
+ 	addBotToGroup();
+ 	addNewMembers();
