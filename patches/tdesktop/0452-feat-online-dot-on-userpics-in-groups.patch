@@ -1,0 +1,295 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 04:00:55 +0300
+Subject: [PATCH] feat: online dot on userpics in groups
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/Resources/langs/mad_ru.json          |  3 +-
+ .../history/history_inner_widget.cpp          |  9 +++
+ .../history/view/history_view_list_widget.cpp |  9 +++
+ .../SourceFiles/settings/settings_tele.cpp    |  4 +
+ Telegram/SourceFiles/tele/tele_options.cpp    | 10 +++
+ Telegram/SourceFiles/tele/tele_options.h      |  2 +
+ .../SourceFiles/tele/tele_sender_online.cpp   | 80 +++++++++++++++++++
+ .../SourceFiles/tele/tele_sender_online.h     | 22 +++++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ 10 files changed, 141 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_sender_online.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_sender_online.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index eb2c877727857a2ccf0b09b0103f12d3d5cc247b..93af8d6b9d75ac56d2aa3aba9ab6e3313057da30 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3371,6 +3371,8 @@ PRIVATE
+     tele/tele_send_files.h
+     tele/tele_send_order.cpp
+     tele/tele_send_order.h
++    tele/tele_sender_online.cpp
++    tele/tele_sender_online.h
+     tele/tele_share_links.cpp
+     tele/tele_share_links.h
+     tele/tele_server_notices.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 9d7fc061cd9e034e37e32085211b7573b9cb5222..3ef0b1177685b488e1e41efe72a5a87c366729c6 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2530,5 +2530,6 @@
+   "The link fills in a message with someone else's text and link for you to send. Such links spread spam and get accounts banned.": "Ссылка подставляет в сообщение чужой текст и ссылку для отправки. Через такие ссылки рассылают спам, а аккаунты за это блокируют.",
+   "Send a prepared message?": "Отправить готовое сообщение?",
+   "View-once voice and video messages": "Одноразовые голосовые и кружки",
+-  "In private chats every voice and round video message disappears after one play.": "В личных чатах каждое голосовое и каждый кружок исчезают после одного прослушивания."
++  "In private chats every voice and round video message disappears after one play.": "В личных чатах каждое голосовое и каждый кружок исчезают после одного прослушивания.",
++  "Online dot on userpics in groups": "Точка «в сети» на аватарках в группах"
+ }
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 120381a3ec2476034f21e503484820dc07a8668c..beaf427e30a2377c5378212e6f09782cd0c56b65 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -127,6 +127,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_select_many.h"
+ #include "tele/tele_select_service.h"
+ #include "tele/tele_send_order.h"
++#include "tele/tele_sender_online.h"
+ #include "tele/tele_shot.h"
+ #include "tele/tele_wallet_links.h"
+ #include "tgw/tgw_log_box.h"
+@@ -1936,6 +1937,14 @@ void HistoryInner::paintChatOverlay(
+ 					width(),
+ 					st::msgPhotoSize,
+ 					context.paused);
++				Tele::PaintSenderOnline(
++					p,
++					this,
++					_history,
++					from,
++					st::historyPhotoLeft,
++					userpicTop,
++					st::msgPhotoSize);
+ 			} else if (const auto info = item->displayHiddenSenderInfo()) {
+ 				if (info->customUserpic.empty()) {
+ 					info->emptyUserpic.paintCircle(
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 9ea3ab6c876faadabcf4c08a33074660e9725620..9d1bbb7fabccdcf7e6cf8be2189f0ee6e4461933 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -95,6 +95,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_select_many.h"
+ #include "tele/tele_select_service.h"
+ #include "tele/tele_send_order.h"
++#include "tele/tele_sender_online.h"
+ #include "tgw/tgw_scroll.h"
+ #include "tgw/tgw_selection.h"
+ #include "tgw/tgw_touch.h"
+@@ -3773,6 +3774,14 @@ void ListWidget::paintUserpics(
+ 					view->width(),
+ 					st::msgPhotoSize,
+ 					context.paused);
++				Tele::PaintSenderOnline(
++					p,
++					this,
++					view->history(),
++					from,
++					st::historyPhotoLeft,
++					userpicTop,
++					st::msgPhotoSize);
+ 			} else if (const auto info = item->displayHiddenSenderInfo()) {
+ 				if (info->customUserpic.empty()) {
+ 					info->emptyUserpic.paintCircle(
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index e28e63fb5d79d12965dbec103e41aa4bb1b6bacc..0e4bf9160ba24333df9c6a30d189d01a6d2ec8f0 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3250,6 +3250,10 @@ void FillMessages(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionExactViews,
+ 		{ u"views"_q, u"counter"_q, u"channel"_q, u"5.2K"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionSenderOnline,
++		{ u"online"_q, u"status"_q, u"avatar"_q, u"green"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionEditHistory);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 44dbb2757f9a65ae2cc412e319acca76682856c5..7d8ca7f20e6738a5aa9f4dc96473581398914177 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -160,6 +160,7 @@ const char kOptionHiddenWords[] = "tele-hidden-words";
+ const char kOptionSnippets[] = "tele-snippets";
+ const char kOptionMessageSeconds[] = "tele-message-seconds";
+ const char kOptionExactViews[] = "tele-exact-views";
++const char kOptionSenderOnline[] = "tele-sender-online";
+ const char kOptionLastSeenSeconds[] = "tele-last-seen-seconds";
+ const char kOptionEditHistory[] = "tele-edit-history";
+ const char kOptionEditHistoryPersist[] = "tele-edit-history-persist";
+@@ -1315,6 +1316,11 @@ base::options::toggle ExactViewsOption({
+ 	.name = "Exact view counts on posts",
+ });
+ 
++base::options::toggle SenderOnlineOption({
++	.id = kOptionSenderOnline,
++	.name = "Online dot on userpics in groups",
++});
++
+ base::options::toggle LastSeenSecondsOption({
+ 	.id = kOptionLastSeenSeconds,
+ 	.name = "In last seen in profiles",
+@@ -3536,6 +3542,10 @@ bool ExactViews() {
+ 	return ExactViewsOption.value();
+ }
+ 
++bool SenderOnline() {
++	return SenderOnlineOption.value();
++}
++
+ rpl::producer<bool> MessageSecondsValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 1c8edeb6cc2b9831e4869cbb3c99fa29eb113889..81f68b441934dec5c616a66b501ad1b1f7bef4c2 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -154,6 +154,7 @@ extern const char kOptionHiddenWords[];
+ extern const char kOptionSnippets[];
+ extern const char kOptionMessageSeconds[];
+ extern const char kOptionExactViews[];
++extern const char kOptionSenderOnline[];
+ extern const char kOptionLastSeenSeconds[];
+ extern const char kOptionEditHistory[];
+ extern const char kOptionEditHistoryPersist[];
+@@ -533,6 +534,7 @@ void SetSnippetsText(const QString &value);
+ [[nodiscard]] rpl::producer<QString> SnippetsTextValue();
+ [[nodiscard]] bool MessageSeconds();
+ [[nodiscard]] bool ExactViews();
++[[nodiscard]] bool SenderOnline();
+ [[nodiscard]] rpl::producer<bool> MessageSecondsValue();
+ [[nodiscard]] bool LastSeenSeconds();
+ [[nodiscard]] rpl::producer<bool> LastSeenSecondsValue();
+diff --git a/Telegram/SourceFiles/tele/tele_sender_online.cpp b/Telegram/SourceFiles/tele/tele_sender_online.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..3212537f3b1ee648c632b718a464bcfaca9ed995
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_sender_online.cpp
+@@ -0,0 +1,80 @@
++#include "tele/tele_sender_online.h"
++
++#include "base/timer.h"
++#include "base/unixtime.h"
++#include "data/data_changes.h"
++#include "data/data_peer_values.h"
++#include "data/data_user.h"
++#include "history/history.h"
++#include "main/main_session.h"
++#include "tele/tele_options.h"
++#include "ui/painter.h"
++#include "ui/rp_widget.h"
++#include "styles/style_dialogs.h"
++
++namespace Tele {
++namespace {
++
++constexpr auto kRepaintDelay = crl::time(1000);
++constexpr auto kWatchedProperty = "teleSenderOnline";
++
++void Watch(not_null<Ui::RpWidget*> widget, not_null<Main::Session*> session) {
++	if (widget->property(kWatchedProperty).toBool()) {
++		return;
++	}
++	widget->setProperty(kWatchedProperty, true);
++	const auto timer = widget->lifetime().make_state<base::Timer>([=] {
++		widget->update();
++	});
++	session->changes().peerUpdates(
++		Data::PeerUpdate::Flag::OnlineStatus
++	) | rpl::on_next([=](const Data::PeerUpdate &update) {
++		if (SenderOnline()
++			&& update.peer->isUser()
++			&& widget->isVisible()
++			&& !timer->isActive()) {
++			timer->callOnce(kRepaintDelay);
++		}
++	}, widget->lifetime());
++}
++
++} // namespace
++
++void PaintSenderOnline(
++		QPainter &p,
++		not_null<Ui::RpWidget*> widget,
++		not_null<History*> history,
++		not_null<PeerData*> from,
++		int x,
++		int y,
++		int size) {
++	if (!SenderOnline()) {
++		return;
++	}
++	const auto peer = history->peer;
++	if (!peer->isChat() && !peer->isMegagroup()) {
++		return;
++	}
++	Watch(widget, &history->session());
++	const auto user = from->asUser();
++	if (!user
++		|| user->isSelf()
++		|| user->isBot()
++		|| !Data::IsUserOnline(user, base::unixtime::now())) {
++		return;
++	}
++	const auto ratio = size / float64(st::defaultDialogRow.photoSize);
++	const auto dot = st::dialogsOnlineBadgeSize * ratio;
++	const auto stroke = st::dialogsOnlineBadgeStroke * ratio;
++	const auto skip = QPointF(st::dialogsOnlineBadgeSkip) * ratio;
++	auto hq = PainterHighQualityEnabler(p);
++	p.setPen(QPen(st::windowBg->c, stroke));
++	p.setBrush(st::dialogsOnlineBadgeFg);
++	p.drawEllipse(QRectF(
++		x + size - skip.x() - dot,
++		y + size - skip.y() - dot,
++		dot,
++		dot));
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_sender_online.h b/Telegram/SourceFiles/tele/tele_sender_online.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..69bfac75905075219fc6795849d0ba989cbe0652
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_sender_online.h
+@@ -0,0 +1,22 @@
++#pragma once
++
++class History;
++class PeerData;
++class QPainter;
++
++namespace Ui {
++class RpWidget;
++} // namespace Ui
++
++namespace Tele {
++
++void PaintSenderOnline(
++	QPainter &p,
++	not_null<Ui::RpWidget*> widget,
++	not_null<History*> history,
++	not_null<PeerData*> from,
++	int x,
++	int y,
++	int size);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index df8194898f8492fd582c1c8a5460410a326c482a..c7dfaf33359c58bb1a996cb4712968ce62eb5a4e 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -231,6 +231,7 @@ struct Spec {
+ 		Toggle(kOptionIgnoreInMenu),
+ 		Toggle(kOptionMessageSeconds),
+ 		Toggle(kOptionExactViews),
++		Toggle(kOptionSenderOnline),
+ 		Toggle(kOptionLastSeenSeconds),
+ 		Toggle(kOptionEditHistory),
+ 		Toggle(kOptionEditHistoryPersist),
