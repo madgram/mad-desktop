@@ -1,0 +1,822 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:41:00 +0300
+Subject: [PATCH] feat: connect through telegram web's websocket servers when
+ regular connections are blocked
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   9 +-
+ Telegram/SourceFiles/core/application.cpp     |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |  15 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  45 ++
+ Telegram/SourceFiles/tele/tele_options.h      |   8 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   3 +
+ Telegram/SourceFiles/tele/tele_ws_proxy.cpp   | 596 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_ws_proxy.h     |   7 +
+ 9 files changed, 686 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_ws_proxy.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_ws_proxy.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index ea55a89d2d6bb6d567ab2c5ffc6189b39961b29b..133f2b062c9d181d5dc52f35534a1fbd2ad751a0 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3469,6 +3469,8 @@ PRIVATE
+     tele/tele_preview_format.h
+     tele/tele_changelog_toggles.cpp
+     tele/tele_changelog_toggles.h
++    tele/tele_ws_proxy.cpp
++    tele/tele_ws_proxy.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index a673b3ea34ddbbb5610105ae78495c368a007eae..3c65c6b0b3351d1a65d42712bdd7259ee7e4dbcd 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2755,5 +2755,12 @@
+   "Log in with a bot token": "Войти по токену бота",
+   "Import a session file": "Импортировать файл сессии",
+   "Bold text in chat list previews": "Жирный текст в превью списка чатов",
+-  "Switches for new settings in What's new": "Переключатели новых настроек в «Что нового»"
++  "Switches for new settings in What's new": "Переключатели новых настроек в «Что нового»",
++  "Connection": "Подключение",
++  "Connect through WebSocket": "Подключаться через WebSocket",
++  "Goes through Telegram Web's servers when regular connections are blocked. Sets a local proxy while on.": "Идёт через серверы Telegram Web, когда обычное подключение режут. Пока включено, стоит локальный прокси.",
++  "Offer it when connecting takes 15 seconds": "Предлагать, если подключение висит 15 секунд",
++  "WebSocket server": "Сервер WebSocket",
++  "%1 becomes the DC number. Your own Cloudflare worker domain goes here.": "%1 заменяется номером DC. Сюда можно вписать свой домен Cloudflare worker.",
++  "Connecting takes too long. Try to connect through Telegram Web's WebSocket servers?": "Подключение идёт слишком долго. Попробовать через WebSocket-серверы Telegram Web?"
+ }
+diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
+index 30c57b421f951582088d688e20a3a3d0555af5b5..de2201c13deb20733a7e8b419d77dd8bd0e68f04 100644
+--- a/Telegram/SourceFiles/core/application.cpp
++++ b/Telegram/SourceFiles/core/application.cpp
+@@ -125,6 +125,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_smooth_typing.h"
+ #include "tele/tele_toast_history.h"
+ #include "tele/tele_start_menu.h"
++#include "tele/tele_ws_proxy.h"
+ 
+ #include <QtCore/QStandardPaths>
+ #include <QtCore/QMimeDatabase>
+@@ -386,6 +387,7 @@ void Application::run() {
+ 	Webview::ClearStaleTemporaryStorage();
+ 	Tele::StartUpdater();
+ 	Tele::StartChangelog();
++	Tele::StartWsProxy();
+ 	Tele::StartBadges();
+ 	Tele::StartMadBadges();
+ 	Tele::StartReduceMotion();
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index c8793d1fbb48ae9580f6b97bfe0871ed92c021ea..5b831df8d27aeeb181f2b3c9a3bc7789318c441c 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -5675,6 +5675,21 @@ void FillMadServer(SectionBuilder &builder) {
+ 		{},
+ 		::Tele::kOptionServerUrl);
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Connection"_q);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionWsProxy,
++		{ u"websocket"_q, u"proxy"_q, u"blocked"_q, u"connecting"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionWsProxySuggest,
++		{ u"websocket"_q, u"proxy"_q, u"connecting"_q });
++	AddAgentTextButton(
++		builder,
++		::Tele::kOptionWsProxyHost,
++		u"kws%1.web.telegram.org"_q,
++		false);
++	AddGroupDivider(builder);
+ }
+ 
+ void AddSessionTransfer(SectionBuilder &builder) {
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 963e8e82f57d1a4a7e73c6dd6c44c19979b33556..ef74a49580dd7d4bd14be845fab8a93126d2fe1f 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -16,6 +16,9 @@ const char kOptionMadBadges[] = "tele-mad-badges";
+ const char kOptionLinkedAccounts[] = "tele-linked-accounts";
+ const char kOptionLinkedActivity[] = "tele-linked-activity";
+ const char kOptionIntroExtraLogin[] = "tele-intro-extra-login";
++const char kOptionWsProxy[] = "tele-ws-proxy";
++const char kOptionWsProxySuggest[] = "tele-ws-proxy-suggest";
++const char kOptionWsProxyHost[] = "tele-ws-proxy-host";
+ const char kOptionSpotifyClientId[] = "tele-spotify-client-id";
+ const char kOptionAgentMenu[] = "tele-agent-menu";
+ const char kOptionAgentProvider[] = "tele-agent-provider";
+@@ -945,6 +948,26 @@ base::options::toggle LinkedAccountsOption({
+ 	.defaultValue = true,
+ });
+ 
++base::options::toggle WsProxyOption({
++	.id = kOptionWsProxy,
++	.name = "Connect through WebSocket",
++	.description = "Goes through Telegram Web's servers when regular "
++		"connections are blocked. Sets a local proxy while on.",
++});
++
++base::options::toggle WsProxySuggestOption({
++	.id = kOptionWsProxySuggest,
++	.name = "Offer it when connecting takes 15 seconds",
++	.defaultValue = true,
++});
++
++base::options::option<QString> WsProxyHostOption({
++	.id = kOptionWsProxyHost,
++	.name = "WebSocket server",
++	.description = "%1 becomes the DC number. Your own Cloudflare "
++		"worker domain goes here.",
++});
++
+ base::options::toggle IntroExtraLoginOption({
+ 	.id = kOptionIntroExtraLogin,
+ 	.name = "Bot token and session file on the login screen",
+@@ -3513,6 +3536,28 @@ rpl::producer<bool> LinkedAccountsValue() {
+ 	});
+ }
+ 
++bool WsProxy() {
++	return WsProxyOption.value();
++}
++
++void SetWsProxy(bool enabled) {
++	WsProxyOption.set(enabled);
++}
++
++rpl::producer<bool> WsProxyValue() {
++	return rpl::single(
++		WsProxyOption.value()
++	) | rpl::then(WsProxyOption.changes());
++}
++
++bool WsProxySuggest() {
++	return WsProxySuggestOption.value();
++}
++
++QString WsProxyHost() {
++	return WsProxyHostOption.value();
++}
++
+ bool IntroExtraLogin() {
+ 	return IntroExtraLoginOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 49bbb77d28eea015ebf40fcdb0272e841cc7aa5a..3c0a6009da0064c440d69ff7c15ccc0201ecf704 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -14,6 +14,9 @@ extern const char kOptionMadBadges[];
+ extern const char kOptionLinkedAccounts[];
+ extern const char kOptionLinkedActivity[];
+ extern const char kOptionIntroExtraLogin[];
++extern const char kOptionWsProxy[];
++extern const char kOptionWsProxySuggest[];
++extern const char kOptionWsProxyHost[];
+ extern const char kOptionSpotifyClientId[];
+ extern const char kOptionAgentMenu[];
+ extern const char kOptionAgentProvider[];
+@@ -514,6 +517,11 @@ void SetHiddenFoldersList(const QString &value);
+ [[nodiscard]] rpl::producer<bool> LinkedAccountsValue();
+ [[nodiscard]] bool ShowLinkedActivity();
+ [[nodiscard]] bool IntroExtraLogin();
++[[nodiscard]] bool WsProxy();
++void SetWsProxy(bool enabled);
++[[nodiscard]] rpl::producer<bool> WsProxyValue();
++[[nodiscard]] bool WsProxySuggest();
++[[nodiscard]] QString WsProxyHost();
+ [[nodiscard]] QString SpotifyClientId();
+ void SetSpotifyClientId(const QString &value);
+ [[nodiscard]] QString AgentProvider();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 9d0c3fe21e232c341eca9c0ddccab2de4b325c03..83975944e13a13bf107fb9be0b505b623077e2d3 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -337,6 +337,9 @@ struct Spec {
+ 		Toggle(kOptionLinkedAccounts),
+ 		Toggle(kOptionLinkedActivity),
+ 		Toggle(kOptionIntroExtraLogin),
++		Toggle(kOptionWsProxy),
++		Toggle(kOptionWsProxySuggest),
++		Text(kOptionWsProxyHost, Kind::Plain),
+ 		Toggle(kOptionAgentMenu),
+ 		Toggle(kOptionAgentReadChats),
+ 		Toggle(kOptionAgentSend),
+diff --git a/Telegram/SourceFiles/tele/tele_ws_proxy.cpp b/Telegram/SourceFiles/tele/tele_ws_proxy.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..a1728c75caa4776ffb2062f32a0d8312161531a7
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_ws_proxy.cpp
+@@ -0,0 +1,596 @@
++#include "tele/tele_ws_proxy.h"
++
++#include "base/random.h"
++#include "base/timer.h"
++#include "core/application.h"
++#include "core/core_settings.h"
++#include "lang/lang_keys.h"
++#include "main/main_account.h"
++#include "main/main_domain.h"
++#include "mtproto/facade.h"
++#include "mtproto/mtp_instance.h"
++#include "mtproto/mtproto_dc_options.h"
++#include "tele/tele_launch_flags.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/boxes/confirm_box.h"
++#include "window/window_controller.h"
++#include "styles/style_layers.h"
++
++#include <QtCore/QCoreApplication>
++#include <QtCore/QCryptographicHash>
++#include <QtCore/QtEndian>
++#include <QtCore/QPointer>
++#include <QtNetwork/QHostAddress>
++#include <QtNetwork/QSslSocket>
++#include <QtNetwork/QTcpServer>
++#include <QtNetwork/QTcpSocket>
++
++namespace Tele {
++namespace {
++
++constexpr auto kSuggestAfter = crl::time(15000);
++constexpr auto kCheckEach = crl::time(1000);
++constexpr auto kMaxBuffer = 4 * 1024 * 1024;
++
++struct Target {
++	int dc = 0;
++	bool media = false;
++};
++
++[[nodiscard]] std::optional<Target> FindTarget(const QString &ip) {
++	if (!Core::IsAppLaunched()) {
++		return std::nullopt;
++	}
++	using Variants = MTP::DcOptions::Variants;
++	for (const auto &[index, account] : Core::App().domain().accounts()) {
++		const auto &options = account->mtp().dcOptions();
++		for (const auto dcId : options.configEnumDcIds()) {
++			for (const auto type : {
++					MTP::DcType::Regular,
++					MTP::DcType::MediaCluster }) {
++				const auto variants = options.lookup(dcId, type, true);
++				for (auto a = 0; a != Variants::AddressTypeCount; ++a) {
++					for (auto p = 0; p != Variants::ProtocolCount; ++p) {
++						for (const auto &endpoint : variants.data[a][p]) {
++							if (QString::fromStdString(endpoint.ip) == ip) {
++								return Target{
++									.dc = int(dcId),
++									.media = (type == MTP::DcType::MediaCluster),
++								};
++							}
++						}
++					}
++				}
++			}
++		}
++	}
++	return std::nullopt;
++}
++
++[[nodiscard]] QString HostFor(const Target &target) {
++	auto pattern = WsProxyHost().trimmed();
++	if (pattern.isEmpty() || OfflineForLaunch()) {
++		pattern = u"kws%1.web.telegram.org"_q;
++	}
++	const auto dc = QString::number(target.dc)
++		+ (target.media ? u"-1"_q : QString());
++	return pattern.contains(u"%1"_q) ? pattern.arg(dc) : pattern;
++}
++
++class Connection final : public QObject {
++public:
++	Connection(QObject *parent, QTcpSocket *local);
++
++private:
++	enum class Stage {
++		Greeting,
++		Request,
++		Connecting,
++		Handshake,
++		Relay,
++		Direct,
++		Closed,
++	};
++
++	void localRead();
++	void handleGreeting();
++	void handleRequest();
++	void startWebSocket(const Target &target);
++	void startDirect(const QString &host, quint16 port);
++	void remoteConnected();
++	void remoteRead();
++	void parseHandshake();
++	void parseFrames();
++	void sendFrame(const QByteArray &payload, quint8 opcode);
++	void flushPending();
++	void replySocks(quint8 code);
++	void finish();
++
++	QPointer<QTcpSocket> _local;
++	QPointer<QTcpSocket> _remote;
++	QByteArray _localBuffer;
++	QByteArray _remoteBuffer;
++	QByteArray _pending;
++	QByteArray _key;
++	QString _host;
++	Stage _stage = Stage::Greeting;
++
++};
++
++Connection::Connection(QObject *parent, QTcpSocket *local)
++: QObject(parent)
++, _local(local) {
++	local->setParent(this);
++	connect(local, &QTcpSocket::readyRead, this, [=] { localRead(); });
++	connect(local, &QTcpSocket::disconnected, this, [=] { finish(); });
++}
++
++void Connection::localRead() {
++	if (!_local) {
++		return;
++	}
++	const auto bytes = _local->readAll();
++	if (_stage == Stage::Relay) {
++		sendFrame(bytes, 0x2);
++		return;
++	} else if (_stage == Stage::Direct) {
++		if (_remote) {
++			_remote->write(bytes);
++		}
++		return;
++	}
++	_localBuffer += bytes;
++	if (_localBuffer.size() > kMaxBuffer) {
++		finish();
++	} else if (_stage == Stage::Greeting) {
++		handleGreeting();
++	} else if (_stage == Stage::Request) {
++		handleRequest();
++	} else {
++		_pending += base::take(_localBuffer);
++	}
++}
++
++void Connection::handleGreeting() {
++	if (_localBuffer.size() < 2) {
++		return;
++	} else if (uchar(_localBuffer[0]) != 0x05) {
++		finish();
++		return;
++	}
++	const auto count = uchar(_localBuffer[1]);
++	if (_localBuffer.size() < 2 + count) {
++		return;
++	}
++	_localBuffer.remove(0, 2 + count);
++	_local->write(QByteArray("\x05\x00", 2));
++	_stage = Stage::Request;
++	if (!_localBuffer.isEmpty()) {
++		handleRequest();
++	}
++}
++
++void Connection::handleRequest() {
++	if (_localBuffer.size() < 5) {
++		return;
++	} else if (uchar(_localBuffer[0]) != 0x05
++		|| uchar(_localBuffer[1]) != 0x01) {
++		replySocks(0x07);
++		finish();
++		return;
++	}
++	const auto type = uchar(_localBuffer[3]);
++	auto host = QString();
++	auto length = 0;
++	if (type == 0x01) {
++		length = 4 + 4 + 2;
++		if (_localBuffer.size() < length) {
++			return;
++		}
++		host = QHostAddress(qFromBigEndian<quint32>(
++			_localBuffer.constData() + 4)).toString();
++	} else if (type == 0x04) {
++		length = 4 + 16 + 2;
++		if (_localBuffer.size() < length) {
++			return;
++		}
++		host = QHostAddress(reinterpret_cast<const quint8*>(
++			_localBuffer.constData() + 4)).toString();
++	} else if (type == 0x03) {
++		const auto size = uchar(_localBuffer[4]);
++		length = 4 + 1 + size + 2;
++		if (_localBuffer.size() < length) {
++			return;
++		}
++		host = QString::fromLatin1(_localBuffer.mid(5, size));
++	} else {
++		replySocks(0x08);
++		finish();
++		return;
++	}
++	const auto port = qFromBigEndian<quint16>(
++		_localBuffer.constData() + length - 2);
++	_localBuffer.remove(0, length);
++	_pending += base::take(_localBuffer);
++	_stage = Stage::Connecting;
++	if (const auto target = FindTarget(host)) {
++		startWebSocket(*target);
++	} else {
++		startDirect(host, port);
++	}
++}
++
++void Connection::startWebSocket(const Target &target) {
++	_host = HostFor(target);
++	const auto socket = new QSslSocket(this);
++	_remote = socket;
++	connect(socket, &QSslSocket::encrypted, this, [=] { remoteConnected(); });
++	connect(socket, &QTcpSocket::readyRead, this, [=] { remoteRead(); });
++	connect(socket, &QTcpSocket::disconnected, this, [=] { finish(); });
++	connect(socket, &QAbstractSocket::errorOccurred, this, [=] {
++		if (_stage == Stage::Connecting || _stage == Stage::Handshake) {
++			replySocks(0x05);
++		}
++		finish();
++	});
++	socket->connectToHostEncrypted(_host, 443);
++}
++
++void Connection::startDirect(const QString &host, quint16 port) {
++	const auto socket = new QTcpSocket(this);
++	_remote = socket;
++	connect(socket, &QTcpSocket::connected, this, [=] {
++		_stage = Stage::Direct;
++		replySocks(0x00);
++		if (!_pending.isEmpty()) {
++			socket->write(base::take(_pending));
++		}
++	});
++	connect(socket, &QTcpSocket::readyRead, this, [=] {
++		if (_local) {
++			_local->write(socket->readAll());
++		}
++	});
++	connect(socket, &QTcpSocket::disconnected, this, [=] { finish(); });
++	connect(socket, &QAbstractSocket::errorOccurred, this, [=] {
++		if (_stage == Stage::Connecting) {
++			replySocks(0x05);
++		}
++		finish();
++	});
++	socket->connectToHost(host, port);
++}
++
++void Connection::remoteConnected() {
++	_stage = Stage::Handshake;
++	_key = QByteArray(16, Qt::Uninitialized);
++	base::RandomFill(_key.data(), _key.size());
++	_key = _key.toBase64();
++	auto request = QByteArray();
++	request += "GET /apiws HTTP/1.1\r\n";
++	request += "Host: " + _host.toLatin1() + "\r\n";
++	request += "Upgrade: websocket\r\n";
++	request += "Connection: Upgrade\r\n";
++	request += "Sec-WebSocket-Key: " + _key + "\r\n";
++	request += "Sec-WebSocket-Version: 13\r\n";
++	request += "Sec-WebSocket-Protocol: binary\r\n";
++	request += "Origin: https://web.telegram.org\r\n";
++	request += "\r\n";
++	_remote->write(request);
++}
++
++void Connection::remoteRead() {
++	if (!_remote) {
++		return;
++	}
++	_remoteBuffer += _remote->readAll();
++	if (_remoteBuffer.size() > kMaxBuffer) {
++		finish();
++	} else if (_stage == Stage::Handshake) {
++		parseHandshake();
++	} else if (_stage == Stage::Relay) {
++		parseFrames();
++	}
++}
++
++void Connection::parseHandshake() {
++	const auto end = _remoteBuffer.indexOf("\r\n\r\n");
++	if (end < 0) {
++		return;
++	}
++	const auto head = _remoteBuffer.left(end);
++	_remoteBuffer.remove(0, end + 4);
++	const auto lines = head.split('\n');
++	if (lines.isEmpty() || !lines.front().contains(" 101")) {
++		replySocks(0x05);
++		finish();
++		return;
++	}
++	const auto expected = QCryptographicHash::hash(
++		_key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11",
++		QCryptographicHash::Sha1).toBase64();
++	auto accepted = false;
++	for (const auto &line : lines) {
++		const auto colon = line.indexOf(':');
++		if (colon > 0
++			&& line.left(colon).trimmed().toLower()
++				== "sec-websocket-accept"
++			&& line.mid(colon + 1).trimmed() == expected) {
++			accepted = true;
++		}
++	}
++	if (!accepted) {
++		replySocks(0x05);
++		finish();
++		return;
++	}
++	_stage = Stage::Relay;
++	replySocks(0x00);
++	flushPending();
++	if (!_remoteBuffer.isEmpty()) {
++		parseFrames();
++	}
++}
++
++void Connection::parseFrames() {
++	while (_remoteBuffer.size() >= 2) {
++		const auto first = uchar(_remoteBuffer[0]);
++		const auto second = uchar(_remoteBuffer[1]);
++		const auto opcode = first & 0x0F;
++		const auto masked = (second & 0x80) != 0;
++		auto length = quint64(second & 0x7F);
++		auto offset = 2;
++		if (length == 126) {
++			if (_remoteBuffer.size() < 4) {
++				return;
++			}
++			length = qFromBigEndian<quint16>(_remoteBuffer.constData() + 2);
++			offset = 4;
++		} else if (length == 127) {
++			if (_remoteBuffer.size() < 10) {
++				return;
++			}
++			length = qFromBigEndian<quint64>(_remoteBuffer.constData() + 2);
++			offset = 10;
++		}
++		if (length > quint64(kMaxBuffer)) {
++			finish();
++			return;
++		}
++		const auto maskOffset = offset;
++		if (masked) {
++			offset += 4;
++		}
++		if (quint64(_remoteBuffer.size()) < offset + length) {
++			return;
++		}
++		auto payload = _remoteBuffer.mid(offset, int(length));
++		if (masked) {
++			for (auto i = 0; i != payload.size(); ++i) {
++				payload[i] = payload[i] ^ _remoteBuffer[maskOffset + (i % 4)];
++			}
++		}
++		_remoteBuffer.remove(0, offset + int(length));
++		if (opcode == 0x8) {
++			finish();
++			return;
++		} else if (opcode == 0x9) {
++			sendFrame(payload, 0xA);
++		} else if ((opcode == 0x0 || opcode == 0x1 || opcode == 0x2)
++			&& _local) {
++			_local->write(payload);
++		}
++	}
++}
++
++void Connection::sendFrame(const QByteArray &payload, quint8 opcode) {
++	if (!_remote) {
++		return;
++	}
++	auto frame = QByteArray();
++	frame.reserve(payload.size() + 14);
++	frame.append(char(0x80 | opcode));
++	const auto size = quint64(payload.size());
++	if (size < 126) {
++		frame.append(char(0x80 | size));
++	} else if (size <= 0xFFFF) {
++		frame.append(char(0x80 | 126));
++		frame.append(char((size >> 8) & 0xFF));
++		frame.append(char(size & 0xFF));
++	} else {
++		frame.append(char(0x80 | 127));
++		for (auto i = 7; i >= 0; --i) {
++			frame.append(char((size >> (8 * i)) & 0xFF));
++		}
++	}
++	auto mask = QByteArray(4, Qt::Uninitialized);
++	base::RandomFill(mask.data(), mask.size());
++	frame.append(mask);
++	const auto start = frame.size();
++	frame.append(payload);
++	for (auto i = 0; i != payload.size(); ++i) {
++		frame[start + i] = frame[start + i] ^ mask[i % 4];
++	}
++	_remote->write(frame);
++}
++
++void Connection::flushPending() {
++	if (!_pending.isEmpty()) {
++		sendFrame(base::take(_pending), 0x2);
++	}
++}
++
++void Connection::replySocks(quint8 code) {
++	if (!_local) {
++		return;
++	}
++	auto reply = QByteArray("\x05\x00\x00\x01\x00\x00\x00\x00\x00\x00", 10);
++	reply[1] = char(code);
++	_local->write(reply);
++}
++
++void Connection::finish() {
++	if (_stage == Stage::Closed) {
++		return;
++	}
++	_stage = Stage::Closed;
++	if (_remote) {
++		_remote->abort();
++	}
++	if (_local) {
++		_local->flush();
++		_local->disconnectFromHost();
++	}
++	deleteLater();
++}
++
++class Bridge final : public QObject {
++public:
++	Bridge();
++
++	[[nodiscard]] quint16 port() const;
++
++private:
++	QTcpServer _server;
++
++};
++
++Bridge::Bridge() {
++	connect(&_server, &QTcpServer::newConnection, this, [=] {
++		while (const auto socket = _server.nextPendingConnection()) {
++			new Connection(this, socket);
++		}
++	});
++	_server.listen(QHostAddress::LocalHost, 0);
++}
++
++quint16 Bridge::port() const {
++	return _server.isListening() ? _server.serverPort() : 0;
++}
++
++struct State {
++	std::unique_ptr<Bridge> bridge;
++	std::optional<MTP::ProxyData> previous;
++	std::optional<MTP::ProxyData::Settings> previousSettings;
++	std::unique_ptr<base::Timer> check;
++	crl::time stuckSince = 0;
++	bool suggested = false;
++	rpl::lifetime lifetime;
++};
++
++[[nodiscard]] State &Get() {
++	static auto result = State();
++	return result;
++}
++
++[[nodiscard]] MTP::ProxyData BridgeProxy(quint16 port) {
++	auto result = MTP::ProxyData();
++	result.type = MTP::ProxyData::Type::Socks5;
++	result.host = u"127.0.0.1"_q;
++	result.port = port;
++	return result;
++}
++
++void Enable() {
++	auto &state = Get();
++	if (!state.bridge) {
++		state.bridge = std::make_unique<Bridge>();
++	}
++	const auto port = state.bridge->port();
++	if (!port) {
++		return;
++	}
++	auto &proxy = Core::App().settings().proxy();
++	const auto mine = BridgeProxy(port);
++	if (proxy.selected() != mine) {
++		const auto selected = proxy.selected();
++		if (!(selected.type == MTP::ProxyData::Type::Socks5
++			&& selected.host == u"127.0.0.1"_q)) {
++			state.previous = selected;
++			state.previousSettings = proxy.settings();
++		}
++	}
++	Core::App().setCurrentProxy(mine, MTP::ProxyData::Settings::Enabled);
++}
++
++void Disable() {
++	auto &state = Get();
++	auto &proxy = Core::App().settings().proxy();
++	const auto selected = proxy.selected();
++	if (state.bridge && selected == BridgeProxy(state.bridge->port())) {
++		Core::App().setCurrentProxy(
++			state.previous.value_or(MTP::ProxyData()),
++			state.previousSettings.value_or(
++				MTP::ProxyData::Settings::System));
++	}
++	state.previous = std::nullopt;
++	state.previousSettings = std::nullopt;
++	state.bridge = nullptr;
++}
++
++void Suggest() {
++	auto &state = Get();
++	state.suggested = true;
++	const auto window = Core::App().activeWindow();
++	if (!window) {
++		return;
++	}
++	window->show(Ui::MakeConfirmBox({
++		.text = Tr(u"Connecting takes too long. Try to connect through "
++			"Telegram Web's WebSocket servers?"_q),
++		.confirmed = [=](Fn<void()> close) {
++			close();
++			SetWsProxy(true);
++		},
++		.confirmText = Tr(u"Connect"_q),
++	}));
++}
++
++void CheckStuck() {
++	auto &state = Get();
++	if (state.suggested
++		|| WsProxy()
++		|| !WsProxySuggest()
++		|| Core::App().passcodeLocked()
++		|| Core::App().settings().proxy().isEnabled()) {
++		state.stuckSince = 0;
++		return;
++	}
++	const auto &account = Core::App().domain().active();
++	const auto connected = (account.mtp().dcstate() == MTP::ConnectedState);
++	if (connected) {
++		state.stuckSince = 0;
++		return;
++	}
++	const auto now = crl::now();
++	if (!state.stuckSince) {
++		state.stuckSince = now;
++	} else if (now - state.stuckSince >= kSuggestAfter) {
++		Suggest();
++	}
++}
++
++} // namespace
++
++void StartWsProxy() {
++	auto &state = Get();
++	WsProxyValue(
++	) | rpl::on_next([](bool enabled) {
++		if (enabled) {
++			Enable();
++		} else {
++			Disable();
++		}
++	}, state.lifetime);
++	state.check = std::make_unique<base::Timer>(CheckStuck);
++	state.check->callEach(kCheckEach);
++	QObject::connect(qApp, &QCoreApplication::aboutToQuit, [] {
++		auto &state = Get();
++		state.check = nullptr;
++		state.lifetime.destroy();
++		state.bridge = nullptr;
++	});
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_ws_proxy.h b/Telegram/SourceFiles/tele/tele_ws_proxy.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..1838aa04e1a9a168574bc56615bfe519dc4397c9
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_ws_proxy.h
+@@ -0,0 +1,7 @@
++#pragma once
++
++namespace Tele {
++
++void StartWsProxy();
++
++} // namespace Tele
