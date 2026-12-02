@@ -1,0 +1,497 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Wed, 2 Dec 2026 05:24:30 +0300
+Subject: [PATCH] feat: remember previous names and usernames, also of deleted
+ accounts
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   6 +-
+ Telegram/SourceFiles/data/data_user.cpp       |   2 +
+ .../info/profile/info_profile_actions.cpp     |   5 +
+ Telegram/SourceFiles/main/main_session.cpp    |   2 +
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ .../SourceFiles/tele/tele_name_history.cpp    | 266 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_name_history.h |  21 ++
+ Telegram/SourceFiles/tele/tele_options.cpp    |  13 +
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ 11 files changed, 323 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_name_history.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_name_history.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index f5b00472c03fdc1b04f1ebdb3bd168691ed94c5d..bab02ca2dfb9b4b0254a0d337ecddd4fff174a03 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3459,6 +3459,8 @@ PRIVATE
+     tele/tele_person_privacy.h
+     tele/tele_linked_activity.cpp
+     tele/tele_linked_activity.h
++    tele/tele_name_history.cpp
++    tele/tele_name_history.h
+     tele/tele_mad_links.h
+     tele/tele_mad_links.cpp
+     tele/tele_mad_link_parser.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 9430239af672270255c3ab670980bcdde2a7442d..96563587ba0db028ddbd108e8c17b645e63b33eb 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2727,5 +2727,9 @@
+   "%1 min": "%1 мин",
+   "Activity": "Активность",
+   "Show what I'm listening to or playing": "Показывать, что я слушаю или во что играю",
+-  "Don't show": "Не показывать"
++  "Don't show": "Не показывать",
++  "Remember previous names": "Запоминать прошлые имена",
++  "Names and usernames people had, including deleted accounts. Kept encrypted on this computer and shown in the profile.": "Имена и юзернеймы, которые были у людей, в том числе у удалённых аккаунтов. Хранятся зашифрованными на этом компьютере и видны в профиле.",
++  "Previous names": "Прошлые имена",
++  "Copy previous names": "Копировать прошлые имена"
+ }
+diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
+index 12ec0c569169d4015db11599f995106f335d194c..3a46718044f8abdb42ce5cd02277083f4fde067b 100644
+--- a/Telegram/SourceFiles/data/data_user.cpp
++++ b/Telegram/SourceFiles/data/data_user.cpp
+@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_badges.h"
+ #include "tele/tele_invisible.h"
+ #include "tele/tele_local_names.h"
++#include "tele/tele_name_history.h"
+ #include "tele/tele_observed_activity.h"
+ #include "wallet/wallet_own_card.h"
+ #include "wallet/wallet_session.h"
+@@ -415,6 +416,7 @@ void UserData::setName(
+ 		const QString &newLastName,
+ 		const QString &newPhoneName,
+ 		const QString &newUsername) {
++	Tele::NoteNameChange(this, newFirstName, newLastName, newUsername);
+ 	bool changeName = !newFirstName.isEmpty() || !newLastName.isEmpty();
+ 
+ 	if (changeName && newFirstName.trimmed().isEmpty()) {
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 6c28d908c6802d95b8795d69d48bef51a2de85d2..da7576366648195a1fa79cdf4a9ab347ed3938c3 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_local_names.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_name_badges.h"
++#include "tele/tele_name_history.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_peek.h"
+ #include "tele/tele_peer_id.h"
+@@ -1890,6 +1891,10 @@ BlockPart DetailsFiller::makeInfo() {
+ 			Tele::Tr(u"Real name"_q),
+ 			Tele::LocalRealNameValue(_peer),
+ 			Tele::Tr(u"Copy real name"_q));
++		addInfoOneLine(
++			Tele::Tr(u"Previous names"_q),
++			Tele::NameHistoryValue(_peer),
++			Tele::Tr(u"Copy previous names"_q));
+ 		Tele::SetupPeerAliasesLabel(
+ 			addInfoOneLine(
+ 				Tele::Tr(u"Aliases"_q),
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index 846b6802350c04cbe5775adbb9d77e1e506f2d56..b21b9ad7d0458933fa36e6fa150eeb704f93586f 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -73,6 +73,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_local_pins.h"
+ #include "tele/tele_money_incoming.h"
+ #include "tele/tele_mute.h"
++#include "tele/tele_name_history.h"
+ #include "tele/tele_no_ai.h"
+ #include "tele/tele_notices.h"
+ #include "tele/tele_observed_activity.h"
+@@ -314,6 +315,7 @@ Session::Session(
+ 	Tele::SetupCommunities(this);
+ 	Tele::SetupGiftOffers(this);
+ 	Tele::SetupServiceMessages(this);
++	Tele::SetupNameHistory(this);
+ 	Tele::SetupMoneyIncoming(this);
+ 	Tele::SetupLocalPins(this);
+ 	Tele::SetupBookmarks(this);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index d96f8e93834a7e1dfe6d93999f68544e61933d5e..b230ceff26207a898fc451fab3f596a49d5c89e1 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -4487,6 +4487,10 @@ void FillProfiles(SectionBuilder &builder) {
+ 		::Tele::kOptionShowHiddenChars,
+ 		{ u"invisible"_q, u"unicode"_q, u"zero width"_q, u"blank"_q });
+ 	AddHiddenCharsPreview(builder);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNameHistory,
++		{ u"history"_q, u"previous"_q, u"username"_q, u"deleted"_q });
+ 	AddOptionToggle(
+ 		builder,
+ 		::Tele::kOptionHideStarsRating,
+diff --git a/Telegram/SourceFiles/tele/tele_name_history.cpp b/Telegram/SourceFiles/tele/tele_name_history.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..55c8119edbcc00bd45361bc06284b5fa07f850ad
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_name_history.cpp
+@@ -0,0 +1,266 @@
++#include "tele/tele_name_history.h"
++
++#include "base/timer.h"
++#include "base/unixtime.h"
++#include "data/data_user.h"
++#include "lang/lang_keys.h"
++#include "main/main_session.h"
++#include "storage/details/storage_file_utilities.h"
++#include "storage/storage_account.h"
++#include "tele/tele_options.h"
++
++#include <QtCore/QDataStream>
++#include <QtCore/QDir>
++#include <QtCore/QFile>
++#include <QtCore/QFileInfo>
++#include <QtCore/QJsonArray>
++#include <QtCore/QJsonDocument>
++#include <QtCore/QJsonObject>
++
++namespace Tele {
++namespace {
++
++using namespace Storage::details;
++
++constexpr auto kMagic = quint32(0x4D4E4831);
++constexpr auto kMaxEntries = 20;
++constexpr auto kSaveDelay = crl::time(3000);
++
++struct Entry {
++	QString firstName;
++	QString lastName;
++	QString username;
++	TimeId until = 0;
++
++	friend inline bool operator==(const Entry &a, const Entry &b) {
++		return (a.firstName == b.firstName)
++			&& (a.lastName == b.lastName)
++			&& (a.username == b.username);
++	}
++};
++
++struct State {
++	explicit State(not_null<Main::Session*> session);
++
++	const not_null<Main::Session*> session;
++	base::flat_map<UserId, std::vector<Entry>> entries;
++	rpl::event_stream<UserId> changes;
++	base::Timer saveTimer;
++};
++
++[[nodiscard]] auto States()
++-> base::flat_map<not_null<Main::Session*>, std::unique_ptr<State>>& {
++	static auto result = base::flat_map<
++		not_null<Main::Session*>,
++		std::unique_ptr<State>>();
++	return result;
++}
++
++[[nodiscard]] State *Find(not_null<Main::Session*> session) {
++	auto &states = States();
++	const auto i = states.find(session);
++	return (i != end(states)) ? i->second.get() : nullptr;
++}
++
++[[nodiscard]] QString Path(not_null<Main::Session*> session) {
++	return QFileInfo(
++		session->local().supportModePath()
++	).absolutePath() + u"/tele_names"_q;
++}
++
++[[nodiscard]] QByteArray Serialize(const State &state) {
++	auto users = QJsonObject();
++	for (const auto &[id, list] : state.entries) {
++		auto array = QJsonArray();
++		for (const auto &entry : list) {
++			array.push_back(QJsonObject{
++				{ u"f"_q, entry.firstName },
++				{ u"l"_q, entry.lastName },
++				{ u"u"_q, entry.username },
++				{ u"d"_q, double(entry.until) },
++			});
++		}
++		users.insert(QString::number(id.bare), array);
++	}
++	return QJsonDocument(users).toJson(QJsonDocument::Compact);
++}
++
++void Parse(State &state, const QByteArray &bytes) {
++	const auto users = QJsonDocument::fromJson(bytes).object();
++	for (auto i = users.begin(); i != users.end(); ++i) {
++		auto ok = false;
++		const auto id = i.key().toULongLong(&ok);
++		if (!ok || !id) {
++			continue;
++		}
++		auto &list = state.entries[UserId(id)];
++		for (const auto &value : i.value().toArray()) {
++			const auto object = value.toObject();
++			list.push_back({
++				.firstName = object.value(u"f"_q).toString(),
++				.lastName = object.value(u"l"_q).toString(),
++				.username = object.value(u"u"_q).toString(),
++				.until = TimeId(object.value(u"d"_q).toDouble()),
++			});
++		}
++	}
++}
++
++void Save(State &state) {
++	const auto key = state.session->local().peekLegacyLocalKey();
++	if (!key) {
++		return;
++	}
++	const auto bytes = Serialize(state);
++	auto data = EncryptedDescriptor(bytes.size());
++	data.stream.writeRawData(bytes.constData(), bytes.size());
++	const auto path = Path(state.session);
++	QDir().mkpath(QFileInfo(path).absolutePath());
++	auto file = QFile(path);
++	if (!file.open(QIODevice::WriteOnly)) {
++		return;
++	}
++	auto stream = QDataStream(&file);
++	stream.setVersion(QDataStream::Qt_5_1);
++	stream << kMagic << PrepareEncrypted(data, key);
++}
++
++void Load(State &state) {
++	const auto key = state.session->local().peekLegacyLocalKey();
++	auto file = QFile(Path(state.session));
++	if (!key || !file.open(QIODevice::ReadOnly)) {
++		return;
++	}
++	auto stream = QDataStream(&file);
++	stream.setVersion(QDataStream::Qt_5_1);
++	auto magic = quint32();
++	auto encrypted = QByteArray();
++	stream >> magic >> encrypted;
++	auto data = EncryptedDescriptor();
++	if (stream.status() != QDataStream::Ok
++		|| magic != kMagic
++		|| !DecryptLocal(data, encrypted, key)
++		|| data.data.size() < int(sizeof(uint32))) {
++		return;
++	}
++	Parse(state, data.data.mid(sizeof(uint32)));
++}
++
++State::State(not_null<Main::Session*> session)
++: session(session)
++, saveTimer([=] { Save(*this); }) {
++}
++
++[[nodiscard]] QString EntryText(const Entry &entry) {
++	auto result = (entry.firstName + ' ' + entry.lastName).trimmed();
++	if (!entry.username.isEmpty()) {
++		result += u" (@"_q + entry.username + ')';
++	}
++	return result;
++}
++
++[[nodiscard]] TextWithEntities HistoryText(
++		not_null<Main::Session*> session,
++		UserId id) {
++	const auto state = Find(session);
++	if (!state || !NameHistory()) {
++		return {};
++	}
++	const auto i = state->entries.find(id);
++	if (i == end(state->entries) || i->second.empty()) {
++		return {};
++	}
++	auto parts = QStringList();
++	for (const auto &entry : i->second | ranges::views::reverse) {
++		parts.push_back(EntryText(entry));
++	}
++	return TextWithEntities{ parts.join(u", "_q) };
++}
++
++} // namespace
++
++void NoteNameChange(
++		not_null<UserData*> user,
++		const QString &firstName,
++		const QString &lastName,
++		const QString &username) {
++	if (!NameHistory()) {
++		return;
++	}
++	const auto state = Find(&user->session());
++	if (!state) {
++		return;
++	}
++	const auto deleted = tr::lng_deleted(tr::now);
++	const auto was = Entry{
++		.firstName = user->firstName,
++		.lastName = user->lastName,
++		.username = user->username(),
++	};
++	if (was.firstName.isEmpty() && was.lastName.isEmpty()) {
++		return;
++	} else if (was.firstName == deleted && was.lastName.isEmpty()) {
++		return;
++	}
++	const auto namesGiven = !firstName.isEmpty() || !lastName.isEmpty();
++	const auto nameChanged = namesGiven
++		&& ((firstName != was.firstName) || (lastName != was.lastName));
++	const auto usernameChanged = !username.isEmpty()
++		&& !was.username.isEmpty()
++		&& (username != was.username);
++	if (!nameChanged && !usernameChanged) {
++		return;
++	}
++	const auto id = peerToUser(user->id);
++	auto &list = state->entries[id];
++	if (!list.empty() && list.back() == was) {
++		return;
++	}
++	auto entry = was;
++	entry.until = base::unixtime::now();
++	list.push_back(std::move(entry));
++	if (int(list.size()) > kMaxEntries) {
++		list.erase(begin(list));
++	}
++	state->changes.fire_copy(id);
++	state->saveTimer.callOnce(kSaveDelay);
++}
++
++rpl::producer<TextWithEntities> NameHistoryValue(not_null<PeerData*> peer) {
++	const auto user = peer->asUser();
++	if (!user) {
++		return rpl::single(TextWithEntities());
++	}
++	const auto session = &user->session();
++	const auto id = peerToUser(user->id);
++	auto changes = rpl::producer<>(rpl::never<>());
++	if (const auto state = Find(session)) {
++		changes = state->changes.events(
++		) | rpl::filter(rpl::mappers::_1 == id) | rpl::to_empty;
++	}
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		std::move(changes)
++	) | rpl::map([=] {
++		return HistoryText(session, id);
++	});
++}
++
++void SetupNameHistory(not_null<Main::Session*> session) {
++	auto state = std::make_unique<State>(session);
++	Load(*state);
++	States().emplace(session, std::move(state));
++	session->lifetime().add([=] {
++		auto &states = States();
++		const auto i = states.find(session);
++		if (i != end(states)) {
++			if (i->second->saveTimer.isActive()) {
++				Save(*i->second);
++			}
++			states.erase(i);
++		}
++	});
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_name_history.h b/Telegram/SourceFiles/tele/tele_name_history.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff42e6201243efb914f2b207c43a4147b05919b7
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_name_history.h
+@@ -0,0 +1,21 @@
++#pragma once
++
++class PeerData;
++class UserData;
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Tele {
++
++void NoteNameChange(
++	not_null<UserData*> user,
++	const QString &firstName,
++	const QString &lastName,
++	const QString &username);
++[[nodiscard]] rpl::producer<TextWithEntities> NameHistoryValue(
++	not_null<PeerData*> peer);
++void SetupNameHistory(not_null<Main::Session*> session);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 719e84738e51141b43fc5c2ca3bf96c5dc193926..cc834587c2cc4fc5fe98ce00532b144f2558a886 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -259,6 +259,7 @@ const char kOptionComposerIndentation[] = "tele-composer-indentation";
+ const char kOptionHideGiftButton[] = "tele-hide-gift-button";
+ const char kOptionHideRecordButton[] = "tele-hide-record-button";
+ const char kOptionHideStarsRating[] = "tele-hide-stars-rating";
++const char kOptionNameHistory[] = "tele-name-history";
+ const char kOptionHidePaidReactions[] = "tele-hide-paid-reactions";
+ const char kOptionHideComposeButtons[] = "tele-hide-compose-buttons";
+ const char kOptionHideComposeAttach[] = "tele-hide-compose-attach";
+@@ -1999,6 +2000,14 @@ base::options::toggle HideRecordButtonOption({
+ 		"messages can't be recorded from the message field.",
+ });
+ 
++base::options::toggle NameHistoryOption({
++	.id = kOptionNameHistory,
++	.name = "Remember previous names",
++	.description = "Names and usernames people had, including deleted "
++		"accounts. Kept encrypted on this computer and shown in the "
++		"profile.",
++});
++
+ base::options::toggle HideStarsRatingOption({
+ 	.id = kOptionHideStarsRating,
+ 	.name = "Hide star rating in profiles",
+@@ -4695,6 +4704,10 @@ rpl::producer<> HideRecordButtonChanges() {
+ 	return HideRecordButtonOption.changes();
+ }
+ 
++bool NameHistory() {
++	return NameHistoryOption.value();
++}
++
+ bool HideStarsRating() {
+ 	return HideStarsRatingOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 535f57f2d9839e6d1996b8e2ea5bb700f266389f..d73879595c1e4e4e6fe1eef63a299457874416b7 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -254,6 +254,7 @@ extern const char kOptionComposerIndentation[];
+ extern const char kOptionHideGiftButton[];
+ extern const char kOptionHideRecordButton[];
+ extern const char kOptionHideStarsRating[];
++extern const char kOptionNameHistory[];
+ extern const char kOptionHidePaidReactions[];
+ extern const char kOptionHideComposeButtons[];
+ extern const char kOptionHideComposeAttach[];
+@@ -738,6 +739,7 @@ void SetComposerIndentation(const QString &value);
+ [[nodiscard]] bool HideRecordButton();
+ [[nodiscard]] rpl::producer<> HideRecordButtonChanges();
+ [[nodiscard]] bool HideStarsRating();
++[[nodiscard]] bool NameHistory();
+ [[nodiscard]] bool HidePaidReactions();
+ [[nodiscard]] bool HideComposeAttach();
+ [[nodiscard]] bool HideComposeEmoji();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index c33cd0f8cc7d58c675367b9a998286dafed3ecf4..3dbba9adb6bc72b24cb610038e3c3c8281ad37e7 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -318,6 +318,7 @@ struct Spec {
+ 		Toggle(kOptionHideGiftButton),
+ 		Toggle(kOptionHideRecordButton),
+ 		Toggle(kOptionHideStarsRating),
++		Toggle(kOptionNameHistory),
+ 		Toggle(kOptionHidePaidReactions),
+ 		Toggle(kOptionHideComposeButtons),
+ 		Toggle(kOptionHideComposeAttach),
