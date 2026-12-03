@@ -635,7 +635,7 @@ jobs:
           [ -n "$(unzip -Z1 "$zip" "$helper")" ]
           printf '{"tag":"%s","base":%s,"counter":%s,"url":"%s","zip_sha256":"%s","exe_sha256":"%s","helper_sha256":"%s"}' \
             "$TAG" "$BASE" "$COUNTER" \
-            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$zip" \
+            "https://github.com/yar2slav/madgram-desktop/releases/download/$TAG/$zip" \
             "$(sha256sum < "$zip" | cut -c1-64)" \
             "$(unzip -p "$zip" mad.exe | sha256sum | cut -c1-64)" \
             "$(unzip -p "$zip" "$helper" | sha256sum | cut -c1-64)" > feed.json
