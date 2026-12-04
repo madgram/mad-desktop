@@ -1,0 +1,403 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yar2slav <191513735+yar2slav@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 04:05:20 +0200
+Subject: [PATCH] feat: fetch the mad welcome message from the server
+
+---
+ Telegram/SourceFiles/tele/tele_welcome.cpp | 288 ++++++++++++++++++++-
+ 1 file changed, 278 insertions(+), 10 deletions(-)
+
+diff --git a/Telegram/SourceFiles/tele/tele_welcome.cpp b/Telegram/SourceFiles/tele/tele_welcome.cpp
+index 764d8670d3e9cb17a90d5db229a8f6c006a972c6..00b648616c312495df61a7357a8c089c5764fb35 100644
+--- a/Telegram/SourceFiles/tele/tele_welcome.cpp
++++ b/Telegram/SourceFiles/tele/tele_welcome.cpp
+@@ -1,17 +1,20 @@
+ #include "tele/tele_welcome.h"
+ #include "tele/tele_mad_links.h"
+ 
++#include "base/timer.h"
+ #include "base/unixtime.h"
+ #include "core/application.h"
+ #include "data/data_session.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
++#include "iv/editor/iv_editor_clipboard_import.h"
+ #include "iv/iv_rich_page.h"
+ #include "lang/lang_instance.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_domain.h"
+ #include "main/main_session.h"
+ #include "tele/tele_changelog_chat.h"
++#include "tele/tele_launch_flags.h"
+ #include "tele/tele_lowercase.h"
+ #include <QtCore/QCoreApplication>
+ #include <QtCore/QCryptographicHash>
+@@ -21,11 +24,154 @@
+ #include <QtCore/QFileInfo>
+ #include <QtCore/QJsonDocument>
+ #include <QtCore/QJsonObject>
++#include <QtCore/QLocale>
++#include <QtCore/QRegularExpression>
+ #include <QtCore/QSaveFile>
++#include <QtNetwork/QNetworkAccessManager>
++#include <QtNetwork/QNetworkReply>
++#include <QtNetwork/QNetworkRequest>
+ 
+ namespace Tele {
+ namespace {
+ 
++constexpr auto kRemoteUrl = "https://b.mad.tg/api/v1/changelog?platform=desktop";
++constexpr auto kRemoteRefresh = crl::time(3 * 60 * 60 * 1000);
++constexpr auto kRemoteTimeout = 15000;
++constexpr auto kRemoteMaxBytes = 256 * 1024;
++
++struct RemoteWelcome {
++	QString version;
++	QString ru;
++	QString en;
++
++	[[nodiscard]] bool empty() const {
++		return version.isEmpty() || (ru.isEmpty() && en.isEmpty());
++	}
++	friend inline bool operator==(
++		const RemoteWelcome &,
++		const RemoteWelcome &) = default;
++};
++
++[[nodiscard]] QString RemotePath() {
++	return cWorkingDir() + u"tdata/mad_welcome/remote.json"_q;
++}
++
++[[nodiscard]] RemoteWelcome ParseRemote(const QByteArray &bytes) {
++	const auto object = QJsonDocument::fromJson(bytes).object();
++	const auto text = [&](const char *key) {
++		const auto value = object.value(QLatin1String(key));
++		return value.isString() ? value.toString().trimmed() : QString();
++	};
++	auto result = RemoteWelcome{
++		.version = text("version"),
++		.ru = text("ru"),
++		.en = text("en"),
++	};
++	return result.empty() ? RemoteWelcome() : result;
++}
++
++[[nodiscard]] QByteArray SerializeRemote(const RemoteWelcome &remote) {
++	return QJsonDocument(QJsonObject{
++		{ u"version"_q, remote.version },
++		{ u"ru"_q, remote.ru },
++		{ u"en"_q, remote.en },
++	}).toJson(QJsonDocument::Compact);
++}
++
++[[nodiscard]] bool RussianInterface() {
++	const auto &language = Lang::GetInstance();
++	const auto russian = [](const QString &id) {
++		const auto code = QLocale(id).language();
++		return !id.isEmpty()
++			&& (code == QLocale::Russian || code == QLocale::Ukrainian);
++	};
++	return russian(language.id()) || russian(language.baseId());
++}
++
++[[nodiscard]] QString RemoteText(const RemoteWelcome &remote) {
++	const auto russian = RussianInterface();
++	const auto &primary = russian ? remote.ru : remote.en;
++	return primary.isEmpty() ? (russian ? remote.en : remote.ru) : primary;
++}
++
++[[nodiscard]] QString StripClientMarkup(QString text) {
++	static const auto emoji = QRegularExpression(
++		u"!\\[([^\\]]*)\\]\\(\\d+\\)"_q);
++	static const auto toggle = QRegularExpression(
++		u"[ \\t]*\\{[A-Za-z]+\\}"_q);
++	static const auto details = QRegularExpression(
++		u"^\\+\\+\\+!?[ \\t]*"_q,
++		QRegularExpression::MultilineOption);
++	text.replace(emoji, u"\\1"_q);
++	text.replace(toggle, QString());
++	text.replace(details, QString());
++	return text;
++}
++
++void AppendPlain(TextWithEntities &plain, const TextWithEntities &text) {
++	if (text.text.isEmpty()) {
++		return;
++	} else if (!plain.text.isEmpty()) {
++		plain.append(u"\n\n"_q);
++	}
++	plain.append(text);
++}
++
++void CollectPlain(
++		TextWithEntities &plain,
++		const std::vector<Iv::RichPage::Block> &blocks) {
++	for (const auto &block : blocks) {
++		AppendPlain(plain, block.text.text);
++		for (const auto &item : block.listItems) {
++			if (!item.text.text.text.isEmpty()) {
++				AppendPlain(plain, TextWithEntities{ u"• "_q }.append(
++					item.text.text));
++			}
++			CollectPlain(plain, item.blocks);
++		}
++		CollectPlain(plain, block.blocks);
++	}
++}
++
++[[nodiscard]] std::vector<ChangelogButton> WelcomeButtons() {
++	return {
++		{ u"github"_q, u"https://github.com/madgram/mad-desktop"_q },
++		{ u"@maadgram"_q, u"https://t.me/maadgram"_q },
++	};
++}
++
++[[nodiscard]] std::optional<ChangelogMessage> RemoteMessage(
++		not_null<Main::Session*> session,
++		const RemoteWelcome &remote) {
++	if (remote.empty()) {
++		return std::nullopt;
++	}
++	const auto text = StripClientMarkup(RemoteText(remote));
++	if (text.trimmed().isEmpty()) {
++		return std::nullopt;
++	}
++	const auto limits = Iv::ResolveRichMessageLimits(session);
++	auto page = std::make_shared<Iv::RichPage>();
++	if (auto imported = Iv::Editor::BlocksFromMarkdown(text, limits, 0)) {
++		page->blocks = std::move(imported->blocks);
++	} else {
++		auto block = Iv::RichPage::Block();
++		block.kind = Iv::RichPage::BlockKind::Paragraph;
++		block.text.text = TextWithEntities{ text.trimmed() };
++		page->blocks.push_back(std::move(block));
++	}
++	auto plain = TextWithEntities();
++	CollectPlain(plain, page->blocks);
++	if (plain.text.isEmpty()) {
++		return std::nullopt;
++	}
++	return ChangelogMessage{
++		.text = std::move(plain),
++		.rich = Iv::ValidateRichMessage(*page, limits) ? nullptr : page,
++		.buttons = WelcomeButtons(),
++	};
++}
++
+ QString WelcomePath(not_null<Main::Session*> session) {
+ 	const auto identity = QByteArray::number(session->userId().bare)
+ 		+ (session->isTestMode() ? ":test" : ":production");
+@@ -35,7 +181,7 @@ QString WelcomePath(not_null<Main::Session*> session) {
+ 		+ QString::fromLatin1(key);
+ }
+ 
+-ChangelogMessage WelcomeMessage(not_null<Main::Session*> session) {
++ChangelogMessage BuiltInMessage(not_null<Main::Session*> session) {
+ 	using Kind = Iv::RichPage::BlockKind;
+ 	auto page = std::make_shared<Iv::RichPage>();
+ 	auto plain = TextWithEntities();
+@@ -93,13 +239,100 @@ ChangelogMessage WelcomeMessage(not_null<Main::Session*> session) {
+ 	return {
+ 		.text = std::move(plain),
+ 		.rich = Iv::ValidateRichMessage(*page, limits) ? nullptr : page,
+-		.buttons = {
+-			{ u"github"_q, u"https://github.com/yar2slav/madgram-desktop"_q },
+-			{ u"@maadgram"_q, u"https://t.me/maadgram"_q },
+-		},
++		.buttons = WelcomeButtons(),
+ 	};
+ }
+ 
++class RemoteSource final : public QObject {
++public:
++	RemoteSource() : QObject(QCoreApplication::instance()) {
++		auto file = QFile(RemotePath());
++		if (file.open(QIODevice::ReadOnly)
++			&& file.size() <= kRemoteMaxBytes) {
++			_value = ParseRemote(file.readAll());
++		}
++		_timer.callEach(kRemoteRefresh);
++		load();
++	}
++
++	[[nodiscard]] const RemoteWelcome &value() const {
++		return _value.current();
++	}
++	[[nodiscard]] rpl::producer<RemoteWelcome> changes() const {
++		return _value.changes();
++	}
++
++private:
++	void load() {
++		if (_loading || OfflineForLaunch() || ServerOffForLaunch()) {
++			return;
++		}
++		_loading = true;
++		auto request = QNetworkRequest(QUrl(QString::fromLatin1(kRemoteUrl)));
++		request.setAttribute(
++			QNetworkRequest::RedirectPolicyAttribute,
++			QNetworkRequest::NoLessSafeRedirectPolicy);
++		request.setAttribute(
++			QNetworkRequest::CacheLoadControlAttribute,
++			QNetworkRequest::AlwaysNetwork);
++		request.setRawHeader("User-Agent", "mad/1");
++		request.setTransferTimeout(kRemoteTimeout);
++		const auto reply = _network.get(request);
++		connect(reply, &QNetworkReply::finished, this, [=] {
++			_loading = false;
++			const auto status = reply->attribute(
++				QNetworkRequest::HttpStatusCodeAttribute).toInt();
++			const auto bytes = reply->read(kRemoteMaxBytes + 1);
++			reply->deleteLater();
++			if (status == 204) {
++				apply(RemoteWelcome());
++			} else if (status == 200 && bytes.size() <= kRemoteMaxBytes) {
++				if (const auto parsed = ParseRemote(bytes); !parsed.empty()) {
++					apply(parsed);
++				}
++			}
++		});
++	}
++
++	void apply(const RemoteWelcome &value) {
++		if (_value.current() == value) {
++			return;
++		}
++		const auto path = RemotePath();
++		if (value.empty()) {
++			QFile::remove(path);
++		} else {
++			QDir().mkpath(QFileInfo(path).absolutePath());
++			auto file = QSaveFile(path);
++			const auto data = SerializeRemote(value);
++			if (!file.open(QIODevice::WriteOnly)
++				|| file.write(data) != data.size()
++				|| !file.commit()) {
++				LOG(("Mad Welcome: could not save the remote message."));
++			}
++		}
++		_value = value;
++	}
++
++	QNetworkAccessManager _network;
++	rpl::variable<RemoteWelcome> _value;
++	base::Timer _timer = base::Timer([this] { load(); });
++	bool _loading = false;
++
++};
++
++[[nodiscard]] RemoteSource &Remote() {
++	static const auto result = new RemoteSource();
++	return *result;
++}
++
++ChangelogMessage WelcomeMessage(not_null<Main::Session*> session) {
++	if (auto remote = RemoteMessage(session, Remote().value())) {
++		return std::move(*remote);
++	}
++	return BuiltInMessage(session);
++}
++
+ class SessionWelcome final {
+ public:
+ 	explicit SessionWelcome(not_null<Main::Session*> session)
+@@ -119,8 +352,12 @@ public:
+ 					_date = TimeId(date);
+ 				}
+ 				_dismissed = state.value(u"dismissed"_q).toBool();
++				_remoteVersion = state.value(u"remote"_q).toString();
+ 			}
+ 		}
++		if (!_existing) {
++			_remoteVersion = Remote().value().version;
++		}
+ 		crl::on_main(session, [=] { restore(); });
+ 		session->data().chatsListLoadedEvents(
+ 		) | rpl::on_next([=](Data::Folder *folder) {
+@@ -134,14 +371,15 @@ public:
+ 		}, _lifetime);
+ 		Lang::GetInstance().updated(
+ 		) | rpl::on_next([=] {
+-			if (const auto item = message()) {
+-				const auto welcome = WelcomeMessage(session);
+-				item->applyLocalRichPage(welcome.rich, welcome.text);
+-			}
++			refresh();
++		}, _lifetime);
++		Remote().changes(
++		) | rpl::on_next([=](const RemoteWelcome &remote) {
++			remoteChanged(remote);
+ 		}, _lifetime);
+ 		session->data().itemRemoved(
+ 		) | rpl::on_next([=](not_null<const HistoryItem*> item) {
+-			if (_id && item->fullId() == *_id) {
++			if (_id && item->fullId() == *_id && !_replacing) {
+ 				crl::on_main(session, [=] {
+ 					_dismissed = true;
+ 					save();
+@@ -155,6 +393,31 @@ private:
+ 		return _id ? _session->data().message(*_id) : nullptr;
+ 	}
+ 
++	void refresh() {
++		if (const auto item = message()) {
++			const auto welcome = WelcomeMessage(_session);
++			item->applyLocalRichPage(welcome.rich, welcome.text);
++		}
++	}
++
++	void remoteChanged(const RemoteWelcome &remote) {
++		if (remote.empty() || remote.version == _remoteVersion) {
++			refresh();
++			return;
++		}
++		_remoteVersion = remote.version;
++		if (const auto item = message()) {
++			_replacing = true;
++			item->destroy();
++			_replacing = false;
++		}
++		_id = std::nullopt;
++		_dismissed = false;
++		_existing = false;
++		_date = base::unixtime::now();
++		restore();
++	}
++
+ 	void restore() {
+ 		if (_dismissed || _id) {
+ 			return;
+@@ -162,6 +425,7 @@ private:
+ 		const auto items = PostChangelog(
+ 			_session, { WelcomeMessage(_session) }, _date, !_existing);
+ 		_id = items.front()->fullId();
++		_existing = true;
+ 		save();
+ 	}
+ 
+@@ -171,6 +435,7 @@ private:
+ 			{ u"version"_q, 2 },
+ 			{ u"date"_q, qint64(_date) },
+ 			{ u"dismissed"_q, _dismissed },
++			{ u"remote"_q, _remoteVersion },
+ 		}).toJson(QJsonDocument::Compact);
+ 		auto file = QSaveFile(_path);
+ 		if (!file.open(QIODevice::WriteOnly)
+@@ -184,14 +449,17 @@ private:
+ 	const QString _path;
+ 	TimeId _date = 0;
+ 	std::optional<FullMsgId> _id;
++	QString _remoteVersion;
+ 	bool _existing = false;
+ 	bool _dismissed = false;
++	bool _replacing = false;
+ 	rpl::lifetime _lifetime;
+ };
+ 
+ class WelcomeState final : public QObject {
+ public:
+ 	WelcomeState() : QObject(QCoreApplication::instance()) {
++		Remote();
+ 		Core::App().domain().activeSessionValue(
+ 		) | rpl::on_next([=](Main::Session *session) {
+ 			if (session && _sessions.emplace(session).second) {

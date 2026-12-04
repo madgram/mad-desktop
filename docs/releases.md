@@ -2,7 +2,7 @@
 
 every tele patch, grouped by the release that brought it, newest first. [features](features.md) has the same rows grouped by settings page. release notes and the in-app what's new are made from these rows, so their format is strict: see [the patch row](development.md#the-patch-row).
 
-all 496 patches, newest release first.
+all 500 patches, newest release first.
 
 ### [mad dev](mad.md)
 
@@ -159,6 +159,10 @@ all 496 patches, newest release first.
 | [482](../patches/tdesktop/0482-feat-bold-text-in-chat-list-previews.patch) | bold text stays bold in chat list previews | settings → mad → interface → chat list, off |
 | [483](../patches/tdesktop/0483-feat-switch-new-settings-right-from-the-what-s-new-m.patch) | the what's new message has switches for the new settings that turn them on or off right there | settings → mad → interface → side menu |
 | [484](../patches/tdesktop/0484-feat-connect-through-telegram-web-s-websocket-server.patch) | connect through Telegram Web's WebSocket servers with a local bridge when regular connections are blocked, with your own server if needed, and an offer to turn it on when connecting takes 15 seconds | settings → mad → server → connection |
+| [485](../patches/tdesktop/0485-fix-updates-come-from-the-moved-mad-repository.patch) | updates work again after the repository moved: the client accepts download links from both the old and the new address | settings → mad → updates |
+| [486](../patches/tdesktop/0486-feat-linked-accounts-and-the-listening-card-sit-flat.patch) | linked accounts and the listening card sit flat in the profile instead of nested cards, the card shows above the personal channel, and platform icons come from the server | settings → mad → profiles |
+| [487](../patches/tdesktop/0487-feat-fetch-the-mad-welcome-message-from-the-server.patch) | the mad welcome message is fetched from the server, so its text can change without a new build | always on |
+| [488](../patches/tdesktop/0488-feat-pinned-gifts-orbit-the-profile-photo-in-glass-b.patch) | pinned collectible gifts orbit the profile photo in glass bubbles: drag the header sideways to spin them, a pressed gift swells like jelly | settings → mad → profiles, off |
 | [1013](../patches/Telegram/ThirdParty/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/0001-fix-bound-eval-closure-scope-indexes.patch) | an extra bounds check rejects invalid scope indexes during direct eval instead of reading beyond the engine's variable table | always on |
 | [1008](../patches/Telegram/lib_ui/0008-feat-recognize-mad-links-in-message-text.patch) | recognizes mad:// links in message text | with 349 |
 | [1009](../patches/Telegram/lib_rpl/0001-fix-topic-tabs-no-longer-crash-after-you-move-them.patch) | topic and direct message tabs no longer crash after you move them to the top, bottom or side and then scroll them. the cause was in the library that passes events around, so anything else that lost updates the same way is fixed too | always on |

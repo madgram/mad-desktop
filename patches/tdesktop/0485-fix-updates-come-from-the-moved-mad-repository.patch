@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yar2slav <191513735+yar2slav@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 22:24:17 +0200
+Subject: [PATCH] fix: updates come from the moved mad repository
+
+---
+ Telegram/SourceFiles/tele/tele_updater.cpp | 16 ++++++++++++----
+ 1 file changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/Telegram/SourceFiles/tele/tele_updater.cpp b/Telegram/SourceFiles/tele/tele_updater.cpp
+index 7fe24dc35b8c514ecc264a0f56f4252ec6d5a448..f3fd49367018366438503ae76a9f23b75e719c8a 100644
+--- a/Telegram/SourceFiles/tele/tele_updater.cpp
++++ b/Telegram/SourceFiles/tele/tele_updater.cpp
+@@ -56,10 +56,12 @@ constexpr auto kMaxZipSize = qint64(512 * 1024 * 1024);
+ constexpr auto kMaxExeSize = 1024 * 1024 * 1024;
+ constexpr auto kPublicKeyHex = "db9d014ddbbc887691f8df113020168a"
+ 	"65cbc31a235a62cef3fae1a91f4649d8";
+-constexpr auto kFeedUrlPrefix = "https://github.com/yar2slav/madgram-desktop/"
++constexpr auto kFeedUrlPrefix = "https://github.com/madgram/mad-desktop/"
+ 	"releases/latest/download/mad-update-";
+-constexpr auto kDownloadPrefix = "https://github.com/yar2slav/madgram-desktop/"
+-	"releases/download/";
++constexpr auto kDownloadPrefixes = std::array{
++	"https://github.com/madgram/mad-desktop/releases/download/",
++	"https://github.com/yar2slav/madgram-desktop/releases/download/",
++};
+ 
+ #if defined Q_OS_MAC
+ constexpr auto kPlatform = "macos";
+@@ -136,6 +138,12 @@ struct Release {
+ #endif
+ }
+ 
++[[nodiscard]] bool DownloadUrl(const QString &url) {
++	return ranges::any_of(kDownloadPrefixes, [&](const char *prefix) {
++		return url.startsWith(QString::fromLatin1(prefix));
++	});
++}
++
+ [[nodiscard]] QString FeedUrl() {
+ 	return QString::fromLatin1(kFeedUrlPrefix)
+ 		+ QString::fromLatin1(kPlatform)
+@@ -626,7 +634,7 @@ void Updater::verifyFeed(const QByteArray &envelope) {
+ 		|| base > 0xFFFFFFFFULL
+ 		|| counter > 0xFFFFFFFFULL
+ 		|| release.tag.isEmpty()
+-		|| !release.url.startsWith(QString::fromLatin1(kDownloadPrefix))
++		|| !DownloadUrl(release.url)
+ 		|| !release.url.endsWith(
+ 			u"-"_q + QString::fromLatin1(kPlatform) + u".zip"_q)
+ 		|| release.zipSha256.size() != 64

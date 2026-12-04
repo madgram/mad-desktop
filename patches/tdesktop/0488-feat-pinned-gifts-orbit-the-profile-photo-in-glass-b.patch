@@ -1,0 +1,825 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yar2slav <191513735+yar2slav@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 04:05:20 +0200
+Subject: [PATCH] feat: pinned gifts orbit the profile photo in glass bubbles
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   2 +
+ .../info/profile/info_profile_top_bar.cpp     |  35 +-
+ .../info/profile/info_profile_top_bar.h       |   3 +
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  11 +
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../tele/tele_profile_gift_bubbles.cpp        | 463 ++++++++++++++++++
+ .../tele/tele_profile_gift_bubbles.h          |  84 ++++
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ 10 files changed, 604 insertions(+), 3 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_profile_gift_bubbles.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_profile_gift_bubbles.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 133f2b062c9d181d5dc52f35534a1fbd2ad751a0..015ddda883a5e0625a740ce01631d7ace6b564b0 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3321,6 +3321,8 @@ PRIVATE
+     tele/tele_phones.h
+     tele/tele_pin_sets.cpp
+     tele/tele_pin_sets.h
++    tele/tele_profile_gift_bubbles.cpp
++    tele/tele_profile_gift_bubbles.h
+     tele/tele_profile_photo_bg.cpp
+     tele/tele_profile_photo_bg.h
+     tele/tele_profile_preview.cpp
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 24302c9796c2e95bca4347d6ca9a6d1459d2e950..fbe0618cc030eeab75a2578e936d40b6278295a3 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -628,6 +628,8 @@
+   "Files over 100 MB can't be sent in secret chats.": "Файлы размером более 100 МБ нельзя отправлять в секретные чаты.",
+   "Files: %1": "Файлы: %1",
+   "Fill the whole profile": "Заполнять весь профиль фоном",
++  "Pinned gifts orbit the photo": "Закреплённые подарки вращаются вокруг фото",
++  "Drag the header sideways to spin them.": "Потяни шапку вбок, чтобы раскрутить их.",
+   "Filter by date": "Фильтровать по дате",
+   "Filter stickers and emoji by format": "Фильтрация стикеров и эмодзи по формату",
+   "Fit to 64 KB": "Сжать до 64 КБ",
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c3572d26d5d1 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
+@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_calls.h"
+ #include "tele/tele_onlines.h"
+ #include "tele/tele_options.h"
++#include "tele/tele_profile_gift_bubbles.h"
+ #include "tele/tele_profile_photo_bg.h"
+ #include "tele/tele_verify_details.h"
+ #include "ui/boxes/show_or_premium_box.h"
+@@ -3192,8 +3193,9 @@ void TopBar::paintEvent(QPaintEvent *e) {
+ 		paintAnimatedPattern(p, clipBounds, geometry);
+ 	}
+ 
+-	if (clipBounds.bottom() >= geometry.top()
+-		&& clipBounds.top() <= geometry.bottom()) {
++	if (_giftBubbles
++		|| (clipBounds.bottom() >= geometry.top()
++			&& clipBounds.top() <= geometry.bottom())) {
+ 		paintPinnedToTopGifts(p, clipBounds, geometry);
+ 	}
+ 
+@@ -3201,6 +3203,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
+ 		paintUserpic(p, geometry);
+ 		paintStoryOutline(p, geometry);
+ 	}
++	Tele::PaintProfileGiftBubblesFront(p, _giftBubbles.get());
+ 
+ 	paintTabSubtitle(p);
+ }
+@@ -3720,6 +3723,12 @@ void TopBar::setupNewGifts(
+ 	}
+ 
+ 	_giftsAppearing = std::make_unique<Ui::Animations::Simple>();
++	if (!_giftBubbles && _source != Source::Preview) {
++		_giftBubbles = Tele::MakeProfileGiftBubbles(this, [=] {
++			updateGiftButtonsGeometry(_progress.current(), userpicGeometry());
++			update();
++		});
++	}
+ 
+ 	constexpr auto kMaxPinnedToTopGifts = 6;
+ 
+@@ -3746,6 +3755,7 @@ void TopBar::setupNewGifts(
+ 					unique->backdrop.centerColor,
+ 					anim::with_alpha(unique->backdrop.edgeColor, 0.0),
+ 					false);
++				entry.tint = unique->backdrop.centerColor;
+ 			}
+ 		}
+ 		entry.position = positions[i];
+@@ -3763,6 +3773,9 @@ void TopBar::setupNewGifts(
+ 			return base;
+ 		}());
+ 		entry.button->show();
++		if (_giftBubbles) {
++			_giftBubbles->attach(entry.position, entry.button.get());
++		}
+ 
+ 		entry.button->setClickedCallback([=, giftData = gift, peer = _peer] {
+ 			::Settings::ShowSavedStarGiftBox(controller, peer, giftData);
+@@ -3770,6 +3783,9 @@ void TopBar::setupNewGifts(
+ 
+ 		_pinnedToTopGifts.push_back(std::move(entry));
+ 	}
++	if (_giftBubbles) {
++		_giftBubbles->setCount(int(_pinnedToTopGifts.size()));
++	}
+ 	updateGiftButtonsGeometry(_progress.current(), userpicGeometry());
+ 
+ 	using namespace ChatHelpers;
+@@ -3825,6 +3841,9 @@ QPointF TopBar::calculateGiftPosition(
+ 		int position,
+ 		float64 progress,
+ 		const QRect &userpicRect) const {
++	if (_giftBubbles) {
++		return _giftBubbles->center(position, progress, userpicRect);
++	}
+ 	const auto acx = userpicRect.x() + userpicRect.width() / 2.;
+ 	const auto acy = userpicRect.y() + userpicRect.height() / 2.;
+ 	const auto aw = userpicRect.width();
+@@ -3950,7 +3969,14 @@ void TopBar::paintPinnedToTopGifts(
+ 				}
+ 			}
+ 		}
+-		if (!frameToRender.isNull()) {
++		if (!frameToRender.isNull() && _giftBubbles) {
++			_giftBubbles->add(
++				gift.position,
++				frameToRender,
++				gift.tint,
++				progress,
++				userpicRect);
++		} else if (!frameToRender.isNull()) {
+ 			const auto frameSize = frameToRender.width()
+ 				/ style::DevicePixelRatio();
+ 			const auto halfFrameSize = frameSize / 2.;
+@@ -3978,6 +4004,9 @@ void TopBar::paintPinnedToTopGifts(
+ 		}
+ 	}
+ 	p.setOpacity(1.);
++	if (_giftBubbles) {
++		_giftBubbles->paintBehind(p);
++	}
+ }
+ 
+ void TopBar::setupStoryOutline(const QRect &geometry) {
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.h b/Telegram/SourceFiles/info/profile/info_profile_top_bar.h
+index 5a2e13c9fb1ba36662d8bd7bec7b9acfb498a466..8e14b0f7d64afb5dc65a3a6f1d1087074b76b263 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.h
++++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.h
+@@ -89,6 +89,7 @@ struct MenuCallback;
+ } //namespace Ui::Menu
+ 
+ namespace Tele {
++class ProfileGiftBubbles;
+ class ProfilePhotoBg;
+ class ProfilePhotoBgFill;
+ } // namespace Tele
+@@ -402,6 +403,7 @@ private:
+ 		Lottie::Animation *animation = nullptr;
+ 		std::shared_ptr<Data::DocumentMedia> media;
+ 		QImage bg;
++		QColor tint;
+ 		QImage lastFrame;
+ 		int position = 0;
+ 		base::unique_qptr<Ui::AbstractButton> button;
+@@ -425,6 +427,7 @@ private:
+ 	std::shared_ptr<Data::EmojiStatusCollectible> _localCollectible;
+ 	std::unique_ptr<Tele::ProfilePhotoBg> _photoBg;
+ 	std::unique_ptr<Tele::ProfilePhotoBgFill> _photoBgFill;
++	std::unique_ptr<Tele::ProfileGiftBubbles> _giftBubbles;
+ 
+ };
+ 
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 1ef0e9bdd9ad81aeab2ae92d249f54d01276181b..1bf32297e1f57b86e4b9f28b4be3d14014f6dd9a 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -4522,6 +4522,10 @@ void FillProfiles(SectionBuilder &builder) {
+ 				{ u"color"_q, u"colour"_q, u"sections"_q, u"shared media"_q },
+ 				::Tele::kOptionProfilePhotoBg);
+ 		});
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionProfileGiftOrbits,
++		{ u"nft"_q, u"collectible"_q, u"bubble"_q, u"glass"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Gifts"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionShowGiftIds);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index e56c148d3a5e227bcdf8ab50b44dd625bc88a789..e90b48bed158ff4f462127f848b1c06cc8004a2b 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -403,6 +403,7 @@ const char kOptionShowHiddenChars[] = "tele-show-hidden-chars";
+ const char kOptionForwardOneByOne[] = "tele-forward-one-by-one";
+ const char kOptionProfilePhotoBg[] = "tele-profile-photo-bg";
+ const char kOptionProfilePhotoBgWhole[] = "tele-profile-photo-bg-whole";
++const char kOptionProfileGiftOrbits[] = "tele-profile-gift-orbits";
+ const char kOptionRemoveMyMessages[] = "tele-remove-my-messages";
+ 
+ namespace {
+@@ -2888,6 +2889,12 @@ base::options::toggle ProfilePhotoBgWholeOption({
+ 	.name = "Fill the whole profile",
+ });
+ 
++base::options::toggle ProfileGiftOrbitsOption({
++	.id = kOptionProfileGiftOrbits,
++	.name = "Pinned gifts orbit the photo",
++	.description = "Drag the header sideways to spin them.",
++});
++
+ base::options::toggle RemoveMyMessagesOption({
+ 	.id = kOptionRemoveMyMessages,
+ 	.name = "Remove my messages",
+@@ -5738,6 +5745,10 @@ bool ProfilePhotoBgWhole() {
+ 	return ProfilePhotoBgWholeOption.value();
+ }
+ 
++bool ProfileGiftOrbits() {
++	return ProfileGiftOrbitsOption.value();
++}
++
+ rpl::producer<> ProfilePhotoBgWholeChanges() {
+ 	return ProfilePhotoBgWholeOption.changes();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index b4574c8f6f970b38ae3ff99a2c9e67d029f834af..7e624502d07425490275885ca5721b193607b8b2 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -399,6 +399,7 @@ extern const char kOptionShowHiddenChars[];
+ extern const char kOptionForwardOneByOne[];
+ extern const char kOptionProfilePhotoBg[];
+ extern const char kOptionProfilePhotoBgWhole[];
++extern const char kOptionProfileGiftOrbits[];
+ extern const char kOptionRemoveMyMessages[];
+ 
+ [[nodiscard]] bool HideStories();
+@@ -947,6 +948,7 @@ void SetInvisibleNamesPhrase(const QString &value);
+ [[nodiscard]] rpl::producer<> ProfilePhotoBackgroundChanges();
+ [[nodiscard]] bool ProfilePhotoBgWhole();
+ [[nodiscard]] rpl::producer<> ProfilePhotoBgWholeChanges();
++[[nodiscard]] bool ProfileGiftOrbits();
+ [[nodiscard]] bool RemoveMyMessages();
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_profile_gift_bubbles.cpp b/Telegram/SourceFiles/tele/tele_profile_gift_bubbles.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..82767d8bd6dca5654c1c6d934d4040b8e1478bd0
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_profile_gift_bubbles.cpp
+@@ -0,0 +1,463 @@
++#include "tele/tele_profile_gift_bubbles.h"
++
++#include "base/event_filter.h"
++#include "tele/tele_options.h"
++#include "ui/painter.h"
++#include "ui/rp_widget.h"
++
++#include <QtGui/QPainterPath>
++
++namespace Tele {
++namespace {
++
++constexpr auto kReference = 120.;
++constexpr auto kCruise = 0.35;
++constexpr auto kCruiseEase = 0.9;
++constexpr auto kSpinRadius = 138.;
++constexpr auto kMaxSpin = 8.;
++constexpr auto kFlipSpeed = 0.25;
++constexpr auto kDragThreshold = 8;
++constexpr auto kOutlinePoints = 48;
++constexpr auto kSlots = 6;
++constexpr auto kGrow = 0.7;
++
++struct Ring {
++	float64 radius = 0.;
++	float64 tilt = 0.;
++	float64 roll = 0.;
++	float64 size = 0.;
++};
++
++constexpr auto kRings = std::array<Ring, 3>{ {
++	{ 96., 30., 14., 30. },
++	{ 138., 26., -10., 26. },
++	{ 176., 22., 6., 22. },
++} };
++
++constexpr auto kRingOfSlot = std::array<int, 3>{ 1, 0, 2 };
++
++[[nodiscard]] float64 Radians(float64 degrees) {
++	return degrees * M_PI / 180.;
++}
++
++[[nodiscard]] float64 Clamp01(float64 value) {
++	return std::clamp(value, 0., 1.);
++}
++
++[[nodiscard]] float64 Smooth(float64 value) {
++	value = Clamp01(value);
++	return value * value * (3. - 2. * value);
++}
++
++[[nodiscard]] float64 Crowd(int count) {
++	return (count <= 3) ? 1.
++		: (count == 4) ? 0.92
++		: (count == 5) ? 0.86
++		: 0.80;
++}
++
++[[nodiscard]] float64 Now() {
++	return crl::now() / 1000.;
++}
++
++[[nodiscard]] QColor WithAlpha(QColor color, float64 alpha) {
++	color.setAlphaF(std::clamp(alpha, 0., 1.));
++	return color;
++}
++
++[[nodiscard]] QColor Mix(const QColor &a, const QColor &b, float64 ratio) {
++	return QColor::fromRgbF(
++		a.redF() + (b.redF() - a.redF()) * ratio,
++		a.greenF() + (b.greenF() - a.greenF()) * ratio,
++		a.blueF() + (b.blueF() - a.blueF()) * ratio);
++}
++
++[[nodiscard]] QPainterPath Outline(
++		QPointF center,
++		float64 radius,
++		float64 phase,
++		float64 wobble) {
++	auto result = QPainterPath();
++	for (auto i = 0; i != kOutlinePoints; ++i) {
++		const auto a = 2. * M_PI * i / kOutlinePoints;
++		const auto shape = wobble * (0.05 * std::sin(2. * a + 0.9 * phase)
++			+ 0.032 * std::sin(3. * a - 1.3 * phase + 1.)
++			+ 0.008 * std::sin(4. * a + 1.7 * phase + 2.));
++		const auto r = radius * (1. + shape);
++		const auto point = center + QPointF(std::cos(a), std::sin(a)) * r;
++		if (!i) {
++			result.moveTo(point);
++		} else {
++			result.lineTo(point);
++		}
++	}
++	result.closeSubpath();
++	return result;
++}
++
++void PaintGlow(
++		QPainter &p,
++		QPointF center,
++		float64 radius,
++		const QColor &color,
++		float64 alpha) {
++	auto gradient = QRadialGradient(center, radius);
++	gradient.setColorAt(0., WithAlpha(color, alpha));
++	gradient.setColorAt(1., WithAlpha(color, 0.));
++	p.setBrush(gradient);
++	p.drawEllipse(center, radius, radius);
++}
++
++} // namespace
++
++ProfileGiftBubbles::ProfileGiftBubbles(
++	not_null<Ui::RpWidget*> widget,
++	Fn<void()> tick)
++: _widget(widget)
++, _tick(std::move(tick))
++, _animation([=] { advance(); })
++, _speed(kCruise) {
++	setupDrag();
++}
++
++void ProfileGiftBubbles::setCount(int count) {
++	_count = std::clamp(count, 0, kSlots);
++	if (_count > 0) {
++		if (!_animation.animating()) {
++			_last = Now();
++			_animation.start();
++		}
++	} else {
++		_animation.stop();
++	}
++}
++
++void ProfileGiftBubbles::advance() {
++	const auto now = Now();
++	const auto dt = std::clamp(now - _last, 0., 0.1);
++	_last = now;
++	if (!_dragging) {
++		const auto target = _direction * kCruise;
++		_speed += (target - _speed) * (1. - std::exp(-dt / kCruiseEase));
++		_angle += _speed * dt;
++	}
++	_tick();
++}
++
++void ProfileGiftBubbles::setupDrag() {
++	using Result = base::EventFilterResult;
++	base::install_event_filter(_widget, _widget, [=](not_null<QEvent*> e) {
++		const auto type = e->type();
++		if (type == QEvent::MouseButtonPress) {
++			const auto event = static_cast<QMouseEvent*>(e.get());
++			if (event->button() == Qt::LeftButton && _count > 0) {
++				_dragPressed = true;
++				_dragging = false;
++				_dragStart = _dragLast = event->pos();
++				_dragLastTime = Now();
++				_dragVelocity = 0.;
++			}
++		} else if (type == QEvent::MouseMove && _dragPressed) {
++			const auto event = static_cast<QMouseEvent*>(e.get());
++			const auto position = event->pos();
++			if (!_dragging) {
++				const auto delta = position - _dragStart;
++				if (std::abs(delta.x()) > kDragThreshold
++					&& std::abs(delta.x()) > std::abs(delta.y())) {
++					_dragging = true;
++					_dragLast = position;
++					_dragLastTime = Now();
++				}
++			}
++			if (_dragging) {
++				const auto now = Now();
++				const auto dx = float64(position.x() - _dragLast.x());
++				const auto spin = kSpinRadius * _scale;
++				_angle -= dx / spin;
++				const auto dt = std::max(now - _dragLastTime, 0.001);
++				_dragVelocity = 0.7 * (dx / dt) + 0.3 * _dragVelocity;
++				_dragLast = position;
++				_dragLastTime = now;
++				_tick();
++				return Result::Cancel;
++			}
++		} else if (type == QEvent::MouseButtonRelease && _dragPressed) {
++			_dragPressed = false;
++			if (_dragging) {
++				_dragging = false;
++				const auto spin = kSpinRadius * _scale;
++				const auto stale = (Now() - _dragLastTime) > 0.1;
++				const auto velocity = stale ? 0. : _dragVelocity;
++				_speed = std::clamp(-velocity / spin, -kMaxSpin, kMaxSpin);
++				if (std::abs(_speed) > kFlipSpeed) {
++					_direction = (_speed > 0.) ? 1. : -1.;
++				}
++				_last = Now();
++				return Result::Cancel;
++			}
++		}
++		return Result::Continue;
++	});
++}
++
++void ProfileGiftBubbles::attach(int slot, not_null<QWidget*> button) {
++	if (slot < 0 || slot >= kSlots) {
++		return;
++	}
++	using Result = base::EventFilterResult;
++	base::install_event_filter(button, button, [=](not_null<QEvent*> e) {
++		const auto type = e->type();
++		auto &press = _presses[slot];
++		if (type == QEvent::MouseButtonPress) {
++			press.pressed = Now();
++			press.released = -1.;
++		} else if (type == QEvent::MouseButtonRelease
++			|| type == QEvent::Leave) {
++			if (press.pressed >= 0. && press.released < 0.) {
++				press.released = Now();
++			}
++		}
++		return Result::Continue;
++	});
++}
++
++float64 ProfileGiftBubbles::grow(int slot, float64 now) const {
++	if (slot < 0 || slot >= kSlots) {
++		return 0.;
++	}
++	const auto &press = _presses[slot];
++	if (press.pressed < 0.) {
++		return 0.;
++	}
++	const auto held = (press.released < 0.) ? now : press.released;
++	const auto reached = 1. - std::exp(-(held - press.pressed) * 14.);
++	if (press.released < 0.) {
++		return reached;
++	}
++	return reached * std::exp(-(now - press.released) * 9.);
++}
++
++float64 ProfileGiftBubbles::pop(int slot, float64 now) const {
++	if (slot < 0 || slot >= kSlots) {
++		return 0.;
++	}
++	const auto &press = _presses[slot];
++	if (press.released < 0.) {
++		return 0.;
++	}
++	const auto t = now - press.released;
++	return (t > 1.5) ? 0. : std::exp(-6. * t) * std::sin(16. * t);
++}
++
++auto ProfileGiftBubbles::place(
++		int slot,
++		float64 progress,
++		const QRect &userpic) const -> Placement {
++	const auto now = Now();
++	const auto scale = userpic.width() / kReference;
++	const auto &ring = kRings[kRingOfSlot[slot % 3]];
++	const auto theta = 0.6
++		+ (2. * M_PI / 3.) * (slot % 3)
++		+ ((slot >= 3) ? M_PI : 0.)
++		+ _angle;
++	const auto radius = ring.radius * scale;
++	const auto tilt = Radians(ring.tilt);
++	const auto roll = Radians(ring.roll);
++	const auto x = std::cos(theta) * radius;
++	const auto y = std::sin(theta) * radius * std::sin(tilt);
++	const auto z = std::sin(theta) * radius * std::cos(tilt);
++	auto dx = x * std::cos(roll) - y * std::sin(roll);
++	auto dy = x * std::sin(roll) + y * std::cos(roll);
++
++	const auto suck = Smooth((1. - Clamp01(progress)) / 0.7);
++	const auto distance = std::sqrt(dx * dx + dy * dy);
++	const auto delay = 0.3 * std::min(distance / (250. * scale), 1.);
++	const auto s = Clamp01((suck - delay) / (1. - delay));
++	const auto e = s * s;
++	if (e > 0.) {
++		const auto turn = ((dx > 0.) ? 1.3 : -1.3) * e;
++		const auto rx = dx * std::cos(turn) - dy * std::sin(turn);
++		const auto ry = dx * std::sin(turn) + dy * std::cos(turn);
++		dx = rx * (1. - e);
++		dy = ry * (1. - e);
++	}
++	const auto grown = grow(slot, now);
++	const auto popped = pop(slot, now);
++	const auto bubble = ring.size
++		* scale
++		* Crowd(_count)
++		* (1. + 0.32 * z / radius * (1. - grown))
++		* (1. + kGrow * grown)
++		* (1. + 0.12 * popped)
++		* (1. - 0.7 * s);
++	const auto fade = Smooth((s - 0.8) / 0.2);
++	return {
++		.center = QPointF(userpic.center()) + QPointF(0.5, 0.5)
++			+ QPointF(dx, dy),
++		.radius = bubble,
++		.z = (grown > 0.01) ? (z + 500.) : z,
++		.alpha = 1. - fade,
++		.jelly = 2.5 * grown + 4. * std::abs(popped),
++	};
++}
++
++QPointF ProfileGiftBubbles::center(
++		int slot,
++		float64 progress,
++		const QRect &userpic) const {
++	return place(slot, progress, userpic).center;
++}
++
++void ProfileGiftBubbles::add(
++		int slot,
++		const QImage &frame,
++		const QColor &tint,
++		float64 progress,
++		const QRect &userpic) {
++	_scale = std::max(userpic.width() / kReference, 0.1);
++	auto placement = place(slot, progress, userpic);
++	if (placement.alpha <= 0. || placement.radius <= 0.) {
++		return;
++	}
++	_items.push_back({
++		.placement = placement,
++		.frame = frame,
++		.tint = tint.isValid() ? tint : QColor(255, 255, 255),
++		.slot = slot,
++	});
++}
++
++void ProfileGiftBubbles::paintBehind(QPainter &p) {
++	ranges::sort(_items, ranges::less(), [](const Item &item) {
++		return item.placement.z;
++	});
++	const auto time = Now();
++	for (const auto &item : _items) {
++		if (item.placement.z < 0.) {
++			paintItem(p, item, time);
++		}
++	}
++}
++
++void ProfileGiftBubbles::paintFront(QPainter &p) {
++	const auto time = Now();
++	for (const auto &item : _items) {
++		if (item.placement.z >= 0.) {
++			paintItem(p, item, time);
++		}
++	}
++	_items.clear();
++}
++
++void ProfileGiftBubbles::paintItem(
++		QPainter &p,
++		const Item &item,
++		float64 time) const {
++	const auto &placement = item.placement;
++	const auto center = placement.center;
++	const auto r = placement.radius;
++	const auto phase = 0.9 * time + 1.7 * item.slot;
++	const auto wobble = 1.05 * (1. + placement.jelly);
++	const auto white = QColor(255, 255, 255);
++	const auto tint = item.tint;
++	const auto outline = Outline(center, r, phase, wobble);
++
++	auto hq = PainterHighQualityEnabler(p);
++	p.save();
++	p.setOpacity(placement.alpha);
++	p.setPen(Qt::NoPen);
++
++	const auto halo = std::clamp(0.12 * r, 2., 4.5);
++	{
++		const auto outer = r + 3. * halo;
++		auto gradient = QRadialGradient(center, outer);
++		const auto edge = r / outer;
++		gradient.setColorAt(0., WithAlpha(tint, 0.));
++		gradient.setColorAt(std::max(edge - 0.01, 0.), WithAlpha(tint, 0.));
++		gradient.setColorAt(edge, WithAlpha(tint, 0.18));
++		gradient.setColorAt(1., WithAlpha(tint, 0.));
++		p.setBrush(gradient);
++		p.drawEllipse(center, outer, outer);
++	}
++	{
++		const auto body = Mix(tint, white, 0.18);
++		auto gradient = QRadialGradient(center, r * 1.06);
++		gradient.setColorAt(0., WithAlpha(body, 0.12));
++		gradient.setColorAt(0.5, WithAlpha(body, 0.16));
++		gradient.setColorAt(0.8, WithAlpha(body, 0.45));
++		gradient.setColorAt(1., WithAlpha(body, 0.8));
++		p.setBrush(gradient);
++		p.drawPath(outline);
++	}
++	if (!item.frame.isNull()) {
++		const auto side = 0.95 * r * 1.15;
++		const auto shift = QPointF(
++			0.07 * r * std::sin(0.43 * time + item.slot),
++			r * (0.06 * std::sin(0.61 * time + 1. + item.slot)
++				+ 0.03 * std::sin(1.1 * time)));
++		p.save();
++		p.translate(center + shift);
++		p.rotate(5. * std::sin(0.5 * time + item.slot));
++		p.drawImage(
++			QRectF(-side / 2., -side / 2., side, side),
++			item.frame);
++		p.restore();
++	}
++	p.save();
++	p.setClipPath(outline);
++	{
++		auto gradient = QLinearGradient(
++			center - QPointF(0., 0.2 * r),
++			center + QPointF(0., r));
++		gradient.setColorAt(0., QColor(0, 0, 0, 0));
++		gradient.setColorAt(1., QColor(0, 0, 0, 30));
++		p.setBrush(gradient);
++		p.drawPath(outline);
++	}
++	PaintGlow(
++		p,
++		center + QPointF(0.42, 0.52) * r,
++		std::clamp(0.22 * r, 3., 10.) * 1.6,
++		white,
++		0.07);
++	p.save();
++	p.translate(center + QPointF(-0.42, -0.55) * r);
++	p.rotate(-37.);
++	p.scale(1.5, 1.);
++	PaintGlow(
++		p,
++		QPointF(),
++		std::clamp(0.1 * r, 1.8, 5.) * 2.2,
++		white,
++		0.5);
++	p.restore();
++	p.restore();
++
++	const auto width = std::clamp(0.06 * r, 1.3, 2.2);
++	auto rim = QConicalGradient(center, 135.);
++	rim.setColorAt(0., WithAlpha(white, 0.55));
++	rim.setColorAt(0.5, WithAlpha(white, 0.1));
++	rim.setColorAt(1., WithAlpha(white, 0.55));
++	p.setBrush(Qt::NoBrush);
++	p.setPen(QPen(QBrush(rim), width));
++	p.drawPath(Outline(center, r - width / 2., phase, wobble));
++	p.restore();
++}
++
++std::unique_ptr<ProfileGiftBubbles> MakeProfileGiftBubbles(
++		not_null<Ui::RpWidget*> widget,
++		Fn<void()> tick) {
++	return ProfileGiftOrbits()
++		? std::make_unique<ProfileGiftBubbles>(widget, std::move(tick))
++		: nullptr;
++}
++
++void PaintProfileGiftBubblesFront(
++		QPainter &p,
++		ProfileGiftBubbles *bubbles) {
++	if (bubbles) {
++		bubbles->paintFront(p);
++	}
++}
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_profile_gift_bubbles.h b/Telegram/SourceFiles/tele/tele_profile_gift_bubbles.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..44108bb4206c7b2221cd42727bef3dc501b21255
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_profile_gift_bubbles.h
+@@ -0,0 +1,84 @@
++#pragma once
++
++#include "ui/effects/animations.h"
++
++namespace Ui {
++class RpWidget;
++} // namespace Ui
++
++namespace Tele {
++
++class ProfileGiftBubbles final {
++public:
++	ProfileGiftBubbles(not_null<Ui::RpWidget*> widget, Fn<void()> tick);
++
++	void setCount(int count);
++	void attach(int slot, not_null<QWidget*> button);
++	[[nodiscard]] QPointF center(
++		int slot,
++		float64 progress,
++		const QRect &userpic) const;
++	void add(
++		int slot,
++		const QImage &frame,
++		const QColor &tint,
++		float64 progress,
++		const QRect &userpic);
++	void paintBehind(QPainter &p);
++	void paintFront(QPainter &p);
++
++private:
++	struct Placement {
++		QPointF center;
++		float64 radius = 0.;
++		float64 z = 0.;
++		float64 alpha = 0.;
++		float64 jelly = 0.;
++	};
++	struct Item {
++		Placement placement;
++		QImage frame;
++		QColor tint;
++		int slot = 0;
++	};
++	struct Press {
++		float64 pressed = -1.;
++		float64 released = -1.;
++	};
++
++	[[nodiscard]] Placement place(
++		int slot,
++		float64 progress,
++		const QRect &userpic) const;
++	[[nodiscard]] float64 grow(int slot, float64 now) const;
++	[[nodiscard]] float64 pop(int slot, float64 now) const;
++	void paintItem(QPainter &p, const Item &item, float64 time) const;
++	void advance();
++	void setupDrag();
++
++	const not_null<Ui::RpWidget*> _widget;
++	const Fn<void()> _tick;
++	Ui::Animations::Basic _animation;
++	std::vector<Item> _items;
++	std::array<Press, 6> _presses;
++	float64 _angle = 0.;
++	float64 _speed = 0.;
++	float64 _direction = 1.;
++	float64 _last = 0.;
++	float64 _scale = 1.;
++	QPoint _dragStart;
++	QPoint _dragLast;
++	float64 _dragLastTime = 0.;
++	float64 _dragVelocity = 0.;
++	bool _dragPressed = false;
++	bool _dragging = false;
++	int _count = 0;
++
++};
++
++[[nodiscard]] std::unique_ptr<ProfileGiftBubbles> MakeProfileGiftBubbles(
++	not_null<Ui::RpWidget*> widget,
++	Fn<void()> tick);
++void PaintProfileGiftBubblesFront(QPainter &p, ProfileGiftBubbles *bubbles);
++
++} // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 83975944e13a13bf107fb9be0b505b623077e2d3..13d1bf928a6130d750993abc64a0644c1303b9e3 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -400,6 +400,7 @@ struct Spec {
+ 		Toggle(kOptionHidePhoneInProfile),
+ 		Toggle(kOptionProfilePhotoBg),
+ 		Toggle(kOptionProfilePhotoBgWhole),
++		Toggle(kOptionProfileGiftOrbits),
+ 		Toggle(kOptionRemoveMyMessages),
+ 		Toggle(kOptionStickerCaptionsShow),
+ 		Toggle(kOptionStickerCaptionsSend),

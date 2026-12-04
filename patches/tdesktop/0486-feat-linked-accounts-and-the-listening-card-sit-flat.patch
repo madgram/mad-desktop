@@ -1,0 +1,1011 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yar2slav <191513735+yar2slav@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 04:05:20 +0200
+Subject: [PATCH] feat: linked accounts and the listening card sit flat in the
+ profile with server platform icons
+
+---
+ Telegram/Resources/langs/mad_ru.json          |   3 -
+ .../info/profile/info_profile_actions.cpp     |   4 +
+ .../SourceFiles/tele/tele_linked_accounts.cpp | 117 ++---
+ .../tele/tele_linked_accounts_data.cpp        |   2 +
+ .../tele/tele_linked_accounts_data.h          |   2 +
+ .../tele/tele_linked_accounts_service.cpp     |   1 +
+ .../tele/tele_linked_accounts_ui.cpp          |  32 +-
+ .../tele/tele_linked_accounts_ui.h            |   1 +
+ .../SourceFiles/tele/tele_linked_activity.cpp | 489 +++++++++++++-----
+ .../SourceFiles/tele/tele_linked_activity.h   |   9 +-
+ .../tele/tests/mad_logic_tests.cpp            |   7 +
+ 11 files changed, 437 insertions(+), 230 deletions(-)
+
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index 3746fa8488092f6c5af71a4a4978d6e84c9bcced..24302c9796c2e95bca4347d6ca9a6d1459d2e950 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2367,7 +2367,6 @@
+   "Companion placement": "Место компаньона",
+   "Where the companion sits and how big it is.": "Где сидит компаньон и какого он размера.",
+   "Linked accounts": "Привязанные аккаунты",
+-  "Manage": "Управлять",
+   "Domain": "Домен",
+   "Account visibility": "Видимость аккаунта",
+   "Choose who can see each account on your profile.": "Выбери, кто увидит каждый аккаунт в твоём профиле.",
+@@ -2722,8 +2721,6 @@
+   "Privacy for this person": "Приватность для этого человека",
+   "What people listen to and play": "Что люди слушают и во что играют",
+   "A card under their accounts, refreshed while the profile is open.": "Карточка под их аккаунтами, обновляется, пока профиль открыт.",
+-  "Listening on %1": "Слушает в %1",
+-  "Playing on %1": "Играет в %1",
+   "%1 h %2 min": "%1 ч %2 мин",
+   "%1 min": "%1 мин",
+   "Activity": "Активность",
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index da7576366648195a1fa79cdf4a9ab347ed3938c3..684953514070a564313bcbe827928b6f66c91065 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/scripting/tele_script_hooks.h"
+ #include "tele/tele_account_age.h"
+ #include "tele/tele_linked_accounts.h"
++#include "tele/tele_linked_activity.h"
+ #include "tele/tele_mutual_contact.h"
+ #include "tele/tele_birthdays.h"
+ #include "tele/tele_chat_dates.h"
+@@ -2853,6 +2854,9 @@ void DetailsFiller::buildBlocks() {
+ 	Expects(!_topic || !_topic->creating());
+ 
+ 	if (const auto user = _sublist ? nullptr : _peer->asUser()) {
++		if (!_topic) {
++			Tele::AddLinkedActivitySection(&_blocks, user);
++		}
+ 		_blocks.add(makePersonalChannel(user));
+ 		_blocks.addSeparator();
+ 	}
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts.cpp b/Telegram/SourceFiles/tele/tele_linked_accounts.cpp
+index 6c4bf681dce4b45976b0fef8e52b1034bf94353b..85b938ce3b97702e47037dd9c249abcc73950ad1 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts.cpp
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts.cpp
+@@ -9,7 +9,6 @@
+ #include "tele/tele_card_widgets.h"
+ #include "tele/tele_linked_accounts_service.h"
+ #include "tele/tele_linked_accounts_ui.h"
+-#include "tele/tele_linked_activity.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
+ #include "ui/basic_click_handlers.h"
+@@ -28,7 +27,6 @@
+ 
+ #include <QtCore/QUrlQuery>
+ #include <QtGui/QMouseEvent>
+-#include <QtGui/QPainterPath>
+ #include <QtGui/QWheelEvent>
+ 
+ #include <cmath>
+@@ -36,74 +34,45 @@
+ namespace Tele {
+ namespace {
+ 
+-constexpr auto kCardRadius = 14;
+-constexpr auto kHeaderHeight = 40;
+-constexpr auto kRowHeight = 58;
+-constexpr auto kRowIcon = 30;
+-constexpr auto kRowPadding = 12;
++constexpr auto kHeaderHeight = 28;
++constexpr auto kRowHeight = 52;
++constexpr auto kRowIcon = 28;
+ constexpr auto kStripHeight = 52;
+ constexpr auto kChipIcon = 24;
+ constexpr auto kChipMaxText = 180;
+ constexpr auto kChipGap = 24;
+ constexpr auto kArrowWidth = 32;
+-constexpr auto kStripInset = 16;
+ constexpr auto kScrollDuration = crl::time(220);
+ constexpr auto kNone = -1;
+ constexpr auto kLeftArrow = -2;
+ constexpr auto kRightArrow = -3;
+ 
+-[[nodiscard]] QPainterPath RowShape(QSize size, bool first, bool last) {
+-	const auto radius = CardScaled(kCardRadius) * 1.;
+-	auto result = QPainterPath();
+-	const auto width = size.width() * 1.;
+-	const auto height = size.height() * 1.;
+-	if (first && last) {
+-		result.addRoundedRect(QRectF(0, 0, width, height), radius, radius);
+-	} else if (first) {
+-		result.addRoundedRect(
+-			QRectF(0, 0, width, height + radius),
+-			radius,
+-			radius);
+-	} else if (last) {
+-		result.addRoundedRect(
+-			QRectF(0, -radius, width, height + radius),
+-			radius,
+-			radius);
+-	} else {
+-		result.addRect(QRectF(0, 0, width, height));
+-	}
+-	return result;
+-}
+-
+ void PaintListRow(
+ 		QPainter &p,
+ 		QSize size,
+ 		const LinkedAccount &account,
+-		bool over,
+-		bool first,
+-		bool last) {
++		bool over) {
+ 	auto hq = PainterHighQualityEnabler(p);
+ 	const auto width = size.width();
+ 	const auto height = size.height();
+-	p.setClipRect(QRect(QPoint(), size));
+-	p.setPen(Qt::NoPen);
+-	p.setBrush(over ? st::windowBgRipple : st::windowBgOver);
+-	p.drawPath(RowShape(size, first, last));
+-
+-	const auto padding = CardScaled(kRowPadding);
++	if (over) {
++		p.fillRect(QRect(QPoint(), size), st::windowBgOver);
++	}
++	const auto &labeled = st::infoProfileLabeledPadding;
+ 	const auto iconSize = CardScaled(kRowIcon);
+ 	p.drawImage(
+-		QRect(padding, (height - iconSize) / 2, iconSize, iconSize),
++		QRect(labeled.left(), (height - iconSize) / 2, iconSize, iconSize),
+ 		LinkedAccountIcon(account, iconSize));
+ 
+-	const auto textLeft = padding + iconSize + CardScaled(12);
++	const auto textLeft = labeled.left() + iconSize + CardScaled(10);
+ 	const auto arrow = CardScaled(11);
+-	const auto right = width
+-		- padding
+-		- (account.url.isEmpty() ? 0 : (arrow + CardScaled(14)));
++	const auto arrowLeft = width - labeled.right() - arrow;
++	const auto right = account.url.isEmpty()
++		? (width - labeled.right())
++		: (arrowLeft - CardScaled(12));
+ 	const auto titleFont = CardFont(14, true);
+-	const auto subtitleFont = CardFont(13, false);
+-	const auto skip = CardScaled(2);
++	const auto subtitleFont = CardFont(12, false);
++	const auto skip = 0;
+ 	const auto textTop = (height
+ 		- titleFont->height
+ 		- skip
+@@ -135,20 +104,12 @@ void PaintListRow(
+ 		PaintLinkedExternalArrow(
+ 			p,
+ 			QRectF(
+-				width - padding - CardScaled(4) - arrow,
++				arrowLeft,
+ 				(height - arrow) / 2.,
+ 				arrow,
+ 				arrow),
+ 			st::windowSubTextFg->c);
+ 	}
+-	if (!last) {
+-		p.fillRect(
+-			textLeft,
+-			height - st::lineWidth,
+-			width - textLeft,
+-			st::lineWidth,
+-			st::windowBgRipple);
+-	}
+ }
+ 
+ void OpenAccount(const LinkedAccount &account) {
+@@ -167,8 +128,6 @@ void OpenAccount(const LinkedAccount &account) {
+ 	auto rows = std::vector<not_null<PaintedButton*>>();
+ 	for (auto i = 0; i != count; ++i) {
+ 		const auto account = accounts[i];
+-		const auto first = (i == 0);
+-		const auto last = (i + 1 == count);
+ 		const auto row = Ui::CreateChild<PaintedButton>(raw, [=](
+ 				QPainter &p,
+ 				QRect rect,
+@@ -177,9 +136,7 @@ void OpenAccount(const LinkedAccount &account) {
+ 				p,
+ 				rect.size(),
+ 				account,
+-				over && !account.url.isEmpty(),
+-				first,
+-				last);
++				over && !account.url.isEmpty());
+ 		});
+ 		row->show();
+ 		row->setPointerCursor(!account.url.isEmpty());
+@@ -281,13 +238,20 @@ void AccountsStrip::resizeEvent(QResizeEvent *e) {
+ }
+ 
+ bool AccountsStrip::fits() const {
+-	return _contentWidth <= width() - 2 * CardScaled(kStripInset);
++	const auto &labeled = st::infoProfileLabeledPadding;
++	return _contentWidth <= width() - labeled.left() - labeled.right();
+ }
+ 
+ QRect AccountsStrip::viewport() const {
+-	const auto inset = fits()
+-		? CardScaled(kStripInset)
+-		: CardScaled(kArrowWidth);
++	if (fits()) {
++		const auto &labeled = st::infoProfileLabeledPadding;
++		return QRect(
++			labeled.left(),
++			0,
++			std::max(width() - labeled.left() - labeled.right(), 0),
++			height());
++	}
++	const auto inset = CardScaled(kArrowWidth);
+ 	return QRect(inset, 0, std::max(width() - 2 * inset, 0), height());
+ }
+ 
+@@ -357,11 +321,6 @@ void AccountsStrip::scrollTo(float64 value, bool animated) {
+ void AccountsStrip::paintEvent(QPaintEvent *e) {
+ 	auto p = QPainter(this);
+ 	auto hq = PainterHighQualityEnabler(p);
+-	const auto radius = CardScaled(kCardRadius) * 1.;
+-	p.setPen(Qt::NoPen);
+-	p.setBrush(st::windowBgOver);
+-	p.drawRoundedRect(QRectF(rect()), radius, radius);
+-
+ 	const auto area = viewport();
+ 	const auto height = this->height();
+ 	const auto icon = CardScaled(kChipIcon);
+@@ -516,18 +475,18 @@ void FillBlock(
+ 	const auto &padding = st::infoProfileLabeledPadding;
+ 	const auto header = container->add(object_ptr<Ui::RpWidget>(container));
+ 	header->resize(header->width(), CardScaled(kHeaderHeight));
+-	const auto title = Tr(u"Linked accounts"_q);
++	const auto title = Tr(u"Accounts"_q);
+ 	const auto manage = user->isSelf()
+-		? Ui::CreateChild<Ui::LinkButton>(header, Tr(u"Manage"_q))
++		? Ui::CreateChild<Ui::LinkButton>(header, Tr(u"Change"_q))
+ 		: nullptr;
+ 	header->paintRequest() | rpl::on_next([=] {
+ 		auto p = QPainter(header);
+-		const auto font = CardFont(15, true);
++		const auto font = CardFont(13, false);
+ 		const auto right = manage
+ 			? (manage->width() + CardScaled(12))
+ 			: 0;
+ 		p.setFont(font);
+-		p.setPen(st::windowBoldFg);
++		p.setPen(st::windowSubTextFg);
+ 		p.drawText(
+ 			padding.left(),
+ 			(header->height() - font->height) / 2 + font->ascent,
+@@ -552,11 +511,7 @@ void FillBlock(
+ 				width);
+ 		}, manage->lifetime());
+ 	}
+-	const auto margins = QMargins(
+-		padding.left(),
+-		0,
+-		padding.right(),
+-		CardScaled(12));
++	const auto margins = QMargins(0, 0, 0, CardScaled(6));
+ 	if (profile.design == u"list"_q) {
+ 		container->add(MakeListCard(container, profile.accounts), margins);
+ 	} else {
+@@ -564,9 +519,6 @@ void FillBlock(
+ 			object_ptr<AccountsStrip>(container, profile.accounts),
+ 			margins);
+ 	}
+-	if (profile.hasActivity) {
+-		AddLinkedActivity(container, user, margins);
+-	}
+ 	container->resizeToWidth(container->width());
+ }
+ 
+@@ -646,7 +598,6 @@ void AddLinkedAccountsSection(
+ 		FillBlock(inner, controller, user, profile);
+ 		raw->show(animated);
+ 	}, raw->lifetime());
+-	blocks->addSeparator();
+ 	blocks->add(Ui::VerticalBlocks::Part{
+ 		.widget = std::move(wrap),
+ 		.shown = raw->toggledValue(),
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_data.cpp b/Telegram/SourceFiles/tele/tele_linked_accounts_data.cpp
+index 680933273487c4c1a41bbd1b184da638d63f7798..3934cc054a07edf2261606bec123a3dc472b25ed 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_data.cpp
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_data.cpp
+@@ -174,6 +174,7 @@ LinkedActivity ParseLinkedActivity(const QByteArray &json, qint64 now) {
+ 			.artist = Text(music, "artist"),
+ 			.artwork = safe(music, "artwork"),
+ 			.url = safe(music, "url"),
++			.platformIcon = safe(music, "platformIcon"),
+ 			.receivedAt = now,
+ 		};
+ 		const auto duration = number(music, "duration");
+@@ -193,6 +194,7 @@ LinkedActivity ParseLinkedActivity(const QByteArray &json, qint64 now) {
+ 			.name = Text(game, "name"),
+ 			.artwork = safe(game, "artwork"),
+ 			.url = safe(game, "url"),
++			.platformIcon = safe(game, "platformIcon"),
+ 			.startedAt = number(game, "startedAt"),
+ 		};
+ 	}
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_data.h b/Telegram/SourceFiles/tele/tele_linked_accounts_data.h
+index caa37b5026d2a6b6f834648cbfa59589324eee48..b4b9ca411bc769d65a324d9cf063b9cecf224eb5 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_data.h
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_data.h
+@@ -40,6 +40,7 @@ struct LinkedActivity {
+ 		QString artist;
+ 		QString artwork;
+ 		QString url;
++		QString platformIcon;
+ 		qint64 progress = 0;
+ 		qint64 duration = 0;
+ 		qint64 receivedAt = 0;
+@@ -49,6 +50,7 @@ struct LinkedActivity {
+ 		QString name;
+ 		QString artwork;
+ 		QString url;
++		QString platformIcon;
+ 		qint64 startedAt = 0;
+ 	};
+ 	std::optional<Music> music;
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_service.cpp b/Telegram/SourceFiles/tele/tele_linked_accounts_service.cpp
+index 2dae79a17c6ca3e0dccd525832e5a98e54a57f18..137ea455f7d45bddb87a28cf69726c17c4768299 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_service.cpp
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_service.cpp
+@@ -519,6 +519,7 @@ void LinkedAccountsService::fetchActivity(UserId id) {
+ 		auto activity = (status == 200)
+ 			? ParseLinkedActivity(bytes, crl::now())
+ 			: LinkedActivity();
++		RememberLinkedActivity(activity);
+ 		if (status != 200 && status != 404) {
+ 			activity.music = cached.activity.music;
+ 			activity.game = cached.activity.game;
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_ui.cpp b/Telegram/SourceFiles/tele/tele_linked_accounts_ui.cpp
+index fb03ecd2e7128a6674389d21aa34990f767bfd46..c98c50f9a1d7506d5d6546d3268aebb9988ea1e8 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_ui.cpp
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_ui.cpp
+@@ -86,6 +86,19 @@ void Remember(const QString &id, const QString &name, const QString &icon) {
+ 	return false;
+ }
+ 
++[[nodiscard]] QImage Downscaled(const QImage &source, QSizeF size) {
++	const auto target = QSize(
++		std::max(int(std::ceil(size.width())), 1),
++		std::max(int(std::ceil(size.height())), 1));
++	if (source.width() <= target.width()
++		&& source.height() <= target.height()) {
++		return source;
++	}
++	return source.convertToFormat(
++		QImage::Format_ARGB32_Premultiplied
++	).scaled(target, Qt::KeepAspectRatio, Qt::SmoothTransformation);
++}
++
+ [[nodiscard]] QImage RoundedIcon(
+ 		const QImage &source,
+ 		int pixels,
+@@ -117,9 +130,9 @@ void Remember(const QString &id, const QString &name, const QString &icon) {
+ 				inner.y() + (inner.height() - scaled.height()) / 2.,
+ 				scaled.width(),
+ 				scaled.height()),
+-			source);
++			Downscaled(source, scaled));
+ 	} else {
+-		p.drawImage(rect, source);
++		p.drawImage(rect, Downscaled(source, rect.size()));
+ 	}
+ 	p.end();
+ 	return result;
+@@ -233,6 +246,15 @@ void RememberLinkedAccounts(const std::vector<LinkedAccount> &accounts) {
+ 	}
+ }
+ 
++void RememberLinkedActivity(const LinkedActivity &activity) {
++	if (activity.music) {
++		Remember(activity.music->platform, QString(), activity.music->platformIcon);
++	}
++	if (activity.game) {
++		Remember(activity.game->platform, QString(), activity.game->platformIcon);
++	}
++}
++
+ QString LinkedPlatformName(const QString &platform) {
+ 	if (platform == u"domain"_q) {
+ 		return Tr(u"Domain"_q);
+@@ -277,11 +299,7 @@ QImage LinkedPlatformIcon(const QString &platform, int size) {
+ 	if (HasBundledIcon(platform)) {
+ 		const auto path = u":/tele/platforms/"_q + platform + u".png"_q;
+ 		if (QFile::exists(path)) {
+-			result = QImage(path).scaled(
+-				pixels,
+-				pixels,
+-				Qt::IgnoreAspectRatio,
+-				Qt::SmoothTransformation);
++			result = RoundedIcon(QImage(path), pixels, false);
+ 		}
+ 	}
+ 	if (result.isNull()) {
+diff --git a/Telegram/SourceFiles/tele/tele_linked_accounts_ui.h b/Telegram/SourceFiles/tele/tele_linked_accounts_ui.h
+index 050e7004c048500190943a0fcf7f3065fe1aba70..f7c51beb1197049c1ea35962f32cc4a5d850c752 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_accounts_ui.h
++++ b/Telegram/SourceFiles/tele/tele_linked_accounts_ui.h
+@@ -10,6 +10,7 @@ namespace Tele {
+ 
+ void RememberLinkedPlatforms(const std::vector<LinkedPlatform> &platforms);
+ void RememberLinkedAccounts(const std::vector<LinkedAccount> &accounts);
++void RememberLinkedActivity(const LinkedActivity &activity);
+ [[nodiscard]] QString LinkedPlatformName(const QString &platform);
+ [[nodiscard]] QImage LinkedPlatformIcon(const QString &platform, int size);
+ [[nodiscard]] QImage LinkedAccountIcon(const LinkedAccount &account, int size);
+diff --git a/Telegram/SourceFiles/tele/tele_linked_activity.cpp b/Telegram/SourceFiles/tele/tele_linked_activity.cpp
+index d11b490fa038df2d65e4651050390af2b349ae71..6fc8bb9f919e8f1b5f582c05232f8896c085a22c 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_activity.cpp
++++ b/Telegram/SourceFiles/tele/tele_linked_activity.cpp
+@@ -9,11 +9,13 @@
+ #include "tele/tele_linked_accounts_ui.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_options.h"
++#include "ui/abstract_button.h"
+ #include "ui/painter.h"
+-#include "ui/widgets/buttons.h"
+ #include "ui/wrap/slide_wrap.h"
++#include "ui/wrap/vertical_blocks.h"
+ #include "ui/wrap/vertical_layout.h"
+ #include "styles/style_basic.h"
++#include "styles/style_info_profile_actions.h"
+ #include "styles/style_widgets.h"
+ 
+ #include <QtGui/QDesktopServices>
+@@ -22,10 +24,15 @@
+ namespace Tele {
+ namespace {
+ 
+-constexpr auto kPollEach = crl::time(5000);
+-constexpr auto kHeight = 64;
+-constexpr auto kArtwork = 48;
+-constexpr auto kRadius = 10;
++constexpr auto kTick = crl::time(1000);
++constexpr auto kContentHeight = 54;
++constexpr auto kTimelineHeight = 14;
++constexpr auto kArtwork = 44;
++constexpr auto kArtworkRadius = 8;
++constexpr auto kPlatformIcon = 24;
++constexpr auto kArrow = 11;
++constexpr auto kBarHeight = 3;
++constexpr auto kTimeLabelMin = 30;
+ 
+ [[nodiscard]] QString FormatTime(qint64 ms) {
+ 	const auto total = std::max(int(ms / 1000), 0);
+@@ -39,149 +46,367 @@ constexpr auto kRadius = 10;
+ 		: u"%1:%2"_q.arg(minutes).arg(seconds, 2, 10, QChar('0'));
+ }
+ 
+-[[nodiscard]] QString MusicLine(const LinkedActivity::Music &music) {
+-	return music.artist.isEmpty()
+-		? music.title
+-		: (music.title + u" — "_q + music.artist);
+-}
+-
+-[[nodiscard]] QString MusicStatus(const LinkedActivity::Music &music) {
+-	auto result = Tr(u"Listening on %1"_q).arg(
+-		LinkedPlatformName(music.platform));
+-	if (music.duration > 0) {
+-		const auto position = std::min(
+-			music.duration,
+-			music.progress + std::max(
+-				qint64(crl::now()) - music.receivedAt,
+-				qint64(0)));
+-		result += u" · "_q
+-			+ FormatTime(position)
+-			+ u" / "_q
+-			+ FormatTime(music.duration);
+-	}
+-	return result;
++[[nodiscard]] qint64 MusicPosition(const LinkedActivity::Music &music) {
++	return std::clamp(
++		music.progress + std::max(
++			qint64(crl::now()) - music.receivedAt,
++			qint64(0)),
++		qint64(0),
++		music.duration);
+ }
+ 
+-[[nodiscard]] QString GameStatus(const LinkedActivity::Game &game) {
+-	auto result = Tr(u"Playing on %1"_q).arg(
+-		LinkedPlatformName(game.platform));
+-	if (game.startedAt > 0) {
+-		const auto minutes = std::max(
++struct CardContent {
++	QString title;
++	QString subtitle;
++	QString platform;
++	QString artwork;
++	QString url;
++	qint64 position = 0;
++	qint64 duration = 0;
++};
++
++[[nodiscard]] QString GameSubtitle(const LinkedActivity::Game &game) {
++	const auto platform = LinkedPlatformName(game.platform);
++	const auto minutes = (game.startedAt > 0)
++		? std::max(
+ 			(qint64(base::unixtime::now()) - game.startedAt) / 60,
+-			qint64(0));
+-		result += u" · "_q + (minutes >= 60
+-			? Tr(u"%1 h %2 min"_q).arg(minutes / 60).arg(minutes % 60)
+-			: Tr(u"%1 min"_q).arg(minutes));
++			qint64(0))
++		: qint64(0);
++	if (minutes < 1) {
++		return platform;
+ 	}
++	const auto hours = minutes / 60;
++	const auto rest = minutes % 60;
++	const auto duration = !hours
++		? Tr(u"%1 min"_q).arg(rest)
++		: !rest
++		? Tr(u"%1 h"_q).arg(hours)
++		: Tr(u"%1 h %2 min"_q).arg(hours).arg(rest);
++	return platform + u" · "_q + duration;
++}
++
++[[nodiscard]] CardContent Content(const LinkedActivity &activity) {
++	if (const auto &music = activity.music) {
++		return {
++			.title = music->title,
++			.subtitle = music->artist.isEmpty()
++				? LinkedPlatformName(music->platform)
++				: music->artist,
++			.platform = music->platform,
++			.artwork = music->artwork,
++			.url = music->url,
++			.position = (music->duration > 0) ? MusicPosition(*music) : 0,
++			.duration = std::max(music->duration, qint64(0)),
++		};
++	} else if (const auto &game = activity.game) {
++		return {
++			.title = game->name,
++			.subtitle = GameSubtitle(*game),
++			.platform = game->platform,
++			.artwork = game->artwork,
++			.url = game->url,
++		};
++	}
++	return {};
++}
++
++[[nodiscard]] int LeftInset() {
++	return st::infoProfileLabeledPadding.left();
++}
++
++[[nodiscard]] int RightInset() {
++	return st::infoProfileLabeledPadding.right();
++}
++
++[[nodiscard]] int CardHeight(bool timeline) {
++	return CardScaled(kContentHeight)
++		+ (timeline ? CardScaled(kTimelineHeight) : 0);
++}
++
++[[nodiscard]] QColor MutedAccent() {
++	auto result = st::windowActiveTextFg->c;
++	const auto sub = st::windowSubTextFg->c;
++	result.setRgbF(
++		(result.redF() * 2. + sub.redF()) / 3.,
++		(result.greenF() * 2. + sub.greenF()) / 3.,
++		(result.blueF() * 2. + sub.blueF()) / 3.,
++		result.alphaF());
+ 	return result;
+ }
+ 
+-} // namespace
++void PaintArtwork(
++		QPainter &p,
++		const QRect &rect,
++		const QImage &artwork,
++		const QString &platform) {
++	const auto radius = CardScaled(kArtworkRadius) * 1.;
++	auto path = QPainterPath();
++	path.addRoundedRect(rect, radius, radius);
++	if (!artwork.isNull()) {
++		const auto ratio = style::DevicePixelRatio();
++		const auto scaled = artwork.scaled(
++			rect.size() * ratio,
++			Qt::KeepAspectRatioByExpanding,
++			Qt::SmoothTransformation);
++		const auto source = QRect(
++			(scaled.width() - rect.width() * ratio) / 2,
++			(scaled.height() - rect.height() * ratio) / 2,
++			rect.width() * ratio,
++			rect.height() * ratio);
++		p.save();
++		p.setClipPath(path);
++		p.drawImage(rect, scaled, source);
++		p.restore();
++		return;
++	}
++	p.setPen(Qt::NoPen);
++	p.setBrush(st::windowBgRipple);
++	p.drawPath(path);
++	if (!platform.isEmpty()) {
++		const auto size = rect.width() / 2;
++		p.drawImage(
++			QRect(
++				rect.x() + (rect.width() - size) / 2,
++				rect.y() + (rect.height() - size) / 2,
++				size,
++				size),
++			LinkedPlatformIcon(platform, size));
++	}
++}
+ 
+-void AddLinkedActivity(
+-		not_null<Ui::VerticalLayout*> container,
+-		not_null<UserData*> user,
+-		const QMargins &margins) {
+-	if (!ShowLinkedActivity()) {
++void PaintTimeline(
++		QPainter &p,
++		int width,
++		int top,
++		qint64 position,
++		qint64 duration) {
++	const auto font = CardFont(11, false);
++	const auto inset = LeftInset();
++	const auto total = FormatTime(duration);
++	const auto label = std::max(font->width(total), CardScaled(kTimeLabelMin));
++	const auto centerY = top + CardScaled(3);
++	const auto baseline = centerY - font->height / 2 + font->ascent;
++	const auto right = width - RightInset();
++	p.setFont(font);
++	p.setPen(st::windowSubTextFg);
++	p.drawText(inset, baseline, FormatTime(position));
++	p.drawText(right - font->width(total), baseline, total);
++	const auto skip = CardScaled(8);
++	const auto barLeft = inset + label + skip;
++	const auto barWidth = right - label - skip - barLeft;
++	if (barWidth <= 0) {
+ 		return;
+ 	}
+-	const auto service = &LinkedAccountsService::For(&user->session());
+-	const auto id = peerToUser(user->id);
+-	const auto wrap = container->add(
+-		object_ptr<Ui::SlideWrap<Ui::AbstractButton>>(
+-			container,
+-			object_ptr<Ui::AbstractButton>(container)),
+-		margins);
+-	const auto card = wrap->entity();
+-	card->resize(card->width(), CardScaled(kHeight));
+-	const auto refresh = [=] {
+-		const auto &activity = service->activity(id);
+-		wrap->toggle(!activity.empty(), anim::type::instant);
+-		card->update();
+-	};
+-	const auto timer = card->lifetime().make_state<base::Timer>(refresh);
+-	timer->callEach(kPollEach);
++	const auto barHeight = CardScaled(kBarHeight);
++	const auto bar = QRectF(
++		barLeft,
++		centerY - barHeight / 2.,
++		barWidth,
++		barHeight);
++	const auto radius = barHeight / 2.;
++	auto track = st::windowSubTextFg->c;
++	track.setAlphaF(track.alphaF() * 0.25);
++	p.setPen(Qt::NoPen);
++	p.setBrush(track);
++	p.drawRoundedRect(bar, radius, radius);
++	const auto progress = duration
++		? std::clamp(double(position) / duration, 0., 1.)
++		: 0.;
++	p.setBrush(MutedAccent());
++	p.drawRoundedRect(
++		QRectF(
++			bar.x(),
++			bar.y(),
++			std::max(bar.width() * progress, bar.height()),
++			bar.height()),
++		radius,
++		radius);
++}
++
++class ActivityCard final : public Ui::AbstractButton {
++public:
++	ActivityCard(QWidget *parent, not_null<UserData*> user);
++
++	[[nodiscard]] rpl::producer<bool> hasContent() const;
++
++protected:
++	void paintEvent(QPaintEvent *e) override;
++	void onStateChanged(State was, StateChangeSource source) override;
++
++private:
++	void refresh();
++	[[nodiscard]] const LinkedActivity &activity() const;
++
++	const not_null<LinkedAccountsService*> _service;
++	const UserId _id;
++	base::Timer _timer;
++	rpl::variable<bool> _hasContent = false;
++	bool _timeline = false;
++
++};
++
++ActivityCard::ActivityCard(QWidget *parent, not_null<UserData*> user)
++: AbstractButton(parent)
++, _service(&LinkedAccountsService::For(&user->session()))
++, _id(peerToUser(user->id))
++, _timer([=] { refresh(); }) {
++	resize(width(), CardHeight(false));
+ 	rpl::merge(
+-		service->activityUpdates(
+-		) | rpl::filter(rpl::mappers::_1 == id) | rpl::to_empty,
+-		service->artworkUpdates()
+-	) | rpl::on_next(refresh, card->lifetime());
+-	card->setClickedCallback([=] {
+-		const auto &activity = service->activity(id);
+-		const auto url = activity.music
+-			? activity.music->url
+-			: activity.game
+-			? activity.game->url
+-			: QString();
++		_service->activityUpdates(
++		) | rpl::filter(rpl::mappers::_1 == _id) | rpl::to_empty,
++		_service->artworkUpdates()
++	) | rpl::on_next([=] {
++		refresh();
++	}, lifetime());
++	setClickedCallback([=] {
++		const auto url = Content(activity()).url;
+ 		if (!url.isEmpty()) {
+ 			QDesktopServices::openUrl(QUrl(url));
+ 		}
+ 	});
+-	card->paintRequest() | rpl::on_next([=] {
+-		auto p = QPainter(card);
+-		auto hq = PainterHighQualityEnabler(p);
+-		const auto &activity = service->activity(id);
+-		const auto radius = CardScaled(kRadius) * 1.;
+-		const auto rect = card->rect();
+-		p.setPen(Qt::NoPen);
+-		p.setBrush(st::windowBgOver);
+-		p.drawRoundedRect(rect, radius, radius);
+-		const auto size = CardScaled(kArtwork);
+-		const auto skip = (rect.height() - size) / 2;
+-		const auto artworkRect = QRect(skip, skip, size, size);
+-		const auto url = activity.music
+-			? activity.music->artwork
+-			: activity.game
+-			? activity.game->artwork
+-			: QString();
+-		const auto platform = activity.music
+-			? activity.music->platform
+-			: activity.game
+-			? activity.game->platform
+-			: QString();
+-		auto artwork = url.isEmpty() ? QImage() : service->artwork(url);
+-		if (!artwork.isNull()) {
+-			auto path = QPainterPath();
+-			path.addRoundedRect(artworkRect, radius * 0.6, radius * 0.6);
+-			p.save();
+-			p.setClipPath(path);
+-			p.drawImage(artworkRect, artwork);
+-			p.restore();
+-		} else if (!platform.isEmpty()) {
+-			p.drawImage(artworkRect, LinkedPlatformIcon(platform, size));
+-		}
+-		const auto left = artworkRect.right() + CardScaled(12);
+-		const auto available = std::max(rect.width() - left - skip, 0);
+-		const auto titleFont = CardFont(14, true);
+-		const auto statusFont = CardFont(13, false);
+-		const auto title = activity.music
+-			? MusicLine(*activity.music)
+-			: activity.game
+-			? activity.game->name
+-			: QString();
+-		const auto status = activity.music
+-			? MusicStatus(*activity.music)
+-			: activity.game
+-			? GameStatus(*activity.game)
+-			: QString();
+-		const auto top = (rect.height()
+-			- titleFont->height
+-			- statusFont->height
+-			- CardScaled(2)) / 2;
+-		p.setFont(titleFont);
+-		p.setPen(st::windowBoldFg);
+-		p.drawText(
+-			left,
+-			top + titleFont->ascent,
+-			titleFont->elided(title, available));
+-		p.setFont(statusFont);
+-		p.setPen(st::windowSubTextFg);
+-		p.drawText(
+-			left,
+-			top + titleFont->height + CardScaled(2) + statusFont->ascent,
+-			statusFont->elided(status, available));
+-	}, card->lifetime());
++	_timer.callEach(kTick);
+ 	refresh();
+ }
+ 
++rpl::producer<bool> ActivityCard::hasContent() const {
++	return _hasContent.value();
++}
++
++const LinkedActivity &ActivityCard::activity() const {
++	static const auto empty = LinkedActivity();
++	return ShowLinkedActivity() ? _service->activity(_id) : empty;
++}
++
++void ActivityCard::refresh() {
++	const auto content = Content(activity());
++	const auto timeline = (content.duration > 0);
++	if (_timeline != timeline) {
++		_timeline = timeline;
++		resize(width(), CardHeight(timeline));
++	}
++	setPointerCursor(!content.url.isEmpty());
++	_hasContent = !content.title.isEmpty();
++	update();
++}
++
++void ActivityCard::onStateChanged(State was, StateChangeSource source) {
++	update();
++}
++
++void ActivityCard::paintEvent(QPaintEvent *e) {
++	auto p = QPainter(this);
++	auto hq = PainterHighQualityEnabler(p);
++	const auto content = Content(activity());
++	if (isOver() && !content.url.isEmpty()) {
++		p.fillRect(rect(), st::windowBgOver);
++	}
++	if (content.title.isEmpty()) {
++		return;
++	}
++	const auto inset = LeftInset();
++	const auto contentHeight = CardScaled(kContentHeight);
++	const auto artworkSize = CardScaled(kArtwork);
++	const auto artworkRect = QRect(
++		inset,
++		(contentHeight - artworkSize) / 2,
++		artworkSize,
++		artworkSize);
++	PaintArtwork(
++		p,
++		artworkRect,
++		content.artwork.isEmpty()
++			? QImage()
++			: _service->artwork(content.artwork),
++		content.platform);
++
++	auto right = width() - RightInset();
++	if (!content.url.isEmpty()) {
++		const auto arrow = CardScaled(kArrow);
++		PaintLinkedExternalArrow(
++			p,
++			QRectF(
++				right - arrow,
++				(contentHeight - arrow) / 2.,
++				arrow,
++				arrow),
++			st::windowSubTextFg->c);
++		right -= arrow + CardScaled(12);
++	}
++	if (!content.platform.isEmpty()) {
++		const auto icon = CardScaled(kPlatformIcon);
++		p.drawImage(
++			QRect(right - icon, (contentHeight - icon) / 2, icon, icon),
++			LinkedPlatformIcon(content.platform, icon));
++		right -= icon + CardScaled(12);
++	}
++
++	const auto left = artworkRect.right() + 1 + CardScaled(10);
++	const auto available = std::max(right - left, 0);
++	const auto titleFont = CardFont(14, true);
++	const auto subtitleFont = CardFont(13, false);
++	const auto skip = CardScaled(1);
++	const auto lines = titleFont->height + skip + subtitleFont->height;
++	auto top = (contentHeight - lines) / 2;
++	p.setFont(titleFont);
++	p.setPen(st::windowBoldFg);
++	p.drawText(
++		left,
++		top + titleFont->ascent,
++		titleFont->elided(content.title, available));
++	top += titleFont->height + skip;
++	p.setFont(subtitleFont);
++	p.setPen(st::windowSubTextFg);
++	p.drawText(
++		left,
++		top + subtitleFont->ascent,
++		subtitleFont->elided(content.subtitle, available));
++	if (_timeline) {
++		PaintTimeline(
++			p,
++			width(),
++			contentHeight,
++			content.position,
++			content.duration);
++	}
++}
++
++} // namespace
++
++void AddLinkedActivitySection(
++		not_null<Ui::VerticalBlocks*> blocks,
++		not_null<UserData*> user) {
++	if (user->isBot() || user->isServiceUser()) {
++		return;
++	}
++	const auto parent = blocks->layout();
++	auto wrap = object_ptr<Ui::SlideWrap<Ui::RpWidget>>(
++		parent,
++		object_ptr<Ui::RpWidget>(parent));
++	const auto raw = wrap.data();
++	const auto inner = raw->entity();
++	const auto card = Ui::CreateChild<ActivityCard>(inner, user);
++	card->show();
++	const auto margins = QMargins();
++	rpl::combine(
++		inner->widthValue(),
++		card->heightValue()
++	) | rpl::on_next([=](int width, int height) {
++		card->setGeometry(
++			margins.left(),
++			margins.top(),
++			std::max(width - margins.left() - margins.right(), 0),
++			height);
++		inner->resize(width, margins.top() + height + margins.bottom());
++	}, card->lifetime());
++	raw->hide(anim::type::instant);
++	card->hasContent(
++	) | rpl::on_next([=](bool has) {
++		raw->toggle(has, anim::type::normal);
++	}, raw->lifetime());
++	blocks->add(Ui::VerticalBlocks::Part{
++		.widget = std::move(wrap),
++		.shown = raw->toggledValue(),
++	});
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_linked_activity.h b/Telegram/SourceFiles/tele/tele_linked_activity.h
+index 4b1037b12ad10bab3b34cd89fa5972c6345152a5..edf61eccdbff5081529e585d85a1166f822502bd 100644
+--- a/Telegram/SourceFiles/tele/tele_linked_activity.h
++++ b/Telegram/SourceFiles/tele/tele_linked_activity.h
+@@ -3,14 +3,13 @@
+ class UserData;
+ 
+ namespace Ui {
+-class VerticalLayout;
++class VerticalBlocks;
+ } // namespace Ui
+ 
+ namespace Tele {
+ 
+-void AddLinkedActivity(
+-	not_null<Ui::VerticalLayout*> container,
+-	not_null<UserData*> user,
+-	const QMargins &margins);
++void AddLinkedActivitySection(
++	not_null<Ui::VerticalBlocks*> blocks,
++	not_null<UserData*> user);
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tests/mad_logic_tests.cpp b/Telegram/SourceFiles/tele/tests/mad_logic_tests.cpp
+index 790626132a44a0d343a22c3d87b6e1a4633a0be2..e17a3679ae1bb86c53b973e74c274e725348767c 100644
+--- a/Telegram/SourceFiles/tele/tests/mad_logic_tests.cpp
++++ b/Telegram/SourceFiles/tele/tests/mad_logic_tests.cpp
+@@ -143,6 +143,13 @@ void TestLinkedAccounts() {
+ 	Require(!LinkedAccountUsesFavicon(favicons[1]), "globe chosen");
+ 	Require(favicons[2].platformName == QStringLiteral("My Forge") && !favicons[2].platformIcon.isEmpty(), "custom platform");
+ 	Require(!IsLinkedIconUrl(QStringLiteral("https://b.mad.tg/") + QString(600, QChar('a'))), "long icon url");
++	const auto activity = ParseLinkedActivity(QByteArrayLiteral(
++		"{\"music\":{\"platform\":\"spotify\",\"title\":\"PaperJet\",\"artist\":\"Boulevard Depo\",\"progress\":1000,\"duration\":5000,"
++		"\"platformIcon\":\"https://b.mad.tg/api/v1/platforms/spotify/icon.png?v=1\"},"
++		"\"game\":{\"platform\":\"steam\",\"name\":\"Dota 2\",\"platformIcon\":\"http://b.mad.tg/steam.png\"},\"ttl\":10}"), 100);
++	Require(activity.music && activity.music->platformIcon.endsWith(QStringLiteral("?v=1")), "activity platform icon");
++	Require(activity.music->progress == 1000 && activity.music->duration == 5000, "activity timeline");
++	Require(activity.game && activity.game->platformIcon.isEmpty(), "activity icon only https");
+ }
+ 
+ void TestAgentProtocol() {
