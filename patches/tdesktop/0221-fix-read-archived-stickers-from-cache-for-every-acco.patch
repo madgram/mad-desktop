@@ -9,10 +9,10 @@ Subject: [PATCH] fix: read archived stickers from cache for every account
  2 files changed, 6 insertions(+), 8 deletions(-)
 
 diff --git a/Telegram/SourceFiles/storage/storage_account.cpp b/Telegram/SourceFiles/storage/storage_account.cpp
-index 8ecec3751a001bfb90bb1f905a1b96b886f611a1..f349e6fc3ffe240b3f839f3b1e851455cbc18ec1 100644
+index f1694244b0a126ba3a94cfb3ad19f710032e176b..58e01b7ae9dc2f4dc2b1de24d04717702f1c4856 100644
 --- a/Telegram/SourceFiles/storage/storage_account.cpp
 +++ b/Telegram/SourceFiles/storage/storage_account.cpp
-@@ -2711,26 +2711,22 @@ void Account::readFavedStickers() {
+@@ -2714,26 +2714,22 @@ void Account::readFavedStickers() {
  void Account::readArchivedStickers() {
  	DEBUG_LOG(("Init: Read archived stickers."));
  
@@ -44,10 +44,10 @@ index 8ecec3751a001bfb90bb1f905a1b96b886f611a1..f349e6fc3ffe240b3f839f3b1e851455
  }
  
 diff --git a/Telegram/SourceFiles/storage/storage_account.h b/Telegram/SourceFiles/storage/storage_account.h
-index 93aab6822c84e70597e782be76dd965ae57b6e45..4ffd8bd1b57bbd8f18d49179fec0c2cc796004fe 100644
+index 2225c01d2470ce52a2cfd6c5d12d92fe3f95508c..836204253dd3f3551a117a66cb5ff1697392d48d 100644
 --- a/Telegram/SourceFiles/storage/storage_account.h
 +++ b/Telegram/SourceFiles/storage/storage_account.h
-@@ -402,6 +402,8 @@ private:
+@@ -414,6 +414,8 @@ private:
  	bool _searchSuggestionsRead = false;
  	bool _inlineBotsDownloadsRead = false;
  	bool _mediaLastPlaybackPositionsRead = false;

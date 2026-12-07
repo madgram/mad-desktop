@@ -155,10 +155,10 @@ index e961dedba3c00cdc871fbf179efc0216b037ac4c..eeac9d506d0f9afa4d35980c335928bf
  		explicit operator bool() const {
  			return itemId.operator bool();
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b98b41906 100644
+index 191ae5c5c3ccb7ff4d1ff0a8a700bb83014c3707..3b935acdc128fa52f56cc048324ba8649998bcd0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -2115,6 +2115,9 @@ auto Element::contextDependentServiceText() -> TextWithLinks {
+@@ -2133,6 +2133,9 @@ auto Element::contextDependentServiceText() -> TextWithLinks {
  }
  
  void Element::validateText() {
@@ -168,7 +168,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  	const auto clearRichPage = [&] {
  		if (const auto rich = richpage()) {
  			const auto heavy = rich->article.hasHeavyPart();
-@@ -2183,7 +2186,9 @@ void Element::validateText() {
+@@ -2201,7 +2204,9 @@ void Element::validateText() {
  				}
  			}, runtime->highlightReadyLifetime);
  		}
@@ -179,7 +179,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  			return;
  		}
  		const auto heavy = runtime->article.hasHeavyPart();
-@@ -2191,6 +2196,7 @@ void Element::validateText() {
+@@ -2209,6 +2214,7 @@ void Element::validateText() {
  		const auto session = &history()->session();
  		const auto richLimits = Iv::ResolveRichMessageLimits(session);
  		runtime->page = std::move(page);
@@ -187,7 +187,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  		runtime->mediaRuntime = Iv::CreateMessageMediaRuntime(
  			session,
  			not_null<Element*>{ this },
-@@ -2217,6 +2223,11 @@ void Element::validateText() {
+@@ -2235,6 +2241,11 @@ void Element::validateText() {
  			data()->setHasHiddenLinks(true);
  			_textItem->setHasHiddenLinks(true);
  		}
@@ -199,7 +199,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  		ClickHandler::clearActive(this);
  		runtime->article.setContent(std::move(prepared.content));
  		Tele::TrackRichCodeLines(this);
-@@ -2292,7 +2303,8 @@ void Element::validateText() {
+@@ -2310,7 +2321,8 @@ void Element::validateText() {
  	}
  	const auto &text = _textItem->_text;
  	auto richPage = std::shared_ptr<const Iv::RichPage>();
@@ -209,7 +209,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  	} else if (_flags & Flag::ServiceMessage) {
  		const auto contextDependentText = contextDependentServiceText();
  		const auto &markedText = contextDependentText.text.empty()
-@@ -2326,10 +2338,13 @@ void Element::validateText() {
+@@ -2344,10 +2356,13 @@ void Element::validateText() {
  		if (!unavailable.isEmpty()) {
  			setTextWithLinks(tr::italic(unavailable));
  		} else {
@@ -224,7 +224,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  			richPage = _textItem->translatedRichPage();
  		}
  	}
-@@ -3048,9 +3063,11 @@ auto Element::verticalRepaintRange() const -> VerticalRepaintRange {
+@@ -3066,9 +3081,11 @@ auto Element::verticalRepaintRange() const -> VerticalRepaintRange {
  
  bool Element::hasHeavyPart() const {
  	const auto rich = richpage();
@@ -237,7 +237,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  }
  
  void Element::checkHeavyPart() {
-@@ -3236,9 +3253,9 @@ void Element::unloadHeavyPart() {
+@@ -3254,9 +3271,9 @@ void Element::unloadHeavyPart() {
  	if (_flags & Flag::HeavyCustomEmoji) {
  		_flags &= ~Flag::HeavyCustomEmoji;
  		_text.unloadPersistentAnimation();
@@ -250,7 +250,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  	}
  }
  
-@@ -3457,7 +3474,8 @@ bool Element::selectionContains(
+@@ -3475,7 +3492,8 @@ bool Element::selectionContains(
  SelectedQuote Element::FindSelectedQuote(
  		const Ui::Text::String &text,
  		TextSelection selection,
@@ -260,7 +260,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  	if (selection.to > text.length()) {
  		return {};
  	}
-@@ -3484,6 +3502,8 @@ SelectedQuote Element::FindSelectedQuote(
+@@ -3502,6 +3520,8 @@ SelectedQuote Element::FindSelectedQuote(
  				int(modified.to) - int(modification.added)));
  		}
  	}
@@ -269,7 +269,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  	auto result = item->originalText();
  	if (modified.empty() || modified.to > result.text.size()) {
  		return {};
-@@ -3526,7 +3546,8 @@ SelectedQuote Element::FindSelectedQuote(
+@@ -3544,7 +3564,8 @@ SelectedQuote Element::FindSelectedQuote(
  
  TextSelection Element::FindSelectionFromQuote(
  		const Ui::Text::String &text,
@@ -279,7 +279,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  	Expects(quote.item != nullptr);
  
  	const auto &rich = quote.highlight.quote;
-@@ -3534,9 +3555,18 @@ TextSelection Element::FindSelectionFromQuote(
+@@ -3552,9 +3573,18 @@ TextSelection Element::FindSelectionFromQuote(
  		return {};
  	}
  	const auto &original = quote.item->originalText();
@@ -299,7 +299,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  			text);
  	}
  	const auto length = int(original.text.size());
-@@ -3602,7 +3632,7 @@ TextSelection Element::FindSelectionFromQuote(
+@@ -3620,7 +3650,7 @@ TextSelection Element::FindSelectionFromQuote(
  	if (result.empty()) {
  		return {};
  	}
@@ -308,7 +308,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  }
  
  Ui::ChatPaintRichQuote Element::richSelectionFromQuote(
-@@ -3611,7 +3641,7 @@ Ui::ChatPaintRichQuote Element::richSelectionFromQuote(
+@@ -3629,7 +3659,7 @@ Ui::ChatPaintRichQuote Element::richSelectionFromQuote(
  
  	const auto &payload = quote.highlight.richQuote;
  	const auto rich = richpage();
@@ -317,7 +317,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  		return {};
  	}
  	const auto item = quote.item;
-@@ -3620,6 +3650,13 @@ Ui::ChatPaintRichQuote Element::richSelectionFromQuote(
+@@ -3638,6 +3668,13 @@ Ui::ChatPaintRichQuote Element::richSelectionFromQuote(
  	if (&translated != &original || rich->page != item->richPage()) {
  		return {};
  	}
@@ -331,7 +331,7 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  	const auto found = Iv::LocateRichQuote(
  		&history()->session(),
  		*rich->page,
-@@ -3721,6 +3758,10 @@ QPoint Element::mediaTopLeft() const {
+@@ -3739,6 +3776,10 @@ QPoint Element::mediaTopLeft() const {
  Element::~Element() {
  	ClickHandler::clearActive(this);
  	setReactions(nullptr);
@@ -343,10 +343,10 @@ index c2f202c1615be684375b5797c03bfa7cd3652465..9610ad28e3251dc463f5e3d465a1335b
  	// Delete media while owner still exists.
  	clearSpecialOnlyEmoji();
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.h b/Telegram/SourceFiles/history/view/history_view_element.h
-index fef74b882a06b3011039c36c0867e79c20a60e70..f159027c67dece3951189f104ce25750c8552093 100644
+index 37453960ceeade1afd40cf59b982b1c584456d11..65615b91e87d72861519e21812f6248214653397 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.h
 +++ b/Telegram/SourceFiles/history/view/history_view_element.h
-@@ -623,10 +623,12 @@ public:
+@@ -636,10 +636,12 @@ public:
  	[[nodiscard]] static SelectedQuote FindSelectedQuote(
  		const Ui::Text::String &text,
  		TextSelection selection,
@@ -362,10 +362,10 @@ index fef74b882a06b3011039c36c0867e79c20a60e70..f159027c67dece3951189f104ce25750
  	[[nodiscard]] virtual auto reactionButtonParameters(
  		QPoint position,
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index 0b39414a128bd04ba4310fc1607f9e03dcd0a021..bfac8397c87f8dfad7f2a8bf7ed9f211c1d5d980 100644
+index 35c07a1fe1897a502fd782ebb6fc7981f7ae9f1a..b3939d1ccb397c3ef3bd6a4cdce1b1438497ad5d 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -1498,7 +1498,18 @@ QSize Message::performCountOptimalSize() {
+@@ -1500,7 +1500,18 @@ QSize Message::performCountOptimalSize() {
  
  	if (replyData && !_hideReply) {
  		AddComponents(Reply::Bit());
@@ -384,7 +384,7 @@ index 0b39414a128bd04ba4310fc1607f9e03dcd0a021..bfac8397c87f8dfad7f2a8bf7ed9f211
  		RemoveComponents(Reply::Bit());
  	}
  	if (showSummaryReply) {
-@@ -5298,7 +5309,12 @@ SelectedQuote Message::selectedQuote(TextSelection selection) const {
+@@ -5300,7 +5311,12 @@ SelectedQuote Message::selectedQuote(TextSelection selection) const {
  		const auto textSelection = mediaBefore
  			? media->skipSelection(selection)
  			: selection;
@@ -398,7 +398,7 @@ index 0b39414a128bd04ba4310fc1607f9e03dcd0a021..bfac8397c87f8dfad7f2a8bf7ed9f211
  	} else if (const auto media = this->media()) {
  		if (media->isDisplayed() || isHiddenByGroup()) {
  			return media->selectedQuote(selection);
-@@ -5331,7 +5347,11 @@ TextSelection Message::selectionFromQuote(
+@@ -5333,7 +5349,11 @@ TextSelection Message::selectionFromQuote(
  		const auto media = this->media();
  		const auto mediaDisplayed = media && media->isDisplayed();
  		const auto mediaBefore = mediaDisplayed && invertMedia();
@@ -411,7 +411,7 @@ index 0b39414a128bd04ba4310fc1607f9e03dcd0a021..bfac8397c87f8dfad7f2a8bf7ed9f211
  		return mediaBefore ? media->unskipSelection(result) : result;
  	} else if (const auto media = this->media()) {
  		if (media->isDisplayed() || isHiddenByGroup()) {
-@@ -5500,9 +5520,14 @@ MessageSelection Message::adjustSelection(
+@@ -5502,9 +5522,14 @@ MessageSelection Message::adjustSelection(
  
  TextSelection Message::selectionForEdit(
  		const MessageSelection &selection) const {
@@ -429,7 +429,7 @@ index 0b39414a128bd04ba4310fc1607f9e03dcd0a021..bfac8397c87f8dfad7f2a8bf7ed9f211
  }
  
  bool Message::selectionContains(
-@@ -7139,7 +7164,14 @@ int Message::resizeContentGetHeight(int newWidth) {
+@@ -7141,7 +7166,14 @@ int Message::resizeContentGetHeight(int newWidth) {
  				- st::msgPadding.right());
  		}
  		if (needInfoDisplay()) {
@@ -445,7 +445,7 @@ index 0b39414a128bd04ba4310fc1607f9e03dcd0a021..bfac8397c87f8dfad7f2a8bf7ed9f211
  		}
  
  		if (hasCommentsButton()) {
-@@ -7496,13 +7528,19 @@ bool Message::hasVisibleText() const {
+@@ -7498,13 +7530,19 @@ bool Message::hasVisibleText() const {
  		return false;
  	}
  	const auto media = this->media();
@@ -466,7 +466,7 @@ index 0b39414a128bd04ba4310fc1607f9e03dcd0a021..bfac8397c87f8dfad7f2a8bf7ed9f211
  	}
  	return !media || !media->hideMessageText();
  }
-@@ -7532,6 +7570,9 @@ void Message::refreshInfoSkipBlock(HistoryItem *textItem) {
+@@ -7534,6 +7572,9 @@ void Message::refreshInfoSkipBlock(HistoryItem *textItem) {
  				return media->storyExpired() || media->storyUnsupported();
  			}
  			return false;
@@ -489,7 +489,7 @@ index aed5b5f44b020e46df1e6912616149d38af49034..cfff4ce216649c1b74d2dbd27c5e6cae
  	mutable std::optional<Iv::Markdown::MarkdownArticleHorizontalScrollHit> handlerHorizontalScrollHit;
  	mutable QPoint handlerHorizontalScrollPoint;
 diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
-index 3118c536656cd203c57e9cc4428b8612677bdec7..0adfd3259eb676d57060773ff74c72f3e5f12a7a 100644
+index 6571d7337fc31b2fab3a86c9444626d53a2081fd..09c386e65ba56641a93eb3d69f32919c7c2acb13 100644
 --- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
 @@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -1117,10 +1117,10 @@ index 97751878f52315215be70fc8357e80d513724499..2a58955f442ec16126186d364ca7083e
  			position,
  			params,
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-index 9db9ee282c49397338aeb7bc7400834ca99bc029..fd24d31ee770681228088ddd46eff1cfa9ef4a13 100644
+index 90c6ef7de9bd6bc880c86470d4ad7697edb51ef4..d5f461e68a7c4944a7178c6626f3dadec786b9f7 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-@@ -662,7 +662,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
+@@ -645,7 +645,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
  	const auto st = context.st;
  	const auto sti = context.imageStyle();
  	const auto cornerDownload = downloadInCorner();
@@ -1129,7 +1129,7 @@ index 9db9ee282c49397338aeb7bc7400834ca99bc029..fd24d31ee770681228088ddd46eff1cf
  	const auto mediaEditor = (_parent->context() == Context::MediaEditor);
  	const auto activeRoundPlaying = activeRoundStreamed();
  
-@@ -1832,7 +1832,8 @@ void Gif::drawGrouped(
+@@ -1822,7 +1822,8 @@ void Gif::drawGrouped(
  		validateSpoilerImageCache(geometry.size(), rounding);
  	}
  

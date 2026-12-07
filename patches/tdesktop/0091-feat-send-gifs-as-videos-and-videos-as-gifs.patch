@@ -26,10 +26,10 @@ Subject: [PATCH] feat: send gifs as videos and videos as gifs
  create mode 100644 Telegram/SourceFiles/tele/tele_send_files.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 68d273c51fcde516251adf6821c0138fd211c995..eb20db8a0b44fd829bb54eab4d837a7da68721b2 100644
+index 798e2efa6dcce2669fced60a43f9c7af7f7630f2..485325e32021e9b74e5f21616abe44b7af0cae44 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2846,6 +2846,8 @@ PRIVATE
+@@ -2961,6 +2961,8 @@ PRIVATE
      tele/tele_edit_history_section.h
      tele/tele_folders.cpp
      tele/tele_folders.h
@@ -38,7 +38,7 @@ index 68d273c51fcde516251adf6821c0138fd211c995..eb20db8a0b44fd829bb54eab4d837a7d
      tele/tele_gifts.cpp
      tele/tele_gifts.h
      tele/tele_ghost.cpp
-@@ -2890,6 +2892,8 @@ PRIVATE
+@@ -3005,6 +3007,8 @@ PRIVATE
      tele/tele_rich_timestamps.h
      tele/tele_secret_media.cpp
      tele/tele_secret_media.h
@@ -48,7 +48,7 @@ index 68d273c51fcde516251adf6821c0138fd211c995..eb20db8a0b44fd829bb54eab4d837a7d
      tele/tele_send_order.h
      tele/tele_shortcuts.cpp
 diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
-index 3dbb498c8b54422d981dea5e1d1921bdd459a712..2b5cda974e94ceb656e534fd04c413b976b8a2d1 100644
+index 5b5089572c52758776c26fe6d77bc11f12ceca2e..22e1be91d44b956ee544dac422e3b69528439bb1 100644
 --- a/Telegram/SourceFiles/boxes/send_files_box.cpp
 +++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
 @@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -59,7 +59,7 @@ index 3dbb498c8b54422d981dea5e1d1921bdd459a712..2b5cda974e94ceb656e534fd04c413b9
  #include "tele/tele_link_rewrites.h"
  #include "ui/boxes/time_picker_box.h"
  #include "ui/chat/attach/attach_album_preview.h"
-@@ -1952,6 +1953,17 @@ void SendFilesBox::pushBlock(int from, int till) {
+@@ -1988,6 +1989,17 @@ void SendFilesBox::pushBlock(int from, int till) {
  				&icons.menuSpoiler,
  				spoilered);
  		}
@@ -102,7 +102,7 @@ index aa57575e0023b6245fb4247850579e196d14801b..8e09c06a0e3c147b3d5acaae51eb9425
  	}
  
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 13d5aaa21119bead8ebc24c0c09354f363b185f1..626ee762204f3fb87328eb372e2f16d34a9d2a36 100644
+index 585ccba4b720bf629df22da1649a0113041a32a3..e28a7bf7c5d824c098ff91afc5b4db957e0b6890 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -113,7 +113,7 @@ index 13d5aaa21119bead8ebc24c0c09354f363b185f1..626ee762204f3fb87328eb372e2f16d3
  #include "tele/tele_ignored.h"
  #include "tele/tele_message_menu.h"
  #include "tele/tele_options.h"
-@@ -3959,6 +3960,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3960,6 +3961,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  		(isUponSelected > 1) ? getSelectedItems() : MessageIdsList(),
  		(isUponSelected != -2) ? _dragStateItem : nullptr,
  		width());
@@ -125,10 +125,10 @@ index 13d5aaa21119bead8ebc24c0c09354f363b185f1..626ee762204f3fb87328eb372e2f16d3
  		_menu.get(),
  		controller->uiShow(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index b3a9b3b92f829c1c26d6d695c196d13ab3e1710f..2b013d5ffffdb1b3365f39a301197c4c06bf07aa 100644
+index 5433f9773515b0bb73feb02d2574c1d5b5360122..73feae1c2a6366178db58a1d2cda1c80f0b84dd7 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_edit_history.h"
  #include "tele/tele_ghost.h"
@@ -136,7 +136,7 @@ index b3a9b3b92f829c1c26d6d695c196d13ab3e1710f..2b013d5ffffdb1b3365f39a301197c4c
  #include "tele/tele_message_menu.h"
  #include "tele/tele_secret_media.h"
  #include "tele/tele_shot.h"
-@@ -2009,6 +2010,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
+@@ -2022,6 +2023,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
  		}
  	}
  	Tele::AddShotAction(result.get(), list, request);
@@ -145,7 +145,7 @@ index b3a9b3b92f829c1c26d6d695c196d13ab3e1710f..2b013d5ffffdb1b3365f39a301197c4c
  		result.get(),
  		list->controller()->uiShow(),
 diff --git a/Telegram/SourceFiles/storage/localimageloader.cpp b/Telegram/SourceFiles/storage/localimageloader.cpp
-index 18a49add4ed2bc261a1075097ba7160ea9f5939c..126ecf4784e85fc9cbb38ad7d8013e276145cec8 100644
+index 71ec354dbe57680fdaa8651ed1bd4cfe865003dc..58a56bdba42fded5abfd2d0416b04ee03edd254e 100644
 --- a/Telegram/SourceFiles/storage/localimageloader.cpp
 +++ b/Telegram/SourceFiles/storage/localimageloader.cpp
 @@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -156,7 +156,7 @@ index 18a49add4ed2bc261a1075097ba7160ea9f5939c..126ecf4784e85fc9cbb38ad7d8013e27
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/attach/attach_prepare.h"
  #include "ui/image/image_prepare.h"
-@@ -1020,6 +1021,7 @@ void FileLoadTask::process(ProcessArgs &&args) {
+@@ -1032,6 +1033,7 @@ void FileLoadTask::process(ProcessArgs &&args) {
  			// WHY: a soundless source sent as a video gets a silent track
  			// added, so the server still has to be told it has no sound.
  			const auto silent = gif || !video->hasAudio;
@@ -164,7 +164,7 @@ index 18a49add4ed2bc261a1075097ba7160ea9f5939c..126ecf4784e85fc9cbb38ad7d8013e27
  			// A GIF is sent as an animated mp4, so re-encode anything else.
  			const auto convertForGif = gif
  				&& (filemime != u"video/mp4"_q);
-@@ -1035,11 +1037,11 @@ void FileLoadTask::process(ProcessArgs &&args) {
+@@ -1047,11 +1049,11 @@ void FileLoadTask::process(ProcessArgs &&args) {
  						video->modifications,
  						video->thumbnail.size(),
  						video->duration,
@@ -861,7 +861,7 @@ index a2218dc0f667c242b0f3c7d1046e30038c27fea3..f24bd3f15e58333fb43dc774a0a03b07
  
  void ShotBox(
 diff --git a/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp b/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp
-index 4e826202a05b5d84b5ac5f90c4be4b728ebbf064..cd2349036cef4f6ed5fb35eb6b1bd7931490da03 100644
+index 532ecf9bbcac2642229737149573f928dd3d59ba..07f514a03a9e26785b716a48fb2302568da17016 100644
 --- a/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp
 +++ b/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp
 @@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -913,10 +913,10 @@ index f016192da1e7db12576bdd39b0a5a9a7db193370..3cc2e4dc67f0e4b846e5504940a5e39c
  	const crl::time _ttlSeconds = 0;
  	QPixmap _albumImage;
 diff --git a/Telegram/SourceFiles/ui/chat/attach/attach_prepare.h b/Telegram/SourceFiles/ui/chat/attach/attach_prepare.h
-index bef5ae68a65525d8b947349d3a2551aac48a1422..e1b87dc2092710e20f3e8f2982bbcb9704532093 100644
+index e6da2f446a74eb401bc6880d223abb7eab493fba..32d48edd3a23715ed0abc8f60fe9b4ccc3adc45e 100644
 --- a/Telegram/SourceFiles/ui/chat/attach/attach_prepare.h
 +++ b/Telegram/SourceFiles/ui/chat/attach/attach_prepare.h
-@@ -45,6 +45,7 @@ struct PreparedFileInformation {
+@@ -46,6 +46,7 @@ struct PreparedFileInformation {
  		bool isWebmSticker = false;
  		bool supportsStreaming = false;
  		bool hasAudio = false;

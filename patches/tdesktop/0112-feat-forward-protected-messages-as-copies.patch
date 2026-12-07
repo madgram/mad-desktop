@@ -29,10 +29,10 @@ Subject: [PATCH] feat: forward protected messages as copies
  create mode 100644 Telegram/SourceFiles/tele/tele_protected.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 7f402e35d16f8a184ecaaa2f8351a34a975b3d15..4f610d8be4b76d82ed90934a4b2227dbfd17b10d 100644
+index 4b6962a4cb66604571740997e9e106aa1a8ad419..ed2cca54383ffe2da4e48158589c33dfd7a86d83 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2910,6 +2910,8 @@ PRIVATE
+@@ -3025,6 +3025,8 @@ PRIVATE
      tele/tele_peer_id.h
      tele/tele_phones.cpp
      tele/tele_phones.h
@@ -42,10 +42,10 @@ index 7f402e35d16f8a184ecaaa2f8351a34a975b3d15..4f610d8be4b76d82ed90934a4b2227db
      tele/tele_punctual_scheduled.h
      tele/tele_rich_timestamps.cpp
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index 57afb6d9da6f7347784876b77616a66e6aaf8fe5..ff99ccd75472462150d6f5dc1e28b369a98408a3 100644
+index e287506878cc3f5614d2857a4d6a6d07523342c7..1517d11ff1894efd40f56323f3cf87bd27cc6f2b 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_inline_via.h"
  #include "tele/tele_links.h"
  #include "tele/tele_options.h"
@@ -53,7 +53,7 @@ index 57afb6d9da6f7347784876b77616a66e6aaf8fe5..ff99ccd75472462150d6f5dc1e28b369
  #include "tele/tele_secret_media.h"
  #include "tele/tele_username_aliases.h"
  #include "tgw/tgw_storage.h"
-@@ -3985,6 +3986,7 @@ FullMsgId ApiWrap::forwardMessages(
+@@ -4080,6 +4081,7 @@ FullMsgId ApiWrap::forwardMessages(
  
  	auto &histories = _session->data().histories();
  
@@ -62,18 +62,18 @@ index 57afb6d9da6f7347784876b77616a66e6aaf8fe5..ff99ccd75472462150d6f5dc1e28b369
  		const auto item = *i;
  		if (item->isSavedMusicItem()) {
 diff --git a/Telegram/SourceFiles/core/click_handler_types.cpp b/Telegram/SourceFiles/core/click_handler_types.cpp
-index 696536ce51f57e5b1d0950e5239d099d31774afa..1a4ed7c632d5935203200817394d0ec792edc1ff 100644
+index cd53f405ddc48faf555884bc30f5a45766b19400..141a49f64fd41855f090dc940fae82c93c4b33cd 100644
 --- a/Telegram/SourceFiles/core/click_handler_types.cpp
 +++ b/Telegram/SourceFiles/core/click_handler_types.cpp
-@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -47,6 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "window/window_session_controller.h"
  #include "tele/tele_links.h"
  #include "tele/tele_options.h"
 +#include "tele/tele_protected.h"
  #include "window/window_session_controller_link_info.h"
- #include "apiwrap.h"
- #include "history/view/history_view_schedule_box.h"
-@@ -944,8 +945,8 @@ void FormattedDateClickHandler::onClick(ClickContext context) const {
+ 
+ #include "styles/style_calls.h" // groupCallBoxLabel
+@@ -960,8 +961,8 @@ void FormattedDateClickHandler::onClick(ClickContext context) const {
  		&st::menuIconSchedule);
  
  	const auto canForward = item
@@ -85,10 +85,10 @@ index 696536ce51f57e5b1d0950e5239d099d31774afa..1a4ed7c632d5935203200817394d0ec7
  		menu->addAction(
  			tr::lng_context_set_reminder(tr::now),
 diff --git a/Telegram/SourceFiles/data/data_media_types.h b/Telegram/SourceFiles/data/data_media_types.h
-index 0f4df8442173fdd03701d8a5e22ed51e6a5553c5..1bb6fde0cfea27ff055d36f382a0fcf2dd34d52e 100644
+index 4f66190b5e9f044b9c5c81d1a2bccdf93414449a..d1534ace6f97ea2007adcccc1fc09c6860287c7e 100644
 --- a/Telegram/SourceFiles/data/data_media_types.h
 +++ b/Telegram/SourceFiles/data/data_media_types.h
-@@ -471,6 +471,19 @@ public:
+@@ -481,6 +481,19 @@ public:
  
  	std::unique_ptr<Media> clone(not_null<HistoryItem*> parent) override;
  
@@ -109,7 +109,7 @@ index 0f4df8442173fdd03701d8a5e22ed51e6a5553c5..1bb6fde0cfea27ff055d36f382a0fcf2
  	ItemPreview toPreview(ToPreviewOptions options) const override;
  	TextWithEntities notificationText() const override;
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed12098db01 100644
+index a9c98f72b9074d775416c380726436253f37bf0f..9cfcb1665c0537c80080016b08a7d549993a4070 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -120,7 +120,7 @@ index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed1
  #include "tele/tele_secret_media.h"
  #include "tele/tele_shot.h"
  #include "tgw/tgw_log_box.h"
-@@ -847,7 +848,7 @@ bool HistoryInner::hasSelectRestriction() const {
+@@ -851,7 +852,7 @@ bool HistoryInner::hasSelectRestriction() const {
  		return false;
  	} else if (session().frozen()) {
  		return true;
@@ -129,7 +129,7 @@ index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed1
  		return false;
  	} else if (const auto chat = _peer->asChat()) {
  		return !chat->canDeleteMessages();
-@@ -2455,7 +2456,7 @@ std::unique_ptr<QMimeData> HistoryInner::prepareDrag() {
+@@ -2457,7 +2458,7 @@ std::unique_ptr<QMimeData> HistoryInner::prepareDrag() {
  			forwardIds = getSelectedForwardItems();
  		} else if (_mouseCursorState == CursorState::Date) {
  			const auto item = _mouseActionItem;
@@ -138,7 +138,7 @@ index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed1
  				forwardIds = session().data().itemOrItsGroup(item);
  			}
  		} else if ((pressedView->isHiddenByGroup() && pressedHandler)
-@@ -2464,7 +2465,7 @@ std::unique_ptr<QMimeData> HistoryInner::prepareDrag() {
+@@ -2466,7 +2467,7 @@ std::unique_ptr<QMimeData> HistoryInner::prepareDrag() {
  			const auto item = _dragStateItem
  				? _dragStateItem
  				: _mouseActionItem;
@@ -147,7 +147,7 @@ index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed1
  				forwardIds = MessageIdsList(1, item->fullId());
  			}
  		}
-@@ -3547,7 +3548,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3549,7 +3550,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  			const auto itemId = item->fullId();
  			const auto blockSender = item->history()->peer->isRepliesChat();
  			if (isUponSelected != -2) {
@@ -156,7 +156,7 @@ index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed1
  					_menu->addAction(tr::lng_context_forward_msg(tr::now), [=] {
  						forwardItem(itemId);
  					}, &st::menuIconForward);
-@@ -3618,7 +3619,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3620,7 +3621,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  			&& item->canDelete()
  			&& (item->isRegular() || !item->isService());
  		const auto canForward = item
@@ -165,7 +165,7 @@ index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed1
  			&& !IsAnchoredEphemeral(item);
  		const auto canReport = item && item->suggestReport();
  		const auto canBlockSender = item && item->history()->peer->isRepliesChat();
-@@ -4036,12 +4037,13 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -4037,12 +4038,13 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  }
  
  bool HistoryInner::hasCopyRestriction(HistoryItem *item) const {
@@ -181,7 +181,7 @@ index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed1
  }
  
  bool HistoryInner::showCopyRestriction(HistoryItem *item) {
-@@ -4073,14 +4075,14 @@ bool HistoryInner::hasCopyRestrictionForSelected() const {
+@@ -4074,14 +4076,14 @@ bool HistoryInner::hasCopyRestrictionForSelected() const {
  		return true;
  	}
  	for (const auto &item : _selected) {
@@ -198,7 +198,7 @@ index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed1
  }
  
  bool HistoryInner::showCopyRestrictionForSelected() {
-@@ -5392,7 +5394,7 @@ auto HistoryInner::getSelectionState() const
+@@ -5397,7 +5399,7 @@ auto HistoryInner::getSelectionState() const
  		if (item->isEphemeral() || item->canDelete()) {
  			++result.canDeleteCount;
  		}
@@ -208,10 +208,10 @@ index 7a14af4b0601fc5da01ec4c1521a99d14be15dd5..1e6ff4e56acc5024b94556f09c247ed1
  		}
  	}
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 5c6e74c5870db1a86a4c08acb015d4d08192f21d..593f642f8d402c444a098f70c033b0516c9a9eae 100644
+index 31eae68212d473483e0af60d440dcd4d6368214e..2416f3b1273ce3e1856137bad2df7223e9d875f0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -91,6 +91,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -92,6 +92,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ghost.h"
  #include "tele/tele_gif_video.h"
  #include "tele/tele_message_menu.h"
@@ -219,7 +219,7 @@ index 5c6e74c5870db1a86a4c08acb015d4d08192f21d..593f642f8d402c444a098f70c033b051
  #include "tele/tele_secret_media.h"
  #include "tele/tele_shot.h"
  #include "tgw/tgw_log_box.h"
-@@ -602,7 +603,7 @@ bool AddForwardMessageAction(
+@@ -594,7 +595,7 @@ bool AddForwardMessageAction(
  	if (!request.selectedItems.empty()) {
  		return false;
  	} else if (!item
@@ -228,7 +228,7 @@ index 5c6e74c5870db1a86a4c08acb015d4d08192f21d..593f642f8d402c444a098f70c033b051
  		|| IsAnchoredEphemeral(item)) {
  		return false;
  	}
-@@ -2420,7 +2421,7 @@ void AddPollActions(
+@@ -2433,7 +2434,7 @@ void AddPollActions(
  						item->history()->peer,
  						MsgId(),
  						std::move(text),
@@ -237,7 +237,7 @@ index 5c6e74c5870db1a86a4c08acb015d4d08192f21d..593f642f8d402c444a098f70c033b051
  				}
  			}, &st::menuIconTranslate);
  		}
-@@ -3008,7 +3009,7 @@ void AddSelectRestrictionAction(
+@@ -3019,7 +3020,7 @@ void AddSelectRestrictionAction(
  		not_null<HistoryItem*> item,
  		bool addIcon) {
  	const auto peer = item->history()->peer;
@@ -247,7 +247,7 @@ index 5c6e74c5870db1a86a4c08acb015d4d08192f21d..593f642f8d402c444a098f70c033b051
  		return;
  	}
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 5819c569ef8ec56d947eb80b826dcb808b7a56e8..45413c532db486a0d8f6b3b895edd02bdc5bd4ea 100644
+index 63b2b1e36c16e5fd1bee03491b5b428234d723a2..3e32bc0e57f53ecae8f65177f53bfa30ae47685d 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -84,6 +84,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -258,7 +258,7 @@ index 5819c569ef8ec56d947eb80b826dcb808b7a56e8..45413c532db486a0d8f6b3b895edd02b
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
  #include "tgw/tgw_touch.h"
-@@ -2031,7 +2032,7 @@ bool ListWidget::addToSelection(
+@@ -2093,7 +2094,7 @@ bool ListWidget::addToSelection(
  		return false;
  	}
  	iterator->second.canDelete = item->canDelete() || item->isEphemeral();
@@ -267,7 +267,7 @@ index 5819c569ef8ec56d947eb80b826dcb808b7a56e8..45413c532db486a0d8f6b3b895edd02b
  	iterator->second.canSendNow = item->allowsSendNow();
  	iterator->second.canReschedule = item->allowsReschedule();
  	iterator->second.ephemeral = item->isEphemeral();
-@@ -2420,14 +2421,14 @@ bool ListWidget::hasCopyRestrictionForSelected() const {
+@@ -2474,14 +2475,14 @@ bool ListWidget::hasCopyRestrictionForSelected() const {
  		return true;
  	}
  	if (_selected.empty()) {
@@ -284,7 +284,7 @@ index 5819c569ef8ec56d947eb80b826dcb808b7a56e8..45413c532db486a0d8f6b3b895edd02b
  				return true;
  			}
  		}
-@@ -5939,22 +5940,23 @@ std::unique_ptr<QMimeData> ListWidget::prepareDrag() {
+@@ -6041,22 +6042,23 @@ std::unique_ptr<QMimeData> ListWidget::prepareDrag() {
  		const auto exactItem = _pressItemExact
  			? _pressItemExact
  			: pressedItem;
@@ -312,7 +312,7 @@ index 5819c569ef8ec56d947eb80b826dcb808b7a56e8..45413c532db486a0d8f6b3b895edd02b
  				&& media->dragItemByHandler(pressedHandler)) {
  				forwardIds = MessageIdsList(1, exactItem->fullId());
  			}
-@@ -7338,7 +7340,8 @@ void ConfirmSendNowSelectedItems(not_null<ListWidget*> widget) {
+@@ -7447,7 +7449,8 @@ void ConfirmSendNowSelectedItems(not_null<ListWidget*> widget) {
  CopyRestrictionType CopyRestrictionTypeFor(
  		not_null<PeerData*> peer,
  		HistoryItem *item) {
@@ -322,7 +322,7 @@ index 5819c569ef8ec56d947eb80b826dcb808b7a56e8..45413c532db486a0d8f6b3b895edd02b
  		? CopyRestrictionType::None
  		: peer->isUser()
  		? CopyRestrictionType::User
-@@ -7354,7 +7357,7 @@ CopyRestrictionType CopyMediaRestrictionTypeFor(
+@@ -7463,7 +7466,7 @@ CopyRestrictionType CopyMediaRestrictionTypeFor(
  		; all != CopyRestrictionType::None) {
  		return all;
  	}
@@ -332,10 +332,10 @@ index 5819c569ef8ec56d947eb80b826dcb808b7a56e8..45413c532db486a0d8f6b3b895edd02b
  		: peer->isUser()
  		? CopyRestrictionType::User
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index a3a2010b82ad26ba9e12ef960046af3cb06e338e..b8b79877a731af8292e120ff760f0c7e0a8c0b95 100644
+index 95fe9a016c0996ba5e79b07b76c5e9090dc4daa0..a608e925825044365ff1b93bd9485a2ce8baec1e 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_deleted.h"
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_ignored.h"
@@ -343,7 +343,7 @@ index a3a2010b82ad26ba9e12ef960046af3cb06e338e..b8b79877a731af8292e120ff760f0c7e
  #include "tele/tele_shot.h"
  #include "tele/tele_shot_sharp.h"
  #include "ui/chat/torn_edge.h"
-@@ -6104,7 +6105,7 @@ std::optional<QSize> Message::rightActionSize() const {
+@@ -6106,7 +6107,7 @@ std::optional<QSize> Message::rightActionSize() const {
  bool Message::displayFastShare() const {
  	const auto item = data();
  	const auto peer = item->history()->peer;
@@ -441,7 +441,7 @@ index 3f3566feb1f2a83710fb1ba5a50f12c1db37dc31..8ef3a2aae77f1dfe0f8f1fb1dad9aa49
  
  QString Provider::showInFolderPath(
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index d0620fac1963ac8323dce9ae9a27e67fdb90d04a..175ecc9de16ff3beca4557faf43cc4651c8e48ae 100644
+index 6b1cc225a5a8eb64ab4536bda17d5ceeeaa56b29..7075c0d8af14c52d55ed97166e432a539ac71f4f 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -452,7 +452,7 @@ index d0620fac1963ac8323dce9ae9a27e67fdb90d04a..175ecc9de16ff3beca4557faf43cc465
  #include "tele/tele_punctual_scheduled.h"
  #include "tgw/tgw_storage.h"
  #include "ui/layers/generic_box.h"
-@@ -286,6 +287,7 @@ Session::Session(
+@@ -282,6 +283,7 @@ Session::Session(
  	}, _lifetime);
  
  	Tele::SetupPunctualScheduled(this);
@@ -461,10 +461,10 @@ index d0620fac1963ac8323dce9ae9a27e67fdb90d04a..175ecc9de16ff3beca4557faf43cc465
  
  void Session::appConfigRefreshed() {
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index f1b9955ae15d4ef4fe16dee002a243d4edc32097..c3f444e556fc57052b016ba8434e6e54314544d2 100644
+index 96e73485c6e596c10e9e63c6d0ff615baae01f83..8440a4cdf2ee53cf5c3055c1e7b97c856e8fab85 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "tele/tele_lowercase.h"
  #include "tele/tele_options.h"
@@ -472,20 +472,20 @@ index f1b9955ae15d4ef4fe16dee002a243d4edc32097..c3f444e556fc57052b016ba8434e6e54
  #include "tele/tele_secret_media.h"
  #include "tele/tele_spoilers.h"
  #include "tele/tele_view_tl.h"
-@@ -1499,9 +1500,9 @@ bool OverlayWidget::hasCopyMediaRestriction(bool skipPremiumCheck) const {
+@@ -1502,9 +1503,9 @@ bool OverlayWidget::hasCopyMediaRestriction(bool skipPremiumCheck) const {
  			? !story->canDownloadIfPremium()
  			: !story->canDownloadChecked();
  	}
 -	return (_history && !_history->peer->allowsForwarding())
 -		|| (_message && _message->forbidsSaving())
--		|| (_history && _screenshotProtected);
+-		|| _screenshotProtected;
 +	return (_history && !Tele::AllowsForwarding(_history->peer))
 +		|| (_message && Tele::ForbidsSaving(_message))
-+		|| (_history && _screenshotProtected && !Tele::CopyProtected());
++		|| (_screenshotProtected && !Tele::CopyProtected());
  }
  
  bool OverlayWidget::showCopyMediaRestriction(bool skipPRemiumCheck) {
-@@ -1639,7 +1640,7 @@ void OverlayWidget::documentUpdated(not_null<DocumentData*> document) {
+@@ -1644,7 +1645,7 @@ void OverlayWidget::documentUpdated(not_null<DocumentData*> document) {
  		return;
  	} else if (documentBubbleShown()) {
  		if (_message
@@ -494,7 +494,7 @@ index f1b9955ae15d4ef4fe16dee002a243d4edc32097..c3f444e556fc57052b016ba8434e6e54
  			&& _documentMedia->loaded(true)) {
  			redisplayContent();
  		} else if ((_document->loading() && _docCancel->isHidden())
-@@ -2372,7 +2373,7 @@ void OverlayWidget::fillContextMenuActions(
+@@ -2378,7 +2379,7 @@ void OverlayWidget::fillContextMenuActions(
  	if ((!story || story->canDownloadChecked())
  		&& _document
  		&& !_document->filepath(true).isEmpty()
@@ -503,7 +503,7 @@ index f1b9955ae15d4ef4fe16dee002a243d4edc32097..c3f444e556fc57052b016ba8434e6e54
  		const auto text = Platform::IsMac()
  			? tr::lng_context_show_in_finder(tr::now)
  			: tr::lng_context_show_in_folder(tr::now);
-@@ -2405,7 +2406,7 @@ void OverlayWidget::fillContextMenuActions(
+@@ -2450,7 +2451,7 @@ void OverlayWidget::fillContextMenuActions(
  			[=] { showAttachedStickers(); },
  			&st::mediaMenuIconStickers);
  	}
@@ -512,7 +512,7 @@ index f1b9955ae15d4ef4fe16dee002a243d4edc32097..c3f444e556fc57052b016ba8434e6e54
  		addAction(
  			tr::lng_mediaview_forward(tr::now),
  			[=] { forwardMedia(); },
-@@ -3748,7 +3749,7 @@ void OverlayWidget::forwardMedia() {
+@@ -3799,7 +3800,7 @@ void OverlayWidget::forwardMedia() {
  	if (active.empty()) {
  		return;
  	}

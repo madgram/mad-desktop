@@ -16,10 +16,10 @@ Subject: [PATCH] feat: multiple quotes in one reply
  9 files changed, 224 insertions(+), 19 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 1c0eb028f01828fb83a5b17e9c772480bdd51141..64e49a1a191627dbbba5d46e79ed3e2a171247eb 100644
+index 8cbaefe937b671eb26a876d35cd4ea37f8bb93cb..05278d700db2585ea5724cde4706d1681528786a 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -10912,6 +10912,16 @@ void HistoryWidget::replyToMessage(FullReplyTo id) {
+@@ -10999,6 +10999,16 @@ void HistoryWidget::replyToMessage(FullReplyTo id) {
  	if (const auto item = session().data().message(id.messageId)) {
  		if (Tele::SkipReplyTo(item)) {
  			return;
@@ -37,10 +37,10 @@ index 1c0eb028f01828fb83a5b17e9c772480bdd51141..64e49a1a191627dbbba5d46e79ed3e2a
  			replyToMessage(item, id);
  		} else if (item->allowsForward()) {
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 6bd0b78596c95810eb9939295552b702a7b3a03d..a6febc9ddeb63bec0390459e382a03e21a31346a 100644
+index 23b1ec6105b2ebb845e4b87dda38726bc4db441f..8628a781f40e7f1de3688a4876df64509b6716b3 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -6300,6 +6300,16 @@ void ComposeControls::replyToMessage(FullReplyTo id) {
+@@ -6375,6 +6375,16 @@ void ComposeControls::replyToMessage(FullReplyTo id) {
  	} else if (const auto item = _history->owner().message(id.messageId)
  		; item && Tele::SkipReplyTo(item)) {
  		return;

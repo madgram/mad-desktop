@@ -24,10 +24,10 @@ Subject: [PATCH] feat: show usernames for invisible names
  create mode 100644 Telegram/SourceFiles/tele/tele_invisible.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index c15e54196628a6870638626984da189a4ce6d92b..b7f9090977e0e69e4c738cfeabe424b55fdedc6b 100644
+index 1346d676e312d721be6d1baff2303a8a86ff094c..cff17ef713b3bfdafb9c37873286c94496eb056d 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2949,6 +2949,8 @@ PRIVATE
+@@ -3064,6 +3064,8 @@ PRIVATE
      tele/tele_inline_text.h
      tele/tele_inline_via.cpp
      tele/tele_inline_via.h
@@ -37,7 +37,7 @@ index c15e54196628a6870638626984da189a4ce6d92b..b7f9090977e0e69e4c738cfeabe424b5
      tele/tele_kept_store.h
      tele/tele_list_keys.cpp
 diff --git a/Telegram/SourceFiles/data/data_channel.cpp b/Telegram/SourceFiles/data/data_channel.cpp
-index ec5adddee0e1eb5ca6060a10d785a14a1ded3b64..ede3d0031028d30e7ffffb2f30cdacb1e116f73b 100644
+index 78d536161f8fdf773cc30859428f298b7173bc2e..924cc76c37943e2c8d080317fe061211d18f31e0 100644
 --- a/Telegram/SourceFiles/data/data_channel.cpp
 +++ b/Telegram/SourceFiles/data/data_channel.cpp
 @@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -87,7 +87,7 @@ index 3c22f3786c5b3a2c94dc610296776d2e4177f74a..4c6c7232e433e6b8ac3698c383289391
  
  void ChatData::applyEditAdmin(not_null<UserData*> user, bool isAdmin) {
 diff --git a/Telegram/SourceFiles/data/data_peer.cpp b/Telegram/SourceFiles/data/data_peer.cpp
-index 18147de94185fb03c99109ebdb0c30be5f2014a8..24f4416e4b12b2ebb54725ab80d8ccc87174faee 100644
+index 39b313013f26f08b5a9cd1b514116074b3c2a152..48e454d4a76634526170f097e083c42190f8c1ff 100644
 --- a/Telegram/SourceFiles/data/data_peer.cpp
 +++ b/Telegram/SourceFiles/data/data_peer.cpp
 @@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -98,7 +98,7 @@ index 18147de94185fb03c99109ebdb0c30be5f2014a8..24f4416e4b12b2ebb54725ab80d8ccc8
  #include "tele/tele_local_names.h"
  #include "tele/tele_shot_sharp.h"
  #include "ui/boxes/confirm_box.h"
-@@ -1373,7 +1374,7 @@ const QString &PeerData::name() const {
+@@ -1395,7 +1396,7 @@ const QString &PeerData::name() const {
  
  const QString &PeerData::shortName() const {
  	if (const auto user = asUser()) {
@@ -108,7 +108,7 @@ index 18147de94185fb03c99109ebdb0c30be5f2014a8..24f4416e4b12b2ebb54725ab80d8ccc8
  		}
  		return user->firstName.isEmpty() ? user->lastName : user->firstName;
 diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
-index bf0317ca98a3456268d34d52e7cd894725ba0fbd..a6f59c51545c675af567a421ebc4841863b1e87f 100644
+index a3a305f3121049ac74d96c5ff9898c50009e22e0..6981f3af5b30590a100d28db0f0780d3e41ac241 100644
 --- a/Telegram/SourceFiles/data/data_user.cpp
 +++ b/Telegram/SourceFiles/data/data_user.cpp
 @@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -119,7 +119,7 @@ index bf0317ca98a3456268d34d52e7cd894725ba0fbd..a6f59c51545c675af567a421ebc48418
  #include "tele/tele_local_names.h"
  #include "wallet/wallet_own_card.h"
  #include "wallet/wallet_session.h"
-@@ -423,9 +424,10 @@ void UserData::setName(
+@@ -469,9 +470,10 @@ void UserData::setName(
  			lastName = newLastName;
  		}
  	}
@@ -155,7 +155,7 @@ index 9f5bd8704f46e11d08f028e7a52d1c9bdc134ff8..bae47591e2dec2a8454b25077bcd2740
  			chatListName(),
  			Ui::NameTextOptions());
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 8cfce27c2995ea95b399fd5a25de8fb790983778..85d9a3246d0c0a493c7c27ac9d42f80ece7a6f80 100644
+index c7a74cdf5279d9c67fa264d586a9354f07bce446..5aa8bbd47cf5f7f553fe8de9527c3d648eae2e26 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 @@ -47,6 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -166,7 +166,7 @@ index 8cfce27c2995ea95b399fd5a25de8fb790983778..85d9a3246d0c0a493c7c27ac9d42f80e
  #include "tele/tele_phones.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/report_box_graphics.h" // Ui::ReportReason
-@@ -681,7 +682,8 @@ void TopBarWidget::paintTopBar(Painter &p) {
+@@ -685,7 +686,8 @@ void TopBarWidget::paintTopBar(Painter &p) {
  	} else if (namePeer) {
  		if (_titleNameVersion < namePeer->nameVersion()) {
  			_titleNameVersion = namePeer->nameVersion();

@@ -26,10 +26,10 @@ Subject: [PATCH] feat: clicking a mad badge shows its name and description in
  create mode 100644 Telegram/SourceFiles/tele/tele_mad_badge_tooltip.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index de77e0fbed2241a9e42eac65c66e67fbd8894341..c241af015c67687f6fece487dd5f7ab3f0283336 100644
+index 65ed2ef2606ad01c0efd43826100e882ca2fe69e..9c23fccfe30a330f96d2c573a274a22d611af4b9 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2809,10 +2809,10 @@ PRIVATE
+@@ -2924,10 +2924,10 @@ PRIVATE
      tele/tele_mad_registry.cpp
      tele/tele_translations.cpp
      tele/tele_mad_registry.h
@@ -43,10 +43,10 @@ index de77e0fbed2241a9e42eac65c66e67fbd8894341..c241af015c67687f6fece487dd5f7ab3
      tele/tele_single_paths.h
      tele/tele_wav_music.cpp
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index f9d6585560b070eed3d684f4f14d1f7545a50e89..8b730fbe868c6e2e756965e32e63ff798f0f2a7a 100644
+index 951feb00a2ca213e6dc740344b29d821e3b58211..43ef5ec9b6c8ebf6deea2ebc4171f0f1d8c311df 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -2676,7 +2676,7 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
+@@ -2717,7 +2717,7 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
  		const auto origin = e->pos() - QPoint(0, dialogsOffset() + _selected->top());
  		const auto &badge = _selected->entry()->chatListPeerBadge();
  		if (badge.madBadgeRect().contains(origin)) {
@@ -55,7 +55,7 @@ index f9d6585560b070eed3d684f4f14d1f7545a50e89..8b730fbe868c6e2e756965e32e63ff79
  			return;
  		}
  	}
-@@ -2685,7 +2685,7 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
+@@ -2726,7 +2726,7 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
  		const auto origin = e->pos() - QPoint(0, filteredOffset() + result.top);
  		const auto &badge = result.row->entry()->chatListPeerBadge();
  		if (badge.madBadgeRect().contains(origin)) {
@@ -65,10 +65,10 @@ index f9d6585560b070eed3d684f4f14d1f7545a50e89..8b730fbe868c6e2e756965e32e63ff79
  		}
  	}
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 81661611b727d8fb174954d1fb2fd479bb5d6024..d59d951060532ab3a8d15b42085d46986857473c 100644
+index ca5d789c4f549b223f8d1cabfef05189401d1921..29b16343dfcfa70b021ea90b66a7ff0e7824e5b4 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-@@ -868,7 +868,7 @@ QRect TopBarWidget::getMembersShowAreaGeometry() const {
+@@ -876,7 +876,7 @@ QRect TopBarWidget::getMembersShowAreaGeometry() const {
  
  void TopBarWidget::mousePressEvent(QMouseEvent *e) {
  	if (e->button() == Qt::LeftButton && _titleBadge.madBadgeRect().contains(e->pos())) {
@@ -1335,10 +1335,10 @@ index 8078213556aa54c381db69c2d753bf49adddf055..d7fdfea4f8007ea887ef30bca014e07e
  	return 0;
  }
 diff --git a/Telegram/SourceFiles/ui/unread_badge.cpp b/Telegram/SourceFiles/ui/unread_badge.cpp
-index 882820b5a0ca8fc82a41513a145338d34ef155de..94e9328b68dbe8fb4c400e6dd8e3f38328f2e855 100644
+index 2d49a4e66f8f74b1198258dae322c866bb54bb81..273098c0601ad9e6d7286712ed832b31a1a7e6b6 100644
 --- a/Telegram/SourceFiles/ui/unread_badge.cpp
 +++ b/Telegram/SourceFiles/ui/unread_badge.cpp
-@@ -293,10 +293,10 @@ QRect PeerBadge::madBadgeRect() const {
+@@ -321,10 +321,10 @@ QRect PeerBadge::madBadgeRect() const {
  	return _madRect;
  }
  
@@ -1352,10 +1352,10 @@ index 882820b5a0ca8fc82a41513a145338d34ef155de..94e9328b68dbe8fb4c400e6dd8e3f383
  	}
  }
 diff --git a/Telegram/SourceFiles/ui/unread_badge.h b/Telegram/SourceFiles/ui/unread_badge.h
-index 7f06c8471561576d9e71bf78f8251d99c52b8c4c..6b482fa26d631f1fb2fbe980273eaffb0edf9cd3 100644
+index 62e2dd83506eeeda901f1f74de458ffc4f6224c0..2d60a657039a038b5d92556dc5d81a723591e997 100644
 --- a/Telegram/SourceFiles/ui/unread_badge.h
 +++ b/Telegram/SourceFiles/ui/unread_badge.h
-@@ -77,7 +77,7 @@ public:
+@@ -89,7 +89,7 @@ public:
  	};
  	int drawGetWidth(Painter &p, Descriptor &&descriptor);
  	[[nodiscard]] QRect madBadgeRect() const;

@@ -21,10 +21,10 @@ Subject: [PATCH] feat: show the last activity next to a hidden last seen
  create mode 100644 Telegram/SourceFiles/tele/tele_observed_activity.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index c1a4d0d7d99c1ebee744df2132cdfc5325e6381e..2360d2dad9c7e3847b367df94ec3a932736136f0 100644
+index 119e8bd2ac9275a609d202de8a44b804940f03c6..26e289e8750e5dfc3c91e94fc20bbda0dcbb6b90 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3166,6 +3166,8 @@ PRIVATE
+@@ -3281,6 +3281,8 @@ PRIVATE
      tele/tele_notices_mentions.h
      tele/tele_notices_section.cpp
      tele/tele_notices_section.h
@@ -57,7 +57,7 @@ index 24fe0787c58112abfc9c0b917a9d41b53df8dcd3..ded2d436db067070a25e8eb3aa3b8d58
  			const auto i = ranges::find(_list, id, &MessageReaction::id);
  			if (i == end(_list)) {
 diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
-index 0106c02119c6fec1f3af78361191578df8b20c34..12ec0c569169d4015db11599f995106f335d194c 100644
+index d9f350362134961267041b6adc2a2264d82bb476..75741133cbc5c42d3c8e082aa8e15dda490262a3 100644
 --- a/Telegram/SourceFiles/data/data_user.cpp
 +++ b/Telegram/SourceFiles/data/data_user.cpp
 @@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -68,7 +68,7 @@ index 0106c02119c6fec1f3af78361191578df8b20c34..12ec0c569169d4015db11599f995106f
  #include "wallet/wallet_own_card.h"
  #include "wallet/wallet_session.h"
  #include "window/notifications_manager.h"
-@@ -581,6 +582,7 @@ void UserData::madeAction(TimeId when) {
+@@ -627,6 +628,7 @@ void UserData::madeAction(TimeId when) {
  	if (isBot() || isServiceUser() || when <= 0) {
  		return;
  	}
@@ -77,7 +77,7 @@ index 0106c02119c6fec1f3af78361191578df8b20c34..12ec0c569169d4015db11599f995106f
  	if (till < when + 1
  		&& updateLastseen(
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 426ad50faebf25de95a710b03ef524154e250d3d..5c4eaf75fae2f197727c2e635b252d4271316d2b 100644
+index 0e14177a301154ec5ee52d278b7a17c348654889..0e6beb15d070a73efe9f120179f24d7f672f3448 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 @@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -88,7 +88,7 @@ index 426ad50faebf25de95a710b03ef524154e250d3d..5c4eaf75fae2f197727c2e635b252d42
  #include "tele/tele_onlines.h"
  #include "tele/tele_peek.h"
  #include "tele/tele_phones.h"
-@@ -1976,7 +1977,10 @@ void TopBarWidget::updateOnlineDisplay() {
+@@ -1984,7 +1985,10 @@ void TopBarWidget::updateOnlineDisplay() {
  		} else {
  			text = Tele::WithPeekedStatus(
  				user,
@@ -125,7 +125,7 @@ index b85e4a8ddf2ce7ef7d491c474ad62d0af573ab25..787aff3bc9d69111b125f912bcf031c7
  				user,
  				currentTime);
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index 4ab601e5d9eaa591d767263ec7112114f08358d3..c98d709ca51f277db1cc443538fb184a54441d96 100644
+index e0aa41338399081bfe5c010ea6928726ef25abe5..a90fc3a9eeaa6933b2f6920ad377df553d3c2fb1 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -136,7 +136,7 @@ index 4ab601e5d9eaa591d767263ec7112114f08358d3..c98d709ca51f277db1cc443538fb184a
  #include "tele/tele_online_notify.h"
  #include "tele/tele_past_limit.h"
  #include "tele/tele_peek.h"
-@@ -309,6 +310,7 @@ Session::Session(
+@@ -305,6 +306,7 @@ Session::Session(
  	Tele::SetupNoAi(this);
  	Tele::SetupOnlineNotify(this);
  	Tele::SetupPeekLastSeen(this);

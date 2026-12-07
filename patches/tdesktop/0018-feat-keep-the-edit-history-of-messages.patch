@@ -18,10 +18,10 @@ Subject: [PATCH] feat: keep the edit history of messages
  create mode 100644 Telegram/SourceFiles/tele/tele_edit_history.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b8ddddb46b2035941e0c2f1b63810ff99e5772ef..268d200c133458844968ed8ff7bf1f91032c920e 100644
+index 14446ea299f858c25a230e5eedc3d17d47c1d2c6..5b6785a7c33c12f0b37ced2f3d6a47ae29416ca6 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2800,6 +2800,8 @@ PRIVATE
+@@ -2915,6 +2915,8 @@ PRIVATE
      tele/tele_bubble_badges.h
      tele/tele_button_payload.cpp
      tele/tele_button_payload.h
@@ -31,7 +31,7 @@ index b8ddddb46b2035941e0c2f1b63810ff99e5772ef..268d200c133458844968ed8ff7bf1f91
      tele/tele_gifts.h
      tele/tele_ignored.cpp
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 787553a601fc72786fb5fa49ec68d53f7a74a1c0..7774aaf078ddb38edcdff4ddb27baea7e87092ed 100644
+index 4cf9cfe4fe5a3d53478f4b5bafa5650297855981..04764b4d2bb5fc22314c3cc2d4898001f0aba5ba 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -105,6 +105,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -42,7 +42,7 @@ index 787553a601fc72786fb5fa49ec68d53f7a74a1c0..7774aaf078ddb38edcdff4ddb27baea7
  #include "tele/tele_ignored.h"
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_scroll.h"
-@@ -3101,6 +3102,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3103,6 +3104,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  				}
  			}, &st::menuIconEdit);
  		}
@@ -54,7 +54,7 @@ index 787553a601fc72786fb5fa49ec68d53f7a74a1c0..7774aaf078ddb38edcdff4ddb27baea7
  			const auto text = item->factcheckText();
  			const auto phrase = text.empty()
 diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
-index e595c9bf12c37e90ffa32f74df04ab8ff083424b..62d78ba7b0695e2bb7f2f65a8b7ccc7325aef936 100644
+index 35d7420f5eec2fd4f1da3e450479c4dc24640cb9..daa1fbedf2a945ee20621333d52bf460d5839f48 100644
 --- a/Telegram/SourceFiles/history/history_item.cpp
 +++ b/Telegram/SourceFiles/history/history_item.cpp
 @@ -78,6 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -65,7 +65,7 @@ index e595c9bf12c37e90ffa32f74df04ab8ff083424b..62d78ba7b0695e2bb7f2f65a8b7ccc73
  #include "tgw/tgw_media.h"
  #include "ui/text/format_values.h"
  #include "ui/text/text_isolated_emoji.h"
-@@ -2447,6 +2448,7 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
+@@ -2451,6 +2452,7 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
  		return;
  	}
  	history()->session().ephemeralMessages().revertAnchored(this);
@@ -74,10 +74,10 @@ index e595c9bf12c37e90ffa32f74df04ab8ff083424b..62d78ba7b0695e2bb7f2f65a8b7ccc73
  	int keyboardTop = -1;
  	//if (!pendingResize()) {// #TODO edit bot message
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 3c7291379cf7a625502f8013a0a5aac48f75c8ef..87b6ce1c410421ee4ce402de86d26d3496dd3188 100644
+index 8f602bf97659206bd68169e17e9f984a07684caf..1943e2db6b8cf2d077c8fb4fae1362b981f2bdf4 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -84,6 +84,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_timecode_action.h"
  #include "settings/sections/settings_premium.h"
  #include "spellcheck/spellcheck_types.h"
@@ -85,7 +85,7 @@ index 3c7291379cf7a625502f8013a0a5aac48f75c8ef..87b6ce1c410421ee4ce402de86d26d34
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_selection.h"
  #include "ui/boxes/confirm_box.h"
-@@ -1389,6 +1390,7 @@ void AddTopMessageActions(
+@@ -1381,6 +1382,7 @@ void AddTopMessageActions(
  	AddGoToMessageAction(menu, request, list);
  	AddViewRepliesAction(menu, request, list);
  	AddEditMessageAction(menu, request, list);

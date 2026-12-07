@@ -18,10 +18,10 @@ Subject: [PATCH] feat: send scheduled messages on time
  create mode 100644 Telegram/SourceFiles/tele/tele_punctual_scheduled.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index e535677659bafb082eb7eaba3277bb01ba3adbde..65642047c9f611db8d19f5a7cf0d161884e3b7f6 100644
+index 81a146601ce09f059d51c5f1f0d207d09ed24186..2e7399d5aa7fd488bf9eddc0d60754cedebae45e 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2890,6 +2890,8 @@ PRIVATE
+@@ -3005,6 +3005,8 @@ PRIVATE
      tele/tele_peer_id.h
      tele/tele_phones.cpp
      tele/tele_phones.h
@@ -58,7 +58,7 @@ index ebaa7a56927badc260553634a69c8ad0a1cfa344..882a247d3c826a5bc473a792f3dcf5cd
  	[[nodiscard]] Data::MessagesSlice list(
  		not_null<const Data::ForumTopic*> topic) const;
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index 4b30af42adc14462126968858adf4acfc244574c..d0620fac1963ac8323dce9ae9a27e67fdb90d04a 100644
+index dc16da99d5c3e5800158b86913a0017f8e1c6187..6b1cc225a5a8eb64ab4536bda17d5ceeeaa56b29 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -69,7 +69,7 @@ index 4b30af42adc14462126968858adf4acfc244574c..d0620fac1963ac8323dce9ae9a27e67f
  #include "tgw/tgw_storage.h"
  #include "ui/layers/generic_box.h"
  #include "ui/text/text_utilities.h"
-@@ -283,6 +284,8 @@ Session::Session(
+@@ -279,6 +280,8 @@ Session::Session(
  	) | rpl::on_next([=] {
  		appConfigRefreshed();
  	}, _lifetime);

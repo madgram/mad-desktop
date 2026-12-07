@@ -24,10 +24,10 @@ Subject: [PATCH] feat: hide birthday banners and effects
  create mode 100644 Telegram/SourceFiles/tele/tele_birthdays.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 0b5b8807795a951647056366727e90ee31ff78db..643891dafe094451c5f92c9139c08ec9f842beeb 100644
+index 43993d6d5995c118b1094ff7dbd019117481b9bd..b2da0d4468e0804df0868bb06dcdd4d71bd438b4 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2804,6 +2804,8 @@ PRIVATE
+@@ -2919,6 +2919,8 @@ PRIVATE
      tele/tele_audio_voice.h
      tele/tele_badges.cpp
      tele/tele_badges.h
@@ -103,10 +103,10 @@ index d16682dbded19414e0365c2580948f12a7f4df14..c5238f5d0b2f2c21914e34e563362638
  }
  
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 1325062037e7368982da69fa94180aa2441ade67..d6ce2b5ca7e54bcbbf4dcb2e699bfab68b57c593 100644
+index 0b1133f11667602a70ef9e8d3721531347e4ac0b..cef758594d4f969c87eeb22470a0e06cf7c1f159 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -169,6 +169,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -172,6 +172,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_helper.h"
  #include "support/support_preload.h"
  #include "tele/tele_audio_voice.h"
@@ -114,7 +114,7 @@ index 1325062037e7368982da69fa94180aa2441ade67..d6ce2b5ca7e54bcbbf4dcb2e699bfab6
  #include "tele/tele_calcmula_inline.h"
  #include "tele/tele_calcmula_preview.h"
  #include "tele/tele_calls.h"
-@@ -3861,7 +3862,7 @@ void HistoryWidget::showHistory(
+@@ -3933,7 +3934,7 @@ void HistoryWidget::showHistory(
  				Info::Profile::BirthdayValue(
  					user
  				) | rpl::map(
@@ -123,7 +123,7 @@ index 1325062037e7368982da69fa94180aa2441ade67..d6ce2b5ca7e54bcbbf4dcb2e699bfab6
  				) | rpl::flatten_latest(
  				) | rpl::distinct_until_changed(
  				) | rpl::on_next([=] {
-@@ -4352,7 +4353,7 @@ void HistoryWidget::refreshSendGiftToggle() {
+@@ -4427,7 +4428,7 @@ void HistoryWidget::refreshSendGiftToggle() {
  		&& !user->isBot()
  		&& ((disallowed & Type::SendHide)
  			|| (session().user()->disallowedGiftTypes() & Type::SendHide)
@@ -133,10 +133,10 @@ index 1325062037e7368982da69fa94180aa2441ade67..d6ce2b5ca7e54bcbbf4dcb2e699bfab6
  	if (!_giftToUser && has) {
  		_giftToUser.create(this, st::historyGiftToUser);
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 514b4a66760219935d46b31f800bdc4e5acc6add..d89c8cb4d186da75dde5e9af8edcb5915ce8e428 100644
+index 583e9980d149fe35790ab596448c2e54e96c5db4..5020af15f71cf42b5766947b01dc2b177d6fb794 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -121,6 +121,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -122,6 +122,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_drafts_compose.h"
  #include "tele/tele_docked_media.h"
  #include "tele/tele_audio_voice.h"
@@ -144,7 +144,7 @@ index 514b4a66760219935d46b31f800bdc4e5acc6add..d89c8cb4d186da75dde5e9af8edcb591
  #include "tele/tele_emoji_panel.h"
  #include "tele/tele_field_resize.h"
  #include "tele/tele_inline_text.h"
-@@ -5926,7 +5927,7 @@ void ComposeControls::refreshSendGiftToggle() {
+@@ -5999,7 +6000,7 @@ void ComposeControls::refreshSendGiftToggle() {
  		&& !user->isBot()
  		&& ((disallowed & Type::SendHide)
  			|| (session().user()->disallowedGiftTypes() & Type::SendHide)
@@ -153,7 +153,7 @@ index 514b4a66760219935d46b31f800bdc4e5acc6add..d89c8cb4d186da75dde5e9af8edcb591
  		&& ((disallowed & all) != all);
  	if (!_giftToUser && has) {
  		_giftToUser = base::make_unique_q<Ui::IconButton>(
-@@ -6538,7 +6539,7 @@ void ComposeControls::initWebpageProcess() {
+@@ -6616,7 +6617,7 @@ void ComposeControls::initWebpageProcess() {
  		Info::Profile::BirthdayValue(
  			user
  		) | rpl::map(
@@ -163,10 +163,10 @@ index 514b4a66760219935d46b31f800bdc4e5acc6add..d89c8cb4d186da75dde5e9af8edcb591
  		) | rpl::distinct_until_changed(
  		) | rpl::on_next([=] {
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index 8e8d7b984a264caf37d553164f42a62e3f0ae6ef..f190f59501a8db5cd2ea7052d1c54277cf60cc9c 100644
+index 643744a8f887129cc8855faf3e7ef82522969d95..141e1b7ffe669988bae6b577d9474a43fbaa6d7e 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-@@ -78,6 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -79,6 +79,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_mute.h"
  #include "settings/settings_common.h"
  #include "support/support_helper.h"
@@ -174,7 +174,7 @@ index 8e8d7b984a264caf37d553164f42a62e3f0ae6ef..f190f59501a8db5cd2ea7052d1c54277
  #include "tele/tele_communities.h"
  #include "tele/tele_local_names.h"
  #include "tele/tele_lowercase.h"
-@@ -936,7 +937,7 @@ void DeleteContactNote(
+@@ -938,7 +939,7 @@ void DeleteContactNote(
  	rpl::duplicate(
  		birthday
  	) | rpl::map([](Data::Birthday value) {
@@ -184,10 +184,10 @@ index 8e8d7b984a264caf37d553164f42a62e3f0ae6ef..f190f59501a8db5cd2ea7052d1c54277
  	) | rpl::distinct_until_changed(
  	) | rpl::on_next([=](bool today) {
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 98920dbf690324a935fc231b761041a9940be20b..92b429a81aa233fd5c74430ad28d8d38b3b1fbe5 100644
+index bc7d9b58334479d651f9dfe99166b1899ac94691..cf7598249423e2bb9571c01fb8c4b5854003062e 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -74,6 +74,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_credits_graphics.h"
  #include "storage/storage_media_prepare.h"
@@ -195,7 +195,7 @@ index 98920dbf690324a935fc231b761041a9940be20b..92b429a81aa233fd5c74430ad28d8d38
  #include "tele/tele_calls.h"
  #include "tele/tele_onlines.h"
  #include "tele/tele_options.h"
-@@ -667,7 +668,7 @@ TopBar::TopBar(
+@@ -674,7 +675,7 @@ TopBar::TopBar(
  
  void TopBar::setupBirthdayEffect() {
  	const auto user = _peer->asUser();

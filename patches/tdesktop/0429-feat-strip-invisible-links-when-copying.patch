@@ -20,10 +20,10 @@ Subject: [PATCH] feat: strip invisible links when copying
  create mode 100644 Telegram/SourceFiles/tele/tele_copy_links.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index c241af015c67687f6fece487dd5f7ab3f0283336..75ee9a7e0e44028890289669437633cbe2bda62d 100644
+index 9c23fccfe30a330f96d2c573a274a22d611af4b9..21858ad30688edfd676c870eab89b9e1eba809a3 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3277,6 +3277,8 @@ PRIVATE
+@@ -3392,6 +3392,8 @@ PRIVATE
      tele/tele_launch_flags.h
      tele/tele_links.cpp
      tele/tele_links.h
@@ -45,10 +45,10 @@ index 0fcdb41297304aa32e2ce6c4b6be29dce943f165..3d77b4cec52e01db961c5cdbb7eb359e
 +  "Remove invisible links when copying": "Удалять невидимые ссылки при копировании"
  }
 diff --git a/Telegram/SourceFiles/core/ui_integration.cpp b/Telegram/SourceFiles/core/ui_integration.cpp
-index 17cba694a5725203764bfd08d9f01ad58c3efba7..41e294bd62bb87c8ceba54d3eb08dabd6f6abc48 100644
+index 658cd5d9870276a2d8dec5f8241f1b99b6b36348..3b1232c500a3bc44a89a66745cf593339190080a 100644
 --- a/Telegram/SourceFiles/core/ui_integration.cpp
 +++ b/Telegram/SourceFiles/core/ui_integration.cpp
-@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "base/unixtime.h"
  #include "tele/scripting/tele_script_hooks.h"
  #include "tele/tele_app_links.h"
@@ -56,7 +56,7 @@ index 17cba694a5725203764bfd08d9f01ad58c3efba7..41e294bd62bb87c8ceba54d3eb08dabd
  #include "tele/tele_invisible.h"
  #include "tele/tele_links.h"
  #include "styles/style_chat_helpers.h"
-@@ -547,6 +548,13 @@ bool UiIntegration::copyPreOnClick(const QVariant &context) {
+@@ -581,6 +582,13 @@ bool UiIntegration::copyPreOnClick(const QVariant &context) {
  	return true;
  }
  

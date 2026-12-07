@@ -20,10 +20,10 @@ Subject: [PATCH] feat: log in with a bot token and move sessions in encrypted
  create mode 100644 Telegram/SourceFiles/tele/tele_session_transfer.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index c85c5394d5c57ac1fb4c4c43865de038464c1942..d4c1d56fecc2f40c4a325db470f82f81ba26d291 100644
+index e564a9b0232edccafb8cd9417b8fd769c90a7c9b..5cfab900eb834d6cb4ca6d739fb24fc5c7fcf314 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3463,6 +3463,8 @@ PRIVATE
+@@ -3578,6 +3578,8 @@ PRIVATE
      tele/tele_name_history.h
      tele/tele_local_chat_names.cpp
      tele/tele_local_chat_names.h
@@ -86,7 +86,7 @@ index 5006dd2bf99cd7bac06bb9b37d124ea88934adb8..8b7d14b8f0e3f1fdd797e966412e1ed2
  }
  
 diff --git a/Telegram/SourceFiles/main/main_domain.cpp b/Telegram/SourceFiles/main/main_domain.cpp
-index fb96d5b846544ae49d13271767cfd60286a6f252..cdb242e01553491a4d4375e411bdb2e297a9428a 100644
+index 4623c2ee5808f18481824a591d5477f5d1a53dd4..faff85f7ca6ed71b0f6624dc1f753a108bf0c3a1 100644
 --- a/Telegram/SourceFiles/main/main_domain.cpp
 +++ b/Telegram/SourceFiles/main/main_domain.cpp
 @@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -97,7 +97,7 @@ index fb96d5b846544ae49d13271767cfd60286a6f252..cdb242e01553491a4d4375e411bdb2e2
  #include "wallet/wallet_unlock.h"
  #include "wallet/wallet_vault.h"
  #include "window/notifications_manager.h"
-@@ -361,6 +362,7 @@ not_null<Main::Account*> Domain::add(MTP::Environment environment) {
+@@ -377,6 +378,7 @@ not_null<Main::Account*> Domain::add(MTP::Environment environment) {
  	});
  	const auto account = _accounts.back().account.get();
  	account->setMtpMainDcId(mainDcId);

@@ -20,10 +20,10 @@ Subject: [PATCH] feat: save messages as a picture
  create mode 100644 Telegram/SourceFiles/tele/tele_shot.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index baafa94d4ea7b8812f54e501ee6588006fed92f4..9bffa4a406960df93f1330dc627d0cdb916d8682 100644
+index dd45ce26b9b5188c71929aee5ec88b07dc11e0ad..88f0c7a76d9c30b4a162a600709dbfeb3b428c37 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2884,6 +2884,8 @@ PRIVATE
+@@ -2999,6 +2999,8 @@ PRIVATE
      tele/tele_send_order.h
      tele/tele_shortcuts.cpp
      tele/tele_shortcuts.h
@@ -33,7 +33,7 @@ index baafa94d4ea7b8812f54e501ee6588006fed92f4..9bffa4a406960df93f1330dc627d0cdb
      tele/tele_spoilers.h
      tele/tele_time.cpp
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 7cee2a33833d4c805af01cc34f3ee355bf837e89..13d5aaa21119bead8ebc24c0c09354f363b185f1 100644
+index 7f45b2ebd549f11223a18d0ec35499c5833cb25c..585ccba4b720bf629df22da1649a0113041a32a3 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -44,7 +44,7 @@ index 7cee2a33833d4c805af01cc34f3ee355bf837e89..13d5aaa21119bead8ebc24c0c09354f3
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
-@@ -3952,6 +3953,12 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3953,6 +3954,12 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  			Menu::RateTranscribeCallbackFactory(rateTranscriptionItem)));
  	}
  
@@ -58,10 +58,10 @@ index 7cee2a33833d4c805af01cc34f3ee355bf837e89..13d5aaa21119bead8ebc24c0c09354f3
  		_menu.get(),
  		controller->uiShow(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index a74726d9bcde24afad4f75268c926e637e1785ac..1842eb6f2f7ef01666d756be7b55d208ab72c1f9 100644
+index 11f25c23a0159edc2c6310f172ecf50ef5343d7a..c95ec3c02b26298ce9f146e256cff4f94a81eae9 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -90,6 +90,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ghost.h"
  #include "tele/tele_message_menu.h"
  #include "tele/tele_secret_media.h"
@@ -69,7 +69,7 @@ index a74726d9bcde24afad4f75268c926e637e1785ac..1842eb6f2f7ef01666d756be7b55d208
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_selection.h"
  #include "ui/boxes/confirm_box.h"
-@@ -2006,6 +2007,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
+@@ -2019,6 +2020,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
  			InsertPollVoteRestrictionsLabel(result.get(), item, poll);
  		}
  	}
@@ -78,10 +78,10 @@ index a74726d9bcde24afad4f75268c926e637e1785ac..1842eb6f2f7ef01666d756be7b55d208
  		result.get(),
  		list->controller()->uiShow(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index d990a9f0cfe21e1c76fe562fd5216b1dbce1a1bc..cdac9d95290157549039247e054b10f4af4c3c0d 100644
+index dee41ecabf80e3fadb84fdfe63c89bf34e817924..3b0229fe68ff357b4bf43eac631c81a8571232d1 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -62,6 +62,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "payments/payments_reaction_process.h" // TryAddingPaidReaction.
  #include "spellcheck/spellcheck_highlight_syntax.h"
  #include "tele/tele_ignored.h"
@@ -89,7 +89,7 @@ index d990a9f0cfe21e1c76fe562fd5216b1dbce1a1bc..cdac9d95290157549039247e054b10f4
  #include "tele/tele_time.h"
  #include "ui/chat/chat_style.h"
  #include "ui/chat/torn_edge.h"
-@@ -1597,7 +1598,8 @@ bool Element::isTopicRootReply() const {
+@@ -1615,7 +1616,8 @@ bool Element::isTopicRootReply() const {
  bool Element::hidesBottomInfo() const {
  	return data()->isWelcomeTemplate()
  		|| (data()->isFakeHistoryItem()

@@ -14,10 +14,10 @@ Subject: [PATCH] feat: turn off touchpad gestures
  7 files changed, 60 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 388cc5a1bad88d87e2a999cadbb407328ecdf40c..7b1cb67f818c0e3558a85e506ed2a170d70629bc 100644
+index 7aceffc4e2bb50aad47648f94df4e757477b018e..159f1ff6fd3d23c15a8a775240bb3065e61dfa16 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
-@@ -764,6 +764,9 @@ void HistoryInner::setupSwipeReplyAndBack() {
+@@ -768,6 +768,9 @@ void HistoryInner::setupSwipeReplyAndBack() {
  		if (inSelectionMode().inSelectionMode) {
  			return result;
  		}
@@ -28,10 +28,10 @@ index 388cc5a1bad88d87e2a999cadbb407328ecdf40c..7b1cb67f818c0e3558a85e506ed2a170
  				not_null<Element*> view,
  				int itemtop,
 diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-index abe22b7051acd24180175a3cfa0f75feeb5fbce2..a86ba9578fb1d031fa1b0bea5ca972066cc5f2a2 100644
+index 1282b524574637c1d95534e97f8030ce7b9e5a70..62981e43340e91e43589a7f16aceddc305921a36 100644
 --- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_preload.h"
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_ghost.h"
@@ -39,7 +39,7 @@ index abe22b7051acd24180175a3cfa0f75feeb5fbce2..a86ba9578fb1d031fa1b0bea5ca97206
  #include "tele/tele_shortcuts.h"
  #include "tele/tele_silent.h"
  #include "ui/boxes/confirm_box.h"
-@@ -1985,6 +1986,9 @@ void ChatWidget::setupSwipeReplyAndBack() {
+@@ -2012,6 +2013,9 @@ void ChatWidget::setupSwipeReplyAndBack() {
  		if (_inner->elementInSelectionMode(nullptr).inSelectionMode) {
  			return result;
  		}
@@ -161,7 +161,7 @@ index eae5813f3fdced9d39d6c9a55c8c2bfef24167fa..50cb0df711ec66a6f9547100a869a924
  		Toggle(kOptionScreenshotSecretMedia),
  		Toggle(kOptionAllowScreenCapture),
 diff --git a/Telegram/SourceFiles/ui/controls/swipe_handler.cpp b/Telegram/SourceFiles/ui/controls/swipe_handler.cpp
-index ee54a86acfde883370d236f59640a9a715347d7c..a3a8e37f06cf360fdca66caf4c9916ad3e72559f 100644
+index d80dbb534caf4406c0d9fb381865ec1dadbf016d..2ee9417d9b7a317d27d6dac642e733b6e3e5590f 100644
 --- a/Telegram/SourceFiles/ui/controls/swipe_handler.cpp
 +++ b/Telegram/SourceFiles/ui/controls/swipe_handler.cpp
 @@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -172,7 +172,7 @@ index ee54a86acfde883370d236f59640a9a715347d7c..a3a8e37f06cf360fdca66caf4c9916ad
  #include "ui/chat/chat_style.h"
  #include "ui/controls/swipe_handler_data.h"
  #include "ui/widgets/elastic_scroll.h"
-@@ -250,7 +251,9 @@ void SetupSwipeHandler(SwipeHandlerArgs &&args) {
+@@ -253,7 +254,9 @@ void SetupSwipeHandler(SwipeHandlerArgs &&args) {
  				* state->finishByTopData.speedRatio;
  			if (!state->finishByTopData.callback
  				|| (state->finishByTopData.msgBareId == kMsgBareIdSwipeBack

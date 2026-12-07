@@ -15,10 +15,10 @@ Subject: [PATCH] feat: more ghost mode options
  8 files changed, 172 insertions(+), 6 deletions(-)
 
 diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
-index 10ff7b39c3b040e6576ccf9472c5b430f6f7f673..35fcd05905c103466b6aa0b6b426872c3081361e 100644
+index a83f0c152fdcd46f46024341d37b05fc733ae0fd..98e4ae19022df2cc3f0dfb0ae55889cf1a566e6b 100644
 --- a/Telegram/SourceFiles/api/api_updates.cpp
 +++ b/Telegram/SourceFiles/api/api_updates.cpp
-@@ -1802,6 +1802,7 @@ void Updates::feedUpdate(const MTPUpdate &update) {
+@@ -1803,6 +1803,7 @@ void Updates::feedUpdate(const MTPUpdate &update) {
  					// registerMessageSentData.
  					return;
  				} else {
@@ -27,10 +27,10 @@ index 10ff7b39c3b040e6576ccf9472c5b430f6f7f673..35fcd05905c103466b6aa0b6b426872c
  						id.peer,
  						newId);
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index 33b6f7258e6d071541c516a3e2d1c67b4a5cf02a..cf1db946901bb3b0a727c21206b46eb2dd85f959 100644
+index a0e78d4aae6247e95d7acc87cf7daf5a0aced0bc..d8c3300b3787c7bfb1b998407e1cc2cc687548c0 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -1498,7 +1498,7 @@ void ApiWrap::markContentsRead(
+@@ -1527,7 +1527,7 @@ void ApiWrap::markContentsRead(
  		if (Tele::KeepsSecretMedia(item)
  			|| !item->markContentsRead(true)
  			|| !item->isRegular()
@@ -39,7 +39,7 @@ index 33b6f7258e6d071541c516a3e2d1c67b4a5cf02a..cf1db946901bb3b0a727c21206b46eb2
  			continue;
  		}
  		if (const auto channel = item->history()->peer->asChannel()) {
-@@ -1526,7 +1526,7 @@ void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
+@@ -1555,7 +1555,7 @@ void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
  	if (Tele::KeepsSecretMedia(item)
  		|| !item->markContentsRead(true)
  		|| !item->isRegular()

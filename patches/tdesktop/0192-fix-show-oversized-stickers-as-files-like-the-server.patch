@@ -15,10 +15,10 @@ Subject: [PATCH] fix: show oversized stickers as files like the server does
  create mode 100644 Telegram/SourceFiles/tele/tele_sticker_truth.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index bafc5b0bb564af91cad97298c174339d4639f3ba..19a3227be9ba361a1a1faa7b52fbb8c6e3391ff5 100644
+index 4197e36b72c8d6740122c4ab1e0586fc14be76cc..57e0287d314c4e00054da0ecfef4b66dcc6125e8 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3022,6 +3022,8 @@ PRIVATE
+@@ -3137,6 +3137,8 @@ PRIVATE
      tele/tele_stars_tools.h
      tele/tele_sticker_captions.cpp
      tele/tele_sticker_captions.h
@@ -28,7 +28,7 @@ index bafc5b0bb564af91cad97298c174339d4639f3ba..19a3227be9ba361a1a1faa7b52fbb8c6
      tele/tele_streamer_mode.h
      tele/tele_streaming_audio.cpp
 diff --git a/Telegram/SourceFiles/data/data_document.cpp b/Telegram/SourceFiles/data/data_document.cpp
-index ce3addf77c2977845e33a36a34b088dee8692bae..209e467bab3572ef7b1bbfec3f96eb5681fbd44f 100644
+index a2d1d974949d06c7c131f38d5f55c5b329f553ee..d980a1c8ccf4df2941c4ece110dc9d9d4da3b781 100644
 --- a/Telegram/SourceFiles/data/data_document.cpp
 +++ b/Telegram/SourceFiles/data/data_document.cpp
 @@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -51,7 +51,7 @@ index ce3addf77c2977845e33a36a34b088dee8692bae..209e467bab3572ef7b1bbfec3f96eb56
  
  	auto wasVideoData = isVideoFile() ? std::move(_additional) : nullptr;
 diff --git a/Telegram/SourceFiles/data/data_media_types.cpp b/Telegram/SourceFiles/data/data_media_types.cpp
-index 07bc338586f75d4cd2f71dcb793f7f36ee7aad29..6dc638cd9ffb6d72971d641ece8a9bd1bc8cfdbe 100644
+index 7d7a78839c1caac11ab4183b791a6cf7c13dc60e..1ee83ee5e79aabe8bb53db827a5be8bfe670404b 100644
 --- a/Telegram/SourceFiles/data/data_media_types.cpp
 +++ b/Telegram/SourceFiles/data/data_media_types.cpp
 @@ -1483,11 +1483,12 @@ bool MediaFile::updateSentMedia(const MTPMessageMedia &media) {
@@ -69,7 +69,7 @@ index 07bc338586f75d4cd2f71dcb793f7f36ee7aad29..6dc638cd9ffb6d72971d641ece8a9bd1
  
  std::unique_ptr<HistoryView::Media> MediaFile::createView(
 diff --git a/Telegram/SourceFiles/storage/localimageloader.cpp b/Telegram/SourceFiles/storage/localimageloader.cpp
-index 6f01be63012314fa1c56d501d1211bb8d745bfb8..4dacc204172134915e7aaf83f059d64ab48d4c55 100644
+index a926522242cd9efc7048ddb3596c2d3b7dfad25c..4b83f440bcda9ce462e8fa68d49b12ab24affefb 100644
 --- a/Telegram/SourceFiles/storage/localimageloader.cpp
 +++ b/Telegram/SourceFiles/storage/localimageloader.cpp
 @@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

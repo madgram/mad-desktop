@@ -21,10 +21,10 @@ Subject: [PATCH] feat: filter long lists by date
  create mode 100644 Telegram/SourceFiles/tele/tele_list_dates.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 5a5a7d3460b2c63b779b24e5b413beff93a62731..bafc5b0bb564af91cad97298c174339d4639f3ba 100644
+index 5ba1a3283f32cc162f60c886b99ee1f1295a16a2..4197e36b72c8d6740122c4ab1e0586fc14be76cc 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2962,6 +2962,8 @@ PRIVATE
+@@ -3077,6 +3077,8 @@ PRIVATE
      tele/tele_launch_flags.h
      tele/tele_links.cpp
      tele/tele_links.h
@@ -34,7 +34,7 @@ index 5a5a7d3460b2c63b779b24e5b413beff93a62731..bafc5b0bb564af91cad97298c174339d
      tele/tele_list_previews.h
      tele/tele_name_badges.cpp
 diff --git a/Telegram/SourceFiles/data/data_search_controller.cpp b/Telegram/SourceFiles/data/data_search_controller.cpp
-index 591c5341aaddedf666c5f33652fa9331ca4190cf..a133cad638beb56d49a98e1a3a3ad59c7dd58a36 100644
+index aa1bebffae82e71d96262c56302088b0f5f72729..0683175c19d2d9d0ff9a310a7db9fb12021a6f7a 100644
 --- a/Telegram/SourceFiles/data/data_search_controller.cpp
 +++ b/Telegram/SourceFiles/data/data_search_controller.cpp
 @@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -45,7 +45,7 @@ index 591c5341aaddedf666c5f33652fa9331ca4190cf..a133cad638beb56d49a98e1a3a3ad59c
  
  namespace Api {
  namespace {
-@@ -178,6 +179,11 @@ std::optional<SearchRequest> PrepareSearchRequest(
+@@ -215,6 +216,11 @@ std::optional<SearchRequest> PrepareSearchRequest(
  		offsetId.bare,
  		int64(0),
  		int64(0x3FFFFFFF)));
@@ -57,7 +57,7 @@ index 591c5341aaddedf666c5f33652fa9331ca4190cf..a133cad638beb56d49a98e1a3a3ad59c
  	using Flag = MTPmessages_Search::Flag;
  	return MTPmessages_Search(
  		MTP_flags((topicRootId ? Flag::f_top_msg_id : Flag(0))
-@@ -191,8 +197,8 @@ std::optional<SearchRequest> PrepareSearchRequest(
+@@ -228,8 +234,8 @@ std::optional<SearchRequest> PrepareSearchRequest(
  		MTPVector<MTPReaction>(), // saved_reaction
  		MTP_int(topicRootId),
  		filter,

@@ -5,16 +5,16 @@ Subject: [PATCH] feat: allow screenshots of disappearing media
 
 ---
  .../chat_helpers/ttl_media_layer_widget.cpp         |  3 ++-
- .../media/view/media_view_overlay_widget.cpp        |  2 +-
+ .../media/view/media_view_overlay_protection.cpp    |  3 ++-
  Telegram/SourceFiles/settings/settings_tele.cpp     |  1 +
  Telegram/SourceFiles/tele/tele_options.cpp          | 13 +++++++++++++
  Telegram/SourceFiles/tele/tele_options.h            |  2 ++
  Telegram/SourceFiles/tele/tele_secret_media.cpp     | 10 ++++++++++
  Telegram/SourceFiles/tele/tele_secret_media.h       |  1 +
- 7 files changed, 30 insertions(+), 2 deletions(-)
+ 7 files changed, 31 insertions(+), 2 deletions(-)
 
 diff --git a/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp b/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
-index 240f33386d39d42b1a4f0eef6aa0deb78d616b08..8b4a05b2e6cb9a42a3a28e6c5ac91d0264d7a2c8 100644
+index 5e647e6318f99c71e2709b0adea3d95c8273c95e..9be565af6c44aaf75308206dd245daa4aec9ff92 100644
 --- a/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
 @@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -25,8 +25,8 @@ index 240f33386d39d42b1a4f0eef6aa0deb78d616b08..8b4a05b2e6cb9a42a3a28e6c5ac91d02
  #include "ui/chat/chat_style.h"
  #include "ui/chat/chat_theme.h"
  #include "ui/effects/path_shift_gradient.h"
-@@ -387,7 +388,7 @@ void ShowTTLMediaLayerWidget(
- 	layer->lifetime().add([] { ::Media::Player::instance()->stop(); });
+@@ -465,7 +466,7 @@ void ShowTTLMediaLayerWidget(
+ 	});
  	Core::App().screenshotProtection().addContentReason(
  		controller->widget(),
 -		rpl::single(true),
@@ -34,11 +34,19 @@ index 240f33386d39d42b1a4f0eef6aa0deb78d616b08..8b4a05b2e6cb9a42a3a28e6c5ac91d02
  		layer->lifetime());
  	base::install_event_filter(layer.get(), [=](not_null<QEvent*> e) {
  		if (e->type() == QEvent::KeyPress) {
-diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index 279e34b13f33f1a6b284ae6d7a8ac8c3d4e8d8be..dcd678a65305cad1c0d1ecc526a1ca6c566f7c2a 100644
---- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-+++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -6321,7 +6321,7 @@ bool OverlayWidget::contentNeedsScreenshotProtection() const {
+diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_protection.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_protection.cpp
+index 8b3bd64012a83cb2c7d30a6a8ddabea65abff738..081303312b7e3aa8bcb3d987d6c6e99942b8cfbf 100644
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_protection.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_protection.cpp
+@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/stories/media_stories_view.h"
+ #include "media/view/media_view_group_thumbs.h"
+ #include "platform/platform_specific.h"
++#include "tele/tele_secret_media.h"
+ #include "ui/widgets/rp_window.h"
+ 
+ #include <QtGui/QWindow>
+@@ -24,7 +25,7 @@ bool OverlayWidget::contentNeedsScreenshotProtection() const {
  		return story->forbidsForward();
  	}
  	return (_history && !_history->peer->allowsForwarding())
@@ -46,7 +54,7 @@ index 279e34b13f33f1a6b284ae6d7a8ac8c3d4e8d8be..dcd678a65305cad1c0d1ecc526a1ca6c
 +		|| (_message && Tele::ForbidsCapture(_message));
  }
  
- void OverlayWidget::refreshScreenshotProtection() {
+ void OverlayWidget::applyScreenshotProtection() {
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index 633b880e1b0f36727387e22dee5a770783f5e9bd..b5599484d0391312c19e5181c240681b52aa7e44 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp

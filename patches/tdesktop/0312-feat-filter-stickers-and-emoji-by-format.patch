@@ -23,10 +23,10 @@ Subject: [PATCH] feat: filter stickers and emoji by format
  create mode 100644 Telegram/SourceFiles/tele/tele_sticker_formats.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index a0a8caa943786b3095754ce0a949b7a054cdbe21..a468436811a751a4696d92475f079a19fab44dba 100644
+index 79363d75d2aebde427b4c698a35c7e42916ab421..9e8f957739bd2d1264ec9248be8c0a89b3edf153 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3278,6 +3278,8 @@ PRIVATE
+@@ -3393,6 +3393,8 @@ PRIVATE
      tele/tele_start_param.h
      tele/tele_sticker_captions.cpp
      tele/tele_sticker_captions.h
@@ -488,7 +488,7 @@ index 3b011d7cb98191560cb0c8b3e040c19ce4ce47c6..ca856660fa2bb7ba144e8354f5b45b32
  
  	[[nodiscard]] Main::Session &session() const;
 diff --git a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
-index 0d4dd8d95fe028ce39bc361cddc85c33d4d1910b..9e3afc2ea0e82b69994e70d887f5a1b800fa18ff 100644
+index 21cb7dfd80c439d87368a31bec609235c7e9801a..2535fffb6e78366501e65ad942ddd8d6820e70cc 100644
 --- a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
 @@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -499,7 +499,7 @@ index 0d4dd8d95fe028ce39bc361cddc85c33d4d1910b..9e3afc2ea0e82b69994e70d887f5a1b8
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/tabbed_search.h"
-@@ -675,12 +676,66 @@ void EmojiListWidget::setupSearch() {
+@@ -674,12 +675,66 @@ void EmojiListWidget::setupSearch() {
  		});
  		_searchQueries.fire_copy(_nextSearchQuery);
  	}, session, type);
@@ -566,7 +566,7 @@ index 0d4dd8d95fe028ce39bc361cddc85c33d4d1910b..9e3afc2ea0e82b69994e70d887f5a1b8
  }
  
  void EmojiListWidget::refreshSearchColors() {
-@@ -729,6 +784,8 @@ void EmojiListWidget::applyNextSearchQuery() {
+@@ -728,6 +783,8 @@ void EmojiListWidget::applyNextSearchQuery() {
  			_searchShortcutsScroll = 0;
  			_searchShortcutsScrollMax = 0;
  			_searchShortcutsDragging = false;
@@ -575,7 +575,7 @@ index 0d4dd8d95fe028ce39bc361cddc85c33d4d1910b..9e3afc2ea0e82b69994e70d887f5a1b8
  		}
  		resizeToWidth(width());
  		_recentShownCount = searching
-@@ -1174,6 +1231,7 @@ void EmojiListWidget::showSearchResults() {
+@@ -1173,6 +1230,7 @@ void EmojiListWidget::showSearchResults() {
  		}
  		fillCloudSearchResults();
  	}
@@ -615,7 +615,7 @@ index c9257e17d0b242b2e5a71d5348397e1bb9c8b499..7dce673bf71fdaa9f679bfa04dfabe1b
  	const int _staticCount = 0;
  	StickersListFooter *_footer = nullptr;
 diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-index a0c30cc66cab6805f5bf36e4de02279f91c662cd..7c2aee2c1141d28e9f0e0882cd8cf3561ec44181 100644
+index 3f292e084d1a12e98b47beff0a0e6f4ad7ed54e6..a283336b0ef25b8113cc3ac6c5377f80bec7fdd4 100644
 --- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 @@ -48,6 +48,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -728,10 +728,10 @@ index 2ce2400182da8977a69471f36ee5d0e9de13e980..3f724284bea4350b771c1317b652c484
  	std::unique_ptr<LocalStickersManager> _localSetsManager;
  	ChannelData *_megagroupSet = nullptr;
 diff --git a/Telegram/SourceFiles/settings/sections/settings_chat.cpp b/Telegram/SourceFiles/settings/sections/settings_chat.cpp
-index 7e0e6c0083805991cf39a9448a63e5bbe4561b40..d227d98714df245f2c1a2123349c22e14caa8e4e 100644
+index d089c20ba0eaab6b5c79489432d6e409e4fe0201..4c028be378320fdce35175f713fad942653dcebf 100644
 --- a/Telegram/SourceFiles/settings/sections/settings_chat.cpp
 +++ b/Telegram/SourceFiles/settings/sections/settings_chat.cpp
-@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/localstorage.h"
  #include "support/support_common.h"
  #include "support/support_templates.h"
@@ -739,7 +739,7 @@ index 7e0e6c0083805991cf39a9448a63e5bbe4561b40..d227d98714df245f2c1a2123349c22e1
  #include "ui/boxes/choose_font_box.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/attach/attach_extensions.h"
-@@ -1486,6 +1487,7 @@ void SetupStickersEmoji(
+@@ -1485,6 +1486,7 @@ void SetupStickersEmoji(
  			{ .rippleShape = true },
  		} });
  	}

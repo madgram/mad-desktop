@@ -27,10 +27,10 @@ index 7bd4b20f2d77f06eb741e1aa6f2bbf009685fcc5..d706326fa321527cf805d5e404d842a2
 +  "Zooming and rotating photos and videos glide to the new size.": "Фото и видео плавно меняют размер при зуме и повороте."
  }
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index 1ee25019717ba5e772bdc5fdd32e599f4e24410b..0452231d7d45c8a19349da4caf020f808d22b77d 100644
+index e64373e1fdc9e304fe8070197c2dc809ce822675..939115f64472c7f846b0dd6b8917ac7deab701d5 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -5754,7 +5754,18 @@ void OverlayWidget::playbackControlsRotate() {
+@@ -5887,7 +5887,18 @@ void OverlayWidget::playbackControlsRotate() {
  			redisplayContent();
  		}
  	}
@@ -50,7 +50,7 @@ index 1ee25019717ba5e772bdc5fdd32e599f4e24410b..0452231d7d45c8a19349da4caf020f80
  		_geometryAnimation.start(
  			[=] { update(); },
  			0.,
-@@ -7990,14 +8001,7 @@ void OverlayWidget::setZoomLevel(
+@@ -8153,14 +8164,7 @@ void OverlayWidget::setZoomLevel(
  		_y = int(base::SafeRound(ny / (-z + 1) + anchorY));
  	}
  	snapXY();
@@ -67,10 +67,10 @@ index 1ee25019717ba5e772bdc5fdd32e599f4e24410b..0452231d7d45c8a19349da4caf020f80
  }
  
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.h b/Telegram/SourceFiles/media/view/media_view_overlay_widget.h
-index 5c9e8402d8d6f85202a358eb01a44fb30ba97ada..98bd2fa788ca11c5984dd1a393f207cf881a9c48 100644
+index b5dff597a3c6ee767c5c5c41b8dba24bf6cbccbc..0cb0078d4dee7337071a3f77ac9e1a7ce791cdd6 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.h
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.h
-@@ -260,6 +260,7 @@ private:
+@@ -266,6 +266,7 @@ private:
  	void playbackControlsFromFullScreen() override;
  	void playbackControlsToPictureInPicture() override;
  	void playbackControlsRotate() override;

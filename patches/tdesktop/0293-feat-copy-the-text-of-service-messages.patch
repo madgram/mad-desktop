@@ -12,10 +12,10 @@ Subject: [PATCH] feat: copy the text of service messages
  5 files changed, 54 insertions(+), 8 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 4be953e723446353b9cba23c71e46a58245f05f5..852daec2eb22796f312dffaf2cf5902f2d942894 100644
+index 03dfba4dab20bca3b8f85040cb4d58b5a7599e34..5159578057b40351e8dc5f76705753c1c8a199e2 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
-@@ -3812,6 +3812,12 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3814,6 +3814,12 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  				if (view) {
  					Tgw::AddLogAction(_menu, view, controller->uiShow());
  				}
@@ -29,10 +29,10 @@ index 4be953e723446353b9cba23c71e46a58245f05f5..852daec2eb22796f312dffaf2cf5902f
  		}
  		if (!actionText.isEmpty()) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 1ca7235c8e4bb2a1174b18c6fe977f8e06092e76..76dc832e5f20ed22cd16d04be3951f1c50d1a952 100644
+index bd2463bae8ee97de59768c66133a3d0f224bad98..4b03487d7cc8f7795c2c173229bed6d62f5ff687 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -1923,8 +1923,13 @@ void FillContextMenuItems(
+@@ -1936,8 +1936,13 @@ void FillContextMenuItems(
  		if (const auto document = media ? media->getDocument() : nullptr) {
  			AddDocumentActions(result, document, view->data(), list);
  		}

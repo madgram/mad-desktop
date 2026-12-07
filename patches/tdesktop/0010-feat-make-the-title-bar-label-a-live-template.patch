@@ -17,10 +17,10 @@ Subject: [PATCH] feat: make the title bar label a live template
  create mode 100644 Telegram/SourceFiles/tele/tele_title.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 32e499ddc4c120b3840eb978fce5e7b7d2fd788c..02d683f04fe81122e33fee0d6aa20bd7d4657404 100644
+index 666d1eda52278952124c1ee5dcd2bd835dbb3113..9df7c43cca8ff9da88bb6ab74ae23d0dc8a88905 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2800,6 +2800,8 @@ PRIVATE
+@@ -2915,6 +2915,8 @@ PRIVATE
      tele/tele_options.h
      tele/tele_shortcuts.cpp
      tele/tele_shortcuts.h
@@ -587,7 +587,7 @@ index f469c8cda38471623fb6b02ef4e65976373424f0..c5365571e3ab23a66bbfb46a09d5a52f
  
  	rpl::merge(
 diff --git a/Telegram/SourceFiles/window/main_window.cpp b/Telegram/SourceFiles/window/main_window.cpp
-index 5142c58a0212a47a3fd5c4c46dd5526106b301c7..220dd3bd6f463e16f74a43f7ac59fed7a350b295 100644
+index 629a992e2d66f7dfcd32c409778679af729be8f0..b515e40863712f63f151c75564516da98b04025b 100644
 --- a/Telegram/SourceFiles/window/main_window.cpp
 +++ b/Telegram/SourceFiles/window/main_window.cpp
 @@ -30,7 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -599,7 +599,7 @@ index 5142c58a0212a47a3fd5c4c46dd5526106b301c7..220dd3bd6f463e16f74a43f7ac59fed7
  #include "tray.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/title_sub_widget.h"
-@@ -736,7 +736,13 @@ void MainWindow::setupCanaryTitleLabel() {
+@@ -738,7 +738,13 @@ void MainWindow::setupCanaryTitleLabel() {
  	const auto label = Ui::CreateTitleSubWidget(
  		title,
  		st::titleSubWidgetStyle,
@@ -614,7 +614,7 @@ index 5142c58a0212a47a3fd5c4c46dd5526106b301c7..220dd3bd6f463e16f74a43f7ac59fed7
  		layout->value(
  		) | rpl::map([](const Ui::Platform::TitleLayout &layout) {
  			return layout.onLeft() ? style::al_right : style::al_left;
-@@ -752,8 +758,9 @@ void MainWindow::setupCanaryTitleLabel() {
+@@ -754,8 +760,9 @@ void MainWindow::setupCanaryTitleLabel() {
  
  QString MainWindow::nativeTitleSuffix() const {
  	const auto title = titleWidget();

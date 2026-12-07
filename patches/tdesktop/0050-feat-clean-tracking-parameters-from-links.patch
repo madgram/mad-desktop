@@ -20,10 +20,10 @@ Subject: [PATCH] feat: clean tracking parameters from links
  create mode 100644 Telegram/SourceFiles/tele/tele_links.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 7aac9d8c85a8a4847a325d2206ffac528c05835b..7b4a2858bb3513b4e535999498757b43425438c9 100644
+index aab315d91fa38a2c71586d4f9db62599aa356856..99acb3ba0153ad48a1c347128f027a0118651e0e 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2830,6 +2830,8 @@ PRIVATE
+@@ -2945,6 +2945,8 @@ PRIVATE
      tele/tele_message_menu.h
      tele/tele_jump_to_first.cpp
      tele/tele_jump_to_first.h
@@ -71,10 +71,10 @@ index b9e294d86ff33ccccf6764fd309112819de4a01a..b1bb6ab0faf56e87670f198b0a5dca7c
  		session,
  		action,
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index 80dc7d3a29eb51652cc9bc68d5d2c17428e1ef55..33b6f7258e6d071541c516a3e2d1c67b4a5cf02a 100644
+index f57196457c483b8959fbb0b3f76b8f7520d91891..a0e78d4aae6247e95d7acc87cf7daf5a0aced0bc 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -101,6 +101,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_helper.h"
  #include "tele/tele_calcmula.h"
  #include "tele/tele_ghost.h"
@@ -82,7 +82,7 @@ index 80dc7d3a29eb51652cc9bc68d5d2c17428e1ef55..33b6f7258e6d071541c516a3e2d1c67b
  #include "tele/tele_secret_media.h"
  #include "tgw/tgw_storage.h"
  #include "ui/boxes/confirm_box.h"
-@@ -4868,6 +4869,7 @@ void ApiWrap::sendMessage(
+@@ -5017,6 +5018,7 @@ void ApiWrap::sendMessage(
  		history,
  		_session->user()).flags;
  	TextUtilities::PrepareForSending(left, prepareFlags);
@@ -91,18 +91,18 @@ index 80dc7d3a29eb51652cc9bc68d5d2c17428e1ef55..33b6f7258e6d071541c516a3e2d1c67b
  	auto lastMessage = (HistoryItem*)nullptr;
  
 diff --git a/Telegram/SourceFiles/core/click_handler_types.cpp b/Telegram/SourceFiles/core/click_handler_types.cpp
-index 138f189d993fc41a623865e4419a6ef6ec83a082..696536ce51f57e5b1d0950e5239d099d31774afa 100644
+index 361a01888b1e7b750305f40fb2a55343211a409a..cd53f405ddc48faf555884bc30f5a45766b19400 100644
 --- a/Telegram/SourceFiles/core/click_handler_types.cpp
 +++ b/Telegram/SourceFiles/core/click_handler_types.cpp
-@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_session.h"
+@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "wallet/wallet_panel.h"
  #include "window/window_controller.h"
  #include "window/window_session_controller.h"
 +#include "tele/tele_links.h"
  #include "tele/tele_options.h"
  #include "window/window_session_controller_link_info.h"
- #include "apiwrap.h"
-@@ -508,6 +509,7 @@ void HiddenUrlClickHandler::Open(QString url, QVariant context) {
+ 
+@@ -512,6 +513,7 @@ void HiddenUrlClickHandler::Open(QString url, QVariant context) {
  		url = external;
  	}
  	url = Core::TryConvertUrlToLocal(url);
@@ -111,10 +111,10 @@ index 138f189d993fc41a623865e4419a6ef6ec83a082..696536ce51f57e5b1d0950e5239d099d
  		return;
  	}
 diff --git a/Telegram/SourceFiles/core/ui_integration.cpp b/Telegram/SourceFiles/core/ui_integration.cpp
-index b2e85e87ecb54e3a501983f92b6ce61013b2d2bc..decfe904909d35a040cf2418eafb8bfc2bc9d4fa 100644
+index 3fcc29e07e36de1c059b6e1a668d77de74543fd0..f6c77e62ff487867550bec372899bb1c98fb9380 100644
 --- a/Telegram/SourceFiles/core/ui_integration.cpp
 +++ b/Telegram/SourceFiles/core/ui_integration.cpp
-@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "mainwindow.h"
  #include "base/unixtime.h"
  #include "tele/tele_app_links.h"
@@ -122,7 +122,7 @@ index b2e85e87ecb54e3a501983f92b6ce61013b2d2bc..decfe904909d35a040cf2418eafb8bfc
  #include "styles/style_chat_helpers.h"
  
  #include <QtCore/QDateTime>
-@@ -463,7 +464,7 @@ bool UiIntegration::handleUrlClick(
+@@ -466,7 +467,7 @@ bool UiIntegration::handleUrlClick(
  	// unless the url itself was given to us by the server for this login.
  	const auto url = context.value<ClickHandlerContext>().keepWebAuthTokens
  		? original

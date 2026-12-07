@@ -16,7 +16,7 @@ Subject: [PATCH] fix: hidden messages leave no gaps, stray dates or unread
  8 files changed, 46 insertions(+), 11 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history.cpp b/Telegram/SourceFiles/history/history.cpp
-index 79e493bed55194d849a666a6265710158ea6b9f5..fa4d096887ac6759d7f25b9bab8f78dc707f19dc 100644
+index 33db3da502d5f98d8f97360930e5ceb9662e03d8..0eaa1fa2b6233ed563ee4efe5a46b68df1f02ad9 100644
 --- a/Telegram/SourceFiles/history/history.cpp
 +++ b/Telegram/SourceFiles/history/history.cpp
 @@ -2176,7 +2176,9 @@ void History::calculateFirstUnreadMessage() {
@@ -31,10 +31,10 @@ index 79e493bed55194d849a666a6265710158ea6b9f5..fa4d096887ac6759d7f25b9bab8f78dc
  					return;
  				}
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 7c1383776fddd9246bfa33cb7933a556c27b911a..120381a3ec2476034f21e503484820dc07a8668c 100644
+index 65a910a5c21681b203fd680b1f80a42df6f1b8c7..f9f080c82b108d39a4190155e57ab683d0dff6b7 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
-@@ -5187,7 +5187,8 @@ void HistoryInner::setupThanosEffect() {
+@@ -5192,7 +5192,8 @@ void HistoryInner::setupThanosEffect() {
  					&& item->history() != migrated()) {
  					return nullptr;
  				}
@@ -45,10 +45,10 @@ index 7c1383776fddd9246bfa33cb7933a556c27b911a..120381a3ec2476034f21e503484820dc
  			.itemTop = [=](not_null<const HistoryView::Element*> view) {
  				return itemTop(view);
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index f0df5abeebcd1c8ba4472d8e60fa1d421f0a4d04..d4f7b7206d296625101b107570b79d42167c244d 100644
+index 96e7239ebc7e175fa332f519fa8aa84292591da6..7fa349e7db9b1e40d524e59728cbd8458577922b 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -2634,7 +2634,7 @@ bool Element::isInOneBunchWithPrevious() const {
+@@ -2652,7 +2652,7 @@ bool Element::isInOneBunchWithPrevious() const {
  void Element::recountAttachToPreviousInBlocks() {
  	if (isHidden() || data()->isEmpty()) {
  		if (const auto next = nextDisplayedInBlocks()) {
@@ -57,7 +57,7 @@ index f0df5abeebcd1c8ba4472d8e60fa1d421f0a4d04..d4f7b7206d296625101b107570b79d42
  		} else if (const auto previous = previousDisplayedInBlocks()) {
  			previous->setAttachToNext(false);
  		}
-@@ -2801,6 +2801,7 @@ void Element::refreshIfHiddenChanged() const {
+@@ -2819,6 +2819,7 @@ void Element::refreshIfHiddenChanged() const {
  		Pending.remove(id);
  		if (const auto item = session->data().message(id)) {
  			session->data().requestItemViewRefresh(item);
@@ -66,10 +66,10 @@ index f0df5abeebcd1c8ba4472d8e60fa1d421f0a4d04..d4f7b7206d296625101b107570b79d42
  	});
  }
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index f8582fdfea02ee5f6fc2a666e0ca0d5f6386ca72..da926f3b7cf92e671eac452dd4e0029443c37b8e 100644
+index df49293ed4e0e893fb39002f59638f99350a1dc5..daf387dd68d90c4e54c796728580ed3310b02f91 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-@@ -6187,7 +6187,7 @@ void ListWidget::setupThanosEffect() {
+@@ -6291,7 +6291,7 @@ void ListWidget::setupThanosEffect() {
  			.viewForItem = [=](not_null<const HistoryItem*> item)
  					-> HistoryView::Element* {
  				const auto i = _views.find(item);
@@ -78,7 +78,7 @@ index f8582fdfea02ee5f6fc2a666e0ca0d5f6386ca72..da926f3b7cf92e671eac452dd4e00294
  					? i->second.get()
  					: nullptr;
  			},
-@@ -6259,11 +6259,9 @@ void ListWidget::refreshAttachmentsAtIndex(int index) {
+@@ -6363,11 +6363,9 @@ void ListWidget::refreshAttachmentsAtIndex(int index) {
  	Expects(index >= 0 && index < _items.size());
  
  	const auto from = [&] {
@@ -93,7 +93,7 @@ index f8582fdfea02ee5f6fc2a666e0ca0d5f6386ca72..da926f3b7cf92e671eac452dd4e00294
  			}
  		}
  		return index;
-@@ -6300,13 +6298,29 @@ void ListWidget::refreshAttachmentsFromTill(int from, int till) {
+@@ -6404,13 +6402,29 @@ void ListWidget::refreshAttachmentsFromTill(int from, int till) {
  		}
  		return nullptr;
  	};
@@ -125,7 +125,7 @@ index f8582fdfea02ee5f6fc2a666e0ca0d5f6386ca72..da926f3b7cf92e671eac452dd4e00294
  		} else {
  			next->refreshForumThreadBar(view, showBars);
  			const auto viewDate = view->dateTime();
-@@ -6322,6 +6336,9 @@ void ListWidget::refreshAttachmentsFromTill(int from, int till) {
+@@ -6426,6 +6440,9 @@ void ListWidget::refreshAttachmentsFromTill(int from, int till) {
  	}
  	if (till == int(_items.size())) {
  		_items.back()->setAttachToNext(false);
@@ -136,7 +136,7 @@ index f8582fdfea02ee5f6fc2a666e0ca0d5f6386ca72..da926f3b7cf92e671eac452dd4e00294
  }
  
 diff --git a/Telegram/SourceFiles/history/view/history_view_service_message.cpp b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
-index e94989c43a11e6f4b46233a623f5a6b4c3157a61..67e3b4d30434bdd66c3c1013c01b72b08c3e4a7b 100644
+index 5b01399a9836673ce796d32d0fa5b0f9de9a2b25..8db7e5cd51441f4370a0774e43c6ede8a7d45352 100644
 --- a/Telegram/SourceFiles/history/view/history_view_service_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
 @@ -609,6 +609,9 @@ int Service::marginTop() const {

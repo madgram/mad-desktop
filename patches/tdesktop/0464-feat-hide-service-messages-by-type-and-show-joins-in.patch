@@ -21,10 +21,10 @@ Subject: [PATCH] feat: hide service messages by type and show joins in one
  create mode 100644 Telegram/SourceFiles/tele/tele_service_messages.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 456fd72526dd8f27468f78924671ec7c84eaa9e7..57673b2d340284bdd17cfc1f1f8473aedb30ef77 100644
+index 7baabbb29ddd57d0efe77fdbfb8e59db343c9bad..fb1291f3b1f0aa35bbe7832ef1aeb949660230cc 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3433,6 +3433,8 @@ PRIVATE
+@@ -3548,6 +3548,8 @@ PRIVATE
      tele/tele_quick_modes.h
      tele/tele_read_all.cpp
      tele/tele_read_all.h
@@ -66,7 +66,7 @@ index 5c0efce2a106e943997f7ef59aee2d1b65860e2a..78dcb3e8492bb0f465b1ebb443c72b7a
 +  ]
  }
 diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
-index cc72b404cb55cc44fe267b64903abfb9a6a0eb08..783729cb82a507e732f0019b76e15effba622917 100644
+index bf01684322520eead057ef1e1597fe61924b97e3..dbb807550ec5f4efc9de729ec18356c705a98db0 100644
 --- a/Telegram/SourceFiles/history/history_item.cpp
 +++ b/Telegram/SourceFiles/history/history_item.cpp
 @@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -77,7 +77,7 @@ index cc72b404cb55cc44fe267b64903abfb9a6a0eb08..783729cb82a507e732f0019b76e15eff
  #include "tele/tele_shot.h"
  #include "tgw/tgw_media.h"
  #include "ui/text/format_values.h"
-@@ -6298,6 +6299,7 @@ void HistoryItem::applyServiceDateEdition(const MTPDmessageService &data) {
+@@ -6311,6 +6312,7 @@ void HistoryItem::applyServiceDateEdition(const MTPDmessageService &data) {
  }
  
  void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
@@ -86,10 +86,10 @@ index cc72b404cb55cc44fe267b64903abfb9a6a0eb08..783729cb82a507e732f0019b76e15eff
  		auto result = PreparedServiceText();
  		const auto &users = action.vusers().v;
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index bf5f1fbc581f0d201cdb4a9d64f37aa57ceea78c..56dd8f4830b40a4c435cfd4d5a9e644eda2103db 100644
+index 57169b3bf25a269c83e7978f098fd16efa08b80b..1dfcbe87f025d11a41083209e74c3c06f0e8acbc 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_options.h"
  #include "tele/tele_recover_forwarded.h"
  #include "tele/tele_send_order.h"
@@ -97,7 +97,7 @@ index bf5f1fbc581f0d201cdb4a9d64f37aa57ceea78c..56dd8f4830b40a4c435cfd4d5a9e644e
  #include "tele/tele_shot.h"
  #include "tele/tele_shot_sharp.h"
  #include "tele/tele_time.h"
-@@ -1667,7 +1668,8 @@ bool Element::isHidden() const {
+@@ -1685,7 +1686,8 @@ bool Element::isHidden() const {
  		|| Tele::IgnoredHidden(this)
  		|| Tele::Scripting::DecoratedHidden(data())
  		|| Tele::CommunityServiceHidden(this)
@@ -107,7 +107,7 @@ index bf5f1fbc581f0d201cdb4a9d64f37aa57ceea78c..56dd8f4830b40a4c435cfd4d5a9e644e
  }
  
  void Element::overrideMedia(std::unique_ptr<Media> media) {
-@@ -1965,6 +1967,9 @@ int Element::textHeightFor(int textWidth) const {
+@@ -1983,6 +1985,9 @@ int Element::textHeightFor(int textWidth) const {
  }
  
  auto Element::contextDependentServiceText() -> TextWithLinks {
@@ -118,7 +118,7 @@ index bf5f1fbc581f0d201cdb4a9d64f37aa57ceea78c..56dd8f4830b40a4c435cfd4d5a9e644e
  	if (item->Has<HistoryServiceGramTransfer>() && !Tele::NoMoney()) {
  		auto prepared = item->prepareGramTransferText(false);
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index 6f580de6dd7bb6185aba090056412413670113d1..846b6802350c04cbe5775adbb9d77e1e506f2d56 100644
+index 9c2ca0d369189e1efaed1b3ff479f31de92fd7ab..ffb8f470f0016ef92d4e6b9e31ff9a4c270cd4fd 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -129,7 +129,7 @@ index 6f580de6dd7bb6185aba090056412413670113d1..846b6802350c04cbe5775adbb9d77e1e
  #include "tgw/tgw_storage.h"
  #include "ui/layers/generic_box.h"
  #include "ui/text/text_utilities.h"
-@@ -312,6 +313,7 @@ Session::Session(
+@@ -308,6 +309,7 @@ Session::Session(
  	Tele::SetupProtectedCopies(this);
  	Tele::SetupCommunities(this);
  	Tele::SetupGiftOffers(this);

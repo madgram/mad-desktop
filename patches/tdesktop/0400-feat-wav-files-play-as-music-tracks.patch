@@ -22,10 +22,10 @@ Subject: [PATCH] feat: wav files play as music tracks
  create mode 100644 Telegram/SourceFiles/tele/tele_wav_music.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 5eb3bffabb98ac87fbbda78779baf5035673be3b..8f5c68fc605aeceac1fe72ff0e4e5bf1f0b224ca 100644
+index 1a3f6eaa93791ef4c434d5dbb119810b83a55bf9..8f825fa28dcb393f8c2abcdd4d23a32d113587cd 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2815,6 +2815,8 @@ PRIVATE
+@@ -2930,6 +2930,8 @@ PRIVATE
      tele/tele_mad_badge_card.h
      tele/tele_single_paths.cpp
      tele/tele_single_paths.h
@@ -48,7 +48,7 @@ index 014ef0576102358b17ec8274662a84ecbb8751ce..a83ea3a1ca959e79e32686fcef288025
 +  "WAV files are sent and shown as tracks in the player. Files already loaded change after a restart.": "WAV-файлы отправляются и показываются треками в плеере. Уже загруженные файлы поменяются после перезапуска."
  }
 diff --git a/Telegram/SourceFiles/data/data_document.cpp b/Telegram/SourceFiles/data/data_document.cpp
-index bc66e945df85102060b869ee92b3b59679e21469..23cf5617d8bf4b8d975b2e704f8f083c54d52681 100644
+index e9007ff3018b4c6e7fcd99d57f502b9a6c96da8c..5a36beb559cfe84faa9fb9ccfe00d417908ca1e2 100644
 --- a/Telegram/SourceFiles/data/data_document.cpp
 +++ b/Telegram/SourceFiles/data/data_document.cpp
 @@ -42,7 +42,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -76,10 +76,10 @@ index bc66e945df85102060b869ee92b3b59679e21469..23cf5617d8bf4b8d975b2e704f8f083c
  		using Type = Core::NameType;
  		if (type == VideoDocument
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_document.cpp b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
-index 49e2fd07302ca18803faaebea7f501ff9a3223b1..ad42ff0a633c7f007fadf98b6a62aef07cce8aab 100644
+index 2f103dbb588d308853a4079d62a4747f61e523a4..49b45dd1381a61001eaacc8a338598b3198302de 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_document.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
-@@ -1632,7 +1632,7 @@ int Document::thumbedLinkMaxWidth() const {
+@@ -1656,7 +1656,7 @@ int Document::thumbedLinkMaxWidth() const {
  }
  
  void Document::setStatusSize(int64 newSize, TimeId realDuration) const {
@@ -104,7 +104,7 @@ index 23be7bf018c028347d22ebc48ec7c2f36d9e9cf4..01dbee7961d2c660ecf64f6d50d9fcef
  	AddGroupTitle(builder, u"Sponsored"_q);
  	AddOptionToggle(builder, ::Tele::kOptionHideSponsored);
 diff --git a/Telegram/SourceFiles/storage/localimageloader.cpp b/Telegram/SourceFiles/storage/localimageloader.cpp
-index be7e26119b232c41467c728eea139c99effc76fe..e20655706548176edd818b57b511257d14c9072f 100644
+index 66bc88d5f62c8f6a852f1bf11ee48e06ff589c67..c44c66afcf9eb97bef382a7cad0deeaf41abfa82 100644
 --- a/Telegram/SourceFiles/storage/localimageloader.cpp
 +++ b/Telegram/SourceFiles/storage/localimageloader.cpp
 @@ -39,9 +39,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

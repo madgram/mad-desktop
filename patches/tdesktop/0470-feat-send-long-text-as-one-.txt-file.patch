@@ -18,10 +18,10 @@ Subject: [PATCH] feat: send long text as one .txt file
  create mode 100644 Telegram/SourceFiles/tele/tele_long_text.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 217e8551306a6d41fff61eca9f7e70f5dfc104e8..3f59419c829adcb681776b7e90f220df04635b68 100644
+index 0f4639914987c1face368ecaef7cbddfc3af863a..53f066b1fe17b0605782de78c18ed02ba8e7cc0a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3443,6 +3443,8 @@ PRIVATE
+@@ -3558,6 +3558,8 @@ PRIVATE
      tele/tele_sleep_timer.h
      tele/tele_extract_audio.cpp
      tele/tele_extract_audio.h
@@ -44,10 +44,10 @@ index 5c2eaf3b76a15a0c404d66699f4a07721a88498f..b70055e52da5034f521294442fd03ec7
 +  "Only text over the message length limit.": "Только текст длиннее лимита сообщения."
  }
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index c1f4751460be222d939b12a44df8003c576e74d8..0dce7ae9771524ad7b1fcd5ed207cff86326a590 100644
+index 84d36425be2110b778504dea077ad5f772a68880..3c182539dc5a9498509b164c7d45e7c761403b3c 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -117,6 +117,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_kept_chats.h"
  #include "tele/tele_links.h"
  #include "tele/tele_local_drafts.h"
@@ -55,9 +55,9 @@ index c1f4751460be222d939b12a44df8003c576e74d8..0dce7ae9771524ad7b1fcd5ed207cff8
  #include "tele/tele_options.h"
  #include "tele/tele_protected.h"
  #include "tele/tele_recent_emoji.h"
-@@ -4886,6 +4887,8 @@ void ApiWrap::sendMessage(
- 		return;
- 	} else if (Tele::CalcmulaMessage(message)) {
+@@ -5030,6 +5031,8 @@ void ApiWrap::sendMessage(
+ 			finished(true);
+ 		}
  		return;
 +	} else if (Tele::SendLongTextAsFile(message)) {
 +		return;

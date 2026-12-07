@@ -9,7 +9,7 @@ Subject: [PATCH] fix: comments full of hidden messages stop jumping between
  1 file changed, 25 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 3d1eba06c5acba747164771e1f3e31a0786fdcca..f8582fdfea02ee5f6fc2a666e0ca0d5f6386ca72 100644
+index b1dc87fbbd460a63e25ba614478868bd49e6a0bc..df49293ed4e0e893fb39002f59638f99350a1dc5 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -132,6 +132,7 @@ constexpr auto kPreloadIfLessThanScreens = 2;
@@ -20,7 +20,7 @@ index 3d1eba06c5acba747164771e1f3e31a0786fdcca..f8582fdfea02ee5f6fc2a666e0ca0d5f
  constexpr auto kScrollDateHideOnDayCrossingTimeout = crl::time(3000);
  constexpr auto kSendingLandingArmTimeout = crl::time(1000);
  constexpr auto kSendingLandingSettleTimeout = crl::time(600);
-@@ -2618,6 +2619,22 @@ void ListWidget::checkMoveToOtherViewer() {
+@@ -2683,6 +2684,22 @@ void ListWidget::checkMoveToOtherViewer() {
  		- kPreloadIfLessThanScreens;
  	auto minUniversalIdDelta = (minScreenDelta * visibleHeight)
  		/ _itemAverageHeight;
@@ -43,7 +43,7 @@ index 3d1eba06c5acba747164771e1f3e31a0786fdcca..f8582fdfea02ee5f6fc2a666e0ca0d5f
  	const auto preloadAroundMessage = [&](int index) {
  		Expects(index >= 0 && index < _items.size());
  
-@@ -2629,7 +2646,7 @@ void ListWidget::checkMoveToOtherViewer() {
+@@ -2694,7 +2711,7 @@ void ListWidget::checkMoveToOtherViewer() {
  		}
  		if (!preloadRequired) {
  			Assert(_aroundIndex >= 0);
@@ -52,7 +52,7 @@ index 3d1eba06c5acba747164771e1f3e31a0786fdcca..f8582fdfea02ee5f6fc2a666e0ca0d5f
  			preloadRequired = (delta >= minUniversalIdDelta);
  		}
  		if (preloadRequired) {
-@@ -2637,6 +2654,13 @@ void ListWidget::checkMoveToOtherViewer() {
+@@ -2702,6 +2719,13 @@ void ListWidget::checkMoveToOtherViewer() {
  			_aroundPosition = itemPosition;
  			_aroundIndex = index;
  			refreshViewer();

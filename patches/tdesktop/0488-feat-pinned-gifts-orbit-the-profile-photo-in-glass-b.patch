@@ -19,10 +19,10 @@ Subject: [PATCH] feat: pinned gifts orbit the profile photo in glass bubbles
  create mode 100644 Telegram/SourceFiles/tele/tele_profile_gift_bubbles.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 133f2b062c9d181d5dc52f35534a1fbd2ad751a0..015ddda883a5e0625a740ce01631d7ace6b564b0 100644
+index 3291b52e31998ffbf04e5c89dc2f1a5bcb7b1e5c..02b68fb715d3f7623f2fe0014dad66a15f6612c2 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3321,6 +3321,8 @@ PRIVATE
+@@ -3436,6 +3436,8 @@ PRIVATE
      tele/tele_phones.h
      tele/tele_pin_sets.cpp
      tele/tele_pin_sets.h
@@ -45,10 +45,10 @@ index 24302c9796c2e95bca4347d6ca9a6d1459d2e950..fbe0618cc030eeab75a2578e936d40b6
    "Filter stickers and emoji by format": "Фильтрация стикеров и эмодзи по формату",
    "Fit to 64 KB": "Сжать до 64 КБ",
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c3572d26d5d1 100644
+index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb0389f74d 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_calls.h"
  #include "tele/tele_onlines.h"
  #include "tele/tele_options.h"
@@ -56,7 +56,7 @@ index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c357
  #include "tele/tele_profile_photo_bg.h"
  #include "tele/tele_verify_details.h"
  #include "ui/boxes/show_or_premium_box.h"
-@@ -3192,8 +3193,9 @@ void TopBar::paintEvent(QPaintEvent *e) {
+@@ -3207,8 +3208,9 @@ void TopBar::paintEvent(QPaintEvent *e) {
  		paintAnimatedPattern(p, clipBounds, geometry);
  	}
  
@@ -68,7 +68,7 @@ index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c357
  		paintPinnedToTopGifts(p, clipBounds, geometry);
  	}
  
-@@ -3201,6 +3203,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
+@@ -3216,6 +3218,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
  		paintUserpic(p, geometry);
  		paintStoryOutline(p, geometry);
  	}
@@ -76,7 +76,7 @@ index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c357
  
  	paintTabSubtitle(p);
  }
-@@ -3720,6 +3723,12 @@ void TopBar::setupNewGifts(
+@@ -3735,6 +3738,12 @@ void TopBar::setupNewGifts(
  	}
  
  	_giftsAppearing = std::make_unique<Ui::Animations::Simple>();
@@ -89,7 +89,7 @@ index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c357
  
  	constexpr auto kMaxPinnedToTopGifts = 6;
  
-@@ -3746,6 +3755,7 @@ void TopBar::setupNewGifts(
+@@ -3761,6 +3770,7 @@ void TopBar::setupNewGifts(
  					unique->backdrop.centerColor,
  					anim::with_alpha(unique->backdrop.edgeColor, 0.0),
  					false);
@@ -97,7 +97,7 @@ index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c357
  			}
  		}
  		entry.position = positions[i];
-@@ -3763,6 +3773,9 @@ void TopBar::setupNewGifts(
+@@ -3778,6 +3788,9 @@ void TopBar::setupNewGifts(
  			return base;
  		}());
  		entry.button->show();
@@ -107,7 +107,7 @@ index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c357
  
  		entry.button->setClickedCallback([=, giftData = gift, peer = _peer] {
  			::Settings::ShowSavedStarGiftBox(controller, peer, giftData);
-@@ -3770,6 +3783,9 @@ void TopBar::setupNewGifts(
+@@ -3785,6 +3798,9 @@ void TopBar::setupNewGifts(
  
  		_pinnedToTopGifts.push_back(std::move(entry));
  	}
@@ -117,7 +117,7 @@ index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c357
  	updateGiftButtonsGeometry(_progress.current(), userpicGeometry());
  
  	using namespace ChatHelpers;
-@@ -3825,6 +3841,9 @@ QPointF TopBar::calculateGiftPosition(
+@@ -3840,6 +3856,9 @@ QPointF TopBar::calculateGiftPosition(
  		int position,
  		float64 progress,
  		const QRect &userpicRect) const {
@@ -127,7 +127,7 @@ index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c357
  	const auto acx = userpicRect.x() + userpicRect.width() / 2.;
  	const auto acy = userpicRect.y() + userpicRect.height() / 2.;
  	const auto aw = userpicRect.width();
-@@ -3950,7 +3969,14 @@ void TopBar::paintPinnedToTopGifts(
+@@ -3965,7 +3984,14 @@ void TopBar::paintPinnedToTopGifts(
  				}
  			}
  		}
@@ -143,7 +143,7 @@ index 22590822d2926e07546fab678cd35283c2fcc830..be4ca40ae8211647c2bf2cac0975c357
  			const auto frameSize = frameToRender.width()
  				/ style::DevicePixelRatio();
  			const auto halfFrameSize = frameSize / 2.;
-@@ -3978,6 +4004,9 @@ void TopBar::paintPinnedToTopGifts(
+@@ -3993,6 +4019,9 @@ void TopBar::paintPinnedToTopGifts(
  		}
  	}
  	p.setOpacity(1.);

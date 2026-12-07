@@ -27,10 +27,10 @@ index a83ea3a1ca959e79e32686fcef28802570907391..e38c4497106b75cd619389c3a3b9d02a
 +  "The send button stays in its place, voice and video messages can't be recorded from the message field.": "На её месте остаётся кнопка отправки, записать голосовое или кружок из поля ввода не получится."
  }
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 323dbf496c81569c9a060d40f47b183648d89aff..b695ecc525feb6fe0ca2c9ff517e7d52f0432954 100644
+index f89afdb9b5d8c615c3dd2df6d33e8778c8019452..8c54bb353e36c491c91283c50f6d23cc4fb728b4 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -512,6 +512,9 @@ HistoryWidget::HistoryWidget(
+@@ -528,6 +528,9 @@ HistoryWidget::HistoryWidget(
  		updateControlsVisibility();
  		updateControlsGeometry();
  	}, lifetime());
@@ -40,7 +40,7 @@ index 323dbf496c81569c9a060d40f47b183648d89aff..b695ecc525feb6fe0ca2c9ff517e7d52
  	_reportMessages->addClickHandler([=] { reportSelectedMessages(); });
  	_field->submits(
  	) | rpl::on_next([=](Qt::KeyboardModifiers modifiers) {
-@@ -7305,7 +7308,8 @@ bool HistoryWidget::isSearching() const {
+@@ -7405,7 +7408,8 @@ bool HistoryWidget::isSearching() const {
  }
  
  bool HistoryWidget::showRecordButton() const {
@@ -51,10 +51,10 @@ index 323dbf496c81569c9a060d40f47b183648d89aff..b695ecc525feb6fe0ca2c9ff517e7d52
  		&& !_voiceRecordBar->isRecordingByAnotherBar()
  		&& !hasSendableContent()
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index bf3308105b4cde9ec5476ddb54388533ddac5aca..1c3719b121250dc849bc4cbbc4b8d32695dadcfe 100644
+index c01a10f59f032c7de5860ecb80e7651e7147d55a..073a1e04402e7e2cb8f97e8ce95bbd509f919ff3 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -3027,6 +3027,9 @@ void ComposeControls::init() {
+@@ -3056,6 +3056,9 @@ void ComposeControls::init() {
  	Tele::HideGiftButtonChanges() | rpl::on_next([=] {
  		refreshSendGiftToggle();
  	}, _wrap->lifetime());
@@ -64,7 +64,7 @@ index bf3308105b4cde9ec5476ddb54388533ddac5aca..1c3719b121250dc849bc4cbbc4b8d326
  
  	_hidden.changes(
  	) | rpl::on_next([=] {
-@@ -3227,7 +3230,8 @@ void ComposeControls::orderControls() {
+@@ -3256,7 +3259,8 @@ void ComposeControls::orderControls() {
  }
  
  bool ComposeControls::showRecordButton() const {

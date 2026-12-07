@@ -21,10 +21,10 @@ Subject: [PATCH] feat: import wallets from private keys
  create mode 100644 Telegram/SourceFiles/tele/tele_wallet_keys.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 67c619b92465d27885465f7859172d2ac7492c1b..b32685ea4ab21d95a4a54bedfdefa5b057fc3347 100644
+index 6c329238bea81223a9778b056ea0174939e8cdce..7e68472251ded59fa06f37dd3604aaa425ddfc91 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3307,6 +3307,8 @@ PRIVATE
+@@ -3422,6 +3422,8 @@ PRIVATE
      tele/tele_voice_quality.h
      tele/tele_wallet_address.cpp
      tele/tele_wallet_address.h
@@ -991,7 +991,7 @@ index 0000000000000000000000000000000000000000..b3dfae54e0cd8dec3fe08620179a13ad
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/wallet/wallet_content.cpp b/Telegram/SourceFiles/wallet/wallet_content.cpp
-index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b79ae0c599 100644
+index f78367892abfc9ca8cd2f3de397582135bf8c8f8..fcd4ef1ad88bafe2daf3e31b120cb5959d15c860 100644
 --- a/Telegram/SourceFiles/wallet/wallet_content.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_content.cpp
 @@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -1002,7 +1002,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  #include "tele/tele_wallet_links.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/feature_list.h"
-@@ -5911,7 +5912,8 @@ enum class RecipientError : uchar {
+@@ -5902,7 +5903,8 @@ enum class RecipientError : uchar {
  		|| ParseAddress(text)
  		|| ParseTransferLink(text)
  		|| (text.size() > kRecipientSearchLimit)
@@ -1012,7 +1012,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  		// Rejected addresses and pasted secrets never reach contacts.search.
  		return { .kind = Kind::Invalid };
  	} else if (TextUtilities::PrepareSearchWords(text).isEmpty()) {
-@@ -9972,11 +9974,12 @@ void WalletPhraseBox(
+@@ -9960,11 +9962,12 @@ void WalletPhraseBox(
  	box->setNoContentMargin(true);
  
  	const auto count = int(words.size());
@@ -1027,7 +1027,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  			lt_count,
  			rpl::single(count * 1.) | tr::to_count(),
  			tr::marked),
-@@ -9985,7 +9988,12 @@ void WalletPhraseBox(
+@@ -9973,7 +9976,12 @@ void WalletPhraseBox(
  		st::walletPhraseLottieMargin,
  		st::walletPhraseTextMargin);
  
@@ -1041,7 +1041,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  
  	AddBoxCloseButton(box);
  	box->addButton(tr::lng_about_done(), [=] { box->closeBox(); });
-@@ -10403,7 +10411,11 @@ void WalletPhraseWarningBox(
+@@ -10391,7 +10399,11 @@ void WalletPhraseWarningBox(
  		state->words.reset();
  	};
  	const auto button = box->addButton(BusyFooterLabel(
@@ -1054,7 +1054,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  		state->loading.value()));
  	button->setClickedCallback([=] {
  		if (state->phase == Phase::Authorizing
-@@ -10608,6 +10620,8 @@ void WalletImportBox(
+@@ -10596,6 +10608,8 @@ void WalletImportBox(
  	std::shared_ptr<KeyContext> context,
  	rpl::producer<QString> about);
  
@@ -1063,7 +1063,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  void ShowInvalidSecretWords(
  		std::shared_ptr<Main::SessionShow> show,
  		bool foreign,
-@@ -11172,6 +11186,9 @@ void RequestWalletReplace(
+@@ -11160,6 +11174,9 @@ void RequestWalletReplace(
  				: tr::lng_wallet_created_text(tr::now) },
  			.icon = &st::toastCheckIcon,
  		});
@@ -1073,7 +1073,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	});
  	const auto fail = crl::guard(origin, [=](const QString &error) {
  		unblock();
-@@ -11310,6 +11327,8 @@ void ShowBackupChangeError(
+@@ -11298,6 +11315,8 @@ void ShowBackupChangeError(
  			&show->session(),
  			EnforcementCheckAbout(error))) {
  		show->showBox(std::move(box));
@@ -1082,7 +1082,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	} else if (error == u"BACKUP_PHRASE_OUTDATED"_q) {
  		ShowKeyChangedBox(show, tr::lng_wallet_send_key_changed_text());
  	} else if (error == u"BACKUP_KEY_UNCONFIRMED"_q) {
-@@ -11568,7 +11587,12 @@ void WalletBackupPhraseBox(
+@@ -11556,7 +11575,12 @@ void WalletBackupPhraseBox(
  		st::walletPhraseLottieMargin,
  		st::walletPhraseTextMargin);
  
@@ -1096,7 +1096,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  
  	GuardBackupDisableDismiss(box, show, nullptr, dismissTitle);
  	const auto shownAt = crl::now();
-@@ -11671,6 +11695,7 @@ void WalletBackupQuizBox(
+@@ -11659,6 +11683,7 @@ void WalletBackupQuizBox(
  		Fn<void(Fn<void()> lock)> publishLock,
  		Fn<bool()> abandons,
  		Fn<rpl::producer<QString>()> dismissTitle) {
@@ -1104,7 +1104,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	Expects(int(words.size()) >= kBackupQuizWordCount);
  
  	box->setWidth(st::boxWideWidth);
-@@ -11790,7 +11815,19 @@ void CollectBackupPhrase(
+@@ -11778,7 +11803,19 @@ void CollectBackupPhrase(
  		.auth = auth,
  		.approved = approved.value_or(BackupDisableApproval()),
  	};
@@ -1124,7 +1124,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  		const auto quiz = std::make_shared<base::weak_qptr<Ui::GenericBox>>();
  		const auto requesting = std::make_shared<bool>(false);
  		*quiz = show->show(Box(WalletBackupQuizBox, show, words, [=] {
-@@ -12074,10 +12111,12 @@ struct BackupDisableState {
+@@ -12062,10 +12099,12 @@ struct BackupDisableState {
  	return rpl::combine(
  		std::move(quote),
  		FiatRateValue(session)
@@ -1139,7 +1139,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  		if (RotationQuoteUsable(quote)) {
  			const auto phrase = (quote->error == SendError::None)
  				? tr::lng_wallet_backup_update_fee
-@@ -12348,9 +12387,15 @@ void StartBackupDisable(
+@@ -12336,9 +12375,15 @@ void StartBackupDisable(
  }
  
  [[nodiscard]] RotationFlow PhraseUpdateRotationFlow(
@@ -1157,7 +1157,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  			LOG(("Wallet Info: secret phrase update confirmed."));
  			show->showToast({
  				.text = { Tele::Lower(u"Your secret phrase was updated."_q) },
-@@ -12369,7 +12414,8 @@ void ShowPhraseUpdateBox(
+@@ -12357,7 +12402,8 @@ void ShowPhraseUpdateBox(
  		not_null<Ui::GenericBox*> origin,
  		not_null<bool*> busy,
  		int64 feeNano,
@@ -1167,7 +1167,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	const auto weak = base::make_weak(origin);
  	show->showBox(Ui::MakeConfirmBox({
  		.text = BackupUpdateNoteText(
-@@ -12386,18 +12432,21 @@ void ShowPhraseUpdateBox(
+@@ -12374,18 +12420,21 @@ void ShowPhraseUpdateBox(
  					busy,
  					feeNano,
  					auth,
@@ -1192,7 +1192,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	const auto weak = base::make_weak(origin);
  	AcquireVaultUnlock({
  		.show = show,
-@@ -12427,7 +12476,13 @@ void StartPhraseUpdate(
+@@ -12415,7 +12464,13 @@ void StartPhraseUpdate(
  				LOG(("Wallet Info: secret phrase update quote, "
  					"error %1, fee %2.").arg(int(fee.error)).arg(fee.feeNano));
  				if (fee.error == SendError::None) {
@@ -1207,7 +1207,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  				} else if (fee.error == SendError::InsufficientFees) {
  					ShowBackupTopUpAlert(show, fee.feeNano, [] {});
  				} else {
-@@ -12442,6 +12497,23 @@ void StartPhraseUpdate(
+@@ -12430,6 +12485,23 @@ void StartPhraseUpdate(
  	});
  }
  
@@ -1231,7 +1231,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  struct ImportCover {
  	not_null<Ui::RpWidget*> widget;
  	Fn<int()> height;
-@@ -12654,7 +12726,7 @@ void WalletImportBox(
+@@ -12642,7 +12714,7 @@ void WalletImportBox(
  	const auto toggle = box->addRow(
  		object_ptr<Ui::SettingsSlider>(box, st::settingsSlider),
  		st::walletImportToggleMargin);
@@ -1240,7 +1240,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  		tr::lng_wallet_import_words(
  			tr::now,
  			lt_count,
-@@ -12663,9 +12735,18 @@ void WalletImportBox(
+@@ -12651,9 +12723,18 @@ void WalletImportBox(
  			tr::now,
  			lt_count,
  			kImportWordCountLong),
@@ -1260,7 +1260,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	const auto addWordField = [=](
  			not_null<Ui::VerticalLayout*> container,
  			int index) {
-@@ -12710,12 +12791,12 @@ void WalletImportBox(
+@@ -12698,12 +12779,12 @@ void WalletImportBox(
  		state->clearButtons.push_back(clear);
  	};
  	for (auto i = 0; i != kImportWordCountShort; ++i) {
@@ -1277,7 +1277,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	const auto extra = extraWrap->entity();
  	for (auto i = kImportWordCountShort; i != kImportWordCountLong; ++i) {
  		addWordField(extra, i);
-@@ -12724,6 +12805,18 @@ void WalletImportBox(
+@@ -12712,6 +12793,18 @@ void WalletImportBox(
  	) | rpl::map([](int count) { return count == kImportWordCountLong; }));
  	extraWrap->finishAnimating();
  
@@ -1296,7 +1296,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	const auto error = box->addRow(
  		object_ptr<Ui::FlatLabel>(
  			box,
-@@ -12809,42 +12902,7 @@ void WalletImportBox(
+@@ -12797,42 +12890,7 @@ void WalletImportBox(
  			last->setCursorPosition(last->getLastText().size());
  		});
  	};
@@ -1340,7 +1340,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  		state->importing = true;
  		if (mode == WalletImportMode::Restore) {
  			const auto done = crl::guard(box, [=] {
-@@ -12858,6 +12916,7 @@ void WalletImportBox(
+@@ -12846,6 +12904,7 @@ void WalletImportBox(
  						.text = { tr::lng_wallet_imported_text(tr::now) },
  						.icon = &st::toastCheckIcon,
  					});
@@ -1348,7 +1348,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  				}
  			});
  			const auto fail = crl::guard(box, [=](const QString &error) {
-@@ -12931,10 +12990,64 @@ void WalletImportBox(
+@@ -12919,10 +12978,64 @@ void WalletImportBox(
  			});
  		}
  	};
@@ -1414,7 +1414,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	});
  
  	const auto suggestions = Ui::CreateChild<Ui::RpWidget>(box.get());
-@@ -13117,6 +13230,10 @@ void WalletImportBox(
+@@ -13105,6 +13218,10 @@ void WalletImportBox(
  
  	toggle->sectionActivated(
  	) | rpl::on_next([=](int section) {
@@ -1425,7 +1425,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  		applyCount((section == 1)
  			? kImportWordCountLong
  			: kImportWordCountShort);
-@@ -13130,6 +13247,9 @@ void WalletImportBox(
+@@ -13118,6 +13235,9 @@ void WalletImportBox(
  		const auto field = state->fields[i];
  		state->pasteButtons[i]->setClickedCallback([=] {
  			const auto text = QGuiApplication::clipboard()->text();
@@ -1435,7 +1435,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  			const auto words = SplitPhraseWords(text);
  			if (words.size() > 1) {
  				distributePaste(words);
-@@ -13148,6 +13268,11 @@ void WalletImportBox(
+@@ -13136,6 +13256,11 @@ void WalletImportBox(
  				not_null<const QMimeData*> data,
  				Ui::InputField::MimeAction action) {
  			const auto text = data->hasText() ? data->text() : QString();
@@ -1447,7 +1447,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  			const auto words = SplitPhraseWords(text);
  			if (words.size() < 2) {
  				return false;
-@@ -13522,9 +13647,13 @@ void AddBackupSection(
+@@ -13510,9 +13635,13 @@ void AddBackupSection(
  				container,
  				tr::lng_wallet_backup_enable(),
  				st::settingsButtonNoIcon)));
@@ -1464,7 +1464,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	}));
  	enable->finishAnimating();
  	enable->entity()->addClickHandler([=] {
-@@ -13539,9 +13668,13 @@ void AddBackupSection(
+@@ -13527,9 +13656,13 @@ void AddBackupSection(
  				st::settingsButtonNoIcon)));
  	update->toggleOn(rpl::combine(
  		Tele::WalletRotateValue(),
@@ -1481,7 +1481,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	}));
  	update->finishAnimating();
  	update->entity()->addClickHandler([=] {
-@@ -13552,13 +13685,32 @@ void AddBackupSection(
+@@ -13540,13 +13673,32 @@ void AddBackupSection(
  			StartPhraseUpdate(show, box, busy);
  		}), KeyActionKind::ResumeAfterRestore);
  	});
@@ -1520,7 +1520,7 @@ index d5a71f2452bef7770b3ba3aee6abf4c8d65efb38..d28c1423d853f6da9023370a626cb2b7
  	Ui::AddSkip(container);
  }
  
-@@ -13579,7 +13731,9 @@ void WalletKeysBackupBox(
+@@ -13567,7 +13719,9 @@ void WalletKeysBackupBox(
  			container,
  			Settings::CreateButtonWithIcon(
  				container,
@@ -1644,7 +1644,7 @@ index b32e4b9f11f88d2c9e2ab2038f33573481d7af88..2fc7af420ae36862e22f272e3d038e61
  	std::shared_ptr<PlatformHost> _platformHost;
  	std::shared_ptr<wallet_engine::WalletLifecycle> _lifecycle;
 diff --git a/Telegram/SourceFiles/wallet/wallet_session.cpp b/Telegram/SourceFiles/wallet/wallet_session.cpp
-index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3818e5f04 100644
+index 933fc2ac16a0668a828bb0f5fcd5675d73359d4c..57e4048f280a4c6fd9a1c799ce19b06137bd00b5 100644
 --- a/Telegram/SourceFiles/wallet/wallet_session.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_session.cpp
 @@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -1655,7 +1655,7 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  #include "ui/widgets/separate_panel.h"
  #include "wallet/wallet_address.h"
  #include "wallet/wallet_engine.h"
-@@ -2075,6 +2076,9 @@ std::vector<QString> WordlistSuggestions(
+@@ -2077,6 +2078,9 @@ std::vector<QString> WordlistSuggestions(
  }
  
  PhraseMatch DetectPhraseMatch(const std::vector<QString> &words) {
@@ -1665,7 +1665,7 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  	auto engineWords = std::vector<std::string>();
  	engineWords.reserve(words.size());
  	for (const auto &word : words) {
-@@ -3660,14 +3664,19 @@ void Session::revealLocally(
+@@ -3663,14 +3667,19 @@ void Session::revealLocally(
  	const auto descriptor = DescriptorFromRecord(record);
  	_engine->runLocal([lifecycle, descriptor] {
  		return lifecycle->reveal_recovery_phrase(descriptor);
@@ -1687,7 +1687,7 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  		done(std::move(words));
  	}, [=, this, grant = auth.grant](EngineError error) {
  		noteSecretReadFailure(
-@@ -3948,6 +3957,14 @@ void Session::fetchShareParts(
+@@ -3951,6 +3960,14 @@ void Session::fetchShareParts(
  void Session::validatePhraseIdentity(
  		const std::vector<QString> &words,
  		Fn<void(std::optional<PhraseIdentity>)> done) {
@@ -1702,7 +1702,7 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  	auto normalized = QStringList();
  	for (const auto &word : words) {
  		normalized.push_back(NormalizeWord(word));
-@@ -3971,7 +3988,7 @@ void Session::restoreFromWords(
+@@ -3974,7 +3991,7 @@ void Session::restoreFromWords(
  	if (scope && !commentScopeCurrent(scope)) {
  		fail(u"PHRASE_ORIGIN_EXPIRED"_q);
  		return;
@@ -1711,7 +1711,7 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  		LOG(("Wallet Error: reconstructed phrase too short "
  			"word_count=%1 export_request=%2."
  			).arg(words.size()).arg(exportRequestId));
-@@ -4189,6 +4206,11 @@ void Session::restoreFromWords(
+@@ -4192,6 +4209,11 @@ void Session::restoreFromWords(
  				rollback([=] { fail(u"PHRASE_ORIGIN_EXPIRED"_q); });
  				return;
  			}
@@ -1723,7 +1723,7 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  			done(std::move(restored.words), CustodyOutcome::Installed);
  		}, [=, this](EngineError error) {
  			// Only stores recorded by this import are removed. The shared
-@@ -4323,6 +4345,98 @@ void Session::restoreFromWords(
+@@ -4326,6 +4348,98 @@ void Session::restoreFromWords(
  	});
  }
  
@@ -1822,7 +1822,7 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  void Session::restoreFromPhrase(
  		KeyAuthorization auth,
  		std::vector<QString> words,
-@@ -4675,6 +4789,12 @@ void Session::enableBackup(
+@@ -4678,6 +4792,12 @@ void Session::enableBackup(
  		Fn<void(const QString &error)> fail) {
  	ensureLoaded();
  	fail = LoggedFail(u"backup enable"_q, std::move(fail));
@@ -1835,7 +1835,7 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  	if (custodyBusy() || custody().pendingRotation) {
  		LOG(("Wallet Error: backup requested while another is in flight."));
  		if (fail) {
-@@ -4802,6 +4922,11 @@ void Session::enableBackup(
+@@ -4805,6 +4925,11 @@ void Session::enableBackup(
  			return;
  		}
  		revealLocally(auth, record, [=, this](std::vector<QString> words) {
@@ -1847,7 +1847,7 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  			const auto parts = SealBackupParts(*keys, words);
  			if (!parts) {
  				LOG(("Wallet Error: backup parts could not be sealed."));
-@@ -5999,6 +6124,11 @@ void Session::replaceWithImported(
+@@ -6002,6 +6127,11 @@ void Session::replaceWithImported(
  					abandon(refusal);
  					return;
  				}
@@ -1860,10 +1860,10 @@ index 7454f12fde14616ed7e797650967fefc7458f015..21ee71c3ddc416d40d15ffd8890e93b3
  					oldAddress,
  					record,
 diff --git a/Telegram/SourceFiles/wallet/wallet_session.h b/Telegram/SourceFiles/wallet/wallet_session.h
-index a2ad5cb4374cf42bbd733d171617e126cdb9d029..edec1d56347dbdf688e4905a75ad946ff541bf41 100644
+index 50dfda4743e3500da1dd7ffb16b49e2ba2e83345..a84bddb7c1ad38063afeb7dc54e9d88c5aba5ab0 100644
 --- a/Telegram/SourceFiles/wallet/wallet_session.h
 +++ b/Telegram/SourceFiles/wallet/wallet_session.h
-@@ -711,6 +711,12 @@ public:
+@@ -719,6 +719,12 @@ public:
  		std::optional<Core::CloudPasswordResult> password,
  		Fn<void()> done,
  		Fn<void(const QString &error)> fail);
@@ -1876,7 +1876,7 @@ index a2ad5cb4374cf42bbd733d171617e126cdb9d029..edec1d56347dbdf688e4905a75ad946f
  	void restoreFromPhrase(
  		KeyAuthorization auth,
  		std::vector<QString> words,
-@@ -1304,6 +1310,7 @@ private:
+@@ -1320,6 +1326,7 @@ private:
  	bool _custodyResetting = false;
  	bool _phraseRevealing = false;
  	bool _replacing = false;

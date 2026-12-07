@@ -12,10 +12,10 @@ Subject: [PATCH] feat: show id and dc in one row
  5 files changed, 112 insertions(+), 30 deletions(-)
 
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index 8c1b53d8fd166b36cca548baa822dc72a737ab7b..67e9270495225c961a0f95807f97b308279ae52f 100644
+index df781eae354f32f130eae62b51cf05b5ba556e51..3125eb924969a83e081ce29036d8b10f4729912c 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-@@ -1862,7 +1862,7 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1864,7 +1864,7 @@ BlockPart DetailsFiller::makeInfo() {
  			setupAboutContextMenu(about.text, AboutWithAdvancedValue(_peer));
  		}
  	}
@@ -24,7 +24,7 @@ index 8c1b53d8fd166b36cca548baa822dc72a737ab7b..67e9270495225c961a0f95807f97b308
  		Tele::SetupPeerIdLabel(
  			addInfoOneLine(
  				Tele::Lower(u"ID"_q),
-@@ -1870,8 +1870,6 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1872,8 +1872,6 @@ BlockPart DetailsFiller::makeInfo() {
  				QString()).text,
  			_peer,
  			controller);
@@ -33,7 +33,7 @@ index 8c1b53d8fd166b36cca548baa822dc72a737ab7b..67e9270495225c961a0f95807f97b308
  		addInfoOneLine(
  			Tele::Lower(u"Real name"_q),
  			Tele::LocalRealNameValue(_peer),
-@@ -1883,8 +1881,6 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1885,8 +1883,6 @@ BlockPart DetailsFiller::makeInfo() {
  				QString()).text,
  			_peer,
  			controller);

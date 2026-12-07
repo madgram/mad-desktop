@@ -30,10 +30,10 @@ Subject: [PATCH] feat: the ai agent can answer a chat for you as an
  create mode 100644 Telegram/SourceFiles/tele/agent/agent_auto_reply.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 44661d6907b15ff143e19df8b587b8ad82ec304b..024d6d54a6bc2f355bac1b2be29c685b6a5ebb48 100644
+index 401bd5750eb5ecbd72c1e3c8d418298ad4b83f38..a8511035d8dbc87518a31516866cde646de8f9b6 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2833,6 +2833,8 @@ PRIVATE
+@@ -2948,6 +2948,8 @@ PRIVATE
      tele/tele_linked_accounts.h
      tele/tele_linked_accounts_data.cpp
      tele/tele_linked_accounts_data.h
@@ -85,10 +85,10 @@ index 1d16c01bdcec5e194e9085b793710d55feba6f1a..8ff63ac30b037c521e0fdb6161ee5725
 +  "Stop all": "Стоп все"
  }
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index 1e77d1c10024b81d6592db00a247a8559735ade1..3ecb0a46aa3f8f67db3a3dafd70f8966e7bc7262 100644
+index b99210ce5a4250c27146f7ba7ed7bb75b1e14503..2a48e5ee751c700dd31d0d47f75feb7b6a79f38f 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -99,6 +99,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/localimageloader.h"
  #include "storage/storage_account.h"
  #include "support/support_helper.h"
@@ -96,7 +96,7 @@ index 1e77d1c10024b81d6592db00a247a8559735ade1..3ecb0a46aa3f8f67db3a3dafd70f8966
  #include "tele/scripting/tele_script_hooks.h"
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_bookmarks.h"
-@@ -3957,7 +3958,9 @@ void ApiWrap::sendAction(const SendAction &action) {
+@@ -4052,7 +4053,9 @@ void ApiWrap::sendAction(const SendAction &action) {
  			_session->data().histories().readInbox(action.history);
  		}
  		Tele::ReadOnSend(action);
@@ -108,7 +108,7 @@ index 1e77d1c10024b81d6592db00a247a8559735ade1..3ecb0a46aa3f8f67db3a3dafd70f8966
  	_sendActions.fire_copy(action);
  }
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index c0c46dd1a8911c71b691b3eba71adc0e6bc886e1..374f8c9583b77cd88264bc46d1cd678ff5d1ecb5 100644
+index 2d24d878d6ae5c0d99fdd3bf0768b99acc02f447..d4f207c57206a82771fee7305959732258f2e7c5 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
 @@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -119,7 +119,7 @@ index c0c46dd1a8911c71b691b3eba71adc0e6bc886e1..374f8c9583b77cd88264bc46d1cd678f
  #include "history/history_widget.h"
  
  #include "api/api_bot.h"
-@@ -1414,7 +1415,8 @@ HistoryWidget::HistoryWidget(
+@@ -1449,7 +1450,8 @@ HistoryWidget::HistoryWidget(
  			});
  			return false;
  		}
@@ -130,7 +130,7 @@ index c0c46dd1a8911c71b691b3eba71adc0e6bc886e1..374f8c9583b77cd88264bc46d1cd678f
  		const auto lastKeyboardUsed = lastForceReplyReplied(
  			action.replyTo.messageId);
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index ee31c91a42c8770a54f694134f4859f81d62e194..d5f2f139ee99a74ec7e9bcaffff7b6809f90b82c 100644
+index a874608566e25b778ee207e4a94d1e8514192e23..98df7360f2ddfdd86469550230eb9369d579e5eb 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -141,7 +141,7 @@ index ee31c91a42c8770a54f694134f4859f81d62e194..d5f2f139ee99a74ec7e9bcaffff7b680
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_bookmarks.h"
  #include "tele/tele_communities.h"
-@@ -321,6 +322,7 @@ Session::Session(
+@@ -317,6 +318,7 @@ Session::Session(
  	Tele::Secret::Setup(this);
  	Tele::Html::SetupPlayground(this);
  	Tele::Scripting::SetupScripts(this);

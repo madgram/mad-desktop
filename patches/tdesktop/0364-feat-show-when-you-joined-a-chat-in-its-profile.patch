@@ -18,10 +18,10 @@ Subject: [PATCH] feat: show when you joined a chat in its profile
  create mode 100644 Telegram/SourceFiles/tele/tele_chat_dates.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 9fc6d74b3152aaaa9be62eac6721d92841c471ff..23d944eb508fdef5424185e5982b527ecf95b265 100644
+index f608a30e71a3c03eaa07dd451128428f8e37acbd..d1605694251b3efc41da3998fb73bfe4798f3846 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2967,6 +2967,8 @@ PRIVATE
+@@ -3082,6 +3082,8 @@ PRIVATE
      tele/tele_changelog_section.h
      tele/tele_chat_backgrounds.cpp
      tele/tele_chat_backgrounds.h
@@ -46,10 +46,10 @@ index 456f34697298fe28c6f234c3c39fcb535698ee2e..78520093a0560ab85b361eff351fe306
    "Accounts left out of the app's unread count.": "Непрочитанные сообщения этих аккаунтов не учитываются на значке приложения.",
    "Accounts, sessions, drafts and cached tele server data are never exported.": "Аккаунты, сеансы, черновики и кеш данных сервера mad не экспортируются.",
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index 13cd2859ae8ba29ad945bed02ce0e39eb61d7d22..b78fbf5a1b74d80eb6ca7d32842398e8f3b48b62 100644
+index 5d2d5eeac79194a6ce388fad58c1434ba8ca1c59..f7fa4fa5c763041e822bf5f9ac7e34907fde0aa8 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/scripting/tele_script_hooks.h"
  #include "tele/tele_account_age.h"
  #include "tele/tele_birthdays.h"
@@ -57,7 +57,7 @@ index 13cd2859ae8ba29ad945bed02ce0e39eb61d7d22..b78fbf5a1b74d80eb6ca7d32842398e8
  #include "tele/tele_communities.h"
  #include "tele/tele_local_names.h"
  #include "tele/tele_lowercase.h"
-@@ -1905,6 +1906,10 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1907,6 +1908,10 @@ BlockPart DetailsFiller::makeInfo() {
  			Tele::Tr(u"Account created"_q),
  			Tele::AccountAgeTextValue(_peer),
  			QString());

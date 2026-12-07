@@ -23,10 +23,10 @@ Subject: [PATCH] feat: open mad settings from welcome links and deep links
  create mode 100644 Telegram/SourceFiles/tele/tests/mad_links_tests.cpp
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index e3b5e69090245d95b35aa6b673c2308bf02476fb..116019589963649cddf85501909e0bb8e67e6959 100644
+index 832096a8e019852f36383558ba3d68384059b9f2..66359f1a4c4a364162660173df3fe7f563dd1683 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3324,6 +3324,9 @@ PRIVATE
+@@ -3439,6 +3439,9 @@ PRIVATE
      tele/tele_tgs_rules.h
      tele/tele_quick_modes.cpp
      tele/tele_quick_modes.h
@@ -51,7 +51,7 @@ index 46967d0182073bff52945a16cacbe7d8ba8d42cf..f2d71c1d7d7fe59297e119db359fdca2
 +  "Telegram Desktop with extra privacy, chat and appearance options.": "telegram desktop с дополнительными настройками приватности, чатов и оформления."
  }
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index 8c696475a0680fd901f59dd0dba409b3026df610..41127099ba05349fd35d153e6492637fe042b24e 100644
+index 142e623d267354368addd7d8854ec80fdbe5f785..728650bf26d3f8a3cdc8a49a3e28fec37f971129 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
 @@ -6,6 +6,7 @@ For license and copyright information please follow this link:
@@ -62,7 +62,7 @@ index 8c696475a0680fd901f59dd0dba409b3026df610..41127099ba05349fd35d153e6492637f
  #include "tele/tele_quick_modes.h"
  #include "tele/tele_mad_badges.h"
  
-@@ -334,6 +335,7 @@ void Application::run() {
+@@ -339,6 +340,7 @@ void Application::run() {
  
  	startLocalStorage();
  	Tele::ApplyQuickModesAtStartup();
@@ -70,7 +70,7 @@ index 8c696475a0680fd901f59dd0dba409b3026df610..41127099ba05349fd35d153e6492637f
  
  	style::SetCustomFont(settings().customFontFamily());
  	style::SetCustomFontFix(Tele::FontFix());
-@@ -1382,6 +1384,9 @@ void Application::registerWindowActivation(not_null<QWidget*> window) {
+@@ -1401,6 +1403,9 @@ void Application::registerWindowActivation(not_null<QWidget*> window) {
  }
  
  bool Application::openLocalUrl(const QString &url, QVariant context) {
@@ -103,7 +103,7 @@ index 74927c2506adcd16856115449bc574f1cec069ed..7e8e45858e3eaf16457d9c5a97edc24f
  		url = url.mid(0, 8192);
  	}
 diff --git a/Telegram/SourceFiles/core/ui_integration.cpp b/Telegram/SourceFiles/core/ui_integration.cpp
-index ccd2fdfb0e09b6bdd5da5f597052faf1eb3bedec..17cba694a5725203764bfd08d9f01ad58c3efba7 100644
+index 6fb170b6b5d4ee4875821fd0e2c23b7b6bf05293..658cd5d9870276a2d8dec5f8241f1b99b6b36348 100644
 --- a/Telegram/SourceFiles/core/ui_integration.cpp
 +++ b/Telegram/SourceFiles/core/ui_integration.cpp
 @@ -6,6 +6,7 @@ For license and copyright information please follow this link:
@@ -113,8 +113,8 @@ index ccd2fdfb0e09b6bdd5da5f597052faf1eb3bedec..17cba694a5725203764bfd08d9f01ad5
 +#include "tele/tele_mad_links.h"
  #include "tele/tele_mad_badges.h"
  
- #include "api/api_text_entities.h"
-@@ -469,6 +470,10 @@ std::shared_ptr<ClickHandler> UiIntegration::createLinkHandler(
+ #include "api/api_feed_events.h"
+@@ -472,6 +473,10 @@ std::shared_ptr<ClickHandler> UiIntegration::createLinkHandler(
  bool UiIntegration::handleUrlClick(
  		const QString &original,
  		const QVariant &context) {

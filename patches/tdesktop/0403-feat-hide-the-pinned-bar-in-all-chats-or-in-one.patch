@@ -23,10 +23,10 @@ Subject: [PATCH] feat: hide the pinned bar in all chats or in one
  create mode 100644 Telegram/SourceFiles/tele/tele_pinned_bar_rules.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 8f5c68fc605aeceac1fe72ff0e4e5bf1f0b224ca..6c0b14df3f7c3cb526e5785c79467a37a42d10fd 100644
+index 8f825fa28dcb393f8c2abcdd4d23a32d113587cd..b502ff9df19ac9ba6d2d25b0dbe4032002b28e64 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2817,6 +2817,8 @@ PRIVATE
+@@ -2932,6 +2932,8 @@ PRIVATE
      tele/tele_single_paths.h
      tele/tele_wav_music.cpp
      tele/tele_wav_music.h
@@ -59,10 +59,10 @@ index e38c4497106b75cd619389c3a3b9d02aeb03ddbb..94a4f08cca08bf56f53e89ab5d1f53cf
 +  "Pinned bar in chats": "Панель закрепа в чатах"
  }
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index b695ecc525feb6fe0ca2c9ff517e7d52f0432954..f3fb360834f063a9a43ccb8f23d97e9139df61ad 100644
+index 8c54bb353e36c491c91283c50f6d23cc4fb728b4..34baa7f9335debf1d6c1013924d7be6954bb5b08 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -196,6 +196,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -199,6 +199,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_rich_quote.h"
  #include "tele/tele_send_order.h"
  #include "tele/tele_shortcuts.h"
@@ -70,7 +70,7 @@ index b695ecc525feb6fe0ca2c9ff517e7d52f0432954..f3fb360834f063a9a43ccb8f23d97e91
  #include "tele/tele_silent.h"
  #include "tele/tele_start_param.h"
  #include "tele/tele_sticker_captions.h"
-@@ -515,6 +516,11 @@ HistoryWidget::HistoryWidget(
+@@ -531,6 +532,11 @@ HistoryWidget::HistoryWidget(
  	Tele::HideRecordButtonChanges() | rpl::on_next([=] {
  		updateSendButtonType();
  	}, lifetime());
@@ -82,7 +82,7 @@ index b695ecc525feb6fe0ca2c9ff517e7d52f0432954..f3fb360834f063a9a43ccb8f23d97e91
  	_reportMessages->addClickHandler([=] { reportSelectedMessages(); });
  	_field->submits(
  	) | rpl::on_next([=](Qt::KeyboardModifiers modifiers) {
-@@ -10279,7 +10285,7 @@ void HistoryWidget::checkPinnedBarState() {
+@@ -10366,7 +10372,7 @@ void HistoryWidget::checkPinnedBarState() {
  		: (_migrated && !peerIsChannel(currentPinnedId.peer))
  		? (currentPinnedId.msg - ServerMaxMsgId)
  		: currentPinnedId.msg;
@@ -92,10 +92,10 @@ index b695ecc525feb6fe0ca2c9ff517e7d52f0432954..f3fb360834f063a9a43ccb8f23d97e91
  			_pinnedBar->setContent(rpl::single(Ui::MessageBarContent()));
  			_pinnedTracker->reset();
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp
-index 6023f9beca2cf11aeeb33bbd3d1b034af57c9f56..c8a1be68cf3be623f5dca34f4bee1a2fd55b3af2 100644
+index b8c80a0874068522256cbe0dbeb25a4d5952ab41..d4a00cf50ff45bc7b0aa8e60bde10a88c15a454a 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp
-@@ -42,6 +42,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -43,6 +43,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "ui/chat/requests_bar.h"
  #include "ui/chat/sponsored_message_bar.h"
  #include "ui/widgets/buttons.h"
@@ -104,7 +104,7 @@ index 6023f9beca2cf11aeeb33bbd3d1b034af57c9f56..c8a1be68cf3be623f5dca34f4bee1a2f
  #include "ui/widgets/elastic_scroll.h"
  #include "ui/widgets/popup_menu.h"
  #include "ui/wrap/slide_wrap.h"
-@@ -177,6 +179,11 @@ void TopControls::subscribeToPinnedMessages() {
+@@ -178,6 +180,11 @@ void TopControls::subscribeToPinnedMessages() {
  			checkPinnedBarState();
  		}
  	}, _pinnedLifetime);
@@ -116,7 +116,7 @@ index 6023f9beca2cf11aeeb33bbd3d1b034af57c9f56..c8a1be68cf3be623f5dca34f4bee1a2f
  
  	setupPinnedTracker();
  }
-@@ -815,7 +822,8 @@ void TopControls::checkPinnedBarState() {
+@@ -816,7 +823,8 @@ void TopControls::checkPinnedBarState() {
  		: (migrated && !peerIsChannel(currentPinnedId.peer))
  		? (currentPinnedId.msg - ServerMaxMsgId)
  		: currentPinnedId.msg;

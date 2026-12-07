@@ -20,10 +20,10 @@ Subject: [PATCH] feat: choose what double click and swipe do on a message
  create mode 100644 Telegram/SourceFiles/tele/tele_gestures.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 57673b2d340284bdd17cfc1f1f8473aedb30ef77..56773ca42357f6b9ef83d2cff06051f6544d2190 100644
+index fb1291f3b1f0aa35bbe7832ef1aeb949660230cc..ea34e72b71abfe2379ba28d63fcaddada0cd84dd 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3435,6 +3435,8 @@ PRIVATE
+@@ -3550,6 +3550,8 @@ PRIVATE
      tele/tele_read_all.h
      tele/tele_service_messages.cpp
      tele/tele_service_messages.h
@@ -53,7 +53,7 @@ index 78dcb3e8492bb0f465b1ebb443c72b7ae595a97e..02e28c04da1dcd946e12dc033cf45674
 +  "Forwarded to Saved Messages": "Переслано в Избранное"
  }
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 75524cb893d06ecc3a40dee01092b2f637a53a35..6c8bced59c2a615e1ef3a1e1d392d70f5ca5dfc8 100644
+index 9c8863a42bd40b6952d360ee1a1f877cb0fccff2..c794b900a3f892ea5b23dccd529332cffdc0985f 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -64,7 +64,7 @@ index 75524cb893d06ecc3a40dee01092b2f637a53a35..6c8bced59c2a615e1ef3a1e1d392d70f
  #include "tele/tele_ghost.h"
  #include "tele/tele_ghost_pending.h"
  #include "tele/tele_gif_video.h"
-@@ -864,6 +865,7 @@ void HistoryInner::setupSwipeReplyAndBack() {
+@@ -868,6 +869,7 @@ void HistoryInner::setupSwipeReplyAndBack() {
  					_widget->clearSelected();
  				}
  			};
@@ -72,7 +72,7 @@ index 75524cb893d06ecc3a40dee01092b2f637a53a35..6c8bced59c2a615e1ef3a1e1d392d70f
  			return false;
  		});
  		return result;
-@@ -2970,6 +2972,11 @@ void HistoryInner::mouseDoubleClickEvent(QMouseEvent *e) {
+@@ -2972,6 +2974,11 @@ void HistoryInner::mouseDoubleClickEvent(QMouseEvent *e) {
  		&& e->button() == Qt::LeftButton) {
  		if (const auto view = Element::Moused()) {
  			mouseActionCancel();
@@ -85,10 +85,10 @@ index 75524cb893d06ecc3a40dee01092b2f637a53a35..6c8bced59c2a615e1ef3a1e1d392d70f
  			case HistoryView::DoubleClickQuickAction::Reply: {
  				_widget->replyToMessage(view->data());
 diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-index 65604dd041a2c214169bbddeca285b3f7581206c..8094595eceb1d06d0b9b04e2f427fccd00209955 100644
+index 5d0c6e09fe74c80c8b6e4ed869f86f63b504ba66..d4cb9fcdae2da9d6be788620c120f2051fa8c25f 100644
 --- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/scripting/tele_script_hooks.h"
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_field_resize.h"
@@ -96,7 +96,7 @@ index 65604dd041a2c214169bbddeca285b3f7581206c..8094595eceb1d06d0b9b04e2f427fccd
  #include "tele/tele_ghost.h"
  #include "tele/tele_kept_chats.h"
  #include "tele/tele_options.h"
-@@ -2071,6 +2072,7 @@ void ChatWidget::setupSwipeReplyAndBack() {
+@@ -2098,6 +2099,7 @@ void ChatWidget::setupSwipeReplyAndBack() {
  				.richQuote = selected.highlight.richQuote,
  			});
  		};
@@ -105,7 +105,7 @@ index 65604dd041a2c214169bbddeca285b3f7581206c..8094595eceb1d06d0b9b04e2f427fccd
  	};
  
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 9d1bbb7fabccdcf7e6cf8be2189f0ee6e4461933..9e15196808dda70dfac6c13e2aeb309394a8fa80 100644
+index 828c2d2521fc2b0c65aaebe5b743095878055964..152cfc958ad50a8b4c6635201c09e9895516915b 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -116,7 +116,7 @@ index 9d1bbb7fabccdcf7e6cf8be2189f0ee6e4461933..9e15196808dda70dfac6c13e2aeb3093
  #include "tele/tele_ignored.h"
  #include "tele/tele_jump_plan.h"
  #include "tele/tele_incoming_fade.h"
-@@ -4458,6 +4459,11 @@ void ListWidget::mouseDoubleClickEvent(QMouseEvent *e) {
+@@ -4551,6 +4552,11 @@ void ListWidget::mouseDoubleClickEvent(QMouseEvent *e) {
  		&& (_overElement->data()->isRegular()
  			|| CanReplyToEphemeral(_overElement->data()))) {
  		mouseActionCancel();

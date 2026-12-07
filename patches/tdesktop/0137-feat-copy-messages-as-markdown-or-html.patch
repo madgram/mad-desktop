@@ -19,10 +19,10 @@ Subject: [PATCH] feat: copy messages as markdown or html
  create mode 100644 Telegram/SourceFiles/tele/tele_copy_markdown.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 3a152a108fdbf2d3b7ca85973f297e1a3dcdcc31..8f7c4238475bbfeadc9ccd9bebaee47cb19050e7 100644
+index 6a14cdc5ea145c7ffb2052723a73bed119806be9..0364f11c7bcdc7ae84c931bd278bd25e845c80ef 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2832,6 +2832,8 @@ PRIVATE
+@@ -2947,6 +2947,8 @@ PRIVATE
      tele/tele_confirm_send.h
      tele/tele_communities.cpp
      tele/tele_communities.h
@@ -32,7 +32,7 @@ index 3a152a108fdbf2d3b7ca85973f297e1a3dcdcc31..8f7c4238475bbfeadc9ccd9bebaee47c
      tele/tele_corner_buttons.h
      tele/tele_counters.cpp
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 7b1cb67f818c0e3558a85e506ed2a170d70629bc..a95908e7b58a86a276fc629106c9e02170a98c25 100644
+index 159f1ff6fd3d23c15a8a775240bb3065e61dfa16..a08565ac2704b2a072bfe09621ad36a0212ac52a 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -43,7 +43,7 @@ index 7b1cb67f818c0e3558a85e506ed2a170d70629bc..a95908e7b58a86a276fc629106c9e021
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_edit_history.h"
  #include "tele/tele_ghost.h"
-@@ -3492,6 +3493,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3494,6 +3495,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  						}
  					},
  					&st::menuIconCopy);
@@ -51,7 +51,7 @@ index 7b1cb67f818c0e3558a85e506ed2a170d70629bc..a95908e7b58a86a276fc629106c9e021
  			}
  			if (item && !Ui::SkipTranslate(selectedText.rich)) {
  				const auto peer = item->history()->peer;
-@@ -3659,6 +3661,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3661,6 +3663,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  						}
  					},
  					&st::menuIconCopy);
@@ -59,7 +59,7 @@ index 7b1cb67f818c0e3558a85e506ed2a170d70629bc..a95908e7b58a86a276fc629106c9e021
  			}
  			if (item && !Ui::SkipTranslate(selectedText.rich)) {
  				const auto peer = item->history()->peer;
-@@ -3765,6 +3768,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3767,6 +3770,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  							tr::lng_context_copy_text(tr::now),
  							[=] { copyContextText(itemId); },
  							&st::menuIconCopy);
@@ -68,10 +68,10 @@ index 7b1cb67f818c0e3558a85e506ed2a170d70629bc..a95908e7b58a86a276fc629106c9e021
  					if ((!item->translation() || !_history->translatedTo())
  						&& (view->hasVisibleText() || mediaHasTextForCopy)) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 3f37e666445dbc6034fcd598e266ca3ef43734b5..e4a48c30851036236063710e1943c34bdf6eabdf 100644
+index 3b342eac573b66e8c78236b2df7f080bb535dae9..49622de8d4d6030883cd14e5b3fd039806c1acdb 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "spellcheck/spellcheck_types.h"
  #include "tele/tele_bookmarks.h"
  #include "tele/tele_button_payload.h"
@@ -79,7 +79,7 @@ index 3f37e666445dbc6034fcd598e266ca3ef43734b5..e4a48c30851036236063710e1943c34b
  #include "tele/tele_custom_emoji.h"
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_drafts_section.h"
-@@ -1853,6 +1854,7 @@ void FillContextMenuItems(
+@@ -1845,6 +1846,7 @@ void FillContextMenuItems(
  			list->copySelectedText();
  			list->clearSelected();
  		}, &st::menuIconCopy);
@@ -87,7 +87,7 @@ index 3f37e666445dbc6034fcd598e266ca3ef43734b5..e4a48c30851036236063710e1943c34b
  	}
  	if (request.overSelection
  		&& view
-@@ -1930,6 +1932,7 @@ void FillContextMenuItems(
+@@ -1943,6 +1945,7 @@ void FillContextMenuItems(
  						}
  					}
  				}, &st::menuIconCopy);

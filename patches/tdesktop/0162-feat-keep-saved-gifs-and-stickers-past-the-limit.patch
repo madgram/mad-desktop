@@ -21,10 +21,10 @@ Subject: [PATCH] feat: keep saved gifs and stickers past the limit
  create mode 100644 Telegram/SourceFiles/tele/tele_past_limit.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 8298c52bf046ee7f87991c415a956d137b084cb2..fb760c49c81f1df255844e079664f8fc73ce5e7b 100644
+index a46ced44ad4767bec76e8e9b57663b7a6c838595..efc43a670eb8be1677f9dc0a08638b8c0a1fdc9d 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2942,6 +2942,8 @@ PRIVATE
+@@ -3057,6 +3057,8 @@ PRIVATE
      tele/tele_name_badges.h
      tele/tele_options.cpp
      tele/tele_options.h
@@ -34,7 +34,7 @@ index 8298c52bf046ee7f87991c415a956d137b084cb2..fb760c49c81f1df255844e079664f8fc
      tele/tele_peer_id.h
      tele/tele_phones.cpp
 diff --git a/Telegram/SourceFiles/api/api_toggling_media.cpp b/Telegram/SourceFiles/api/api_toggling_media.cpp
-index 68459a10a63479a1e1610954ff58d97cbc7541a0..d45f601bd514a71ec6c966b23dba3a09abec5237 100644
+index cf4fb8cd27c223824ac4652d4a88d430e861de8f..1840402d2db5db24a4dee4325e747e4f81dc2401 100644
 --- a/Telegram/SourceFiles/api/api_toggling_media.cpp
 +++ b/Telegram/SourceFiles/api/api_toggling_media.cpp
 @@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -97,7 +97,7 @@ index d7c104e91f5c6022588db6809ebfd9ebe58edc13..c74ae3b7880382a5d03c23b80b371793
  			const auto layouts = ranges::views::all(
  				saved
 diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-index 869f14aef7bc6dd0e102c99687aa3793279a720d..db6d6be0d8e541ee5169aa6eb1cc13cdc861b92a 100644
+index ab4a555ce8c9c1f3b2a1703429c2e8ae6c638e5b..e9ee796478f8806bb7e3df5821d166dfc36a4f6b 100644
 --- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 @@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -161,7 +161,7 @@ index 8d1cf69f597bb6fb5b542d920907853b36516ddd..706201bf30f133b1bebbf0b545d51a5e
  	session().local().writeFavedStickers();
  	notifyUpdated(StickersType::Stickers);
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index 2df867d0397bc4fb6989e2d36e2ad04ad0042b72..5a1ec404581b9a2d67189832c9cdc7554e3a4488 100644
+index 289d936ab6f2e6c4f1151a9e6654d50da02a06cc..cd4818f52fea3163525d6cca8a26ce76a78ce3a4 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -65,6 +65,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -172,7 +172,7 @@ index 2df867d0397bc4fb6989e2d36e2ad04ad0042b72..5a1ec404581b9a2d67189832c9cdc755
  #include "tele/tele_protected.h"
  #include "tele/tele_punctual_scheduled.h"
  #include "tgw/tgw_storage.h"
-@@ -300,6 +301,7 @@ Session::Session(
+@@ -296,6 +297,7 @@ Session::Session(
  	Tele::SetupNoAi(this);
  	Tele::SetupOnlineNotify(this);
  	Tele::SetupMute(this);

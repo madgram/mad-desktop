@@ -10,10 +10,10 @@ Subject: [PATCH] fix: saving or copying a shot of a gif no longer crashes tele
  3 files changed, 17 insertions(+), 3 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-index 11fb408bb041a16f324e37a276595800d0c42c68..9db9ee282c49397338aeb7bc7400834ca99bc029 100644
+index ece4498c5a78a3ec4bba5ce8d1323193bb10a713..90c6ef7de9bd6bc880c86470d4ad7697edb51ef4 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-@@ -784,7 +784,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
+@@ -767,7 +767,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
  			validateRoundingMask(request.outer);
  			request.mask = _roundingMask;
  		} else {
@@ -22,7 +22,7 @@ index 11fb408bb041a16f324e37a276595800d0c42c68..9db9ee282c49397338aeb7bc7400834c
  		}
  		if (!activeRoundPlaying && activeOwnPlaying->instance.playerLocked()) {
  			if (activeOwnPlaying->frozenFrame.isNull()) {
-@@ -1885,7 +1885,7 @@ void Gif::drawGrouped(
+@@ -1875,7 +1875,7 @@ void Gif::drawGrouped(
  		auto request = ::Media::Streaming::FrameRequest{
  			.resize = pixSize * ratio,
  			.outer = scaled * ratio,

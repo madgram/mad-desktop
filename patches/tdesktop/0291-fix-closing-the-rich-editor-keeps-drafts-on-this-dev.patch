@@ -11,10 +11,10 @@ Subject: [PATCH] fix: closing the rich editor keeps drafts on this device
  4 files changed, 19 insertions(+), 3 deletions(-)
 
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index e9595102b1eee84765c3e3b512d83fd519e42a2f..430b4210c80994ccd7fe9f1b2c43120a424d6738 100644
+index 889092746a0c246cc3ab887f5cf4687b90d8d491..df6df905291def8337ab70fad44b2abf169b0455 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -114,6 +114,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_inline_via.h"
  #include "tele/tele_kept_chats.h"
  #include "tele/tele_links.h"
@@ -22,7 +22,7 @@ index e9595102b1eee84765c3e3b512d83fd519e42a2f..430b4210c80994ccd7fe9f1b2c43120a
  #include "tele/tele_options.h"
  #include "tele/tele_protected.h"
  #include "tele/tele_recent_emoji.h"
-@@ -2462,9 +2463,7 @@ mtpRequestId ApiWrap::savePreparedDraftToCloud(
+@@ -2534,9 +2535,7 @@ mtpRequestId ApiWrap::savePreparedDraftToCloud(
  		bool clearOnFail,
  		Fn<void()> done,
  		Fn<void(const MTP::Error &)> fail) {

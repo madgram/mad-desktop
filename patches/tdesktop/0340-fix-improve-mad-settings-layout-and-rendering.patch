@@ -24,10 +24,10 @@ Subject: [PATCH] fix: improve mad settings layout and rendering
  create mode 100644 Telegram/SourceFiles/tele/tele_settings_widgets.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 63129878e81a259ce6c449be137059a2d82a27cb..9583124b85345324686eccbfb29f9bb4b6f12ebe 100644
+index 325e92cf37169a765f1a5d176d7b1aa32bbcc30f..f7ab609b9275aeff55cf1dcfccd77cd70b58b973 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2802,6 +2802,8 @@ PRIVATE
+@@ -2917,6 +2917,8 @@ PRIVATE
      tele/tele_history_records.h
      tele/tele_history_crypto.cpp
      tele/tele_history_crypto.h
@@ -74,10 +74,10 @@ index 5fc6b43a0bde46fb56b7483f1cc44588da86bb90..ce9547d934c6ba73c0778bb3df3a7e38
  
  rpl::producer<QString> Value(ushort key) {
 diff --git a/Telegram/SourceFiles/settings/sections/settings_main.cpp b/Telegram/SourceFiles/settings/sections/settings_main.cpp
-index 1dad19041f735d334bb4333a13e24c21a73ff885..6b75becd1f5735bf08ce62f574e351c8d517d975 100644
+index a1ba86b1953c67d5cabf58aec275e79b5cdface2..9155d5a1e5130f1df4a1747b72ba349911ea1f1b 100644
 --- a/Telegram/SourceFiles/settings/sections/settings_main.cpp
 +++ b/Telegram/SourceFiles/settings/sections/settings_main.cpp
-@@ -378,6 +378,9 @@ void Cover::refreshQrButtonGeometry(int newWidth) {
+@@ -377,6 +377,9 @@ void Cover::refreshQrButtonGeometry(int newWidth) {
  
  void BuildSectionButtons(SectionBuilder &builder) {
  	AddTeleSectionButton(builder);
@@ -758,10 +758,10 @@ index 19984408b64de3ec364d8d01fa877c66f339d1f1..88e76037d358053599ba78cc840f69dc
  
  QByteArray WebTranslationsScript() {
 diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
-index e46b6e415c902c0835f856fd43238b5ec4c7e3bc..4ccda5ae24ef73bb175880681e7f35ca332d695b 100644
+index cec467a5ca91559704d3eda10023bb0c8e537574..601019ea8ec771952741e81189705e3792c6ac63 100644
 --- a/Telegram/SourceFiles/window/window_main_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_main_menu.cpp
-@@ -56,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -57,6 +57,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_gift_studio_menu.h"
  #include "tele/tele_lowercase.h"
  #include "tele/tele_new_settings.h"
@@ -769,9 +769,9 @@ index e46b6e415c902c0835f856fd43238b5ec4c7e3bc..4ccda5ae24ef73bb175880681e7f35ca
  #include "tele/tele_streamer_mode.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_theme.h"
-@@ -690,10 +691,6 @@ void MainMenu::setupMenu() {
- 			st::mainMenuButton,
- 			std::move(descriptor));
+@@ -715,10 +716,6 @@ void MainMenu::setupMenu() {
+ 		result->finishAnimating();
+ 		return result->entity();
  	};
 -	addAction(rpl::single(Tele::Tr(u"mad settings"_q)),
 -		{ &st::menuIconCustomize })->setClickedCallback([=] {
@@ -780,7 +780,7 @@ index e46b6e415c902c0835f856fd43238b5ec4c7e3bc..4ccda5ae24ef73bb175880681e7f35ca
  	if (!_controller->session().supportMode()) {
  		_menu->add(
  			CreateButtonWithIcon(
-@@ -842,6 +839,7 @@ void MainMenu::setupMenu() {
+@@ -869,6 +866,7 @@ void MainMenu::setupMenu() {
  
  	Tele::AddMainMenuItems(_menu, controller);
  	Tele::Scripting::AddScriptMainMenuItems(_menu, [=] { closeLayer(); });

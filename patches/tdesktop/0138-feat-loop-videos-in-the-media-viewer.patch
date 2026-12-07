@@ -18,10 +18,10 @@ Subject: [PATCH] feat: loop videos in the media viewer
  create mode 100644 Telegram/SourceFiles/tele/tele_viewer_loop.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 8f7c4238475bbfeadc9ccd9bebaee47cb19050e7..c2277be5fb413c5db7de100872f21f08d3edca54 100644
+index 0364f11c7bcdc7ae84c931bd278bd25e845c80ef..cf62dacd8933e4ee09807ec9310ea961f1f6de20 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2981,6 +2981,8 @@ PRIVATE
+@@ -3096,6 +3096,8 @@ PRIVATE
      tele/tele_username_aliases.h
      tele/tele_verify_details.cpp
      tele/tele_verify_details.h
@@ -31,10 +31,10 @@ index 8f7c4238475bbfeadc9ccd9bebaee47cb19050e7..c2277be5fb413c5db7de100872f21f08
      tele/tele_view_tl.h
      tele/tele_voice_fade.cpp
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index c3f444e556fc57052b016ba8434e6e54314544d2..d9aec05be818a93738c4324a1e64841b7a9ca051 100644
+index 8440a4cdf2ee53cf5c3055c1e7b97c856e8fab85..a81a1f373f4baef01ba20a3574da9c5330ac3ce5 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -5505,6 +5505,19 @@ void OverlayWidget::handleStreamingUpdate(Streaming::Update &&update) {
+@@ -5637,6 +5637,19 @@ void OverlayWidget::handleStreamingUpdate(Streaming::Update &&update) {
  		updatePlaybackState();
  		if (base::take(_ttlDeferredClose) == _displayGeneration) {
  			close();
@@ -54,7 +54,7 @@ index c3f444e556fc57052b016ba8434e6e54314544d2..d9aec05be818a93738c4324a1e64841b
  		}
  	});
  }
-@@ -7629,6 +7642,10 @@ void OverlayWidget::handleKeyPress(not_null<QKeyEvent*> e) {
+@@ -7790,6 +7803,10 @@ void OverlayWidget::handleKeyPress(not_null<QKeyEvent*> e) {
  			activateControls();
  			seekRelativeTime(kSeekTimeMsLong);
  			return;
@@ -64,7 +64,7 @@ index c3f444e556fc57052b016ba8434e6e54314544d2..d9aec05be818a93738c4324a1e64841b
 +			return;
  		} else if ((key == Qt::Key_Period || key == Qt::Key_Comma)
  			&& _streamed->instance.player().paused()) {
- 			activateControls();
+ 			if (e->isAutoRepeat()
 diff --git a/Telegram/SourceFiles/media/view/media_view_playback_controls.cpp b/Telegram/SourceFiles/media/view/media_view_playback_controls.cpp
 index f3c53117d31865f23e3efa4c838d1020a2bf6076..865ceb1e284d7720533c0fec6d83be4ab1813775 100644
 --- a/Telegram/SourceFiles/media/view/media_view_playback_controls.cpp

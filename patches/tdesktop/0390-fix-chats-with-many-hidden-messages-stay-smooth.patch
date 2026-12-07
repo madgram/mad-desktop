@@ -8,10 +8,10 @@ Subject: [PATCH] fix: chats with many hidden messages stay smooth
  1 file changed, 11 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index a5e3d32c578e3ed21d8ed688515cb973411040f0..9e1054ec041c141c5050b3c2ee36227b22055edd 100644
+index 61cf93c5d7608410037c0ccce2e360334653838e..2ac3b96a965813c20674f630ca78fe70d337a69e 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -2435,6 +2435,11 @@ void Element::previousInBlocksChanged() {
+@@ -2453,6 +2453,11 @@ void Element::previousInBlocksChanged() {
  
  void Element::nextInBlocksRemoved() {
  	setAttachToNext(false);
@@ -23,7 +23,7 @@ index a5e3d32c578e3ed21d8ed688515cb973411040f0..9e1054ec041c141c5050b3c2ee36227b
  }
  
  bool Element::markSponsoredViewed(int shownFromTop) const {
-@@ -3226,7 +3231,12 @@ void Element::attachToBlock(not_null<HistoryBlock*> block, int index) {
+@@ -3244,7 +3249,12 @@ void Element::attachToBlock(not_null<HistoryBlock*> block, int index) {
  	_block = block;
  	_indexInBlock = index;
  	_data->setMainView(this);

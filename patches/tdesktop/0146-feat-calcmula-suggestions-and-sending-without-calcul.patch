@@ -13,10 +13,10 @@ Subject: [PATCH] feat: calcmula suggestions and sending without calculating
  6 files changed, 480 insertions(+), 139 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 376c8c9ce025b7ed7772bbdd977cf2d30c7d2901..dcff5f7a93f090147b9c21d99f329556adc339c1 100644
+index 8cc1232b31ee2105a1ac4cee2b188f0138dd3386..4fc30e3f34d14a84bb8fd4b3ab348cf28067492a 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -6426,6 +6426,7 @@ SendMenu::Details HistoryWidget::sendButtonMenuDetails() const {
+@@ -6522,6 +6522,7 @@ SendMenu::Details HistoryWidget::sendButtonMenuDetails() const {
  	auto result = sendButtonDefaultDetails();
  	Tele::ComposeDraftsMenu(_teleDrafts.get(), result);
  	Tele::ComposeDockedMenu(_teleDocked.get(), result);
@@ -25,10 +25,10 @@ index 376c8c9ce025b7ed7772bbdd977cf2d30c7d2901..dcff5f7a93f090147b9c21d99f329556
  }
  
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 014a3a4970689aaa7298a51529c745b4e37d5b1e..9cc8fb972edcc114c2f20632300b8c1d8b42c62d 100644
+index 81d3828161d501f921c933d6b4e29927849f88d7..1e77702006dcea92915cd697c309bd0a189358c9 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -5141,6 +5141,7 @@ SendMenu::Details ComposeControls::sendButtonMenuDetails() const {
+@@ -5218,6 +5218,7 @@ SendMenu::Details ComposeControls::sendButtonMenuDetails() const {
  	}
  	Tele::ComposeDraftsMenu(_teleDrafts.get(), result);
  	Tele::ComposeDockedMenu(_teleDocked.get(), result);

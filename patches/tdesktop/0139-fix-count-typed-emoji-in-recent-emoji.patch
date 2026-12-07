@@ -16,10 +16,10 @@ Subject: [PATCH] fix: count typed emoji in recent emoji
  create mode 100644 Telegram/SourceFiles/tele/tele_recent_emoji.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index c2277be5fb413c5db7de100872f21f08d3edca54..a09fb8a5e523d5e104f7f8258505b33fdee99944 100644
+index cf62dacd8933e4ee09807ec9310ea961f1f6de20..9e736cdc6b89988a426e5f7f7effcdde9d242d61 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2938,6 +2938,8 @@ PRIVATE
+@@ -3053,6 +3053,8 @@ PRIVATE
      tele/tele_protected.h
      tele/tele_punctual_scheduled.cpp
      tele/tele_punctual_scheduled.h
@@ -77,10 +77,10 @@ index 689b558435546f800e99e88864d3db3d7543adcf..025e7ee22bc0ee164bcdc3f86db929b7
  
  	auto caption = TextWithEntities{
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index 5e716aee27029c190f54e35f6f8068251ca0d6a6..92e87ea0615e91132f9f4a4e31303d6167278482 100644
+index a3977b47bc0d3a94eeea574b0b6118729af12036..996ddc5f158edcab5a0c25fa96289455265e761e 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -114,6 +114,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_links.h"
  #include "tele/tele_options.h"
  #include "tele/tele_protected.h"
@@ -88,7 +88,7 @@ index 5e716aee27029c190f54e35f6f8068251ca0d6a6..92e87ea0615e91132f9f4a4e31303d61
  #include "tele/tele_secret_media.h"
  #include "tele/tele_username_aliases.h"
  #include "tgw/tgw_storage.h"
-@@ -4433,6 +4434,7 @@ void ApiWrap::sendFiles(
+@@ -4562,6 +4563,7 @@ void ApiWrap::sendFiles(
  	if (Tele::CalcmulaFiles(list, type, album, action)) {
  		return;
  	}
@@ -96,8 +96,8 @@ index 5e716aee27029c190f54e35f6f8068251ca0d6a6..92e87ea0615e91132f9f4a4e31303d61
  	Tele::QuoteDeletedFiles(list, action);
  	const auto &ephemeral = _session->ephemeralMessages();
  	if (album && !ephemeral.isEphemeralBotReply(action.replyTo.messageId)) {
-@@ -4847,6 +4849,7 @@ void ApiWrap::sendMessage(
- 	if (Tele::CalcmulaMessage(message)) {
+@@ -4988,6 +4990,7 @@ void ApiWrap::sendMessage(
+ 		}
  		return;
  	}
 +	Tele::CountSentEmoji(message.action.history, message.textWithTags);
@@ -105,7 +105,7 @@ index 5e716aee27029c190f54e35f6f8068251ca0d6a6..92e87ea0615e91132f9f4a4e31303d61
  	const auto history = message.action.history;
  	const auto peer = history->peer;
 diff --git a/Telegram/SourceFiles/core/core_settings.cpp b/Telegram/SourceFiles/core/core_settings.cpp
-index 09a3c6e74baae1b913ccc1267fafd87c9e389c86..eaf13022b9da90c53563d33fd3594ed926fa8c3b 100644
+index a37fc6f5b0b85835854abe21b54e3637c7189093..c28b9c90f43c5b2de3625b3efd3af688af92327d 100644
 --- a/Telegram/SourceFiles/core/core_settings.cpp
 +++ b/Telegram/SourceFiles/core/core_settings.cpp
 @@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -116,7 +116,7 @@ index 09a3c6e74baae1b913ccc1267fafd87c9e389c86..eaf13022b9da90c53563d33fd3594ed9
  
  namespace Core {
  namespace {
-@@ -1693,6 +1694,7 @@ void Settings::resolveRecentEmoji() const {
+@@ -1702,6 +1703,7 @@ void Settings::resolveRecentEmoji() const {
  }
  
  void Settings::incrementRecentEmoji(RecentEmojiId id) {

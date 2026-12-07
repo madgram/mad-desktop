@@ -25,10 +25,10 @@ Subject: [PATCH] feat: turn off ai features
  create mode 100644 Telegram/SourceFiles/tele/tele_no_ai.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 412b78ba039ea6aace04ae5e6c9d055200d18529..7fbfcd975730ecbb4bdd8f136f0c73a9de98cf73 100644
+index 592d5f39f4159df649d9c104bfefba3e8e847aa8..3338a42deb71679b8587885bb34c1e6bb202e2d7 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2904,6 +2904,8 @@ PRIVATE
+@@ -3019,6 +3019,8 @@ PRIVATE
      tele/tele_mtp_log.h
      tele/tele_new_settings.cpp
      tele/tele_new_settings.h
@@ -60,18 +60,18 @@ index 37f16e8535da31b5f51dfbdeeec6111afa11f9b5..b01e5412d73e2c00bb4c95f7dfd48ff9
  	if (slug.isEmpty()) {
  		show->showToast(tr::lng_ai_compose_apply_unbound(tr::now));
 diff --git a/Telegram/SourceFiles/api/api_transcribes.cpp b/Telegram/SourceFiles/api/api_transcribes.cpp
-index 2e57ff0ec69d9683b8e38aa06f59273eb8e964ab..fbd771d7b22c67766a5498641698f1d0fb78eb56 100644
+index 159bbafaa24fe82af6ab67799700729924069edf..92f6992dce9ef92fbbbd45d24d1a7d9996cf229c 100644
 --- a/Telegram/SourceFiles/api/api_transcribes.cpp
 +++ b/Telegram/SourceFiles/api/api_transcribes.cpp
-@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "main/main_session.h"
- #include "main/main_session_settings.h"
+@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "spellcheck/spellcheck_types.h"
+ #include "ui/layers/generic_box.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_options.h"
  
  namespace Api {
- 
-@@ -237,7 +238,7 @@ void Transcribes::load(not_null<HistoryItem*> item) {
+ namespace {
+@@ -409,7 +410,7 @@ void Transcribes::requestResize(FullMsgId id) {
  }
  
  void Transcribes::summarize(not_null<HistoryItem*> item) {
@@ -80,7 +80,7 @@ index 2e57ff0ec69d9683b8e38aa06f59273eb8e964ab..fbd771d7b22c67766a5498641698f1d0
  		return;
  	}
  
-@@ -292,7 +293,7 @@ void Transcribes::summarize(not_null<HistoryItem*> item) {
+@@ -464,7 +465,7 @@ void Transcribes::summarize(not_null<HistoryItem*> item) {
  
  void Transcribes::checkSummaryToTranslate(FullMsgId id) {
  	const auto i = _summaries.find(id);
@@ -134,10 +134,10 @@ index d7e25fe6ba960eb89b35c77405f64508e577b7fd..3d74cd2e6d51e5cddca31994a7baf722
  			_pendingRefresh = PendingRefresh::Full;
  		} else if (_pendingRefresh == PendingRefresh::None) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index b8b79877a731af8292e120ff760f0c7e0a8c0b95..c37c6ad7af933975ec7d028c67a45361bd511b1a 100644
+index a608e925825044365ff1b93bd9485a2ce8baec1e..7b5d12f281553244e4cc16aaad088da7700c931f 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_deleted.h"
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_ignored.h"
@@ -145,7 +145,7 @@ index b8b79877a731af8292e120ff760f0c7e0a8c0b95..c37c6ad7af933975ec7d028c67a45361
  #include "tele/tele_protected.h"
  #include "tele/tele_shot.h"
  #include "tele/tele_shot_sharp.h"
-@@ -7443,6 +7444,7 @@ const HistoryMessageEdited *Message::displayedEditBadge() const {
+@@ -7445,6 +7446,7 @@ const HistoryMessageEdited *Message::displayedEditBadge() const {
  void Message::ensureSummarizeButton() const {
  	if (data()->canBeSummarized()
  		&& (context() != Context::MediaEditor)
@@ -154,7 +154,7 @@ index b8b79877a731af8292e120ff760f0c7e0a8c0b95..c37c6ad7af933975ec7d028c67a45361
  		if (!_summarize) {
  			_summarize
 diff --git a/Telegram/SourceFiles/history/view/history_view_translate_bar.cpp b/Telegram/SourceFiles/history/view/history_view_translate_bar.cpp
-index b1829e4aa367a4fb9a6aecd7ea4535d50b9b93c8..53419ab3daf7d3143c0209368baf5c5707f3f7ca 100644
+index 99c52720240b8bae1c858dc3284049f0278355d8..cc27fbc45aa308557fbb31a195c7055a41858fd7 100644
 --- a/Telegram/SourceFiles/history/view/history_view_translate_bar.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_translate_bar.cpp
 @@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -165,7 +165,7 @@ index b1829e4aa367a4fb9a6aecd7ea4535d50b9b93c8..53419ab3daf7d3143c0209368baf5c57
  #include "ui/boxes/about_cocoon_box.h"
  #include "ui/boxes/choose_language_box.h" // EditSkipTranslationLanguages.
  #include "ui/effects/ripple_animation.h"
-@@ -485,6 +486,11 @@ void TranslateBar::showMenu(base::unique_qptr<Ui::PopupMenu> menu) {
+@@ -472,6 +473,11 @@ void TranslateBar::showMenu(base::unique_qptr<Ui::PopupMenu> menu) {
  		tr::lng_translate_menu_hide(tr::now),
  		hideBar,
  		&st::menuIconCancel);
@@ -200,7 +200,7 @@ index 32e7d69c58fb672500617c6ed12181137942b2cc..9e1bfc80121b56c9cf7e433b80d641e0
  		_aiPill = object_ptr<ToolbarPill>(
  			_bottom.data(),
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index e3eb859683db9af0e944923de2b0b2413d247a07..a202f5c9010c44039a7cadcd289afa791ebe6b62 100644
+index 794c32d04ac99885c343c5addc1b8f9fc7a4a767..7d73cfad33532e62e3469115a1e1eb8ee7d57d5f 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -62,6 +62,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -211,7 +211,7 @@ index e3eb859683db9af0e944923de2b0b2413d247a07..a202f5c9010c44039a7cadcd289afa79
  #include "tele/tele_protected.h"
  #include "tele/tele_punctual_scheduled.h"
  #include "tgw/tgw_storage.h"
-@@ -294,6 +295,7 @@ Session::Session(
+@@ -290,6 +291,7 @@ Session::Session(
  	Tele::SetupCommunities(this);
  	Tele::SetupLocalPins(this);
  	Tele::SetupBookmarks(this);

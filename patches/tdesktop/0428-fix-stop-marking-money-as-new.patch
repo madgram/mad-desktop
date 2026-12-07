@@ -4,14 +4,14 @@ Date: Sat, 14 Nov 2026 20:28:57 +0300
 Subject: [PATCH] fix: stop marking money as new
 
 ---
- Telegram/SourceFiles/window/window_main_menu.cpp | 5 -----
- 1 file changed, 5 deletions(-)
+ .../SourceFiles/window/window_main_menu.cpp   | 25 +++++++++++--------
+ 1 file changed, 14 insertions(+), 11 deletions(-)
 
 diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
-index f635a15dcd51f3068d88f84b65060557537e954e..8d10ee8a69ad136cb6de0bfc66ad2eb2b78232c0 100644
+index b8d6abf3395e5f1dd1650814a29501ed7f4a7200..ea48e9fda6af41370f18a620ac4737db710dbd8e 100644
 --- a/Telegram/SourceFiles/window/window_main_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_main_menu.cpp
-@@ -72,7 +72,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -73,7 +73,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "ui/widgets/scroll_area.h"
  #include "ui/widgets/shadow.h"
  #include "ui/wrap/slide_wrap.h"
@@ -19,14 +19,34 @@ index f635a15dcd51f3068d88f84b65060557537e954e..8d10ee8a69ad136cb6de0bfc66ad2eb2
  #include "ui/painter.h"
  #include "ui/ui_utility.h"
  #include "ui/unread_badge_paint.h"
-@@ -755,10 +754,6 @@ void MainMenu::setupMenu() {
- 					tr::lng_wallet_menu(),
- 					st::mainMenuButton,
- 					{ &st::walletMenuIcon })));
--		Ui::NewBadge::AddAfterButtonText(
--			wallet->entity(),
+@@ -772,16 +771,20 @@ void MainMenu::setupMenu() {
+ 			controller->showPeerHistory(controller->session().user());
+ 		});
+ 		const auto session = &controller->session();
+-		addBadgedAction(
 -			tr::lng_wallet_menu(),
--			st::mainMenuButton);
- 		wallet->toggleOn(session->appConfig().value(
- 		) | rpl::map([=] {
- 			return session->appConfig().walletAvailable();
+-			{ &st::walletMenuIcon },
+-			session->appConfig().value(
+-			) | rpl::map([=] {
+-				return session->appConfig().walletAvailable();
+-			}) | rpl::distinct_until_changed(),
+-			QDate(2026, 10, 9),
+-			14
+-		)->setClickedCallback([=] {
++		const auto wallet = _menu->add(
++			object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
++				_menu,
++				CreateButtonWithIcon(
++					_menu,
++					tr::lng_wallet_menu(),
++					st::mainMenuButton,
++					{ &st::walletMenuIcon })));
++		wallet->toggleOn(session->appConfig().value(
++		) | rpl::map([=] {
++			return session->appConfig().walletAvailable();
++		}) | rpl::distinct_until_changed());
++		wallet->finishAnimating();
++		wallet->entity()->setClickedCallback([=] {
+ 			controller->window().hideSettingsAndLayer();
+ 			Wallet::ShowWallet(session);
+ 		});

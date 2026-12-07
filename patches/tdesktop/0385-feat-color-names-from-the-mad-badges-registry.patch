@@ -21,10 +21,10 @@ Subject: [PATCH] feat: color names from the mad badges registry
  create mode 100644 Telegram/SourceFiles/tele/tele_mad_names.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 564383a404e86af223032b0db35dfc967c1a7889..f0c13142f66b162065d5fd25980c78b33ac5510d 100644
+index 03520c4ef8a890e03396737693714fd0b24faf69..03e9e204d2e42555bd2991871acdbbbd0d615616 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2813,6 +2813,8 @@ PRIVATE
+@@ -2928,6 +2928,8 @@ PRIVATE
      tele/tele_mad_badges.h
      tele/tele_mad_badge_card.cpp
      tele/tele_mad_badge_card.h
@@ -34,7 +34,7 @@ index 564383a404e86af223032b0db35dfc967c1a7889..f0c13142f66b162065d5fd25980c78b3
      tele/tele_snippets.h
      tele/tele_reminders.cpp
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-index be17e150716a9a686d52ce2767a37b517e2ffaee..714e554593397a020add64b6c43a7b54b28a8f6f 100644
+index 64a8a8cbc22bad5eb7e4c5f6cc91e11fa1162f4f..457c6ecc3716845450c48c7bae427a5ede676b83 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
 @@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -45,7 +45,7 @@ index be17e150716a9a686d52ce2767a37b517e2ffaee..714e554593397a020add64b6c43a7b54
  #include "tele/tele_failed_sends.h"
  #include "tele/tele_hidden_words.h"
  #include "tele/tele_ignored.h"
-@@ -1065,6 +1066,15 @@ void PaintRow(
+@@ -1066,6 +1067,15 @@ void PaintRow(
  			: context.selected
  			? st::dialogsNameFgOver
  			: st::dialogsNameFg);
@@ -62,10 +62,10 @@ index be17e150716a9a686d52ce2767a37b517e2ffaee..714e554593397a020add64b6c43a7b54
  			.position = rectForName.topLeft(),
  			.availableWidth = rectForName.width(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index ebd9438a6a4ecacce5432ee33a370999e6d89aa2..56c8de9c9403ebb57e8f0d2bf4dadb1dfb233575 100644
+index d08bf065601e88d7b747b1cb062f8c2e617d0c17..85a2e3b51d5246f5abadf81b90abb36d88cf99db 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_bot_edited.h"
  #include "tele/tele_bubble_badges.h"
  #include "tele/tele_mad_badges.h"
@@ -73,7 +73,7 @@ index ebd9438a6a4ecacce5432ee33a370999e6d89aa2..56c8de9c9403ebb57e8f0d2bf4dadb1d
  #include "tele/tele_code_lines.h"
  #include "tele/tele_deleted.h"
  #include "tele/tele_deleted_reply.h"
-@@ -2800,6 +2801,14 @@ void Message::paintFromName(
+@@ -2802,6 +2803,14 @@ void Message::paintFromName(
  		nameFg,
  		context.now);
  	prepareCustomEmojiPaint(p, context, *nameText);
@@ -89,7 +89,7 @@ index ebd9438a6a4ecacce5432ee33a370999e6d89aa2..56c8de9c9403ebb57e8f0d2bf4dadb1d
  		.position = { availableLeft, trect.top() },
  		.availableWidth = nameAvailableWidth,
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index b397cdb877c09b88de7355724a8604bceec4496a..81661611b727d8fb174954d1fb2fd479bb5d6024 100644
+index 679715ad0bb278b299d8371fcd46e67f4052b17e..ca5d789c4f549b223f8d1cabfef05189401d1921 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 @@ -50,6 +50,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -100,7 +100,7 @@ index b397cdb877c09b88de7355724a8604bceec4496a..81661611b727d8fb174954d1fb2fd479
  #include "tele/tele_observed_activity.h"
  #include "tele/tele_onlines.h"
  #include "tele/tele_peek.h"
-@@ -733,6 +734,14 @@ void TopBarWidget::paintTopBar(Painter &p) {
+@@ -741,6 +742,14 @@ void TopBarWidget::paintTopBar(Painter &p) {
  		namewidth -= badgeWidth;
  
  		p.setPen(st::dialogsNameFg);
@@ -116,7 +116,7 @@ index b397cdb877c09b88de7355724a8604bceec4496a..81661611b727d8fb174954d1fb2fd479
  			.position = { nameleft, nametop },
  			.availableWidth = namewidth,
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 2c87333831a489cf3549dc1f40d942709b361ff9..dd8e06724a17a59e43b19e1bafc358d59c4fdc5f 100644
+index f54203c0088aca8121b6e4da40e2949207a3b564..2a7526d4a26a0ebb4c1b226a198686b073d1bf0c 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 @@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -125,9 +125,9 @@ index 2c87333831a489cf3549dc1f40d942709b361ff9..dd8e06724a17a59e43b19e1bafc358d5
  #include "tele/tele_mad_badges.h"
 +#include "tele/tele_mad_names.h"
  
+ #include "api/api_news_feed.h"
  #include "api/api_peer_colors.h"
- #include "api/api_peer_photo.h"
-@@ -715,11 +716,11 @@ void TopBar::adjustColors(const std::optional<QColor> &edgeColor) {
+@@ -722,11 +723,11 @@ void TopBar::adjustColors(const std::optional<QColor> &edgeColor) {
  	const auto shouldOverrideTitle = shouldOverride(_title->st().textFg);
  	const auto shouldOverrideStatus = shouldOverrideTitle
  		|| shouldOverride(_status->st().textFg);

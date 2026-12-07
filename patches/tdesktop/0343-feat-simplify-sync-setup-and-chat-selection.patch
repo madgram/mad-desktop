@@ -65,11 +65,11 @@ index eca464f7e3fe2287a1f3541aedf01d3281ee54fa..06fe90150f11fa792a91d843d9c32568
 +  "Right-click a chat to start selecting; click more chats to add them, or Shift+click for a range.": "Нажми пкм на чат → «Выбрать чат». Добавляй другие чаты кликом, а целый диапазон — shift + клик."
  }
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index 398b1dcd4cf2cec9f07c6309715de7ff239957a3..f9d6585560b070eed3d684f4f14d1f7545a50e89 100644
+index e37cd41fcaaba21117eb9a73423a3999bfe58c5a..951feb00a2ca213e6dc740344b29d821e3b58211 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -4372,6 +4372,8 @@ void InnerWidget::contextMenuEvent(QContextMenuEvent *e) {
- 		}
+@@ -4465,6 +4465,8 @@ void InnerWidget::contextMenuEvent(QContextMenuEvent *e) {
+ 		fillFoundMessageMenu(_menu.get(), row.fullId);
  	} else {
  		const auto addAction = Ui::Menu::CreateAddActionCallback(_menu);
 +		::Tele::AddChatsSelectionAction(this, _menu,
@@ -78,10 +78,10 @@ index 398b1dcd4cf2cec9f07c6309715de7ff239957a3..f9d6585560b070eed3d684f4f14d1f75
  			_controller,
  			Dialogs::EntryState{
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index c457b806b49ce3581fc88d259ea87cdf5f118bce..b397cdb877c09b88de7355724a8604bceec4496a 100644
+index 7163356247555f4ec857d9d4a1a2decc7793b1ac..679715ad0bb278b299d8371fcd46e67f4052b17e 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-@@ -1574,6 +1574,7 @@ void TopBarWidget::showSelected(SelectedState state) {
+@@ -1582,6 +1582,7 @@ void TopBarWidget::showSelected(SelectedState state) {
  	_canSendNow = canSendNow;
  	const auto nowSelectedState = showSelectedState();
  	if (nowSelectedState) {

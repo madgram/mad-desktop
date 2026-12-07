@@ -18,10 +18,10 @@ Subject: [PATCH] feat: inline calcmula results after =
  create mode 100644 Telegram/SourceFiles/tele/tele_calcmula_inline.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index d2c37c696406e45205d92344c363f3262bcfe73c..dec619b3a3f9ca0677234458d0e1b3ce47053cd3 100644
+index 31dda90c94393ee02cfd5afc34585fb69525454f..df586b4abc42cc826225e0f4188c9496c4b1a7ba 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2816,6 +2816,8 @@ PRIVATE
+@@ -2931,6 +2931,8 @@ PRIVATE
      tele/tele_button_payload.h
      tele/tele_calcmula.cpp
      tele/tele_calcmula.h
@@ -31,10 +31,10 @@ index d2c37c696406e45205d92344c363f3262bcfe73c..dec619b3a3f9ca0677234458d0e1b3ce
      tele/tele_calcmula_preview.h
      tele/tele_calls.cpp
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 07a5d4f3356a80b82e785ef348349006645cb8f4..3c1dbef2f43b785ede3da626168cb9375cc88a40 100644
+index 73b2084591d60585a7de806502dea1968ef6f780..05e3bece22d491dc0812ed3cb4b2fccf8780ef58 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -169,6 +169,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -172,6 +172,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_helper.h"
  #include "support/support_preload.h"
  #include "tele/tele_audio_voice.h"
@@ -42,7 +42,7 @@ index 07a5d4f3356a80b82e785ef348349006645cb8f4..3c1dbef2f43b785ede3da626168cb937
  #include "tele/tele_calcmula_preview.h"
  #include "tele/tele_calls.h"
  #include "tele/tele_confirm_send.h"
-@@ -563,6 +564,12 @@ HistoryWidget::HistoryWidget(
+@@ -579,6 +580,12 @@ HistoryWidget::HistoryWidget(
  		},
  		.send = [=] { sendWithModifiers(Qt::KeyboardModifiers()); },
  	});
@@ -56,10 +56,10 @@ index 07a5d4f3356a80b82e785ef348349006645cb8f4..3c1dbef2f43b785ede3da626168cb937
  		_field.data(),
  		[=] { return _isInlineBot; },
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 80ec6d039f6ccfbebfe14aa35769cd181f581c05..acdc20271ba10aa233caef7ec7ddf9f302a84823 100644
+index 1843f6e5d63b0d4a6ed589feeac8847e36240d28..4e51640dc2b7888d3ef346ac4fe7bfc4525340ea 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "support/support_common.h"
  #include "tele/tele_calcmula_preview.h"
@@ -67,7 +67,7 @@ index 80ec6d039f6ccfbebfe14aa35769cd181f581c05..acdc20271ba10aa233caef7ec7ddf9f3
  #include "tele/tele_link_previews.h"
  #include "tele/tele_translate_out.h"
  #include "tele/tele_deleted_reply.h"
-@@ -3412,6 +3413,12 @@ void ComposeControls::initField() {
+@@ -3449,6 +3450,12 @@ void ComposeControls::initField() {
  		},
  		.send = [=] { _fieldSubmits.fire({}); },
  	});

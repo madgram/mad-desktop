@@ -14,10 +14,10 @@ Subject: [PATCH] feat: remember when your messages were read
  create mode 100644 Telegram/SourceFiles/tele/tele_read_log.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index cd37ea8c41b9ab6122960382c441235437fea711..0cf52c391307bee7a9aa34c944263da8cf59d093 100644
+index aff8cef802eea8a46053b85911245183217db287..e38c0d28cc06d3a8705e6a268f615af43cef8b49 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2940,6 +2940,8 @@ PRIVATE
+@@ -3055,6 +3055,8 @@ PRIVATE
      tele/tele_protected.h
      tele/tele_punctual_scheduled.cpp
      tele/tele_punctual_scheduled.h
@@ -27,7 +27,7 @@ index cd37ea8c41b9ab6122960382c441235437fea711..0cf52c391307bee7a9aa34c944263da8
      tele/tele_recent_emoji.h
      tele/tele_rich_timestamps.cpp
 diff --git a/Telegram/SourceFiles/history/history.cpp b/Telegram/SourceFiles/history/history.cpp
-index 2e36a5ad9201cfdb9e408fb56b4c3f02aa083441..2f1217e252dd71d9cb90f820ca098e5de27c1564 100644
+index db008ba5eddafdb7a40a034b865ba9377c1b74b0..697764b616f42782b5c15718a340a0a8cb81a2a6 100644
 --- a/Telegram/SourceFiles/history/history.cpp
 +++ b/Telegram/SourceFiles/history/history.cpp
 @@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -38,7 +38,7 @@ index 2e36a5ad9201cfdb9e408fb56b4c3f02aa083441..2f1217e252dd71d9cb90f820ca098e5d
  #include "tgw/tgw_storage.h"
  #include "ui/image/image.h"
  #include "ui/text/text_options.h"
-@@ -3862,6 +3863,7 @@ void History::setInboxReadTill(MsgId upTo) {
+@@ -3870,6 +3871,7 @@ void History::setInboxReadTill(MsgId upTo) {
  
  void History::setOutboxReadTill(MsgId upTo) {
  	if (_outboxReadBefore) {
@@ -47,10 +47,10 @@ index 2e36a5ad9201cfdb9e408fb56b4c3f02aa083441..2f1217e252dd71d9cb90f820ca098e5d
  	} else {
  		_outboxReadBefore = upTo + 1;
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index e4a48c30851036236063710e1943c34bdf6eabdf..996743e1f2fb12f04ca4557c10d12acbd56bdf80 100644
+index 49622de8d4d6030883cd14e5b3fd039806c1acdb..ebfbbb28acfd9ba7aa26f9ec5c0f26331eb77be2 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -94,6 +94,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -95,6 +95,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_gif_video.h"
  #include "tele/tele_message_menu.h"
  #include "tele/tele_protected.h"
@@ -58,7 +58,7 @@ index e4a48c30851036236063710e1943c34bdf6eabdf..996743e1f2fb12f04ca4557c10d12acb
  #include "tele/tele_secret_media.h"
  #include "tele/tele_shot.h"
  #include "tgw/tgw_log_box.h"
-@@ -2631,7 +2632,11 @@ void AddWhoReactedAction(
+@@ -2644,7 +2645,11 @@ void AddWhoReactedAction(
  			false);
  		menu->addAction(Ui::WhenReadContextAction(
  			menu.get(),
@@ -71,7 +71,7 @@ index e4a48c30851036236063710e1943c34bdf6eabdf..996743e1f2fb12f04ca4557c10d12acb
  			showOrPremium));
  	} else {
  		menu->addAction(Ui::WhoReactedContextAction(
-@@ -2653,7 +2658,16 @@ void MaybeAddWhenEditedForwardedAction(
+@@ -2666,7 +2671,16 @@ void MaybeAddWhenEditedForwardedAction(
  		not_null<Ui::PopupMenu*> menu,
  		not_null<HistoryItem*> item,
  		not_null<Window::SessionController*> controller) {

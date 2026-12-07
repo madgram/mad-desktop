@@ -26,10 +26,10 @@ Subject: [PATCH] feat: smoother wheel glides in chats
  create mode 100644 Telegram/SourceFiles/tele/tele_scroll_stats.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f3760f96d503cc9fad7c6889caba7b0d42e405f3..67c619b92465d27885465f7859172d2ac7492c1b 100644
+index cdf9bbbeb1050b5a6bad80d720644ccdc789eb17..6c329238bea81223a9778b056ea0174939e8cdce 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3218,6 +3218,10 @@ PRIVATE
+@@ -3333,6 +3333,10 @@ PRIVATE
      tele/tele_rmb_beside_bubble.h
      tele/tele_screen_capture.cpp
      tele/tele_screen_capture.h
@@ -3238,10 +3238,10 @@ index d230bd04377109c51e64b69a8655a32cf4e24d6a..e9abfd45d7163b5ac148ff49ff2375ab
  			]
  		}
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index e898606990306807b0850ad1ca1909e15c047614..375d7091392012277a88a7df39365df7e3d63625 100644
+index 4fa1f3c449e34fe5708c0e6a0e43419ee22bc0b1..295b2b86675023b2a2630392cecc53ce1ef0ad73 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_local_pins.h"
  #include "tele/tele_options.h"
  #include "tele/tele_search_types.h"
@@ -3249,8 +3249,8 @@ index e898606990306807b0850ad1ca1909e15c047614..375d7091392012277a88a7df39365df7
  #include "tele/tele_unsorted_folder.h"
  #include "tele/tele_username_aliases.h"
  #include "ui/chat/chats_filter_tag.h"
-@@ -382,11 +383,11 @@ InnerWidget::InnerWidget(
- 		}
+@@ -408,11 +409,11 @@ InnerWidget::InnerWidget(
+ 		refreshListViews();
  	}, lifetime());
  
 -	session().downloaderTaskFinished(
@@ -3264,7 +3264,7 @@ index e898606990306807b0850ad1ca1909e15c047614..375d7091392012277a88a7df39365df7
  
  	Core::App().notifications().settingsChanged(
  	) | rpl::on_next([=](Window::Notifications::ChangeType change) {
-@@ -1469,6 +1470,15 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
+@@ -1510,6 +1511,15 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
  				p.translate(0, removedHeight);
  				removedPainted = true;
  			};
@@ -3280,7 +3280,7 @@ index e898606990306807b0850ad1ca1909e15c047614..375d7091392012277a88a7df39365df7
  			auto i = list.findByY(dialogsClip.top() - skip - removedHeight);
  			if (_skipTopDialog && i != list.cend() && !(*i)->index()) {
  				++i;
-@@ -1493,7 +1503,8 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
+@@ -1534,7 +1544,8 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
  					}
  
  					// Skip currently dragged chat to paint it above others after.
@@ -3291,7 +3291,7 @@ index e898606990306807b0850ad1ca1909e15c047614..375d7091392012277a88a7df39365df7
  					}
  
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039f5d4128f 100644
+index 268e81564b04b9884f0b914e5be0ff0039e71090..781210ddd9c07f0a7a196c3a5c091ed76925ba27 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -121,11 +121,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -3316,7 +3316,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  #include "ui/controls/delete_message_context_action.h"
  #include "ui/controls/swipe_handler.h"
  #include "ui/controls/who_reacted_context_action.h"
-@@ -416,7 +419,12 @@ HistoryInner::HistoryInner(
+@@ -419,7 +422,12 @@ HistoryInner::HistoryInner(
  , _pathGradient(
  	HistoryView::MakePathShiftGradient(
  		controller->chatStyle(),
@@ -3330,7 +3330,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  , _reactionsManager(
  	std::make_unique<HistoryView::Reactions::Manager>(
  		this,
-@@ -435,8 +443,21 @@ HistoryInner::HistoryInner(
+@@ -438,8 +446,21 @@ HistoryInner::HistoryInner(
  	[=] { mouseActionUpdate(QCursor::pos()); setCursor(_cursor); },
  	[=] { return window()->isActiveWindow(); })
  , _scrollDateCheck([this] { scrollDateCheck(); })
@@ -3353,7 +3353,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  	_history->delegateMixin()->setCurrent(this);
  	if (_migrated) {
  		_migrated->delegateMixin()->setCurrent(this);
-@@ -465,6 +486,7 @@ HistoryInner::HistoryInner(
+@@ -469,6 +490,7 @@ HistoryInner::HistoryInner(
  	_controller->gifPauseLevelChanged(
  	) | rpl::on_next([=] {
  		if (!elementAnimationsPaused()) {
@@ -3361,7 +3361,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  			update();
  		}
  	}, lifetime());
-@@ -496,6 +518,7 @@ HistoryInner::HistoryInner(
+@@ -500,6 +522,7 @@ HistoryInner::HistoryInner(
  
  	session().data().peerDecorationsUpdated(
  	) | rpl::on_next([=] {
@@ -3369,7 +3369,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  		update();
  	}, lifetime());
  	session().data().itemRemoved(
-@@ -531,6 +554,10 @@ HistoryInner::HistoryInner(
+@@ -535,6 +558,10 @@ HistoryInner::HistoryInner(
  	) | rpl::filter([=](not_null<const Element*> view) {
  		return (view == viewByItem(view->data()));
  	}) | rpl::on_next([=](not_null<const Element*> view) {
@@ -3380,7 +3380,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  		markReadMetricsStale();
  		if (view->isUnderCursor()) {
  			mouseActionUpdate();
-@@ -549,6 +576,7 @@ HistoryInner::HistoryInner(
+@@ -553,6 +580,7 @@ HistoryInner::HistoryInner(
  		(Data::HistoryUpdate::Flag::OutboxRead
  			| Data::HistoryUpdate::Flag::TranslatedTo)
  	) | rpl::on_next([=] {
@@ -3388,9 +3388,9 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  		update();
  	}, lifetime());
  
-@@ -1466,15 +1494,94 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
- 		&& !pendingResized
- 		&& _widget->markingContentsRead());
+@@ -1468,15 +1496,94 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
+ 	const auto pendingResized = hasPendingResizedItems();
+ 	refreshReadMetricsScreen();
  	if (overlapped || pendingResized) {
 +		if (pendingResized) {
 +			_teleScrollLayer->invalidate();
@@ -3484,7 +3484,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  	auto context = preparePaintContext(clip);
  	context.gestureHorizontal = _gestureHorizontal;
  	context.highlightPathCache = &_highlightPathCache;
-@@ -1485,34 +1592,48 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
+@@ -1487,34 +1594,48 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
  
  	const auto historyDisplayedEmpty = _history->isDisplayedEmpty()
  		&& (!_migrated || _migrated->isDisplayedEmpty());
@@ -3551,7 +3551,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  	if (metricsStale) {
  		_readMetricsTracker->startBatch(_visibleAreaTop, _visibleAreaBottom);
  	}
-@@ -1546,7 +1667,9 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
+@@ -1548,7 +1669,9 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
  		if (markingAsViewed && !readContents.empty()) {
  			session().api().markContentsRead(readContents);
  		}
@@ -3562,7 +3562,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  	});
  
  	const auto processPainted = [&](
-@@ -1765,7 +1888,15 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
+@@ -1767,7 +1890,15 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
  		context.translate(0, top);
  		p.translate(0, -top);
  	}
@@ -3578,7 +3578,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  	enumerateUserpics([&](not_null<Element*> view, int userpicTop) {
  		// stop the enumeration if the userpic is below the painted rect
  		if (userpicTop >= clip.top() + clip.height()) {
-@@ -4995,6 +5126,7 @@ void HistoryInner::updateSize() {
+@@ -5000,6 +5131,7 @@ void HistoryInner::updateSize() {
  			mouseActionUpdate(QCursor::pos());
  		}
  	} else {
@@ -3587,7 +3587,7 @@ index 15a39f1a007ce1e793e252631601b3aea37b4a4a..96ced2debda1a93fc57fa61f94b0b039
  	}
  
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.h b/Telegram/SourceFiles/history/history_inner_widget.h
-index 623b885a26130d43ce18273183142079d14a4294..c625c1b71d971d85cf349f9fed0807b3d301979a 100644
+index 716d77e6daa71d334164bc80671896b9b6383000..09df141036a05f80239d4bd5e3dced6ed3410b18 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.h
 +++ b/Telegram/SourceFiles/history/history_inner_widget.h
 @@ -92,6 +92,10 @@ using namespace ::Ui;
@@ -3601,7 +3601,7 @@ index 623b885a26130d43ce18273183142079d14a4294..c625c1b71d971d85cf349f9fed0807b3
  class HistoryInner;
  class HistoryMainElementDelegate;
  class HistoryMainElementDelegateMixin {
-@@ -444,6 +448,17 @@ private:
+@@ -445,6 +449,17 @@ private:
  		not_null<const Ui::ChatStyle*> st,
  		int width,
  		int height);
@@ -3619,7 +3619,7 @@ index 623b885a26130d43ce18273183142079d14a4294..c625c1b71d971d85cf349f9fed0807b3
  
  	QPoint mapPointToItem(QPoint p, const Element *view) const;
  	QPoint mapPointToItem(QPoint p, const HistoryItem *item) const;
-@@ -746,6 +761,8 @@ private:
+@@ -747,6 +762,8 @@ private:
  
  	std::unique_ptr<Ui::ThanosEffectController> _thanosController;
  

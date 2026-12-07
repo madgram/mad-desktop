@@ -2697,7 +2697,7 @@ index 0cb04b7cdd915dbb70efe36850117f6c2659190d..41a80d836a38aeb9608ebd5a5955f349
  			]
  		}
 diff --git a/Telegram/SourceFiles/history/history_item_components.cpp b/Telegram/SourceFiles/history/history_item_components.cpp
-index be6d35e05889f3ee0943289acc3234ab589acdd6..0bff5b16cf56b84dc5c0635c586405927bfdbed7 100644
+index 6562b37058645a5b3ee2619443c1d291792b370e..4b1e15a7bb9338c614ce5aba60dc428a5876a90b 100644
 --- a/Telegram/SourceFiles/history/history_item_components.cpp
 +++ b/Telegram/SourceFiles/history/history_item_components.cpp
 @@ -6,6 +6,7 @@ For license and copyright information please follow this link:
@@ -2708,7 +2708,7 @@ index be6d35e05889f3ee0943289acc3234ab589acdd6..0bff5b16cf56b84dc5c0635c58640592
  #include "tele/tele_button_payload.h"
  #include "tele/tele_rich_timestamps.h"
  #include "tele/tele_shot_sharp.h"
-@@ -303,13 +304,17 @@ bool HiddenSenderInfo::paintCustomUserpic(
+@@ -304,13 +305,17 @@ bool HiddenSenderInfo::paintCustomUserpic(
  
  TextWithEntities HistoryMessageForwarded::phrase(
  		const HistoryMessageVia *via,
@@ -2728,7 +2728,7 @@ index be6d35e05889f3ee0943289acc3234ab589acdd6..0bff5b16cf56b84dc5c0635c58640592
  	auto result = std::move(userpic);
  	if (!originalPostAuthor.isEmpty()) {
  		result.append(
-@@ -410,9 +415,9 @@ void HistoryMessageForwarded::create(
+@@ -411,9 +416,9 @@ void HistoryMessageForwarded::create(
  	}
  	text.setMarkedText(
  		st::fwdTextStyle,
@@ -2741,7 +2741,7 @@ index be6d35e05889f3ee0943289acc3234ab589acdd6..0bff5b16cf56b84dc5c0635c58640592
  	text.setLink(
  		1,
 diff --git a/Telegram/SourceFiles/history/history_item_components.h b/Telegram/SourceFiles/history/history_item_components.h
-index 448085a452ea8aa1bbbf106a5dd8cd817f4c3c07..643d032981134ae8cc5a00b026e4a5b5e1a55d2d 100644
+index 729df3a4d46abf1c6fefdfd16717a43b1f180174..1cf4010af292b1e8aa5351cd8c12447714e75cf5 100644
 --- a/Telegram/SourceFiles/history/history_item_components.h
 +++ b/Telegram/SourceFiles/history/history_item_components.h
 @@ -208,7 +208,8 @@ struct HistoryMessageForwarded
@@ -2755,10 +2755,10 @@ index 448085a452ea8aa1bbbf106a5dd8cd817f4c3c07..643d032981134ae8cc5a00b026e4a5b5
  	[[nodiscard]] bool forwardOfForward() const {
  		return savedFromSender || savedFromHiddenSenderInfo;
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index cf9e26bc9f38284c004267a8dd5f126790f678ad..d48b2d973a120647a290a6826290a734b41bf603 100644
+index fd10364a3bc638ee33ef1881334cc4e19be56356..716c0bc6b61e004bef79297cfe829890b10026d1 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -1408,6 +1408,11 @@ QRect Message::effectIconGeometry() const {
+@@ -1410,6 +1410,11 @@ QRect Message::effectIconGeometry() const {
  
  QSize Message::performCountOptimalSize() {
  	const auto item = data();
@@ -2770,7 +2770,7 @@ index cf9e26bc9f38284c004267a8dd5f126790f678ad..d48b2d973a120647a290a6826290a734
  
  	const auto replyData = item->Get<HistoryMessageReply>();
  	const auto &summary = item->summaryEntry();
-@@ -2344,6 +2349,18 @@ void Message::draw(Painter &p, const PaintContext &context) const {
+@@ -2346,6 +2351,18 @@ void Message::draw(Painter &p, const PaintContext &context) const {
  			}
  		}
  	}
@@ -2802,7 +2802,7 @@ index 7f2d3e4393598741cc372626f69ab9d31097222f..7f5a601beea069ef4bad7c7870880014
  	mutable uint32 _fromNameVersion : 16 = 0;
  	uint32 _nonTextMaxWidth : 16 = 0;
 diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
-index 131a4d724a8cb805403372fae97645694497a7d1..e6fedb6dfd3962f0a1e66e322dbed257375ca580 100644
+index dfa1ce37df9b3f009f3935241890e59d4733a1f2..2d544b602077b47748f2706a68ca3a93fb2e1821 100644
 --- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
 @@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

@@ -22,10 +22,10 @@ Subject: [PATCH] feat: pad extreme image shapes for photo sending
  create mode 100644 Telegram/SourceFiles/tele/tele_photo_padding.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 61781e061fe79f350b781162c95b797f3935dc6a..1e9762cc4c1f3f50bbfafb403d4faa6c27afa63e 100644
+index 46111e2b3530ccb8b11d11adac669195d481f6c2..a92160334c41c0f1061f8ab51f4cc9caec7cd89c 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3226,6 +3226,8 @@ PRIVATE
+@@ -3341,6 +3341,8 @@ PRIVATE
      tele/tele_name_badges.h
      tele/tele_options.cpp
      tele/tele_options.h
@@ -63,7 +63,7 @@ index 62ff994aae7ef026286338dfac4171284faac09e..58db909687c519984f33a7b3e6878383
  		builder,
  		::Tele::kOptionPhotoQuality,
 diff --git a/Telegram/SourceFiles/storage/localimageloader.cpp b/Telegram/SourceFiles/storage/localimageloader.cpp
-index c7b14ada6bdcc5a9950c74742a981d32c36c4784..be7e26119b232c41467c728eea139c99effc76fe 100644
+index a8689a62d2b723bfd6f4258ae9781470d1d3a316..66bc88d5f62c8f6a852f1bf11ee48e06ff589c67 100644
 --- a/Telegram/SourceFiles/storage/localimageloader.cpp
 +++ b/Telegram/SourceFiles/storage/localimageloader.cpp
 @@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -74,7 +74,7 @@ index c7b14ada6bdcc5a9950c74742a981d32c36c4784..be7e26119b232c41467c728eea139c99
  #include "tele/tele_send_files.h"
  #include "tele/tele_sticker_truth.h"
  #include "ui/boxes/confirm_box.h"
-@@ -874,6 +875,7 @@ void FileLoadTask::process(ProcessArgs &&args) {
+@@ -886,6 +887,7 @@ void FileLoadTask::process(ProcessArgs &&args) {
  					fullimage = base::take(image->data);
  					fullimagebytes = base::take(image->bytes);
  					fullimageformat = base::take(image->format);
@@ -82,7 +82,7 @@ index c7b14ada6bdcc5a9950c74742a981d32c36c4784..be7e26119b232c41467c728eea139c99
  				}
  			}
  			const auto mimeType = Core::MimeTypeForData(_content);
-@@ -903,11 +905,15 @@ void FileLoadTask::process(ProcessArgs &&args) {
+@@ -915,11 +917,15 @@ void FileLoadTask::process(ProcessArgs &&args) {
  				fullimage = base::take(image->data);
  				fullimagebytes = base::take(image->bytes);
  				fullimageformat = base::take(image->format);
@@ -99,7 +99,7 @@ index c7b14ada6bdcc5a9950c74742a981d32c36c4784..be7e26119b232c41467c728eea139c99
  					filesize = -1; // Fill later.
  					filemime = Core::MimeTypeForName("image/jpeg").name();
  					filename = filedialogDefaultName(u"image"_q, u".jpg"_q, QString(), true);
-@@ -928,6 +934,12 @@ void FileLoadTask::process(ProcessArgs &&args) {
+@@ -940,6 +946,12 @@ void FileLoadTask::process(ProcessArgs &&args) {
  			fullimagebytes = fullimageformat = QByteArray();
  		}
  	}
@@ -342,7 +342,7 @@ index cc2c551d2631d4e4b16e2b635c44c7ab15603296..efc816e6b6693d8314d47cba5ea17e8d
  		Toggle(kOptionThinBrush),
  		Toggle(kOptionGifVideo),
 diff --git a/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp b/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp
-index cd2349036cef4f6ed5fb35eb6b1bd7931490da03..b326569be857b865d353dbd30536f5f37a8d087e 100644
+index 07f514a03a9e26785b716a48fb2302568da17016..bc1a3fc4a83793818f13a0776324e93bbbe2892e 100644
 --- a/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp
 +++ b/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp
 @@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -374,7 +374,7 @@ index cd2349036cef4f6ed5fb35eb6b1bd7931490da03..b326569be857b865d353dbd30536f5f3
  		{
  			.options = Option::RoundSmall,
 diff --git a/Telegram/SourceFiles/ui/chat/attach/attach_single_file_preview.cpp b/Telegram/SourceFiles/ui/chat/attach/attach_single_file_preview.cpp
-index b9914c79b73a924219d4fee192476766099814c0..a51d862c6958bc3b3efe4a011a211688d321bd8b 100644
+index be28b01795c97e63f99c9a979c265e6d1b99188a..3fbb96ae0cfdf0c4e93fdeec69a1f808e8bb214a 100644
 --- a/Telegram/SourceFiles/ui/chat/attach/attach_single_file_preview.cpp
 +++ b/Telegram/SourceFiles/ui/chat/attach/attach_single_file_preview.cpp
 @@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

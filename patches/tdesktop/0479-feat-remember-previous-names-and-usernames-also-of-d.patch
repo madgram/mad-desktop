@@ -21,10 +21,10 @@ Subject: [PATCH] feat: remember previous names and usernames, also of deleted
  create mode 100644 Telegram/SourceFiles/tele/tele_name_history.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f5b00472c03fdc1b04f1ebdb3bd168691ed94c5d..bab02ca2dfb9b4b0254a0d337ecddd4fff174a03 100644
+index d2322ae09c9578df5f729d36ffa5f0905e3efaf6..d79d201abb8402b90c6642aea5284f99b4256119 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3459,6 +3459,8 @@ PRIVATE
+@@ -3574,6 +3574,8 @@ PRIVATE
      tele/tele_person_privacy.h
      tele/tele_linked_activity.cpp
      tele/tele_linked_activity.h
@@ -49,7 +49,7 @@ index 1f4ad77b851f1537f26734cdc1fd18e514bf8a35..6304286d5edfa28eb02e2b0c3e5b68ef
 +  "Copy previous names": "Копировать прошлые имена"
  }
 diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
-index 12ec0c569169d4015db11599f995106f335d194c..3a46718044f8abdb42ce5cd02277083f4fde067b 100644
+index 75741133cbc5c42d3c8e082aa8e15dda490262a3..329d87759f734ac8b8361cc4714f920664c3f003 100644
 --- a/Telegram/SourceFiles/data/data_user.cpp
 +++ b/Telegram/SourceFiles/data/data_user.cpp
 @@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -60,7 +60,7 @@ index 12ec0c569169d4015db11599f995106f335d194c..3a46718044f8abdb42ce5cd02277083f
  #include "tele/tele_observed_activity.h"
  #include "wallet/wallet_own_card.h"
  #include "wallet/wallet_session.h"
-@@ -415,6 +416,7 @@ void UserData::setName(
+@@ -461,6 +462,7 @@ void UserData::setName(
  		const QString &newLastName,
  		const QString &newPhoneName,
  		const QString &newUsername) {
@@ -69,10 +69,10 @@ index 12ec0c569169d4015db11599f995106f335d194c..3a46718044f8abdb42ce5cd02277083f
  
  	if (changeName && newFirstName.trimmed().isEmpty()) {
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index 6c28d908c6802d95b8795d69d48bef51a2de85d2..da7576366648195a1fa79cdf4a9ab347ed3938c3 100644
+index 87a1cb17fd6f38911f061d28bf513f21d8f55722..43a412928eeb8d7083121a96b51d6356d5ef9589 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_local_names.h"
  #include "tele/tele_lowercase.h"
  #include "tele/tele_name_badges.h"
@@ -80,7 +80,7 @@ index 6c28d908c6802d95b8795d69d48bef51a2de85d2..da7576366648195a1fa79cdf4a9ab347
  #include "tele/tele_options.h"
  #include "tele/tele_peek.h"
  #include "tele/tele_peer_id.h"
-@@ -1890,6 +1891,10 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1892,6 +1893,10 @@ BlockPart DetailsFiller::makeInfo() {
  			Tele::Tr(u"Real name"_q),
  			Tele::LocalRealNameValue(_peer),
  			Tele::Tr(u"Copy real name"_q));
@@ -92,7 +92,7 @@ index 6c28d908c6802d95b8795d69d48bef51a2de85d2..da7576366648195a1fa79cdf4a9ab347
  			addInfoOneLine(
  				Tele::Tr(u"Aliases"_q),
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index 846b6802350c04cbe5775adbb9d77e1e506f2d56..b21b9ad7d0458933fa36e6fa150eeb704f93586f 100644
+index ffb8f470f0016ef92d4e6b9e31ff9a4c270cd4fd..03e02d538d0d57ccb08ecc93db6b0b60cd4a6b17 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -73,6 +73,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -103,7 +103,7 @@ index 846b6802350c04cbe5775adbb9d77e1e506f2d56..b21b9ad7d0458933fa36e6fa150eeb70
  #include "tele/tele_no_ai.h"
  #include "tele/tele_notices.h"
  #include "tele/tele_observed_activity.h"
-@@ -314,6 +315,7 @@ Session::Session(
+@@ -310,6 +311,7 @@ Session::Session(
  	Tele::SetupCommunities(this);
  	Tele::SetupGiftOffers(this);
  	Tele::SetupServiceMessages(this);

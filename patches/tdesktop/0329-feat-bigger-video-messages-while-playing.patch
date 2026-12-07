@@ -17,10 +17,10 @@ Subject: [PATCH] feat: bigger video messages while playing
  create mode 100644 Telegram/SourceFiles/tele/tele_round_videos.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 49718b840b244883aa06172853758bef5f6760dd..966f403a315e8638e318404eeb39cdbc35e33389 100644
+index f80ac87685f1b747b702c8a693ede0abe89778d4..389f24ef33ad8880eb142c5e9a1229d4212a6dce 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3244,6 +3244,8 @@ PRIVATE
+@@ -3359,6 +3359,8 @@ PRIVATE
      tele/tele_rich_timestamps.h
      tele/tele_rmb_beside_bubble.cpp
      tele/tele_rmb_beside_bubble.h
@@ -30,10 +30,10 @@ index 49718b840b244883aa06172853758bef5f6760dd..966f403a315e8638e318404eeb39cdbc
      tele/tele_screen_capture.h
      tele/tele_scroll_layer.cpp
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-index 239ab37852eac36609ec17a46d26e4e810fbd1d6..5ff208164d4720549d7a4da9fce7bd14440c339a 100644
+index 03f2e0a70716b1bdc8d4fa1cf100e058b18ed131..eeb57edc5f24d4abada9ec07d4a0cc744324f083 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-@@ -50,6 +50,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "media/media_common.h"
  #include "storage/storage_account.h"
  #include "tele/tele_drafts.h"
@@ -41,7 +41,7 @@ index 239ab37852eac36609ec17a46d26e4e810fbd1d6..5ff208164d4720549d7a4da9fce7bd14
  #include "tele/tele_secret_media.h"
  #include "tele/tele_shot_sharp.h"
  #include "tele/tele_spoilers.h"
-@@ -371,11 +372,18 @@ QSize Gif::countThumbSize(int &inOutWidthMax) const {
+@@ -349,11 +350,18 @@ QSize Gif::countThumbSize(int &inOutWidthMax) const {
  		} else if (_data->isVideoFile()) {
  			return st::maxMediaSize;
  		} else if (_data->isVideoMessage()) {
@@ -62,7 +62,7 @@ index 239ab37852eac36609ec17a46d26e4e810fbd1d6..5ff208164d4720549d7a4da9fce7bd14
  	if (hostedInstantView) {
  		inOutWidthMax = std::max(inOutWidthMax, 1);
  	} else {
-@@ -449,6 +457,21 @@ QSize Gif::countCurrentSize(int newWidth) {
+@@ -427,6 +435,21 @@ QSize Gif::countCurrentSize(int newWidth) {
  
  	const auto hostedInstantView = IsHostedInstantViewMedia(_parent);
  	auto thumbMaxWidth = newWidth;
@@ -84,7 +84,7 @@ index 239ab37852eac36609ec17a46d26e4e810fbd1d6..5ff208164d4720549d7a4da9fce7bd14
  	const auto scaled = countThumbSize(thumbMaxWidth);
  	const auto minWidthByInfo = hostedInstantView
  		? _parent->minWidthForMedia()
-@@ -2388,6 +2411,10 @@ bool Gif::enforceBubbleWidth() const {
+@@ -2389,6 +2412,10 @@ bool Gif::enforceBubbleWidth() const {
  }
  
  int Gif::bubbleWidthLimit() const {

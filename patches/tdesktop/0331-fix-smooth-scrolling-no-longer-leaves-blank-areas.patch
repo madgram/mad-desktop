@@ -11,10 +11,10 @@ Subject: [PATCH] fix: smooth scrolling no longer leaves blank areas
  4 files changed, 86 deletions(-)
 
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index 375d7091392012277a88a7df39365df7e3d63625..0990ea261ac64aafef1de9f40888479e1e8ad007 100644
+index 295b2b86675023b2a2630392cecc53ce1ef0ad73..858f7a09521a88ea19cb836756d38b833f50e336 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -387,7 +387,6 @@ InnerWidget::InnerWidget(
+@@ -413,7 +413,6 @@ InnerWidget::InnerWidget(
  		invalidateLoadedUserpics();
  		update();
  	});
@@ -23,7 +23,7 @@ index 375d7091392012277a88a7df39365df7e3d63625..0990ea261ac64aafef1de9f40888479e
  	Core::App().notifications().settingsChanged(
  	) | rpl::on_next([=](Window::Notifications::ChangeType change) {
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 0a0f42e426fc0d4e7fd7da2c636e461b1199c010..a3978c3cd09ed5648e0972e853fe4280217b7552 100644
+index 938a99afa1611368cbb10c213635f429a7a31cc7..bc367af95f6427551c28f28cea727da5023f9a24 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -128,7 +128,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -34,7 +34,7 @@ index 0a0f42e426fc0d4e7fd7da2c636e461b1199c010..a3978c3cd09ed5648e0972e853fe4280
  #include "tele/tele_wallet_links.h"
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_scroll.h"
-@@ -458,7 +457,6 @@ HistoryInner::HistoryInner(
+@@ -461,7 +460,6 @@ HistoryInner::HistoryInner(
  	) | rpl::on_next([=] {
  		_teleScrollLayer->invalidate();
  	}, lifetime());

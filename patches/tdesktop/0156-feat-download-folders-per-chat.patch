@@ -23,10 +23,10 @@ Subject: [PATCH] feat: download folders per chat
  create mode 100644 Telegram/SourceFiles/tele/tele_download_folders.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 3447f6795bb7408eb9e1ec7dcd8c522fca3cdfd4..1ec94c5e7e46af47d0b3c4ca05094dacaac48324 100644
+index 88b8f5d465141baf765f3c2e0ba9e97ccceb57ac..ca6886a6487b6ea917c9ca15090e892a982a89c0 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2850,6 +2850,8 @@ PRIVATE
+@@ -2965,6 +2965,8 @@ PRIVATE
      tele/tele_debug_logs.h
      tele/tele_docked_media.cpp
      tele/tele_docked_media.h
@@ -36,7 +36,7 @@ index 3447f6795bb7408eb9e1ec7dcd8c522fca3cdfd4..1ec94c5e7e46af47d0b3c4ca05094dac
      tele/tele_drafts.h
      tele/tele_drafts_box.cpp
 diff --git a/Telegram/SourceFiles/data/data_document.cpp b/Telegram/SourceFiles/data/data_document.cpp
-index eff5ba9c78b6d3df79cfc5056cb32b2380ceb9b6..2a8a4bd1143e04fa389598859394dce1e5583049 100644
+index f3da77b496bacad20447c3d5fd81cd77e8a8cf92..a08a477a0ac369f365991015e7831e5903bb8caf 100644
 --- a/Telegram/SourceFiles/data/data_document.cpp
 +++ b/Telegram/SourceFiles/data/data_document.cpp
 @@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -86,7 +86,7 @@ index 4e56edf869d104e1ca5e390912bb48e1dba8b82e..5659fe770349e1cb2ceaecd666cfee18
  		true);
  }
 diff --git a/Telegram/SourceFiles/data/data_file_click_handler.cpp b/Telegram/SourceFiles/data/data_file_click_handler.cpp
-index 670647de343c16406fbee85d5a1f4bf24f117117..877e216f3e1b0d0ea20e120d67d74d7b5dbd52d7 100644
+index 557d3ff69d95d3d5f3146226f2d575dc3c4785ff..8272d03e52204a3634ec788cafd1da7f5f784de6 100644
 --- a/Telegram/SourceFiles/data/data_file_click_handler.cpp
 +++ b/Telegram/SourceFiles/data/data_file_click_handler.cpp
 @@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -106,10 +106,10 @@ index 670647de343c16406fbee85d5a1f4bf24f117117..877e216f3e1b0d0ea20e120d67d74d7b
  			if (started) {
  				started();
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index d9aec05be818a93738c4324a1e64841b7a9ca051..2d740b6409dea3a486c43440ab79ebe77c2831bd 100644
+index a81a1f373f4baef01ba20a3574da9c5330ac3ce5..00b170b18e6fe94e9a2efeaee23b2d75e96507ef 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -87,6 +87,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "platform/platform_text_recognition.h"
  #include "storage/file_download.h"
  #include "storage/storage_account.h"
@@ -117,7 +117,7 @@ index d9aec05be818a93738c4324a1e64841b7a9ca051..2d740b6409dea3a486c43440ab79ebe7
  #include "tele/tele_lowercase.h"
  #include "tele/tele_options.h"
  #include "tele/tele_protected.h"
-@@ -3630,6 +3631,10 @@ void OverlayWidget::downloadMedia() {
+@@ -3681,6 +3682,10 @@ void OverlayWidget::downloadMedia() {
  	} else {
  		path = Core::App().settings().downloadPath();
  	}
@@ -714,10 +714,10 @@ index 386c0ff2bfb069fa5377485d21854a28f5a67ad4..ef75640bde4e8d5ffc49026752b46eef
  		Toggle(kOptionDockedGrid),
  		Toggle(kOptionNoPhoneInHeader),
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 8e9f598a8cb82697327086c89885a9ac280f4f61..2a1cb99922a635954582a30f976f28ff877bb0c4 100644
+index a7baaa2bda3b77e72f8aef22a660628489db9d8d..ae3fa3fdb415511e133310f382259433426d0cea 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_changelog_chat.h"
  #include "tele/tele_chat_backgrounds.h"
  #include "tele/tele_deleted_section.h"
@@ -725,7 +725,7 @@ index 8e9f598a8cb82697327086c89885a9ac280f4f61..2a1cb99922a635954582a30f976f28ff
  #include "tele/tele_ghost.h"
  #include "tele/tele_ignored.h"
  #include "tele/tele_jump_to_first.h"
-@@ -2005,6 +2006,7 @@ void Filler::fillHistoryActions() {
+@@ -2036,6 +2037,7 @@ void Filler::fillHistoryActions() {
  	addCreateTodoList();
  	addThemeEdit();
  	Tele::AddChatBackgroundAction(_controller, _peer, _addAction);

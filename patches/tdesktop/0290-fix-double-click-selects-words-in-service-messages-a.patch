@@ -11,10 +11,10 @@ Subject: [PATCH] fix: double-click selects words in service messages and
  3 files changed, 34 insertions(+), 5 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 19fe5a511ddb1297f72e01b9eb52f0311a336ee7..5def888e5fcf8972ffc2f9065eadadce43db736c 100644
+index 7966bac239d5dffd17f7ba91c6a06f1a8d08f6ce..818a8124e72584e831e2ab7f55d9d11a23b040d6 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -3293,11 +3293,15 @@ MessageSelection Element::selectionFromStates(
+@@ -3311,11 +3311,15 @@ MessageSelection Element::selectionFromStates(
  		|| current.selectionCursor.isRichPage()) {
  		return {};
  	}
@@ -36,7 +36,7 @@ index 19fe5a511ddb1297f72e01b9eb52f0311a336ee7..5def888e5fcf8972ffc2f9065eadadce
  
  TextForMimeData Element::selectedText(
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp b/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
-index 342568e45e3c10def563960993d4cbfebd338cad..e4785e26bebce45a21388bb59f01ecec4ca258db 100644
+index a8d17822008f71b34e2028b064b4b9c6879abf20..4b624f72edab52b1efb2bd59df02a10fea9d38d9 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
 @@ -297,6 +297,28 @@ TextSelection MediaGeneric::adjustSelection(
@@ -69,10 +69,10 @@ index 342568e45e3c10def563960993d4cbfebd338cad..e4785e26bebce45a21388bb59f01ecec
  	auto offset = uint16(0);
  	auto firstFrom = std::optional<uint16>();
 diff --git a/Telegram/SourceFiles/wallet/wallet_content.cpp b/Telegram/SourceFiles/wallet/wallet_content.cpp
-index bc36e8c5f2bc0555db0d3af9bc4c4f49e6344c97..891e8ec6317a6847ebab2012c5133e79ea417d50 100644
+index 4413cd6352e143c2d725e80e28efc164ad9d81eb..624c15fd024b8f01345dd46844a2675f47808d5a 100644
 --- a/Telegram/SourceFiles/wallet/wallet_content.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_content.cpp
-@@ -3859,6 +3859,9 @@ void AddDetailsComment(
+@@ -3830,6 +3830,9 @@ void AddDetailsComment(
  			item,
  			std::move(originCurrent)))
  		: object_ptr<Ui::FlatLabel>(layout, comment, st::walletCommentLabel);

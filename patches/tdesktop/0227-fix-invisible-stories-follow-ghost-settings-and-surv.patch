@@ -21,10 +21,10 @@ Subject: [PATCH] fix: invisible stories follow ghost settings and survive a
  create mode 100644 Telegram/SourceFiles/tele/tele_invisible_stories.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 8427d2a82e4c61f35740737368ffe2ae06203149..b7f0a698a4848224eee70424b84b7a88b220a8c0 100644
+index 427de1ab62f16461f1c387526caefb778968e41f..1c82a2cb7698b7094d2b187e9560f1c4249804a4 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2959,6 +2959,8 @@ PRIVATE
+@@ -3074,6 +3074,8 @@ PRIVATE
      tele/tele_inline_via.h
      tele/tele_invisible.cpp
      tele/tele_invisible.h
@@ -128,7 +128,7 @@ index 40f2fcdd254073c04b185104668a877e6c3ad307..ca63d52118b14a441c6f828ff8ace26d
  					}
  				}),
 diff --git a/Telegram/SourceFiles/media/stories/media_stories_reply.cpp b/Telegram/SourceFiles/media/stories/media_stories_reply.cpp
-index a8f2e7034c4bb3e16f1cdb8b13b08c0b5d866aa7..4c948e55262fc116d464210f9ee905b5f34d9eb0 100644
+index ff0e55030d78d3adefe7edf3f24770597dcab586..609ada5d94f15aa264cb7df8b55832a6e5246316 100644
 --- a/Telegram/SourceFiles/media/stories/media_stories_reply.cpp
 +++ b/Telegram/SourceFiles/media/stories/media_stories_reply.cpp
 @@ -51,6 +51,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -155,10 +155,10 @@ index a8f2e7034c4bb3e16f1cdb8b13b08c0b5d866aa7..4c948e55262fc116d464210f9ee905b5
  	const auto st2 = st1.shareBox.get();
  	const auto st3 = st2 ? st2->scheduleBox.get() : nullptr;
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index a328007f6c09e276a93efc535f967ddd565afc15..02b26d0dc0cbf7b5bb3e3c84ca3f47d1259aac3b 100644
+index 4ee746394c9274d5f9bb149cd6393ff38c37e92c..6ca6123d82dee5349a9ee8e8817a83e78e01def4 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -87,6 +87,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/file_download.h"
  #include "storage/storage_account.h"
  #include "tele/tele_download_folders.h"
@@ -166,7 +166,7 @@ index a328007f6c09e276a93efc535f967ddd565afc15..02b26d0dc0cbf7b5bb3e3c84ca3f47d1
  #include "tele/tele_lowercase.h"
  #include "tele/tele_options.h"
  #include "tele/tele_peer_id.h"
-@@ -4702,8 +4703,11 @@ void OverlayWidget::show(OpenRequest request) {
+@@ -4791,8 +4792,11 @@ void OverlayWidget::show(OpenRequest request) {
  	const auto story = request.story();
  	if (story && Tele::HideStories()) {
  		return;
@@ -180,7 +180,7 @@ index a328007f6c09e276a93efc535f967ddd565afc15..02b26d0dc0cbf7b5bb3e3c84ca3f47d1
  		return;
  	}
  	const auto document = story ? story->document() : request.document();
-@@ -5077,9 +5081,11 @@ void OverlayWidget::displayDocument(
+@@ -5198,9 +5202,11 @@ void OverlayWidget::displayDocument(
  void OverlayWidget::displayVideoStream(
  		const std::shared_ptr<Data::GroupCall> &call,
  		anim::activation activation) {

@@ -19,10 +19,10 @@ Subject: [PATCH] feat: online dot on userpics in groups
  create mode 100644 Telegram/SourceFiles/tele/tele_sender_online.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index eb2c877727857a2ccf0b09b0103f12d3d5cc247b..93af8d6b9d75ac56d2aa3aba9ab6e3313057da30 100644
+index 5df7e8b4a37e1e279256ae26697a4f33e8a8fea9..59fa06404779363c36c61db0157ed2209b965411 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3371,6 +3371,8 @@ PRIVATE
+@@ -3486,6 +3486,8 @@ PRIVATE
      tele/tele_send_files.h
      tele/tele_send_order.cpp
      tele/tele_send_order.h
@@ -44,7 +44,7 @@ index 9d7fc061cd9e034e37e32085211b7573b9cb5222..3ef0b1177685b488e1e41efe72a5a87c
 +  "Online dot on userpics in groups": "Точка «в сети» на аватарках в группах"
  }
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 120381a3ec2476034f21e503484820dc07a8668c..beaf427e30a2377c5378212e6f09782cd0c56b65 100644
+index f9f080c82b108d39a4190155e57ab683d0dff6b7..72617a12900e064ed4684e1c5c342385448fd4ae 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -127,6 +127,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -55,7 +55,7 @@ index 120381a3ec2476034f21e503484820dc07a8668c..beaf427e30a2377c5378212e6f09782c
  #include "tele/tele_shot.h"
  #include "tele/tele_wallet_links.h"
  #include "tgw/tgw_log_box.h"
-@@ -1936,6 +1937,14 @@ void HistoryInner::paintChatOverlay(
+@@ -1938,6 +1939,14 @@ void HistoryInner::paintChatOverlay(
  					width(),
  					st::msgPhotoSize,
  					context.paused);
@@ -71,7 +71,7 @@ index 120381a3ec2476034f21e503484820dc07a8668c..beaf427e30a2377c5378212e6f09782c
  				if (info->customUserpic.empty()) {
  					info->emptyUserpic.paintCircle(
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 9ea3ab6c876faadabcf4c08a33074660e9725620..9d1bbb7fabccdcf7e6cf8be2189f0ee6e4461933 100644
+index 3838bec35cd6efbbfd1ff478d84dbd78c620af3d..828c2d2521fc2b0c65aaebe5b743095878055964 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -95,6 +95,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -82,7 +82,7 @@ index 9ea3ab6c876faadabcf4c08a33074660e9725620..9d1bbb7fabccdcf7e6cf8be2189f0ee6
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
  #include "tgw/tgw_touch.h"
-@@ -3773,6 +3774,14 @@ void ListWidget::paintUserpics(
+@@ -3865,6 +3866,14 @@ void ListWidget::paintUserpics(
  					view->width(),
  					st::msgPhotoSize,
  					context.paused);

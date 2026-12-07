@@ -18,10 +18,10 @@ Subject: [PATCH] feat: open the emoji panel and attach menu by click only
  create mode 100644 Telegram/SourceFiles/tele/tele_emoji_panel.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 2fe6003044c87111b43d2e10a979686f16ceaca0..2a3ce4b1a6000a266f3fcd6b056f17286f4f215d 100644
+index 1101016c99a9d60e9a4f55a81678f7ca520d4802..9f3dd591b5e916d4378ac32d03976b93044107a3 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2830,6 +2830,8 @@ PRIVATE
+@@ -2945,6 +2945,8 @@ PRIVATE
      tele/tele_edit_history.h
      tele/tele_editor_eyedropper.cpp
      tele/tele_editor_eyedropper.h
@@ -62,10 +62,10 @@ index 003e808c41155430a63c33b82cec9e5c68e7db05..6be82aa2450afd66bb6c5b93d4a996af
  	} else if (e->type() == QEvent::Enter) {
  		otherEnter();
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 4b5886b62fb916540164f150dd11d8f41a87fa4f..2bd0f29dc8f3623aef9304111e5bba69a6e62ecb 100644
+index 4bf7a8acba593f102cd80437adde0882b00c7431..cb1430f28612868b61af92dc066c8be6a7a1a1ca 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -170,6 +170,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -173,6 +173,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_preload.h"
  #include "tele/tele_calls.h"
  #include "tele/tele_deleted_reply.h"
@@ -73,7 +73,7 @@ index 4b5886b62fb916540164f150dd11d8f41a87fa4f..2bd0f29dc8f3623aef9304111e5bba69
  #include "tele/tele_ghost.h"
  #include "tele/tele_shortcuts.h"
  #include "tgw/tgw_scroll.h"
-@@ -3796,7 +3797,7 @@ void HistoryWidget::setHistory(History *history) {
+@@ -3868,7 +3869,7 @@ void HistoryWidget::setHistory(History *history) {
  	if (was && !now) {
  		_attachToggle->removeEventFilter(_attachBotsMenu.get());
  		_attachBotsMenu->hideFast();
@@ -82,7 +82,7 @@ index 4b5886b62fb916540164f150dd11d8f41a87fa4f..2bd0f29dc8f3623aef9304111e5bba69
  		_attachToggle->installEventFilter(_attachBotsMenu.get());
  	}
  
-@@ -3900,7 +3901,7 @@ void HistoryWidget::refreshAttachBotsMenu() {
+@@ -3973,7 +3974,7 @@ void HistoryWidget::refreshAttachBotsMenu() {
  	}
  	_attachBotsMenu->setOrigin(
  		Ui::PanelAnimation::Origin::BottomLeft);
@@ -92,10 +92,10 @@ index 4b5886b62fb916540164f150dd11d8f41a87fa4f..2bd0f29dc8f3623aef9304111e5bba69
  	}
  	_attachBotsMenu->heightValue(
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 27a6e4cb2645ae611b2e9b2e894723417b41e8e6..183819f2f54d41e419a372a744b89901361a9f4d 100644
+index fefe84a64393b773b1c86682029e486273153d40..5b34199bb096df461fdd0705ac1d4b6c06c43ffd 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "support/support_common.h"
  #include "tele/tele_deleted_reply.h"
@@ -103,7 +103,7 @@ index 27a6e4cb2645ae611b2e9b2e894723417b41e8e6..183819f2f54d41e419a372a744b89901
  #include "support/support_helper.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/choose_send_as.h"
-@@ -5794,7 +5795,7 @@ void ComposeControls::updateAttachBotsMenu() {
+@@ -5869,7 +5870,7 @@ void ComposeControls::updateAttachBotsMenu() {
  	}
  	_attachBotsMenu->setOrigin(
  		Ui::PanelAnimation::Origin::BottomLeft);

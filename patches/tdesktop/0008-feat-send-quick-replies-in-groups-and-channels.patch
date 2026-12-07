@@ -18,10 +18,10 @@ Subject: [PATCH] feat: send quick replies in groups and channels
  create mode 100644 Telegram/SourceFiles/tele/tele_shortcuts.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 96675f3da71189745218e3cead6b6ed4e104a10e..9359bf2de428e2d9d6e0979bf0db0c33cab424c3 100644
+index e4d1fbbeb0582f9241a86a35ea8576765d15789a..ab758a0e9c0676b785ed90b940df325f54bf461a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2796,6 +2796,8 @@ PRIVATE
+@@ -2911,6 +2911,8 @@ PRIVATE
      tele/tele_button_payload.h
      tele/tele_options.cpp
      tele/tele_options.h
@@ -105,10 +105,10 @@ index bff60a6ecece0b235e657770105cbd176de2fef5..367e5d466240cb2ad38fd26878509fb4
  	) | rpl::on_next([=](FieldAutocomplete::BotCommandChosen data) {
  		if (!features().autocompleteCommands) {
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 5cda092647da3a3ea0eafd846d96717f4692ea3f..fa626d24828a1e0b3300f5b52a77ba54b8c7a6be 100644
+index 67ec550766429556531a40ecb08edeceb9fde393..7b0d1a46412e932b6bcc731c8bb7a243e45bd6b6 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -168,6 +168,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -171,6 +171,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_common.h"
  #include "support/support_helper.h"
  #include "support/support_preload.h"
@@ -116,7 +116,7 @@ index 5cda092647da3a3ea0eafd846d96717f4692ea3f..fa626d24828a1e0b3300f5b52a77ba54
  #include "tgw/tgw_scroll.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/report_box_graphics.h"
-@@ -2078,7 +2079,12 @@ void HistoryWidget::initFieldAutocomplete() {
+@@ -2115,7 +2116,12 @@ void HistoryWidget::initFieldAutocomplete() {
  				controller(),
  				PremiumFeature::QuickReplies);
  		} else if (shortcutId) {
@@ -131,10 +131,10 @@ index 5cda092647da3a3ea0eafd846d96717f4692ea3f..fa626d24828a1e0b3300f5b52a77ba54
  			setFieldText(_field->getTextWithTagsPart(
  				_field->textCursor().position()));
 diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-index d78bf7b4ca6ea0d673ba7a343071c377eb9ef09c..1a3686d3bc8bcfdfeba27d7fe069a2ee5af8fc15 100644
+index 7d2d1f5b612e51ab6647f53cf97d7ba7f5d6f01d..bcb71dfe2d599a008dd9e734b605ea9298c8e911 100644
 --- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_autocomplete.h"
  #include "support/support_common.h"
  #include "support/support_preload.h"
@@ -142,7 +142,7 @@ index d78bf7b4ca6ea0d673ba7a343071c377eb9ef09c..1a3686d3bc8bcfdfeba27d7fe069a2ee
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_style.h"
  #include "ui/chat/choose_theme_controller.h"
-@@ -414,7 +415,12 @@ ChatWidget::ChatWidget(
+@@ -417,7 +418,12 @@ ChatWidget::ChatWidget(
  					controller,
  					PremiumFeature::QuickReplies);
  			} else if (shortcutId) {

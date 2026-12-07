@@ -35,10 +35,10 @@ Subject: [PATCH] feat: debug logs and an mtproto inspector
  create mode 100644 Telegram/SourceFiles/tele/tele_mtp_log.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 9bffa4a406960df93f1330dc627d0cdb916d8682..4d14ec42672c6f1f8094791701a7eec5a8a469a3 100644
+index 88f0c7a76d9c30b4a162a600709dbfeb3b428c37..9a1df8b89136184648b8564cc2e39c3453497523 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2826,6 +2826,8 @@ PRIVATE
+@@ -2941,6 +2941,8 @@ PRIVATE
      tele/tele_corner_buttons.h
      tele/tele_crash.cpp
      tele/tele_crash.h
@@ -47,7 +47,7 @@ index 9bffa4a406960df93f1330dc627d0cdb916d8682..4d14ec42672c6f1f8094791701a7eec5
      tele/tele_deleted.cpp
      tele/tele_deleted.h
      tele/tele_deleted_reply.cpp
-@@ -2858,6 +2860,12 @@ PRIVATE
+@@ -2973,6 +2975,12 @@ PRIVATE
      tele/tele_menu_order.h
      tele/tele_message_menu.cpp
      tele/tele_message_menu.h
@@ -4616,10 +4616,10 @@ index 0000000000000000000000000000000000000000..efcb11fba09e3e4831e20c1dc7bc6618
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index c2c996a3cde1f5299279c0d29d26a3bbc4438ca5..37d17404aa404b6ad762a033c61d43367e22070c 100644
+index 22ce11551afdbb58fea1bc50570b17c598e910a3..86cfc70bffaf007e687a010f2d4541982420b350 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -114,6 +114,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ignored.h"
  #include "tele/tele_jump_to_first.h"
  #include "tele/tele_local_names.h"
@@ -4627,15 +4627,15 @@ index c2c996a3cde1f5299279c0d29d26a3bbc4438ca5..37d17404aa404b6ad762a033c61d4336
  #include "tele/tele_username_aliases.h"
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
-@@ -4443,6 +4444,7 @@ void FillDialogsEntryMenu(
+@@ -4378,6 +4379,7 @@ void FillDialogsEntryMenu(
  	}
- 	Filler(controller, request, callback).fill();
+ 	Filler(controller, request, callback, std::move(restartBot)).fill();
  	Tele::AddViewTlAction(callback, controller->uiShow(), request);
 +	Tele::AddMtpInspectorAction(callback, controller->uiShow(), request);
  }
  
  bool FillVideoChatMenu(
-@@ -4594,6 +4596,7 @@ void FillSenderUserpicMenu(
+@@ -4529,6 +4531,7 @@ void FillSenderUserpicMenu(
  	}
  	Tele::AddIgnoreAction(peer, addAction);
  	Tele::AddViewTlAction(addAction, controller->uiShow(), peer);

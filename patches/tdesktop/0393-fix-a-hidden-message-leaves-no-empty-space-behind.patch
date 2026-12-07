@@ -11,10 +11,10 @@ Subject: [PATCH] fix: a hidden message leaves no empty space behind
  4 files changed, 29 insertions(+)
 
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 9e1054ec041c141c5050b3c2ee36227b22055edd..f0df5abeebcd1c8ba4472d8e60fa1d421f0a4d04 100644
+index 2ac3b96a965813c20674f630ca78fe70d337a69e..96e7239ebc7e175fa332f519fa8aa84292591da6 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -2777,9 +2777,34 @@ QSize Element::countCurrentSize(int newWidth) {
+@@ -2795,9 +2795,34 @@ QSize Element::countCurrentSize(int newWidth) {
  	if (_flags & Flag::NeedsResize) {
  		initDimensions();
  	}
@@ -50,10 +50,10 @@ index 9e1054ec041c141c5050b3c2ee36227b22055edd..f0df5abeebcd1c8ba4472d8e60fa1d42
  	const auto item = data();
  	if (!item->history()->isForum()) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.h b/Telegram/SourceFiles/history/view/history_view_element.h
-index 5e10d9adb9f13e85c3fa9cd38168ee9f486ac51b..fef74b882a06b3011039c36c0867e79c20a60e70 100644
+index 1f1955cdb565b89aed9463471272fabf43b02aa1..37453960ceeade1afd40cf59b982b1c584456d11 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.h
 +++ b/Telegram/SourceFiles/history/view/history_view_element.h
-@@ -453,6 +453,7 @@ public:
+@@ -466,6 +466,7 @@ public:
  		MediaOverriden           = 0x0800,
  		HeavyCustomEmoji         = 0x1000,
  		SummaryShown             = 0x2000,
@@ -61,7 +61,7 @@ index 5e10d9adb9f13e85c3fa9cd38168ee9f486ac51b..fef74b882a06b3011039c36c0867e79c
  	};
  	using Flags = base::flags<Flag>;
  	friend inline constexpr auto is_flag_type(Flag) { return true; }
-@@ -517,6 +518,7 @@ public:
+@@ -530,6 +531,7 @@ public:
  
  	[[nodiscard]] bool isHiddenByGroup() const;
  	[[nodiscard]] virtual bool isHidden() const;
@@ -70,10 +70,10 @@ index 5e10d9adb9f13e85c3fa9cd38168ee9f486ac51b..fef74b882a06b3011039c36c0867e79c
  	[[nodiscard]] bool isIsolatedEmoji() const {
  		return (_flags & Flag::SpecialOnlyEmoji)
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index 56c8de9c9403ebb57e8f0d2bf4dadb1dfb233575..7bda2bd5b181f91177517056501193970badf2b7 100644
+index 85a2e3b51d5246f5abadf81b90abb36d88cf99db..5168149c339c5715049b04cd6fe5bb7e9780fe95 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -1904,6 +1904,7 @@ int Message::marginBottom() const {
+@@ -1906,6 +1906,7 @@ int Message::marginBottom() const {
  }
  
  void Message::draw(Painter &p, const PaintContext &context) const {
@@ -82,7 +82,7 @@ index 56c8de9c9403ebb57e8f0d2bf4dadb1dfb233575..7bda2bd5b181f9117751705650119397
  	if (g.width() < 1) {
  		return;
 diff --git a/Telegram/SourceFiles/history/view/history_view_service_message.cpp b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
-index a57ed7fffdd0ad3489ff0da8ba1b6749ebfb9e16..e94989c43a11e6f4b46233a623f5a6b4c3157a61 100644
+index dc8482a624fc164b4215610856624f6675068985..5b01399a9836673ce796d32d0fa5b0f9de9a2b25 100644
 --- a/Telegram/SourceFiles/history/view/history_view_service_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
 @@ -617,6 +617,7 @@ int Service::marginBottom() const {

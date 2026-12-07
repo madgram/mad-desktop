@@ -18,10 +18,10 @@ Subject: [PATCH] feat: select several chats in the list
  create mode 100644 Telegram/SourceFiles/tele/tele_chats_selection.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index fb760c49c81f1df255844e079664f8fc73ce5e7b..59a37418433e32c802ac1b993f30389a67e2fea5 100644
+index efc43a670eb8be1677f9dc0a08638b8c0a1fdc9d..5dcfa68efabb2784ae18231229060b6eabaf01fa 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2828,6 +2828,8 @@ PRIVATE
+@@ -2943,6 +2943,8 @@ PRIVATE
      tele/tele_changelog_section.h
      tele/tele_chat_backgrounds.cpp
      tele/tele_chat_backgrounds.h
@@ -31,10 +31,10 @@ index fb760c49c81f1df255844e079664f8fc73ce5e7b..59a37418433e32c802ac1b993f30389a
      tele/tele_code_lines.h
      tele/tele_collectible_price.cpp
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index 56423cce7c50bba3891e34a4a16cfc6fda676875..d38f127574008ad04518ce2cab2b17ab3a3e574b 100644
+index d99379def1db3c8863f1392bf6e0f0c381b9f147..75333fab99e9c3076e23be1fdcebbd8c0ec73e28 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_sponsored.h"
  #include "settings/settings_common.h"
  #include "storage/storage_account.h"
@@ -42,7 +42,7 @@ index 56423cce7c50bba3891e34a4a16cfc6fda676875..d38f127574008ad04518ce2cab2b17ab
  #include "tele/tele_communities.h"
  #include "tele/tele_corner_buttons.h"
  #include "tele/tele_list_previews.h"
-@@ -1197,7 +1198,10 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
+@@ -1238,7 +1239,10 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
  			bool selected,
  			bool mayBeActive) {
  		const auto &key = row->key();
@@ -54,7 +54,7 @@ index 56423cce7c50bba3891e34a4a16cfc6fda676875..d38f127574008ad04518ce2cab2b17ab
  		const auto history = key.history();
  		const auto forum = history && history->peer->displayAsForum();
  		const auto monoforum = history && history->amMonoforumAdmin();
-@@ -2649,6 +2653,14 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
+@@ -2690,6 +2694,14 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
  		clearPressed();
  	}
  	selectByMouse(e->globalPos());
@@ -69,7 +69,7 @@ index 56423cce7c50bba3891e34a4a16cfc6fda676875..d38f127574008ad04518ce2cab2b17ab
  
  	_pressButton = e->button();
  	setPressed(_selected, _selectedTopicJump, _selectedRightButton);
-@@ -4073,6 +4085,7 @@ void InnerWidget::refreshShownList() {
+@@ -4117,6 +4129,7 @@ void InnerWidget::refreshShownList() {
  		: session().data().chatsList(_openedFolder)->indexed();
  	if (_shownList != list) {
  		clearPressed();
@@ -77,7 +77,7 @@ index 56423cce7c50bba3891e34a4a16cfc6fda676875..d38f127574008ad04518ce2cab2b17ab
  		_shownList->unfreeze();
  		_shownList = list;
  		_shownList->updateHeights(_narrowRatio);
-@@ -5738,6 +5751,9 @@ void InnerWidget::clearFilter() {
+@@ -5846,6 +5859,9 @@ void InnerWidget::clearFilter() {
  }
  
  void InnerWidget::setState(WidgetState state) {
@@ -86,9 +86,9 @@ index 56423cce7c50bba3891e34a4a16cfc6fda676875..d38f127574008ad04518ce2cab2b17ab
 +	}
  	_state = state;
  	updateCommunityRequestableGeometry();
- }
+ 	refreshListViews();
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
-index 233b6d084b97226ce2cd9106be4fa1c584ad98fa..2cf4a0ab307d71e4a8e26c1cd12ec9aebd412112 100644
+index 9d94561bba4ac4f3ae7dd05363848b3044a30631..4acc8a49a6ba9e2d2ee906204780e0a4c65330be 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 @@ -71,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

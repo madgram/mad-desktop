@@ -24,10 +24,10 @@ Subject: [PATCH] feat: confirm stickers, gifs and voice messages before
  create mode 100644 Telegram/SourceFiles/tele/tele_confirm_send.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 7617e828facafa8bb690242fc7d11a9f6be13408..1d4130e644d48428cb90c89ba640ad37182032f1 100644
+index bcf440a96399d6157ffe1817066448bca9d53988..b6655348e528d729b4fbfe184290a69a85ee37b8 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2828,6 +2828,8 @@ PRIVATE
+@@ -2943,6 +2943,8 @@ PRIVATE
      tele/tele_chat_backgrounds.h
      tele/tele_collectible_price.cpp
      tele/tele_collectible_price.h
@@ -107,7 +107,7 @@ index 8e09c06a0e3c147b3d5acaae51eb942551d42a96..d7c104e91f5c6022588db6809ebfd9eb
  
  	if (dynamic_cast<InlineBots::Layout::SendClickHandler*>(activated.get())) {
 diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-index 9e48083fb4bb220ae1c51cfc0ea921c3ac60ffbc..869f14aef7bc6dd0e102c99687aa3793279a720d 100644
+index 17e8e4e818f3bacfc09525cf12c57f99697636c3..ab4a555ce8c9c1f3b2a1703429c2e8ae6c638e5b 100644
 --- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 @@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -140,10 +140,10 @@ index 9e48083fb4bb220ae1c51cfc0ea921c3ac60ffbc..869f14aef7bc6dd0e102c99687aa3793
  					.document = document,
  					.messageSendingFrom = messageSentAnimationInfo(
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 390e2b2f6fb0dfcca8e0d089eb8b85e17abe6732..376c8c9ce025b7ed7772bbdd977cf2d30c7d2901 100644
+index c19fe04919f87e5d3fd20660761ff16d85e3e2ab..8cc1232b31ee2105a1ac4cee2b188f0138dd3386 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -170,6 +170,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -173,6 +173,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_preload.h"
  #include "tele/tele_calcmula_preview.h"
  #include "tele/tele_calls.h"
@@ -151,7 +151,7 @@ index 390e2b2f6fb0dfcca8e0d089eb8b85e17abe6732..376c8c9ce025b7ed7772bbdd977cf2d3
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_docked_media.h"
  #include "tele/tele_drafts_compose.h"
-@@ -1802,6 +1803,7 @@ void HistoryWidget::initTabbedSelector() {
+@@ -1839,6 +1840,7 @@ void HistoryWidget::initTabbedSelector() {
  	});
  
  	const auto selector = controller()->tabbedSelector();
@@ -160,10 +160,10 @@ index 390e2b2f6fb0dfcca8e0d089eb8b85e17abe6732..376c8c9ce025b7ed7772bbdd977cf2d3
  	base::install_event_filter(this, selector, [=](not_null<QEvent*> e) {
  		if (_tabbedPanel && e->type() == QEvent::ParentChange) {
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 9c915e7ab89a783c1d297727bc1ccbd81811eef7..014a3a4970689aaa7298a51529c745b4e37d5b1e 100644
+index 243306acf8f6b0313d69b57435ea65ae706b399c..81d3828161d501f921c933d6b4e29927849f88d7 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -114,6 +114,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_calcmula_preview.h"
  #include "tele/tele_link_previews.h"
  #include "tele/tele_deleted_reply.h"
@@ -171,7 +171,7 @@ index 9c915e7ab89a783c1d297727bc1ccbd81811eef7..014a3a4970689aaa7298a51529c745b4
  #include "tele/tele_drafts_compose.h"
  #include "tele/tele_docked_media.h"
  #include "tele/tele_emoji_panel.h"
-@@ -4165,6 +4166,7 @@ void ComposeControls::initTabbedSelector() {
+@@ -4233,6 +4234,7 @@ void ComposeControls::initTabbedSelector() {
  		return base::EventFilterResult::Continue;
  	});
  
@@ -180,23 +180,23 @@ index 9c915e7ab89a783c1d297727bc1ccbd81811eef7..014a3a4970689aaa7298a51529c745b4
  	) | rpl::on_next([=](ChatHelpers::EmojiChosen data) {
  		Ui::InsertEmojiAtCursor(_field->textCursor(), data.emoji);
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp b/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
-index 9dfe26331110d85ae258260622e6a8fffd57e87d..82581c93610da6dd26a452e0c8646ee967fd2192 100644
+index c4c85e0c3a4b6c45c2b126276f817057ffd7b0ba..8a8e120d9e6ae7caff6ae83dc70c84368e2a0560 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
-@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "media/media_video_encode.h"
- #include "media/media_video_frames.h"
+@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "speech/speech_recognizer.h"
+ #include "speech/speech_settings.h"
  #include "storage/storage_account.h"
 +#include "tele/tele_options.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/send_button.h"
  #include "ui/effects/animation_value.h"
-@@ -3094,7 +3095,7 @@ void VoiceRecordBar::recordUpdated(quint16 level, int samples) {
- void VoiceRecordBar::stop(bool send) {
- 	if (isHidden() && !send) {
+@@ -3336,7 +3337,7 @@ void VoiceRecordBar::stop(bool send) {
  		return;
--	} else if (send && _pauseInsteadSend) {
-+	} else if (send && (_pauseInsteadSend || Tele::ConfirmVoice())) {
+ 	} else if (refused && _recordingSamples < kMaxSamples) {
+ 		return;
+-	} else if (send && (refused || _pauseInsteadSend)) {
++	} else if (send && (refused || _pauseInsteadSend || Tele::ConfirmVoice())) {
  		_fullRecord = true;
  		stopRecording(StopType::Listen);
  		_lockShowing = false;

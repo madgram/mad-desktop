@@ -49,7 +49,7 @@ index c74ae3b7880382a5d03c23b80b3717939291f3a9..820e6d848762dcd899a0e41a21aabd29
  	// In case we're adding items after FillSendMenu we have
  	// to pass nullptr for showForEffect and attach selector later.
 diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-index 8bf2858f89876356308d5914458476bb1cf835c3..0524f98dc2bf15c14495585b84c794f886b76229 100644
+index 60e6b6ecb576e8f57b92ce22bab1ad30720816b6..6ab5c22e18df5b4a0469f644f3c56b68930afc30 100644
 --- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 @@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -88,10 +88,10 @@ index 3b280aa6e8262a5a8339eef6d1fccf9033e55201..43d7c73509637f1fcaa8eb9ca5cc7dee
  
  struct PhotoChosen {
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index db29da0aeb9ab4318ed8daf57aeae8fd83536be0..1300f77c6d2685d7ddb68cee495ea20796d6ba9d 100644
+index 287263f77c4d1f82470f8e205e7a6ec2ae43e308..f795ee6dcfab5b717485eeb0cb72d96996b42239 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -630,6 +630,15 @@ HistoryWidget::HistoryWidget(
+@@ -646,6 +646,15 @@ HistoryWidget::HistoryWidget(
  					Api::SendOptions options) {
  				sendingFilesConfirmed(std::move(bundle), options);
  			},
@@ -107,7 +107,7 @@ index db29da0aeb9ab4318ed8daf57aeae8fd83536be0..1300f77c6d2685d7ddb68cee495ea207
  			.sendMenuDetails = [=] { return sendMenuDetails(); },
  		});
  	_teleFieldResize = std::make_unique<Tele::FieldResize>(
-@@ -2747,7 +2756,13 @@ void HistoryWidget::fileChosen(ChatHelpers::FileChosen &&data) {
+@@ -2797,7 +2806,13 @@ void HistoryWidget::fileChosen(ChatHelpers::FileChosen &&data) {
  			Data::InsertCustomEmoji(_field.data(), data.document);
  		}
  	} else if (_history) {
@@ -123,10 +123,10 @@ index db29da0aeb9ab4318ed8daf57aeae8fd83536be0..1300f77c6d2685d7ddb68cee495ea207
  			const auto from = data.messageSendingFrom;
  			Ui::SendGifWithCaption(
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 32fd6b7464d9513e672f0100bca22a8f0cb88926..692f8ebac4f07a9dc9c66627737d1ea0788408b5 100644
+index daa3fc2a227b65dbd5f8331ebe03e063ca2bfa54..ddb1ebfb318e05c2bda37b02a401404ab101cf9c 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -1641,6 +1641,16 @@ void ComposeControls::setupTeleDocked() {
+@@ -1652,6 +1652,16 @@ void ComposeControls::setupTeleDocked() {
  					_sendAsFileConfirmed(std::move(bundle), options);
  				}
  			},
@@ -143,7 +143,7 @@ index 32fd6b7464d9513e672f0100bca22a8f0cb88926..692f8ebac4f07a9dc9c66627737d1ea0
  			.sendMenuDetails = [=] { return sendMenuDetails(); },
  			.scheduled = (_mode == Mode::Scheduled),
  		});
-@@ -4228,6 +4238,12 @@ void ComposeControls::initTabbedSelector() {
+@@ -4296,6 +4306,12 @@ void ComposeControls::initTabbedSelector() {
  				Data::InsertCustomEmoji(_field, data.document);
  			}
  		} else if (data.needsCaption && _history) {

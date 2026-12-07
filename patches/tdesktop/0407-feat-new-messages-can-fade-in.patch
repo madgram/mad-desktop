@@ -20,10 +20,10 @@ Subject: [PATCH] feat: new messages can fade in
  create mode 100644 Telegram/SourceFiles/tele/tele_incoming_fade.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f4c08895d339121c8439b722b1130afbf3b8e436..d0abcfc750570d7d111a2e633ee3d44163662946 100644
+index 4ec9d0fd61e931834802a2723669d555874e9d18..caecb64b32fa270b513705c20fd226ff0988c114 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2825,6 +2825,8 @@ PRIVATE
+@@ -2940,6 +2940,8 @@ PRIVATE
      tele/tele_foreign_agent_ranges.h
      tele/tele_jump_plan.cpp
      tele/tele_jump_plan.h
@@ -46,10 +46,10 @@ index de956403c3b574ecd1037c6a9aac1ab984d9ca70..c937bf196dd9c980238a2271a80f4421
 +  "Incoming messages fade in while they slide up.": "Входящие сообщения проявляются, пока выезжают снизу."
  }
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 4103c9ee085e57865cdaaaf00a40af89033b6120..c0c46dd1a8911c71b691b3eba71adc0e6bc886e1 100644
+index d96e5acd9dd681d9dcbf85fe07f38957e853cb93..2d24d878d6ae5c0d99fdd3bf0768b99acc02f447 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -187,6 +187,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -190,6 +190,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_emoji_panel.h"
  #include "tele/tele_field_resize.h"
  #include "tele/tele_ghost.h"
@@ -57,7 +57,7 @@ index 4103c9ee085e57865cdaaaf00a40af89033b6120..c0c46dd1a8911c71b691b3eba71adc0e
  #include "tele/tele_inline_text.h"
  #include "tele/tele_jump_plan.h"
  #include "tele/tele_kept_chats.h"
-@@ -5045,6 +5046,7 @@ void HistoryWidget::newItemAdded(not_null<HistoryItem*> item) {
+@@ -5120,6 +5121,7 @@ void HistoryWidget::newItemAdded(not_null<HistoryItem*> item) {
  	const auto streamed = item->history()->streamedDraftsIfExists();
  	if (!streamed || !streamed->hasFor(item)) {
  		_itemRevealPending.emplace(item);
@@ -66,7 +66,7 @@ index 4103c9ee085e57865cdaaaf00a40af89033b6120..c0c46dd1a8911c71b691b3eba71adc0e
  }
  
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 12a24a263540a8c329213c340f01a4cf1de4d014..179e5db2d033efd89d1d37e2bbc704fd658e473f 100644
+index 3c85ace521c8d64a8cf62d37d6bdc88ec88534f0..9c8d54c4c594691701b8addc6f27790d145a1698 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -87,6 +87,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -77,7 +77,7 @@ index 12a24a263540a8c329213c340f01a4cf1de4d014..179e5db2d033efd89d1d37e2bbc704fd
  #include "tele/tele_message_menu.h"
  #include "tele/tele_options.h"
  #include "tele/tele_protected.h"
-@@ -1040,6 +1041,7 @@ void ListWidget::refreshRows(const Data::MessagesSlice &old) {
+@@ -1056,6 +1057,7 @@ void ListWidget::refreshRows(const Data::MessagesSlice &old) {
  		if (!item->isSponsored()
  			&& (!streamed || !streamed->hasFor(item))) {
  			_itemRevealPending.emplace(*i);

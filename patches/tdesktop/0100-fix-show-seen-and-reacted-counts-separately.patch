@@ -13,10 +13,10 @@ Subject: [PATCH] fix: show seen and reacted counts separately
  create mode 100644 Telegram/SourceFiles/tele/tele_who_read.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 0c75914f5eeb5ed34a5bc5bc8e4b49c518d9d815..af2e2c5154091798af4bdf112f67b1a4e5924895 100644
+index ce9202d31e5e68e60145ac2092f88003ae280d1a..b17d518a1b4631a239c949238c1c49443ed6c6a4 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2933,6 +2933,8 @@ PRIVATE
+@@ -3048,6 +3048,8 @@ PRIVATE
      tele/tele_verify_details.h
      tele/tele_view_tl.cpp
      tele/tele_view_tl.h
@@ -115,7 +115,7 @@ index 0000000000000000000000000000000000000000..42af2e179631dc94d2c1d80d904aee87
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/ui/controls/who_reacted_context_action.cpp b/Telegram/SourceFiles/ui/controls/who_reacted_context_action.cpp
-index 3ae0c44abfaa971ca93b19ecb40dcff802a3533a..3bebbae074bc21be5c71523990e8a5aa9e32d669 100644
+index 1717e3afbfa98fe6bda4a58414c772e299b4b5c9..87a29400dd52376a2c5edcd9f2459167c4608c1f 100644
 --- a/Telegram/SourceFiles/ui/controls/who_reacted_context_action.cpp
 +++ b/Telegram/SourceFiles/ui/controls/who_reacted_context_action.cpp
 @@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -126,7 +126,7 @@ index 3ae0c44abfaa971ca93b19ecb40dcff802a3533a..3bebbae074bc21be5c71523990e8a5aa
  
  #include <QtCore/QLocale>
  
-@@ -400,6 +401,7 @@ void Action::resolveMinWidth() {
+@@ -393,6 +394,7 @@ void Action::resolveMinWidth() {
  		width(maxText),
  		width(maxReacted),
  		width(maxReactionsCount),
@@ -134,7 +134,7 @@ index 3ae0c44abfaa971ca93b19ecb40dcff802a3533a..3bebbae074bc21be5c71523990e8a5aa
  	});
  	const auto maxWidth = st::defaultWhoRead.itemPadding.left()
  		+ maxIconWidth
-@@ -521,6 +523,10 @@ void Action::paint(Painter &p) {
+@@ -512,6 +514,10 @@ void Action::paint(Painter &p) {
  }
  
  void Action::refreshText() {

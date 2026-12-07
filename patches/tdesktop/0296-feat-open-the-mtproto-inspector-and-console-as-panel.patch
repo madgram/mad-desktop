@@ -11,10 +11,10 @@ Subject: [PATCH] feat: open the mtproto inspector and console as panels
  4 files changed, 182 insertions(+), 135 deletions(-)
 
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index ffe3d60e0e5c15a86b4c89baf144605d13a0e8d5..d147366853d0f2ad10f495329b1425e406820840 100644
+index 82356f4429794f3b423ad2122164af132576bfa9..15e25c30e1cc79c63d3f57d3d11462a5c2afcb1f 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
-@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -117,6 +117,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_reduce_motion.h"
  #include "tele/tele_list_keys.h"
  #include "tele/tele_mtp_console.h"
@@ -22,7 +22,7 @@ index ffe3d60e0e5c15a86b4c89baf144605d13a0e8d5..d147366853d0f2ad10f495329b1425e4
  #include "tele/tele_counters.h"
  #include "tele/tele_bubble_padding.h"
  #include "tele/tele_freeze_watchdog.h"
-@@ -1979,7 +1980,8 @@ bool Application::closeActiveWindow() {
+@@ -1998,7 +1999,8 @@ bool Application::closeActiveWindow() {
  		|| Iv::Editor::CloseActiveWindow()
  		|| calls().closeCurrentActiveCall()
  		|| (_savedWindows && _savedWindows->closeActiveShell())
@@ -32,7 +32,7 @@ index ffe3d60e0e5c15a86b4c89baf144605d13a0e8d5..d147366853d0f2ad10f495329b1425e4
  		return true;
  	} else if (const auto window = activeWindow()) {
  		if (window->widget()->isActive()) {
-@@ -1997,7 +1999,8 @@ bool Application::minimizeActiveWindow() {
+@@ -2016,7 +2018,8 @@ bool Application::minimizeActiveWindow() {
  	} else if (_iv->minimizeActive()
  		|| Iv::Editor::MinimizeActiveWindow()
  		|| calls().minimizeCurrentActiveCall()

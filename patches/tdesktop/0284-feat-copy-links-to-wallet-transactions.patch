@@ -13,10 +13,10 @@ Subject: [PATCH] feat: copy links to wallet transactions
  create mode 100644 Telegram/SourceFiles/tele/tele_wallet_links.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 5120b83da6f42926668744a23dd0e58d586e6ea7..c4d58ada3f85143fff452cd8ae7bb63f2e0f284e 100644
+index 417b46fc3f5cf2fa9c6b5501c0095c2d689df1d9..5aea76712d859a76f7303c1087ce05c722538447 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3203,6 +3203,8 @@ PRIVATE
+@@ -3318,6 +3318,8 @@ PRIVATE
      tele/tele_voice_fade.h
      tele/tele_voice_quality.cpp
      tele/tele_voice_quality.h
@@ -140,7 +140,7 @@ index 0000000000000000000000000000000000000000..8a2c4e498fe8fc53f0a2db87dde15576
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/wallet/wallet_content.cpp b/Telegram/SourceFiles/wallet/wallet_content.cpp
-index a83373e06fd3bbc91386e43dd08cc7c2d2e37464..042d1db71ccd8f0c7816dc72de829215a1fe5383 100644
+index 204d46af0f32931184ded515cf423148c0add25d..5765c57ed7812fb74363fd0ead74faf6b53fff9e 100644
 --- a/Telegram/SourceFiles/wallet/wallet_content.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_content.cpp
 @@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -151,7 +151,7 @@ index a83373e06fd3bbc91386e43dd08cc7c2d2e37464..042d1db71ccd8f0c7816dc72de829215
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/feature_list.h"
  #include "ui/controls/table_rows.h"
-@@ -3591,8 +3592,7 @@ void AddDetailsCollectibleHeader(
+@@ -3561,8 +3562,7 @@ void AddDetailsCollectibleHeader(
  	collection->setClickedCallback([=] {
  		const auto contract = media->collection(collectionKey());
  		if (!contract.isEmpty()) {
@@ -161,7 +161,7 @@ index a83373e06fd3bbc91386e43dd08cc7c2d2e37464..042d1db71ccd8f0c7816dc72de829215
  				FormatFriendly(contract, true)));
  		}
  	});
-@@ -5047,15 +5047,8 @@ void SetupIntroTooltip(
+@@ -5036,15 +5036,8 @@ void SetupIntroTooltip(
  	}, parent->lifetime());
  }
  
@@ -179,7 +179,7 @@ index a83373e06fd3bbc91386e43dd08cc7c2d2e37464..042d1db71ccd8f0c7816dc72de829215
  }
  
  void WalletTransactionBox(
-@@ -5228,8 +5221,9 @@ void WalletTransactionBox(
+@@ -5219,8 +5212,9 @@ void WalletTransactionBox(
  		toggle->setForceRippled(true);
  		// Read when the menu opens, not when the box was built: a served
  		// transaction can name the trace a message did not carry.
@@ -190,7 +190,7 @@ index a83373e06fd3bbc91386e43dd08cc7c2d2e37464..042d1db71ccd8f0c7816dc72de829215
  			raw->addAction(
  				Ui::Text::FixAmpersandInAction(
  					tr::lng_channel_earn_history_out_button(tr::now)),
-@@ -14675,7 +14669,12 @@ void Content::setupContent() {
+@@ -14663,7 +14657,12 @@ void Content::setupContent() {
  					media,
  					click);
  			} else {
@@ -204,7 +204,7 @@ index a83373e06fd3bbc91386e43dd08cc7c2d2e37464..042d1db71ccd8f0c7816dc72de829215
  			}
  			_sendingRow->content = std::move(content);
  		}
-@@ -14704,11 +14703,16 @@ void Content::setupContent() {
+@@ -14692,11 +14691,16 @@ void Content::setupContent() {
  		});
  		const auto addItem = [=](const TransferItem &item, ListRowKey key) {
  			const auto content = RowContentFromItem(item, &_show->session());

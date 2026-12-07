@@ -169,10 +169,10 @@ index 2a91d25ad705d2fb9e6912cdb0f5292ce5278c52..0d2f5783f58ba048f3313e46c698fc02
      <file alias="scripting/runtime.js">../../tele/scripting/runtime.js</file>
      <file alias="scripting/inline.js">../../tele/scripting/inline.js</file>
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index d5d26cf109e42fd8cefd46f25c6d395a1c90d288..2c87333831a489cf3549dc1f40d942709b361ff9 100644
+index c527a2412ea900076d1534263afd38c6d00d3d33..f54203c0088aca8121b6e4da40e2949207a3b564 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -2255,7 +2255,8 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
+@@ -2270,7 +2270,8 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
  	const auto badgeWidget = _badge ? _badge->widget() : nullptr;
  	const auto botVerifyWidget = _botVerify ? _botVerify->widget() : nullptr;
  	const auto madWidth = _madBadgeWidget ? _madBadgeWidget->width() : 0;
@@ -182,7 +182,7 @@ index d5d26cf109e42fd8cefd46f25c6d395a1c90d288..2c87333831a489cf3549dc1f40d94270
  	if (verifiedWidget) {
  		badgesWidth += verifiedWidget->width();
  	}
-@@ -2286,7 +2287,7 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
+@@ -2301,7 +2302,7 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
  	const auto badgeBottom = titleTop + _title->height();
  	const auto margins = LargeCustomEmojiMargins();
  
@@ -191,7 +191,7 @@ index d5d26cf109e42fd8cefd46f25c6d395a1c90d288..2c87333831a489cf3549dc1f40d94270
  	const auto botVerifySkip = botVerifyWidget
  		? botVerifyWidget->width() + st::infoVerifiedCheckPosition.x()
  		: 0;
-@@ -2317,7 +2318,7 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
+@@ -2332,7 +2333,7 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
  	_title->moveToLeft(titleLeft, titleTop);
  	const auto badgeLeft = titleLeft + _title->width();
  	if (_madBadgeWidget) {
@@ -201,10 +201,10 @@ index d5d26cf109e42fd8cefd46f25c6d395a1c90d288..2c87333831a489cf3549dc1f40d94270
  			+ (verifiedWidget ? verifiedWidget->width() : 0),
  			badgeTop + (badgeBottom - badgeTop - _madBadgeWidget->height()) / 2);
 diff --git a/Telegram/SourceFiles/settings/sections/settings_main.cpp b/Telegram/SourceFiles/settings/sections/settings_main.cpp
-index eedd6de67823eef685e1906febd69464d2ae6261..1dad19041f735d334bb4333a13e24c21a73ff885 100644
+index dd91852c3400a5d1c049a6943cc87e7d3e33c81f..a1ba86b1953c67d5cabf58aec275e79b5cdface2 100644
 --- a/Telegram/SourceFiles/settings/sections/settings_main.cpp
 +++ b/Telegram/SourceFiles/settings/sections/settings_main.cpp
-@@ -377,6 +377,7 @@ void Cover::refreshQrButtonGeometry(int newWidth) {
+@@ -376,6 +376,7 @@ void Cover::refreshQrButtonGeometry(int newWidth) {
  }
  
  void BuildSectionButtons(SectionBuilder &builder) {
@@ -212,7 +212,7 @@ index eedd6de67823eef685e1906febd69464d2ae6261..1dad19041f735d334bb4333a13e24c21
  	const auto session = builder.session();
  	const auto controller = builder.controller();
  	const auto showOther = builder.showOther();
-@@ -488,7 +489,6 @@ void BuildSectionButtons(SectionBuilder &builder) {
+@@ -487,7 +488,6 @@ void BuildSectionButtons(SectionBuilder &builder) {
  		.keywords = { u"translate"_q, u"localization"_q, u"language"_q },
  	});
  
@@ -221,10 +221,10 @@ index eedd6de67823eef685e1906febd69464d2ae6261..1dad19041f735d334bb4333a13e24c21
  }
  
 diff --git a/Telegram/SourceFiles/settings/settings.style b/Telegram/SourceFiles/settings/settings.style
-index 858cbae6792a7fca3d4f5acafea6b8a8af08aa52..11026d37290be1fa62d29659f5d092015305d07d 100644
+index fe06e4f7562f03b86e016ba2c91ddc70618c97e4..4de27ea7a442ad57e590eb29cf9eede02158a286 100644
 --- a/Telegram/SourceFiles/settings/settings.style
 +++ b/Telegram/SourceFiles/settings/settings.style
-@@ -784,3 +784,6 @@ logoutIconClearCache: icon {{ "logout/clear_cache-24x24", menuIconColor }};
+@@ -810,3 +810,6 @@ logoutIconClearCache: icon {{ "logout/clear_cache-24x24", menuIconColor }};
  logoutIconContactSupport: icon {{ "logout/contact_support-24x24", menuIconColor }};
  
  settingsToastStarIcon: icon {{ "toast/star", toastFg }};
@@ -1130,10 +1130,10 @@ index ba71cbeea98cb920520a81011d6ca22c90586933..e04c99ce7b728eeffec121782878953f
  	const auto directory = QDir(CacheDirectory());
  	for (const auto &file : directory.entryInfoList(QDir::Files)) {
 diff --git a/Telegram/SourceFiles/ui/unread_badge.cpp b/Telegram/SourceFiles/ui/unread_badge.cpp
-index 6f043695e36a5b4d7b7e90befbb4cf3d380db8ec..1b1b34fab9f1be5846e9d96d33a9e9f2d48ee97a 100644
+index a3ba3539ed19c7719b573bebe06ff219e81829ce..039a791995f6c06932a9ebf97e8ea546411126d9 100644
 --- a/Telegram/SourceFiles/ui/unread_badge.cpp
 +++ b/Telegram/SourceFiles/ui/unread_badge.cpp
-@@ -257,7 +257,7 @@ int PeerBadge::drawGetWidth(Painter &p, Descriptor &&descriptor) {
+@@ -285,7 +285,7 @@ int PeerBadge::drawGetWidth(Painter &p, Descriptor &&descriptor) {
  		return drawTelegramBadges(p, std::move(descriptor));
  	}
  	const auto size = descriptor.rectForName.height();
@@ -1143,10 +1143,10 @@ index 6f043695e36a5b4d7b7e90befbb4cf3d380db8ec..1b1b34fab9f1be5846e9d96d33a9e9f2
  	if (available < size + skip) {
  		return drawTelegramBadges(p, std::move(descriptor));
 diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
-index 60d5a52336bb90288d8b165db3cf65773a82716f..b29b969af78add021084ef767dcf624664e3769b 100644
+index 2f7c3f8ed99286a91fbb1fb9cd92273291497497..aefdaa35f24ee0b9283f041633c1d3b892b7ec00 100644
 --- a/Telegram/SourceFiles/window/window_main_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_main_menu.cpp
-@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_calls.h"
  #include "settings/sections/settings_information.h"
  #include "settings/settings_common.h"
@@ -1154,9 +1154,9 @@ index 60d5a52336bb90288d8b165db3cf65773a82716f..b29b969af78add021084ef767dcf6246
  #include "storage/localstorage.h"
  #include "storage/storage_account.h"
  #include "support/support_templates.h"
-@@ -688,6 +689,10 @@ void MainMenu::setupMenu() {
- 			st::mainMenuButton,
- 			std::move(descriptor));
+@@ -713,6 +714,10 @@ void MainMenu::setupMenu() {
+ 		result->finishAnimating();
+ 		return result->entity();
  	};
 +	addAction(rpl::single(Tele::Tr(u"mad settings"_q)),
 +		{ &st::menuIconCustomize })->setClickedCallback([=] {

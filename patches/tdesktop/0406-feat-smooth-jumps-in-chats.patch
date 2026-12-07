@@ -21,10 +21,10 @@ Subject: [PATCH] feat: smooth jumps in chats
  create mode 100644 Telegram/SourceFiles/tele/tele_jump_plan.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 1c93ef15ff60ec7ad69f054001e0fe1ac1a13f43..f4c08895d339121c8439b722b1130afbf3b8e436 100644
+index 3033d7a2d17dd720d64df7fda40def2988c37fd3..4ec9d0fd61e931834802a2723669d555874e9d18 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2823,6 +2823,8 @@ PRIVATE
+@@ -2938,6 +2938,8 @@ PRIVATE
      tele/tele_foreign_agent.h
      tele/tele_foreign_agent_ranges.cpp
      tele/tele_foreign_agent_ranges.h
@@ -47,10 +47,10 @@ index 873ac51ad48fbcd0d55dd52532c156c9a708a7d8..de956403c3b574ecd1037c6a9aac1ab9
 +  "Jumps to a reply, a pinned message or the bottom glide over up to three screens instead of one.": "Переход к ответу, закрепу или вниз чата плавно пролистывает до трёх экранов, а не один."
  }
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index f3fb360834f063a9a43ccb8f23d97e9139df61ad..4103c9ee085e57865cdaaaf00a40af89033b6120 100644
+index 34baa7f9335debf1d6c1013924d7be6954bb5b08..d96e5acd9dd681d9dcbf85fe07f38957e853cb93 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -188,6 +188,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -191,6 +191,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_field_resize.h"
  #include "tele/tele_ghost.h"
  #include "tele/tele_inline_text.h"
@@ -58,7 +58,7 @@ index f3fb360834f063a9a43ccb8f23d97e9139df61ad..4103c9ee085e57865cdaaaf00a40af89
  #include "tele/tele_kept_chats.h"
  #include "tele/tele_link_previews.h"
  #include "tele/tele_live_markdown.h"
-@@ -2145,7 +2146,12 @@ void HistoryWidget::animatedScrollToY(
+@@ -2182,7 +2183,12 @@ void HistoryWidget::animatedScrollToY(
  	_scrollToAnimation.stop();
  	const auto itemId = attachTo->fullId();
  	const auto consumed = Tgw::ListScroll::Consumed(this);
@@ -72,7 +72,7 @@ index f3fb360834f063a9a43ccb8f23d97e9139df61ad..4103c9ee085e57865cdaaaf00a40af89
  	auto transition = anim::sineInOut;
  	if (scrollTo > scrollTop + maxAnimatedDelta) {
  		scrollTop = scrollTo - maxAnimatedDelta;
-@@ -2175,8 +2181,8 @@ void HistoryWidget::animatedScrollToY(
+@@ -2212,8 +2218,8 @@ void HistoryWidget::animatedScrollToY(
  		[=] { scrollToAnimationCallback(itemId, relativeTo); },
  		relativeFrom,
  		relativeTo,
@@ -84,7 +84,7 @@ index f3fb360834f063a9a43ccb8f23d97e9139df61ad..4103c9ee085e57865cdaaaf00a40af89
  
  void HistoryWidget::scrollToAnimationCallback(
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index da926f3b7cf92e671eac452dd4e0029443c37b8e..12a24a263540a8c329213c340f01a4cf1de4d014 100644
+index daf387dd68d90c4e54c796728580ed3310b02f91..3c85ace521c8d64a8cf62d37d6bdc88ec88534f0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -95,7 +95,7 @@ index da926f3b7cf92e671eac452dd4e0029443c37b8e..12a24a263540a8c329213c340f01a4cf
  #include "tele/tele_message_menu.h"
  #include "tele/tele_options.h"
  #include "tele/tele_protected.h"
-@@ -1580,7 +1581,11 @@ void ListWidget::computeScrollTo(
+@@ -1623,7 +1624,11 @@ void ListWidget::computeScrollTo(
  		std::min(to, height() - currentScrollHeight),
  		0);
  	const auto fullDelta = (wanted - currentScrollTop);
@@ -108,7 +108,7 @@ index da926f3b7cf92e671eac452dd4e0029443c37b8e..12a24a263540a8c329213c340f01a4cf
  	const auto scrollDelta = std::clamp(fullDelta, -limit, limit);
  	const auto type = (animated == anim::type::instant)
  		? AnimatedScroll::None
-@@ -1593,7 +1598,7 @@ void ListWidget::computeScrollTo(
+@@ -1636,7 +1641,7 @@ void ListWidget::computeScrollTo(
  		scrollDelta,
  		type,
  		std::move(placement),

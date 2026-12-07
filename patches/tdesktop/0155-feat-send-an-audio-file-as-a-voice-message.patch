@@ -17,10 +17,10 @@ Subject: [PATCH] feat: send an audio file as a voice message
  create mode 100644 Telegram/SourceFiles/tele/tele_audio_voice.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 90e0ce979e30130ed821596982881ac0030f9df2..3447f6795bb7408eb9e1ec7dcd8c522fca3cdfd4 100644
+index ee4487505d05860d6fd059bbed0e3b632d7462f9..88b8f5d465141baf765f3c2e0ba9e97ccceb57ac 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2800,6 +2800,8 @@ PRIVATE
+@@ -2915,6 +2915,8 @@ PRIVATE
      tele/tele_app_links_box.h
      tele/tele_app_name.cpp
      tele/tele_app_name.h
@@ -30,7 +30,7 @@ index 90e0ce979e30130ed821596982881ac0030f9df2..3447f6795bb7408eb9e1ec7dcd8c522f
      tele/tele_badges.h
      tele/tele_bookmarks.cpp
 diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
-index 2c9d22829b551de5fff7b4a2885320bebfabe9a5..19deda4f472a3e7575d09ad9f129a3f9bada9bdb 100644
+index 4037f3623ff5bd2f20dcbcf552470bd161ae716f..40f47dfae5bd20d9006d050b1eadf11f768241f7 100644
 --- a/Telegram/SourceFiles/boxes/send_files_box.cpp
 +++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
 @@ -55,6 +55,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -41,7 +41,7 @@ index 2c9d22829b551de5fff7b4a2885320bebfabe9a5..19deda4f472a3e7575d09ad9f129a3f9
  #include "tele/tele_drafts_compose.h"
  #include "tele/tele_link_rewrites.h"
  #include "tele/tele_send_files.h"
-@@ -1970,6 +1971,7 @@ void SendFilesBox::pushBlock(int from, int till) {
+@@ -2006,6 +2007,7 @@ void SendFilesBox::pushBlock(int from, int till) {
  					Tele::ToggleSendAsGif(_list.files[fileIndex], _show);
  				});
  			});
@@ -50,7 +50,7 @@ index 2c9d22829b551de5fff7b4a2885320bebfabe9a5..19deda4f472a3e7575d09ad9f129a3f9
  		const auto canSetTtl = !hasPrice()
  			&& (_sendType == Api::SendType::Normal)
 diff --git a/Telegram/SourceFiles/boxes/send_files_box.h b/Telegram/SourceFiles/boxes/send_files_box.h
-index c6a511b78126e1ef8154d813c78c08ee02bb9929..8d5dfc4c5b99fe6383c14ecd3da75febbb11ecaa 100644
+index bd787427507b46e695379552d1a04893dba4c4ed..3f5bda0ea235f65f39d67df999653ac97f86b77b 100644
 --- a/Telegram/SourceFiles/boxes/send_files_box.h
 +++ b/Telegram/SourceFiles/boxes/send_files_box.h
 @@ -69,6 +69,7 @@ class ReplyPillHeader;
@@ -61,7 +61,7 @@ index c6a511b78126e1ef8154d813c78c08ee02bb9929..8d5dfc4c5b99fe6383c14ecd3da75feb
  } // namespace Tele
  
  enum class SendFilesAllow {
-@@ -175,6 +176,7 @@ protected:
+@@ -176,6 +177,7 @@ protected:
  
  private:
  	friend struct Tele::SendFilesBoxAccess;
@@ -70,10 +70,10 @@ index c6a511b78126e1ef8154d813c78c08ee02bb9929..8d5dfc4c5b99fe6383c14ecd3da75feb
  	using MenuAction = SendMenu::Action;
  	using MenuDetails = SendMenu::Details;
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index dcff5f7a93f090147b9c21d99f329556adc339c1..47d89e3700d10e324f79bee6d7b0167fff74ace4 100644
+index 4fc30e3f34d14a84bb8fd4b3ab348cf28067492a..b84482db1c8c69a1d07ba927b723ac6973a2087d 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -168,6 +168,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -171,6 +171,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_common.h"
  #include "support/support_helper.h"
  #include "support/support_preload.h"
@@ -81,7 +81,7 @@ index dcff5f7a93f090147b9c21d99f329556adc339c1..47d89e3700d10e324f79bee6d7b0167f
  #include "tele/tele_calcmula_preview.h"
  #include "tele/tele_calls.h"
  #include "tele/tele_confirm_send.h"
-@@ -1498,7 +1499,9 @@ void HistoryWidget::initVoiceRecordBar() {
+@@ -1515,7 +1516,9 @@ void HistoryWidget::initVoiceRecordBar() {
  			data.progress);
  	}, lifetime());
  
@@ -93,10 +93,10 @@ index dcff5f7a93f090147b9c21d99f329556adc339c1..47d89e3700d10e324f79bee6d7b0167f
  		sendVoice(data);
  	}, lifetime());
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 9cc8fb972edcc114c2f20632300b8c1d8b42c62d..3f42be238d244a04b8031218545853f8b488f27b 100644
+index 1e77702006dcea92915cd697c309bd0a189358c9..2eea98463830db170be416dfb61adf96d399f2f0 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -116,6 +116,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -117,6 +117,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_confirm_send.h"
  #include "tele/tele_drafts_compose.h"
  #include "tele/tele_docked_media.h"
@@ -104,7 +104,7 @@ index 9cc8fb972edcc114c2f20632300b8c1d8b42c62d..3f42be238d244a04b8031218545853f8
  #include "tele/tele_emoji_panel.h"
  #include "tele/tele_inline_text.h"
  #include "tele/tele_send_order.h"
-@@ -2302,7 +2303,9 @@ rpl::producer<> ComposeControls::replyToForwardRequests() const {
+@@ -2313,7 +2314,9 @@ rpl::producer<> ComposeControls::replyToForwardRequests() const {
  }
  
  rpl::producer<VoiceToSend> ComposeControls::sendVoiceRequests() const {

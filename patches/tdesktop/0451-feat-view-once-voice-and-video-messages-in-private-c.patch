@@ -18,10 +18,10 @@ Subject: [PATCH] feat: view-once voice and video messages in private chats
  create mode 100644 Telegram/SourceFiles/tele/tele_voice_once.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b6266a987643ea8ee673ec14023e2e781fddf5d6..eb2c877727857a2ccf0b09b0103f12d3d5cc247b 100644
+index 0f83dc65e02c0b50b5a9ca7813bfc882c873060d..5df7e8b4a37e1e279256ae26697a4f33e8a8fea9 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3459,6 +3459,8 @@ PRIVATE
+@@ -3574,6 +3574,8 @@ PRIVATE
      tele/tele_view_tl_window.h
      tele/tele_voice_fade.cpp
      tele/tele_voice_fade.h
@@ -44,10 +44,10 @@ index a5f331ce72cb1893bcb4c40ed08082504634697f..9d7fc061cd9e034e37e32085211b7573
 +  "In private chats every voice and round video message disappears after one play.": "В личных чатах каждое голосовое и каждый кружок исчезают после одного прослушивания."
  }
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index 3ecb0a46aa3f8f67db3a3dafd70f8966e7bc7262..c1f4751460be222d939b12a44df8003c576e74d8 100644
+index 2a48e5ee751c700dd31d0d47f75feb7b6a79f38f..84d36425be2110b778504dea077ad5f772a68880 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -117,6 +117,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -122,6 +122,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_recent_emoji.h"
  #include "tele/tele_secret_media.h"
  #include "tele/tele_username_aliases.h"
@@ -55,7 +55,7 @@ index 3ecb0a46aa3f8f67db3a3dafd70f8966e7bc7262..c1f4751460be222d939b12a44df8003c
  #include "tgw/tgw_storage.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/emoji_stake_box.h"
-@@ -4390,8 +4391,9 @@ void ApiWrap::sendVoiceMessage(
+@@ -4519,8 +4520,9 @@ void ApiWrap::sendVoiceMessage(
  		std::shared_ptr<Media::Encode::VideoSource> videoSource,
  		const SendAction &action) {
  	auto caption = TextWithTags();

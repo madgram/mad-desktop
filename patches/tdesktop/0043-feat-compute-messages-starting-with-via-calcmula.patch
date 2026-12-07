@@ -6,21 +6,21 @@ Subject: [PATCH] feat: compute messages starting with = via calcmula
 ---
  Telegram/CMakeLists.txt                       |   2 +
  Telegram/SourceFiles/api/api_sending.cpp      |  11 +
- Telegram/SourceFiles/apiwrap.cpp              |   7 +
+ Telegram/SourceFiles/apiwrap.cpp              |  10 +
  .../SourceFiles/settings/settings_tele.cpp    |   1 +
  Telegram/SourceFiles/tele/tele_calcmula.cpp   | 295 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_calcmula.h     |  27 ++
  Telegram/SourceFiles/tele/tele_options.cpp    |  12 +
  Telegram/SourceFiles/tele/tele_options.h      |   2 +
- 8 files changed, 357 insertions(+)
+ 8 files changed, 360 insertions(+)
  create mode 100644 Telegram/SourceFiles/tele/tele_calcmula.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_calcmula.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index cadb49b6491df4540b9092fbc5b8689cf8c34f83..5a9cab8e5a356b48f2f75989f9af29d45552e7c1 100644
+index dc46cddb0adc4985ce1b9b50208be970c36a1e78..725347a08df4a16e9487f16e9819c04520ca9e9f 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2802,6 +2802,8 @@ PRIVATE
+@@ -2917,6 +2917,8 @@ PRIVATE
      tele/tele_bubble_badges.h
      tele/tele_button_payload.cpp
      tele/tele_button_payload.h
@@ -59,10 +59,10 @@ index b1bc0487f1045ca5b1b4ef1c33b9186066eaa689..b9e294d86ff33ccccf6764fd30911281
  	const auto peer = history->peer;
  	const auto session = &history->session();
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index 86936006ecd21d7724077163dbeaa2522f53db66..80dc7d3a29eb51652cc9bc68d5d2c17428e1ef55 100644
+index cf58bffbe9da47025029a3ad11866c1c438219b2..f57196457c483b8959fbb0b3f76b8f7520d91891 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -99,6 +99,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/localimageloader.h"
  #include "storage/storage_account.h"
  #include "support/support_helper.h"
@@ -70,7 +70,7 @@ index 86936006ecd21d7724077163dbeaa2522f53db66..80dc7d3a29eb51652cc9bc68d5d2c174
  #include "tele/tele_ghost.h"
  #include "tele/tele_secret_media.h"
  #include "tgw/tgw_storage.h"
-@@ -4408,6 +4409,9 @@ void ApiWrap::sendFiles(
+@@ -4537,6 +4538,9 @@ void ApiWrap::sendFiles(
  		SendMediaType type,
  		std::shared_ptr<SendingAlbum> album,
  		SendAction action) {
@@ -80,11 +80,14 @@ index 86936006ecd21d7724077163dbeaa2522f53db66..80dc7d3a29eb51652cc9bc68d5d2c174
  	const auto &ephemeral = _session->ephemeralMessages();
  	if (album && !ephemeral.isEphemeralBotReply(action.replyTo.messageId)) {
  		const auto peer = action.history->peer;
-@@ -4816,6 +4820,9 @@ void ApiWrap::sendRichMessage(
- void ApiWrap::sendMessage(
- 		MessageToSend &&message,
- 		std::optional<MsgId> localMessageId) {
+@@ -4954,6 +4958,12 @@ void ApiWrap::sendMessage(
+ 		std::optional<MsgId> localMessageId,
+ 		Fn<void(bool)> finished,
+ 		bool commandOnly) {
 +	if (Tele::CalcmulaMessage(message)) {
++		if (finished) {
++			finished(true);
++		}
 +		return;
 +	}
  	const auto history = message.action.history;

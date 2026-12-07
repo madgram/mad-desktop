@@ -16,10 +16,10 @@ Subject: [PATCH] fix: deletions that fail on the server come back
  create mode 100644 Telegram/SourceFiles/tele/tele_delete_fail.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 74f461f7b7c9851c8b97f8833c4b6cf1515dcdc0..6a5385aeb4caa927c279d9c7d797e7072099d6bb 100644
+index 1e6ac6cc7f05b1a5db3533c4cf7fade7bc48e193..6632bfc47e1a950b671baf65861cacfc73a24a38 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2868,6 +2868,8 @@ PRIVATE
+@@ -2983,6 +2983,8 @@ PRIVATE
      tele/tele_drafts_rich.h
      tele/tele_drafts_section.cpp
      tele/tele_drafts_section.h
@@ -29,7 +29,7 @@ index 74f461f7b7c9851c8b97f8833c4b6cf1515dcdc0..6a5385aeb4caa927c279d9c7d797e707
      tele/tele_deleted.h
      tele/tele_deleted_reply.cpp
 diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
-index 486d42b75008f986cb02d9be5f775e7a63b72833..5e959de0252b6cd42c5021e206b347b9d7d9113f 100644
+index 72f430533dd12ad76460ed269d319deb19ef2480..95a0f439dfc0f9f886221858c906c97cb189d361 100644
 --- a/Telegram/SourceFiles/data/data_histories.cpp
 +++ b/Telegram/SourceFiles/data/data_histories.cpp
 @@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -40,7 +40,7 @@ index 486d42b75008f986cb02d9be5f775e7a63b72833..5e959de0252b6cd42c5021e206b347b9
  #include "tele/tele_deleted.h"
  #include "tele/tele_ghost.h"
  #include "tele/tele_send_order.h"
-@@ -843,17 +844,21 @@ void Histories::deleteMessages(
+@@ -847,17 +848,21 @@ void Histories::deleteMessages(
  			finish();
  			history->requestChatListMessage();
  		};
@@ -65,7 +65,7 @@ index 486d42b75008f986cb02d9be5f775e7a63b72833..5e959de0252b6cd42c5021e206b347b9
  	});
  }
 diff --git a/Telegram/SourceFiles/history/history.h b/Telegram/SourceFiles/history/history.h
-index 423583cd905ceae1110a3fd8152f65bdbc461bc5..4149db07998d2ecbde70c52755e86633c5e08f1a 100644
+index f8ebeab18e0bef1ce75e2da01abb7650e3be10b2..c2badb18bdef96eeebbddf675bb68d0844c5bf12 100644
 --- a/Telegram/SourceFiles/history/history.h
 +++ b/Telegram/SourceFiles/history/history.h
 @@ -52,6 +52,7 @@ class Element;
@@ -76,7 +76,7 @@ index 423583cd905ceae1110a3fd8152f65bdbc461bc5..4149db07998d2ecbde70c52755e86633
  } // namespace Tele
  
  enum class NewMessageType {
-@@ -584,6 +585,7 @@ private:
+@@ -585,6 +586,7 @@ private:
  
  	friend class Data::SponsoredMessages;
  	friend void Tele::MoveSentToBottom(not_null<HistoryItem*> item);

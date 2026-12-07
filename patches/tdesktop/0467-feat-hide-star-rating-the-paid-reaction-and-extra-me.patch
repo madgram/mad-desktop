@@ -22,10 +22,10 @@ Subject: [PATCH] feat: hide star rating, the paid reaction and extra message
  create mode 100644 Telegram/SourceFiles/tele/tele_paid_clutter.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 56773ca42357f6b9ef83d2cff06051f6544d2190..9e1cfd568275efe21e3ff3b5ccdd33027294515b 100644
+index ea34e72b71abfe2379ba28d63fcaddada0cd84dd..96f23e964d0e8d1b1b33d8731e05951b27e20d89 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3437,6 +3437,8 @@ PRIVATE
+@@ -3552,6 +3552,8 @@ PRIVATE
      tele/tele_service_messages.h
      tele/tele_gestures.cpp
      tele/tele_gestures.h
@@ -74,10 +74,10 @@ index ded2d436db067070a25e8eb3aa3b8d588796c46f..6985b3ac09be261a4ffaccacf46615f7
  }
  
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 31441da4005552e80d6826b8d087f75d61dde4c4..1c65088612b6aaaadc89b4873ab78240bb259955 100644
+index 31ace2ad92c15422264004c5f169950fd6521073..1e2baf6f45654eebd2aec0c250598678841b73a3 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -196,6 +196,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -199,6 +199,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_link_previews.h"
  #include "tele/tele_live_markdown.h"
  #include "tele/tele_options.h"
@@ -85,7 +85,7 @@ index 31441da4005552e80d6826b8d087f75d61dde4c4..1c65088612b6aaaadc89b4873ab78240
  #include "tele/tele_recover_forwarded.h"
  #include "tele/tele_rich_quote.h"
  #include "tele/tele_send_order.h"
-@@ -520,6 +521,28 @@ HistoryWidget::HistoryWidget(
+@@ -536,6 +537,28 @@ HistoryWidget::HistoryWidget(
  	Tele::HideRecordButtonChanges() | rpl::on_next([=] {
  		updateSendButtonType();
  	}, lifetime());
@@ -114,7 +114,7 @@ index 31441da4005552e80d6826b8d087f75d61dde4c4..1c65088612b6aaaadc89b4873ab78240
  	Tele::PinnedBarRulesChanges() | rpl::on_next([=] {
  		if (_pinnedTracker && _list && _peer) {
  			checkPinnedBarState();
-@@ -4416,6 +4439,13 @@ void HistoryWidget::refreshScheduledToggle() {
+@@ -4491,6 +4514,13 @@ void HistoryWidget::refreshScheduledToggle() {
  		&& (session().scheduledMessages().count(_history) > 0);
  	if (!_scheduled && has) {
  		_scheduled.create(this, st::historyScheduledToggle);
@@ -128,7 +128,7 @@ index 31441da4005552e80d6826b8d087f75d61dde4c4..1c65088612b6aaaadc89b4873ab78240
  		_scheduled->setAccessibleName(tr::lng_scheduled_messages(tr::now));
  		_scheduled->show();
  		_scheduled->addClickHandler([=] {
-@@ -7450,6 +7480,7 @@ bool HistoryWidget::updateCmdStartShown() {
+@@ -7537,6 +7567,7 @@ bool HistoryWidget::updateCmdStartShown() {
  	const auto commandsChanged = (_cmdStartShown != cmdStartShown);
  	auto buttonChanged = false;
  	if (!bot
@@ -136,7 +136,7 @@ index 31441da4005552e80d6826b8d087f75d61dde4c4..1c65088612b6aaaadc89b4873ab78240
  		|| (bot->botInfo->botMenuButtonUrl.isEmpty()
  			&& bot->botInfo->commands.empty())) {
  		buttonChanged = (_botMenu != nullptr);
-@@ -10474,7 +10505,7 @@ Ui::PinnedBar *HistoryWidget::visiblePinnedBar() const {
+@@ -10561,7 +10592,7 @@ Ui::PinnedBar *HistoryWidget::visiblePinnedBar() const {
  }
  
  void HistoryWidget::checkMessagesTTL() {
@@ -146,10 +146,10 @@ index 31441da4005552e80d6826b8d087f75d61dde4c4..1c65088612b6aaaadc89b4873ab78240
  			_ttlInfo = nullptr;
  			updateControlsGeometry();
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 1c3719b121250dc849bc4cbbc4b8d32695dadcfe..f3ae85e576d7feecd473233bc1866e451c4ed2d5 100644
+index 073a1e04402e7e2cb8f97e8ce95bbd509f919ff3..afa801c00679d4a6eacfcfc621f343d6017a134c 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -135,6 +135,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -136,6 +136,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_silent.h"
  #include "tele/tele_username_aliases.h"
  #include "tele/tele_options.h"
@@ -157,7 +157,7 @@ index 1c3719b121250dc849bc4cbbc4b8d32695dadcfe..f3ae85e576d7feecd473233bc1866e45
  #include "support/support_helper.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/choose_send_as.h"
-@@ -1345,6 +1346,10 @@ ComposeControls::ComposeControls(
+@@ -1346,6 +1347,10 @@ ComposeControls::ComposeControls(
  				_scheduled = base::make_unique_q<Ui::IconButton>(
  					_wrap.get(),
  					st::historyScheduledToggle);
@@ -168,7 +168,7 @@ index 1c3719b121250dc849bc4cbbc4b8d32695dadcfe..f3ae85e576d7feecd473233bc1866e45
  				_scheduled->show();
  				_scheduled->clicks(
  				) | rpl::filter(
-@@ -1776,6 +1781,10 @@ void ComposeControls::updateFeatures(ChatHelpers::ComposeFeatures features) {
+@@ -1787,6 +1792,10 @@ void ComposeControls::updateFeatures(ChatHelpers::ComposeFeatures features) {
  			_attachToggle = Ui::CreateChild<Ui::IconButton>(
  				_wrap.get(),
  				_st.attach);
@@ -179,7 +179,7 @@ index 1c3719b121250dc849bc4cbbc4b8d32695dadcfe..f3ae85e576d7feecd473233bc1866e45
  			updateControlsVisibility();
  		}
  		updateAttachBotsMenu();
-@@ -3030,6 +3039,28 @@ void ComposeControls::init() {
+@@ -3059,6 +3068,28 @@ void ComposeControls::init() {
  	Tele::HideRecordButtonChanges() | rpl::on_next([=] {
  		updateSendButtonType();
  	}, _wrap->lifetime());
@@ -208,7 +208,7 @@ index 1c3719b121250dc849bc4cbbc4b8d32695dadcfe..f3ae85e576d7feecd473233bc1866e45
  
  	_hidden.changes(
  	) | rpl::on_next([=] {
-@@ -5890,6 +5921,7 @@ bool ComposeControls::refreshBotMenuButton() {
+@@ -5957,6 +5988,7 @@ bool ComposeControls::refreshBotMenuButton() {
  	auto buttonChanged = false;
  	if (!bot
  		|| (_mode != Mode::Normal)
@@ -216,7 +216,7 @@ index 1c3719b121250dc849bc4cbbc4b8d32695dadcfe..f3ae85e576d7feecd473233bc1866e45
  		|| (bot->botInfo->botMenuButtonUrl.isEmpty()
  			&& bot->botInfo->commands.empty())) {
  		buttonChanged = (_botMenu != nullptr);
-@@ -5968,6 +6000,7 @@ void ComposeControls::updateOuterGeometry(QRect rect) {
+@@ -6041,6 +6073,7 @@ void ComposeControls::updateOuterGeometry(QRect rect) {
  void ComposeControls::updateMessagesTTLShown() {
  	const auto peer = _history ? _history->peer.get() : nullptr;
  	const auto shown = _features.ttlInfo
@@ -225,10 +225,10 @@ index 1c3719b121250dc849bc4cbbc4b8d32695dadcfe..f3ae85e576d7feecd473233bc1866e45
  		&& ((peer->messagesTTL() > 0)
  			|| Tele::Secret::ShowsTimerButton(peer));
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 762beb6785e73cdf2d694d50971a5822c803cc41..22590822d2926e07546fab678cd35283c2fcc830 100644
+index 8edb1936760a89a2492efebc11ca9f0f811a67ef..4984caa064d38eb13f845b6c0e179578ba8e6176 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -441,7 +441,9 @@ TopBar::TopBar(
+@@ -442,7 +442,9 @@ TopBar::TopBar(
  			: st::infoProfileTopBarActionButtonsHeight);
  }())
  , _title(this, nameValue(), _st.title)

@@ -30,10 +30,10 @@ Subject: [PATCH] feat: bookmark messages and return to where you were reading
  create mode 100644 Telegram/SourceFiles/tele/tele_bookmarks_box.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 6c90440373e4b6fef71316b34e01cc7f97ebec25..53c78d4ffd7d9093bdef79c51466e58c27a6b067 100644
+index 0efacb91163b6e3fec8361c3fff1ea7d4d24f72b..679430880c22e5d7ca95c6ac16486a5c2d17c5b4 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2802,6 +2802,10 @@ PRIVATE
+@@ -2917,6 +2917,10 @@ PRIVATE
      tele/tele_app_name.h
      tele/tele_badges.cpp
      tele/tele_badges.h
@@ -45,10 +45,10 @@ index 6c90440373e4b6fef71316b34e01cc7f97ebec25..53c78d4ffd7d9093bdef79c51466e58c
      tele/tele_build.h
      tele/tele_bubble_badges.cpp
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index ff99ccd75472462150d6f5dc1e28b369a98408a3..2527833db50930cbb20a9b7862ce5f332e3c8318 100644
+index 1517d11ff1894efd40f56323f3cf87bd27cc6f2b..f0f5cd834708f698f838b04072a8b13e87fb59d0 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -99,6 +99,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/localimageloader.h"
  #include "storage/storage_account.h"
  #include "support/support_helper.h"
@@ -56,7 +56,7 @@ index ff99ccd75472462150d6f5dc1e28b369a98408a3..2527833db50930cbb20a9b7862ce5f33
  #include "tele/tele_calcmula.h"
  #include "tele/tele_changelog_chat.h"
  #include "tele/tele_deleted_reply.h"
-@@ -3921,6 +3922,7 @@ mtpRequestId ApiWrap::requestGlobalMedia(
+@@ -4016,6 +4017,7 @@ mtpRequestId ApiWrap::requestGlobalMedia(
  }
  
  void ApiWrap::sendAction(const SendAction &action) {
@@ -65,7 +65,7 @@ index ff99ccd75472462150d6f5dc1e28b369a98408a3..2527833db50930cbb20a9b7862ce5f33
  		&& !action.options.shortcutId
  		&& !action.replaceMediaOf) {
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 1e6ff4e56acc5024b94556f09c247ed12098db01..388cc5a1bad88d87e2a999cadbb407328ecdf40c 100644
+index 9cfcb1665c0537c80080016b08a7d549993a4070..7aceffc4e2bb50aad47648f94df4e757477b018e 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -105,6 +105,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -76,7 +76,7 @@ index 1e6ff4e56acc5024b94556f09c247ed12098db01..388cc5a1bad88d87e2a999cadbb40732
  #include "tele/tele_button_payload.h"
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_edit_history.h"
-@@ -3122,6 +3123,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3124,6 +3125,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  			albumPartItem ? albumPartItem : item);
  		Tele::AddMarkViewedAction(_menu.get(), item);
  		Tele::AddMarkReadAction(_menu.get(), item);
@@ -158,10 +158,10 @@ index 3147d43a27185f5971d6711ccd903f1264f4ae1a..58a266b99dde7e17a43ae0b27221ffef
  		};
  		friend inline constexpr bool is_flag_type(Flag) { return true; };
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 593f642f8d402c444a098f70c033b0516c9a9eae..3f37e666445dbc6034fcd598e266ca3ef43734b5 100644
+index 2416f3b1273ce3e1856137bad2df7223e9d875f0..3b342eac573b66e8c78236b2df7f080bb535dae9 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -84,6 +84,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_timecode_action.h"
  #include "settings/sections/settings_premium.h"
  #include "spellcheck/spellcheck_types.h"
@@ -169,7 +169,7 @@ index 593f642f8d402c444a098f70c033b0516c9a9eae..3f37e666445dbc6034fcd598e266ca3e
  #include "tele/tele_button_payload.h"
  #include "tele/tele_custom_emoji.h"
  #include "tele/tele_deleted_reply.h"
-@@ -1404,6 +1405,10 @@ void AddTopMessageActions(
+@@ -1396,6 +1397,10 @@ void AddTopMessageActions(
  	Tele::AddEditHistoryAction(menu, request.navigation, request.item);
  	Tele::AddMarkViewedAction(menu, request.item);
  	Tele::AddMarkReadAction(menu, request.item);
@@ -226,7 +226,7 @@ index 37b067f6f077d9047b37c22bcc5af0c8a4164502..1d8df7d6f2053df6f8d4ee61feb27eed
  	if (_columnMask != mask) {
  		_columnMask = mask;
 diff --git a/Telegram/SourceFiles/history/view/history_view_service_message.cpp b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
-index 3a645fbbf73421fc835824a47e98e5ac7c24f82d..dd2c5a32388c9d8a7d214006b7b9a639e7504c8b 100644
+index 36ef38c3a8eda385c4fc953556db1dda251ea35c..3d5d15bb1c2a55147aa2020262a74bba4552d86c 100644
 --- a/Telegram/SourceFiles/history/view/history_view_service_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
 @@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -246,7 +246,7 @@ index 3a645fbbf73421fc835824a47e98e5ac7c24f82d..dd2c5a32388c9d8a7d214006b7b9a639
  	paintHighlight(p, context, g.height());
  
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index 435b341f53ca6f019037716cf6d5ac85e0f0aabc..e3eb859683db9af0e944923de2b0b2413d247a07 100644
+index 702b79116910ceb86c8e3695cb49e2ef1fd0f805..794c32d04ac99885c343c5addc1b8f9fc7a4a767 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -257,7 +257,7 @@ index 435b341f53ca6f019037716cf6d5ac85e0f0aabc..e3eb859683db9af0e944923de2b0b241
  #include "tele/tele_communities.h"
  #include "tele/tele_local_pins.h"
  #include "tele/tele_protected.h"
-@@ -292,6 +293,7 @@ Session::Session(
+@@ -288,6 +289,7 @@ Session::Session(
  	Tele::SetupProtectedCopies(this);
  	Tele::SetupCommunities(this);
  	Tele::SetupLocalPins(this);
@@ -1843,10 +1843,10 @@ index 776d5b6b40034f79f05cb14d3c225197cba22612..aa4469beb7d8a5af437d98b3f9cb7496
  		Toggle(kOptionScreenshotSecretMedia),
  		Toggle(kOptionAllowScreenCapture),
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 5f1e3a80d4ede71f80c4f7c8b5ffcf28a084d265..8fb7042be4b56a8184737eb3765f329cd1d06fe3 100644
+index d78dfd74b3f7e33a62584504f45eb2cf13be750d..36179d7c056b36ea4435e172f06a73492b11a1f8 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_common.h"
  #include "support/support_helper.h"
@@ -1854,7 +1854,7 @@ index 5f1e3a80d4ede71f80c4f7c8b5ffcf28a084d265..8fb7042be4b56a8184737eb3765f329c
  #include "tele/tele_changelog_chat.h"
  #include "tele/tele_chat_backgrounds.h"
  #include "tele/tele_deleted_section.h"
-@@ -1984,6 +1985,7 @@ void Filler::fillHistoryActions() {
+@@ -2015,6 +2016,7 @@ void Filler::fillHistoryActions() {
  	addCreateTopic();
  	addInfo();
  	Tele::AddJumpToFirstAction(_controller, _thread, _addAction);
@@ -1862,7 +1862,7 @@ index 5f1e3a80d4ede71f80c4f7c8b5ffcf28a084d265..8fb7042be4b56a8184737eb3765f329c
  	Tele::AddUsernameAliasAction(_controller, _peer, _addAction);
  	Tele::AddLocalNameAction(_controller, _peer, _addAction);
  	addViewAsTopics();
-@@ -2047,6 +2049,7 @@ void Filler::fillRepliesActions() {
+@@ -2078,6 +2080,7 @@ void Filler::fillRepliesActions() {
  	if (_topic) {
  		addInfo();
  		Tele::AddJumpToFirstAction(_controller, _topic, _addAction);

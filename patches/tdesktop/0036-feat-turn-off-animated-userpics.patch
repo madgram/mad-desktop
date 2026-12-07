@@ -46,10 +46,10 @@ index cd04ec5d656989648e4b2dc017deeb373e5b22f9..24b590ad9c64e20aa17bb7873756bd1c
  	const auto originOther = peer->isUser()
  		? Data::FileOriginUserPhoto(peerToUser(peer->id), photo->id)
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index ceb9097a3f363b0e882848fdfb34c83abed2aa43..c26c8df95ab36d1f8424eacd1953c9dd7cf0fbc7 100644
+index 6a29da00d3a9c217f2a12a353f7ca2f8c81482bd..e183596a091602ef62040348411c554a53a687ed 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_sponsored.h"
  #include "settings/settings_common.h"
  #include "storage/storage_account.h"
@@ -57,7 +57,7 @@ index ceb9097a3f363b0e882848fdfb34c83abed2aa43..c26c8df95ab36d1f8424eacd1953c9dd
  #include "ui/chat/chats_filter_tag.h"
  #include "ui/controls/delete_message_context_action.h"
  #include "ui/effects/loading_element.h"
-@@ -327,6 +328,11 @@ InnerWidget::InnerWidget(
+@@ -343,6 +344,11 @@ InnerWidget::InnerWidget(
  
  	_communityViewable.setRepaint([=] { update(); });
  
@@ -69,7 +69,7 @@ index ceb9097a3f363b0e882848fdfb34c83abed2aa43..c26c8df95ab36d1f8424eacd1953c9dd
  	style::PaletteChanged(
  	) | rpl::on_next([=] {
  		_topicJumpCache = nullptr;
-@@ -1913,7 +1919,8 @@ Ui::VideoUserpic *InnerWidget::validateVideoUserpic(
+@@ -1954,7 +1960,8 @@ Ui::VideoUserpic *InnerWidget::validateVideoUserpic(
  		|| peer->userpicPhotoUnknown()
  		|| !peer->userpicHasVideo()
  		|| peer->isSelf()
@@ -80,7 +80,7 @@ index ceb9097a3f363b0e882848fdfb34c83abed2aa43..c26c8df95ab36d1f8424eacd1953c9dd
  		return nullptr;
  	}
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index ad456fed273d1e3dbe03ad8918d8d79c87a5e118..238ab9bb332f4264c2c8f7c56e7e6ffe4b2f90e4 100644
+index 864845619d0802b45c5c033ee67dea3d5ded384c..38c1d5c125d0a13b1aab9c7d13128795166fe9f2 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -91,7 +91,7 @@ index ad456fed273d1e3dbe03ad8918d8d79c87a5e118..238ab9bb332f4264c2c8f7c56e7e6ffe
  #include "tele/tele_secret_media.h"
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_scroll.h"
-@@ -453,6 +454,10 @@ HistoryInner::HistoryInner(
+@@ -457,6 +458,10 @@ HistoryInner::HistoryInner(
  			update();
  		}
  	}, lifetime());
@@ -102,7 +102,7 @@ index ad456fed273d1e3dbe03ad8918d8d79c87a5e118..238ab9bb332f4264c2c8f7c56e7e6ffe
  
  	using PlayRequest = ChatHelpers::EmojiInteractionPlayRequest;
  	_controller->emojiInteractions().playRequests(
-@@ -1913,7 +1918,8 @@ HistoryInner::VideoUserpic *HistoryInner::validateVideoUserpic(
+@@ -1915,7 +1920,8 @@ HistoryInner::VideoUserpic *HistoryInner::validateVideoUserpic(
  		not_null<PeerData*> peer) {
  	if (!peer->isPremium()
  		|| peer->userpicPhotoUnknown()
@@ -113,7 +113,7 @@ index ad456fed273d1e3dbe03ad8918d8d79c87a5e118..238ab9bb332f4264c2c8f7c56e7e6ffe
  		return nullptr;
  	}
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 8364625fd0af3eaf8344731c60f2369522513d43..2d17aaca5067d36a60d6a3f989f7f707f04f7743 100644
+index 6f401383d08e9ebc8347f0b378eb9ee5a992d333..f753b07b5c6445b871abaea8c7488fec49f72b11 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -124,7 +124,7 @@ index 8364625fd0af3eaf8344731c60f2369522513d43..2d17aaca5067d36a60d6a3f989f7f707
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
  #include "tgw/tgw_touch.h"
-@@ -710,6 +711,11 @@ ListWidget::ListWidget(
+@@ -726,6 +727,11 @@ ListWidget::ListWidget(
  		update();
  	}, lifetime());
  
@@ -136,7 +136,7 @@ index 8364625fd0af3eaf8344731c60f2369522513d43..2d17aaca5067d36a60d6a3f989f7f707
  	_session->data().peerDecorationsUpdated(
  	) | rpl::on_next([=] {
  		update();
-@@ -3730,7 +3736,8 @@ ListWidget::VideoUserpic *ListWidget::validateVideoUserpic(
+@@ -3822,7 +3828,8 @@ ListWidget::VideoUserpic *ListWidget::validateVideoUserpic(
  		not_null<PeerData*> peer) {
  	if (!peer->isPremium()
  		|| peer->userpicPhotoUnknown()
@@ -147,10 +147,10 @@ index 8364625fd0af3eaf8344731c60f2369522513d43..2d17aaca5067d36a60d6a3f989f7f707
  		return nullptr;
  	}
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 1edf2cd82097a23671419781a6daca1e659c747f..686c1e4cc90bff05b6f95ec848c489c998b3adc2 100644
+index b153dc90fd1387ea808949b9ab79d1d40b3645b4..1f78856bcf550e7b763fc936d360a50f22949357 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -598,6 +598,11 @@ TopBar::TopBar(
+@@ -605,6 +605,11 @@ TopBar::TopBar(
  			[=] { update(); });
  	} else if (!_savedMessages) {
  		updateVideoUserpic();
@@ -162,7 +162,7 @@ index 1edf2cd82097a23671419781a6daca1e659c747f..686c1e4cc90bff05b6f95ec848c489c9
  	}
  	rpl::merge(
  		windowActiveValue() | rpl::to_empty,
-@@ -3367,7 +3372,9 @@ void TopBar::updateVideoUserpic() {
+@@ -3382,7 +3387,9 @@ void TopBar::updateVideoUserpic() {
  		return;
  	}
  	const auto photo = _peer->owner().photo(id);
@@ -269,7 +269,7 @@ index 5e3233b8828f44e56fcf10f681cb04eccad3f717..ef996ff5bde12f6bf9a11857779a8c35
  [[nodiscard]] bool PeerIdsWithoutSpaces();
  [[nodiscard]] bool BotApiPeerIds();
 diff --git a/Telegram/SourceFiles/ui/controls/userpic_button.cpp b/Telegram/SourceFiles/ui/controls/userpic_button.cpp
-index 45413b4ed27e34b0c45a48eba97bd00ee1251d36..2aaa2f6d677ac6e680944cc1d1ea3d645efc3646 100644
+index 778c3885f10fb53d9e8f3602b5393da1189ce318..5dae890a1bfeb8ec7e03210fbf42b945dc4751ff 100644
 --- a/Telegram/SourceFiles/ui/controls/userpic_button.cpp
 +++ b/Telegram/SourceFiles/ui/controls/userpic_button.cpp
 @@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -280,7 +280,7 @@ index 45413b4ed27e34b0c45a48eba97bd00ee1251d36..2aaa2f6d677ac6e680944cc1d1ea3d64
  #include "ui/boxes/confirm_box.h"
  #include "ui/effects/premium_graphics.h"
  #include "ui/effects/ripple_animation.h"
-@@ -936,7 +937,9 @@ void UserpicButton::updateVideo() {
+@@ -935,7 +936,9 @@ void UserpicButton::updateVideo() {
  		return;
  	}
  	const auto photo = _peer->owner().photo(id);

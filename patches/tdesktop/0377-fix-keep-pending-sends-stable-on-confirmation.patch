@@ -4,20 +4,20 @@ Date: Wed, 11 Nov 2026 21:12:16 +0300
 Subject: [PATCH] fix: keep pending sends stable on confirmation
 
 ---
- .../data/data_history_messages.cpp            |  58 +++--
+ .../data/data_history_messages.cpp            |  57 +++--
  .../SourceFiles/data/data_replies_list.cpp    |  14 ++
  .../SourceFiles/data/data_saved_sublist.cpp   |  16 +-
  .../history/view/history_view_list_widget.cpp |  27 +++
  .../history/view/history_view_list_widget.h   |   7 +
  Telegram/SourceFiles/tele/tele_send_order.cpp | 222 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_send_order.h   |  35 +++
- 7 files changed, 347 insertions(+), 32 deletions(-)
+ 7 files changed, 347 insertions(+), 31 deletions(-)
 
 diff --git a/Telegram/SourceFiles/data/data_history_messages.cpp b/Telegram/SourceFiles/data/data_history_messages.cpp
-index ebfe069e3de7128b3086285773abca1f401b9eef..626360f91bc58731c712c69b68c4040fcd14195f 100644
+index 237c5ac779eb18c7f6e75235a7d9339757fe8f52..320581ae42a9d113f4b424f32d73685f8aa368fa 100644
 --- a/Telegram/SourceFiles/data/data_history_messages.cpp
 +++ b/Telegram/SourceFiles/data/data_history_messages.cpp
-@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "history/history.h"
  #include "history/history_item.h"
  #include "main/main_session.h"
@@ -25,7 +25,7 @@ index ebfe069e3de7128b3086285773abca1f401b9eef..626360f91bc58731c712c69b68c4040f
  
  namespace Data {
  namespace {
-@@ -26,7 +27,6 @@ struct HistoryMessagesViewerState {
+@@ -28,7 +29,6 @@ struct HistoryMessagesViewerState {
  	MessagesSlice slice;
  	MessagePosition around;
  	MsgId queryAroundId = 0;
@@ -33,7 +33,7 @@ index ebfe069e3de7128b3086285773abca1f401b9eef..626360f91bc58731c712c69b68c4040f
  	base::has_weak_ptr guard;
  	bool scheduled = false;
  };
-@@ -145,20 +145,6 @@ void RecomputeHistoryNearestToAround(
+@@ -147,20 +147,6 @@ void RecomputeHistoryNearestToAround(
  	slice->nearestToAround = nearest.value_or(last);
  }
  
@@ -54,7 +54,7 @@ index ebfe069e3de7128b3086285773abca1f401b9eef..626360f91bc58731c712c69b68c4040f
  // A sent message gets its server id before the update with the message
  // puts it to the index (it may wait for a pts gap), keep it till then.
  [[nodiscard]] std::vector<not_null<HistoryItem*>> ConfirmedHistoryMessages(
-@@ -168,12 +154,12 @@ void RewriteHistorySliceIds(
+@@ -170,12 +156,12 @@ void RewriteHistorySliceIds(
  	auto result = std::vector<not_null<HistoryItem*>>();
  	for (auto i = begin(*confirmed); i != end(*confirmed);) {
  		const auto item = history->owner().message(*i);
@@ -71,7 +71,7 @@ index ebfe069e3de7128b3086285773abca1f401b9eef..626360f91bc58731c712c69b68c4040f
  			++i;
  		}
  	}
-@@ -182,19 +168,20 @@ void RewriteHistorySliceIds(
+@@ -184,19 +170,20 @@ void RewriteHistorySliceIds(
  
  void AppendHistoryClientSideMessages(
  		not_null<History*> history,
@@ -94,7 +94,7 @@ index ebfe069e3de7128b3086285773abca1f401b9eef..626360f91bc58731c712c69b68c4040f
  	const auto &owner = history->owner();
  	auto dates = std::vector<TimeId>();
  	dates.reserve(slice->ids.size());
-@@ -212,10 +199,17 @@ void AppendHistoryClientSideMessages(
+@@ -214,10 +201,17 @@ void AppendHistoryClientSideMessages(
  			continue;
  		}
  		const auto date = item->date();
@@ -113,7 +113,7 @@ index ebfe069e3de7128b3086285773abca1f401b9eef..626360f91bc58731c712c69b68c4040f
  			if (slice->skippedBefore != 0) {
  				if (slice->skippedBefore) {
  					++*slice->skippedBefore;
-@@ -228,7 +222,13 @@ void AppendHistoryClientSideMessages(
+@@ -230,7 +224,13 @@ void AppendHistoryClientSideMessages(
  			auto to = dates.size();
  			for (; to != 0; --to) {
  				const auto checkId = slice->ids[to - 1].msg;
@@ -128,33 +128,33 @@ index ebfe069e3de7128b3086285773abca1f401b9eef..626360f91bc58731c712c69b68c4040f
  					continue;
  				} else if (dates[to - 1] < date
  					|| IsServerMsgId(checkId)
-@@ -245,7 +245,6 @@ void AppendHistoryClientSideMessages(
+@@ -247,7 +247,6 @@ void AppendHistoryClientSideMessages(
  			slice->ids.insert(slice->ids.begin() + to, item->fullId());
  		}
  	}
 -	RecomputeHistoryNearestToAround(history, slice, around);
  }
  
- [[nodiscard]] HistoryMessagesAround NormalizeHistoryMessagesAround(
-@@ -472,10 +471,10 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
+ [[nodiscard]] bool HistoryHeldAround(
+@@ -697,6 +696,7 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
  	const auto around = NormalizeHistoryMessagesAround(history, aroundId);
  	return [=](auto consumer) {
  		auto lifetime = rpl::lifetime();
 +		const auto confirmations = Tele::UnindexedSentMessageIds(history);
  		const auto viewer = lifetime.make_state<HistoryMessagesViewerState>();
  		const auto push = [=] {
- 			if (!viewer->scheduled || !viewer->sparse) {
--				viewer->scheduled = false;
- 				return;
+ 			if (!viewer->scheduled || (!viewer->sparse && !held)) {
+@@ -712,7 +712,7 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
+ 			const auto confirmed = viewer->sparse
+ 				? ConfirmedHistoryMessages(
+ 					history,
+-					&viewer->confirmed,
++					confirmations.get(),
+ 					viewer->slice)
+ 				: std::vector<not_null<HistoryItem*>>();
+ 			if (held) {
+@@ -724,9 +724,9 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
  			}
- 			viewer->scheduled = false;
-@@ -484,13 +483,13 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
- 				viewer->queryAroundId);
- 			const auto confirmed = ConfirmedHistoryMessages(
- 				history,
--				&viewer->confirmed,
-+				confirmations.get(),
- 				viewer->slice);
  			AppendHistoryClientSideMessages(
  				history,
 -				viewer->around,
@@ -164,7 +164,7 @@ index ebfe069e3de7128b3086285773abca1f401b9eef..626360f91bc58731c712c69b68c4040f
  			const auto unresolvedCountOnly = viewer->slice.ids.empty()
  				&& !viewer->slice.skippedBefore
  				&& !viewer->slice.skippedAfter
-@@ -533,13 +532,10 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
+@@ -799,13 +799,10 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
  			return (event.newId.peer == history->peer->id);
  		}) | rpl::on_next([=](const Session::IdChange &event) {
  			const auto oldId = FullMsgId(event.newId.peer, event.oldId);
@@ -260,7 +260,7 @@ index 37e534df12a57865b42d45e19c58a3c42b1aeec8..050b7522fff4a2708767f855f0f69bfe
  		return lifetime;
  	};
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 522b41c8f441457c404956810cad3aae4028ca5c..301faa42c24e580332035b475659cc3987a14b1d 100644
+index 3444781fbb2597a0aeb47a9ebd5893e21ea36e3a..4dad680a9e101cd7baab8f84ff2fc4aaa86ffdee 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -92,6 +92,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -271,7 +271,7 @@ index 522b41c8f441457c404956810cad3aae4028ca5c..301faa42c24e580332035b475659cc39
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
  #include "tgw/tgw_touch.h"
-@@ -621,6 +622,7 @@ ListWidget::ListWidget(
+@@ -634,6 +635,7 @@ ListWidget::ListWidget(
  		[=](const QCursor &cursor) { setCursor(cursor); },
  		[=] { mouseActionUpdate(QCursor::pos()); setCursor(_cursor); },
  		[=] { return window()->isActiveWindow(); }) {
@@ -279,7 +279,7 @@ index 522b41c8f441457c404956810cad3aae4028ca5c..301faa42c24e580332035b475659cc39
  	setAttribute(Qt::WA_AcceptTouchEvents);
  	setMouseTracking(true);
  	setAccessibleName(tr::lng_sr_message_list(tr::now));
-@@ -830,8 +832,25 @@ not_null<ListDelegate*> ListWidget::delegate() const {
+@@ -846,8 +848,25 @@ not_null<ListDelegate*> ListWidget::delegate() const {
  	return _delegate;
  }
  
@@ -305,7 +305,7 @@ index 522b41c8f441457c404956810cad3aae4028ca5c..301faa42c24e580332035b475659cc39
  	_refreshingViewer = true;
  	const auto hold = _firstContentShown
  		? nullptr
-@@ -857,6 +876,14 @@ void ListWidget::refreshViewer() {
+@@ -873,6 +892,14 @@ void ListWidget::refreshViewer() {
  
  void ListWidget::applyViewerSlice(Data::MessagesSlice &&slice) {
  	_refreshingViewer = false;
@@ -321,10 +321,10 @@ index 522b41c8f441457c404956810cad3aae4028ca5c..301faa42c24e580332035b475659cc39
  	refreshRows(slice);
  }
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.h b/Telegram/SourceFiles/history/view/history_view_list_widget.h
-index 0bb0bd8ec98eda62cb4bbb6afeda2cd4d37d19f2..168f7c7eb0c98ad897e8db137dcafdd818f541a4 100644
+index c38cf4675f5aaa6bdeee735a62b3e58591a9d219..d1f98354292cebf177e119e458e46262af4746ab 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.h
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.h
-@@ -75,6 +75,10 @@ class Manager;
+@@ -79,6 +79,10 @@ class Manager;
  struct ButtonParameters;
  } // namespace HistoryView::ReplyButton
  
@@ -335,7 +335,7 @@ index 0bb0bd8ec98eda62cb4bbb6afeda2cd4d37d19f2..168f7c7eb0c98ad897e8db137dcafdd8
  namespace Tgw {
  class ListSelection;
  class ListTouch;
-@@ -635,6 +639,8 @@ protected:
+@@ -652,6 +656,8 @@ protected:
  	int resizeGetHeight(int newWidth) override;
  
  private:
@@ -344,7 +344,7 @@ index 0bb0bd8ec98eda62cb4bbb6afeda2cd4d37d19f2..168f7c7eb0c98ad897e8db137dcafdd8
  	friend class Tgw::ListScroll;
  	friend class Tgw::ListSelection;
  	friend class Tgw::ListTouch;
-@@ -993,6 +999,7 @@ private:
+@@ -1022,6 +1028,7 @@ private:
  	int _aroundIndex = -1;
  	int _idsLimit = kMinimalIdsLimit;
  	Data::MessagesSlice _slice;

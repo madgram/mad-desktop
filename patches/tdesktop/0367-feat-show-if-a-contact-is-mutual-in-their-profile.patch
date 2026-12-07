@@ -18,10 +18,10 @@ Subject: [PATCH] feat: show if a contact is mutual in their profile
  create mode 100644 Telegram/SourceFiles/tele/tele_mutual_contact.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index ed2a2f7dbfcbca2aee0ebc33cbcc1354af22c907..9fb78ed86a5d32e55a8b213f0f2c0c0ae25a545d 100644
+index 0444b8051ca73e1d43d973f3b2d63aa662723961..0f2365ae4e04d5a4c4e4449824ad65dd485b9c69 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3182,6 +3182,8 @@ PRIVATE
+@@ -3297,6 +3297,8 @@ PRIVATE
      tele/tele_mtp_log.h
      tele/tele_mute.cpp
      tele/tele_mute.h
@@ -46,10 +46,10 @@ index f9efdc70dbe0eb449db8b20ba043db2f597fdb9d..40b66a9d9acc63fb9a85d0998841a903
    "Chats you're not in show when they were created.": "Для чатов, где тебя нет, показывается дата создания.",
    "You joined": "Вы вступили",
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index b78fbf5a1b74d80eb6ca7d32842398e8f3b48b62..8204291572cc56a1e40c546f4fd9777fde5fef55 100644
+index f7fa4fa5c763041e822bf5f9ac7e34907fde0aa8..f49daa071c3c2b34a648486606f999dfc856ac05 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_helper.h"
  #include "tele/scripting/tele_script_hooks.h"
  #include "tele/tele_account_age.h"
@@ -57,7 +57,7 @@ index b78fbf5a1b74d80eb6ca7d32842398e8f3b48b62..8204291572cc56a1e40c546f4fd9777f
  #include "tele/tele_birthdays.h"
  #include "tele/tele_chat_dates.h"
  #include "tele/tele_communities.h"
-@@ -1910,6 +1911,10 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1912,6 +1913,10 @@ BlockPart DetailsFiller::makeInfo() {
  			Tele::ChatDateLabel(_peer),
  			Tele::ChatDateTextValue(_peer),
  			QString());

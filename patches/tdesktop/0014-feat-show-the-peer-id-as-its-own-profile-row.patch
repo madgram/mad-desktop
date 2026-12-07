@@ -16,10 +16,10 @@ Subject: [PATCH] feat: show the peer id as its own profile row
  create mode 100644 Telegram/SourceFiles/tele/tele_peer_id.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index e939063f6851a70b99b493d4d7379b45280198bc..dbc9680fcfdac1865dbfe944fa5c8af038bbb7be 100644
+index fb34984f54ba94cabaa4c3e37f69eb330b5be262..d6034788e62bfe47027d9f5c6d849a3c569c0f1f 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2804,6 +2804,8 @@ PRIVATE
+@@ -2919,6 +2919,8 @@ PRIVATE
      tele/tele_gifts.h
      tele/tele_options.cpp
      tele/tele_options.h
@@ -29,10 +29,10 @@ index e939063f6851a70b99b493d4d7379b45280198bc..dbc9680fcfdac1865dbfe944fa5c8af0
      tele/tele_shortcuts.h
      tele/tele_title.cpp
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index 082b451272ba26f5b353893e49f0280dd6208c8d..8d84b461c4972e34f268f5dfafd0d59e3c2f6fc0 100644
+index ca9995c00240cdd2c462a5ce166bf46217274a52..494487887259e5f8f8fb341202a8d50602678b01 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-@@ -78,6 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -79,6 +79,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_mute.h"
  #include "settings/settings_common.h"
  #include "support/support_helper.h"
@@ -40,7 +40,7 @@ index 082b451272ba26f5b353893e49f0280dd6208c8d..8d84b461c4972e34f268f5dfafd0d59e
  #include "ui/boxes/peer_qr_box.h"
  #include "ui/boxes/report_box_graphics.h"
  #include "ui/controls/userpic_button.h"
-@@ -125,7 +126,6 @@ namespace Profile {
+@@ -127,7 +128,6 @@ namespace Profile {
  namespace {
  
  constexpr auto kDay = Data::WorkingInterval::kDay;
@@ -48,7 +48,7 @@ index 082b451272ba26f5b353893e49f0280dd6208c8d..8d84b461c4972e34f268f5dfafd0d59e
  
  class DraggableUrlClickHandler final : public UrlClickHandler {
  public:
-@@ -145,8 +145,8 @@ private:
+@@ -147,8 +147,8 @@ private:
  base::options::toggle ShowPeerIdBelowAbout({
  	.id = kOptionShowPeerIdBelowAbout,
  	.name = "Show Peer IDs in Profile",
@@ -59,7 +59,7 @@ index 082b451272ba26f5b353893e49f0280dd6208c8d..8d84b461c4972e34f268f5dfafd0d59e
  });
  
  base::options::toggle ShowChannelJoinedBelowAbout({
-@@ -237,26 +237,11 @@ base::options::toggle ShowChannelJoinedBelowAbout({
+@@ -239,26 +239,11 @@ base::options::toggle ShowChannelJoinedBelowAbout({
  	return AboutValue(
  		peer
  	) | rpl::map([=](TextWithEntities &&value) {
@@ -87,7 +87,7 @@ index 082b451272ba26f5b353893e49f0280dd6208c8d..8d84b461c4972e34f268f5dfafd0d59e
  					}
  					using namespace Ui::Text;
  					value.append((channel->isMegagroup()
-@@ -276,24 +261,6 @@ base::options::toggle ShowChannelJoinedBelowAbout({
+@@ -278,24 +263,6 @@ base::options::toggle ShowChannelJoinedBelowAbout({
  	});
  }
  
@@ -112,7 +112,7 @@ index 082b451272ba26f5b353893e49f0280dd6208c8d..8d84b461c4972e34f268f5dfafd0d59e
  [[nodiscard]] bool AreNonTrivialHours(const Data::WorkingHours &hours) {
  	if (!hours) {
  		return false;
-@@ -1483,20 +1450,6 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1485,20 +1452,6 @@ BlockPart DetailsFiller::makeInfo() {
  		state->aboutText = AboutValue(peer);
  		label->setContextMenuHook([=](
  				Ui::FlatLabel::ContextMenuRequest request) {
@@ -133,7 +133,7 @@ index 082b451272ba26f5b353893e49f0280dd6208c8d..8d84b461c4972e34f268f5dfafd0d59e
  			const auto selected = !request.selection.empty();
  			const auto full = state->labelText.current();
  			const auto about = state->aboutText.current();
-@@ -1721,7 +1674,6 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1723,7 +1676,6 @@ BlockPart DetailsFiller::makeInfo() {
  			std::move(label),
  			AboutWithAdvancedValue(user));
  		setupAboutContextMenu(about.text, AboutWithAdvancedValue(user));
@@ -141,7 +141,7 @@ index 082b451272ba26f5b353893e49f0280dd6208c8d..8d84b461c4972e34f268f5dfafd0d59e
  
  		const auto usernameLine = addInfoOneLine(
  			UsernamesSubtext(_peer, tr::lng_info_username_label()),
-@@ -1903,9 +1855,17 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1905,9 +1857,17 @@ BlockPart DetailsFiller::makeInfo() {
  			: AboutWithAdvancedValue(_peer));
  		if (!_topic) {
  			setupAboutContextMenu(about.text, AboutWithAdvancedValue(_peer));

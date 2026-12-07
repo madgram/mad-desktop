@@ -28,10 +28,10 @@ Subject: [PATCH] feat: your own reaction strip
  create mode 100644 Telegram/SourceFiles/tele/tele_reaction_strip.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 0810af5e93a51a8ea956a6704ac67b55996ac0e1..9777287dd52a4350c8452a1f95688e74f2c0c189 100644
+index 40dff8f7cb88a5f0dcae85e76d8d9ce40b7856e3..d6f2a523a4ba6d3b5308488fdd624b320b32f633 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3053,6 +3053,12 @@ PRIVATE
+@@ -3168,6 +3168,12 @@ PRIVATE
      tele/tele_punctual_scheduled.h
      tele/tele_rate_limits.cpp
      tele/tele_rate_limits.h
@@ -194,7 +194,7 @@ index f8f008ba3e77f57735ae6934aea71f8805dfc977..137ddc6dedbea91a17556c854f1e70bf
  	const ChatHelpers::EmojiListMode _listMode;
  	const Fn<bool()> _paused;
 diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions_strip.cpp b/Telegram/SourceFiles/history/view/reactions/history_view_reactions_strip.cpp
-index bf9098a4cb52dce5243bd670cebd2102c8afff67..d74f04bcbc07fa5932b12a9f3caa3e3b0a2eeea7 100644
+index bae930ad5e5459e0068eeec514b771a582a3f370..725e63af518dc5e6f48f6e74e05c0aec7156e3ac 100644
 --- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions_strip.cpp
 +++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions_strip.cpp
 @@ -26,6 +26,7 @@ constexpr auto kSizeForDownscale = 96;
@@ -295,7 +295,7 @@ index bf9098a4cb52dce5243bd670cebd2102c8afff67..d74f04bcbc07fa5932b12a9f3caa3e3b
  		QPoint position,
 @@ -121,16 +203,33 @@ void Strip::paint(
  
- 	PainterHighQualityEnabler hq(p);
+ 	auto hq = PainterHighQualityEnabler(p);
  	const auto countTarget = resolveCountTargetMethod(scale);
 -	for (auto &icon : _icons) {
 -		const auto target = countTarget(icon).translated(position);

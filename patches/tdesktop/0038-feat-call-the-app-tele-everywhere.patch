@@ -22,10 +22,10 @@ Subject: [PATCH] feat: call the app tele everywhere
  create mode 100644 Telegram/SourceFiles/tele/tele_app_name.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index c643f1d0508bcc65ec9e0734777a9298dc6b3592..1a7bb60b25c0e80dc1d84e2c6cbcdc7120ffb32f 100644
+index 96617af615f104f38ed777da81641df0db51e5e8..5d075994bfa75e8031666346feac2a6405157bcf 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2792,6 +2792,8 @@ PRIVATE
+@@ -2907,6 +2907,8 @@ PRIVATE
      settings/settings_tele.h
      tele/tele_account_badges.cpp
      tele/tele_account_badges.h
@@ -254,10 +254,10 @@ index c740d7b08ddd02d4445ccfe1a06eec8c7e17af43..bbf374f6d3eb9b77626da820ed7bf270
  	buildFileMenu(_file);
  	_edit = _menuBar->addMenu(u"Edit"_q);
 diff --git a/Telegram/SourceFiles/platform/mac/specific_mac.mm b/Telegram/SourceFiles/platform/mac/specific_mac.mm
-index f5dbb2da6994557e98b7f4ef326ec9b22145f8ab..6c7059ddc1bc4ebaa880756ffa2ef604478d01b9 100644
+index 02faa7af2473da7c7d726b09e8c88069edbf0e18..d20b7c264e09c582cac89156d429fbe136bff98a 100644
 --- a/Telegram/SourceFiles/platform/mac/specific_mac.mm
 +++ b/Telegram/SourceFiles/platform/mac/specific_mac.mm
-@@ -248,8 +248,8 @@ void ShowTranslocationError() {
+@@ -249,8 +249,8 @@ void ShowTranslocationError() {
  
  	NSAlert *alert = [[NSAlert alloc] init];
  	alert.alertStyle = NSAlertStyleCritical;
@@ -269,7 +269,7 @@ index f5dbb2da6994557e98b7f4ef326ec9b22145f8ab..6c7059ddc1bc4ebaa880756ffa2ef604
  		@"can't use its own folder. Please reinstall the app and launch it "
  		@"again.";
 diff --git a/Telegram/SourceFiles/platform/mac/window_title_mac.mm b/Telegram/SourceFiles/platform/mac/window_title_mac.mm
-index 0a3044718e0851ac6d9d4518bc312b378d124aae..5a8342e6f73e7f58ccb184bfad571af492067cc8 100644
+index 3bd0726174fcc4aa1d8e0ba91712ccd3e1b5848a..6d3bf4c41552c26e8d2d4b8d135c15cba990d693 100644
 --- a/Telegram/SourceFiles/platform/mac/window_title_mac.mm
 +++ b/Telegram/SourceFiles/platform/mac/window_title_mac.mm
 @@ -83,10 +83,10 @@ void PreviewWindowTitle(Painter &p, const style::palette &palette, QRect body, i
@@ -286,7 +286,7 @@ index 0a3044718e0851ac6d9d4518bc312b378d124aae..5a8342e6f73e7f58ccb184bfad571af4
  
  	auto isGraphite = ([NSColor currentControlTint] == NSGraphiteControlTint);
 diff --git a/Telegram/SourceFiles/platform/win/specific_win.cpp b/Telegram/SourceFiles/platform/win/specific_win.cpp
-index 3dda41ebd5a2c42a44f31abc66939d7d533b9dce..b0b0b54d35f828d10496ada559df1362b86d8c1d 100644
+index 26b22e7b250cbaf1215c8269a29c57728d31d73e..71cb3c1234b280f102ab948d1ef2d9af90070da0 100644
 --- a/Telegram/SourceFiles/platform/win/specific_win.cpp
 +++ b/Telegram/SourceFiles/platform/win/specific_win.cpp
 @@ -477,8 +477,8 @@ void AutostartToggle(bool enabled, Fn<void(bool)> done) {
@@ -300,7 +300,7 @@ index 3dda41ebd5a2c42a44f31abc66939d7d533b9dce..b0b0b54d35f828d10496ada559df1362
  	if (done) {
  		done(enabled && success);
  	}
-@@ -792,8 +792,8 @@ void psSendToMenu(bool send, bool silent) {
+@@ -853,8 +853,8 @@ void psSendToMenu(bool send, bool silent) {
  		silent,
  		FOLDERID_SendTo,
  		L"--",
@@ -310,7 +310,7 @@ index 3dda41ebd5a2c42a44f31abc66939d7d533b9dce..b0b0b54d35f828d10496ada559df1362
 +		"You can disable send to menu item in tele settings.");
  }
  
- // Stub while we still support Windows 7.
+ // Stubs while we still support Windows 7.
 diff --git a/Telegram/SourceFiles/tele/tele_app_name.cpp b/Telegram/SourceFiles/tele/tele_app_name.cpp
 new file mode 100644
 index 0000000000000000000000000000000000000000..960e88b84b93dc7e8be11344bdfd23601babe52e

@@ -18,10 +18,10 @@ Subject: [PATCH] feat: show account age in profiles
  create mode 100644 Telegram/SourceFiles/tele/tele_account_age.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 27c61be990c43cd93a143ac6fcc22c02248ee19a..9fc6d74b3152aaaa9be62eac6721d92841c471ff 100644
+index 5702f0782a9f7d28a49e9a5578412d7da6b0a5cc..f608a30e71a3c03eaa07dd451128428f8e37acbd 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2915,6 +2915,8 @@ PRIVATE
+@@ -3030,6 +3030,8 @@ PRIVATE
      tele/secret/secret_vault.h
      tele/secret/secret_viewer.cpp
      tele/secret/secret_viewer.h
@@ -45,10 +45,10 @@ index 342f3c76d6f6fd4a0d8797531a357a2b93c74b4e..8f0da45956ed6fc95193611a3434a42c
    "Accounts, sessions, drafts and cached tele server data are never exported.": "Аккаунты, сеансы, черновики и кеш данных сервера mad не экспортируются.",
    "Act as you: %1.": "Действовать от твоего имени: %1.",
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index dfb2cd033972433095ca86630fba347799c84414..13cd2859ae8ba29ad945bed02ce0e39eb61d7d22 100644
+index eaf2db0988495af984eb898c84231899eeab333a..5d2d5eeac79194a6ce388fad58c1434ba8ca1c59 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-@@ -79,6 +79,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/settings_common.h"
  #include "support/support_helper.h"
  #include "tele/scripting/tele_script_hooks.h"
@@ -56,7 +56,7 @@ index dfb2cd033972433095ca86630fba347799c84414..13cd2859ae8ba29ad945bed02ce0e39e
  #include "tele/tele_birthdays.h"
  #include "tele/tele_communities.h"
  #include "tele/tele_local_names.h"
-@@ -1900,6 +1901,10 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1902,6 +1903,10 @@ BlockPart DetailsFiller::makeInfo() {
  				QString()).text,
  			_peer,
  			controller);

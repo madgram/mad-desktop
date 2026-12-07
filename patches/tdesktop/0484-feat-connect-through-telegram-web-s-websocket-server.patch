@@ -19,10 +19,10 @@ Subject: [PATCH] feat: connect through telegram web's websocket servers when
  create mode 100644 Telegram/SourceFiles/tele/tele_ws_proxy.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index ea55a89d2d6bb6d567ab2c5ffc6189b39961b29b..133f2b062c9d181d5dc52f35534a1fbd2ad751a0 100644
+index 46ac12f5ee5881445a5a8e2c758c1facd9bc3c87..3291b52e31998ffbf04e5c89dc2f1a5bcb7b1e5c 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3469,6 +3469,8 @@ PRIVATE
+@@ -3584,6 +3584,8 @@ PRIVATE
      tele/tele_preview_format.h
      tele/tele_changelog_toggles.cpp
      tele/tele_changelog_toggles.h
@@ -50,10 +50,10 @@ index 691cbd92124092c83d9ba8e9e7ca5e13a986ba15..3746fa8488092f6c5af71a4a4978d6e8
 +  "Connecting takes too long. Try to connect through Telegram Web's WebSocket servers?": "Подключение идёт слишком долго. Попробовать через WebSocket-серверы Telegram Web?"
  }
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index 30c57b421f951582088d688e20a3a3d0555af5b5..de2201c13deb20733a7e8b419d77dd8bd0e68f04 100644
+index 876f348d2ef09cb768b0a3fc2d6bb6ae154ab73a..81e34b7debc13960844d5c6b98083cf523358ac8 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
-@@ -125,6 +125,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -129,6 +129,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_smooth_typing.h"
  #include "tele/tele_toast_history.h"
  #include "tele/tele_start_menu.h"
@@ -61,7 +61,7 @@ index 30c57b421f951582088d688e20a3a3d0555af5b5..de2201c13deb20733a7e8b419d77dd8b
  
  #include <QtCore/QStandardPaths>
  #include <QtCore/QMimeDatabase>
-@@ -386,6 +387,7 @@ void Application::run() {
+@@ -391,6 +392,7 @@ void Application::run() {
  	Webview::ClearStaleTemporaryStorage();
  	Tele::StartUpdater();
  	Tele::StartChangelog();

@@ -22,10 +22,10 @@ Subject: [PATCH] feat: link usernames to profiles locally
  create mode 100644 Telegram/SourceFiles/tele/tele_username_aliases.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 1033eae2781adde6b48243f4c5c9916c5f1f181d..ec422697b2d5134d7f87a38355adb6d27ecc1b71 100644
+index 5f6b9692d1bcda6985f2594fe9684cca139c4acf..21f6923bbe809cee1da62c03087964b017bf3108 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2869,6 +2869,8 @@ PRIVATE
+@@ -2984,6 +2984,8 @@ PRIVATE
      tele/tele_updater.cpp
      tele/tele_updater.h
      tele/tele_uploads.h
@@ -71,10 +71,10 @@ index f077f4008e4ee47707dbefc8869aad5479669514..689b558435546f800e99e88864d3db3d
  	const auto flags = PrepareConfirmedFileFlags(
  		session,
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index dadf4f652ef7274130f75d72678a5feced395236..d2747bb12ed3d05463b0bf017c78c9b1c5720663 100644
+index 19e6b135c1e5e4377ec864af7a4c1697f71c0862..67fd66481e00d46f4a2f5858f17b3fe511fd6944 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -105,6 +105,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_inline_via.h"
  #include "tele/tele_links.h"
  #include "tele/tele_secret_media.h"
@@ -82,7 +82,7 @@ index dadf4f652ef7274130f75d72678a5feced395236..d2747bb12ed3d05463b0bf017c78c9b1
  #include "tgw/tgw_storage.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/emoji_stake_box.h"
-@@ -4877,6 +4878,7 @@ void ApiWrap::sendMessage(
+@@ -5026,6 +5027,7 @@ void ApiWrap::sendMessage(
  		_session->user()).flags;
  	TextUtilities::PrepareForSending(left, prepareFlags);
  	Tele::PrepareSentLinks(left);
@@ -155,10 +155,10 @@ index 367e5d466240cb2ad38fd26878509fb41268f67f..278ca738e32db2c9cc90230962e0a5ed
  		}
  	} else if (!_hrows->empty()) {
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index cbe3ca9af900a458e85c6c7d9dd0cb20791717e6..44e4edc547c7ad1a9e657be58e0baa570d7f6c35 100644
+index 44df1928f5227b3e73e55221691a3f9ccf87f3d9..d11073693fca6280405d612c01e326318237fd66 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_lowercase.h"
  #include "tele/tele_options.h"
  #include "tele/tele_peer_id.h"
@@ -166,7 +166,7 @@ index cbe3ca9af900a458e85c6c7d9dd0cb20791717e6..44e4edc547c7ad1a9e657be58e0baa57
  #include "ui/boxes/peer_qr_box.h"
  #include "ui/boxes/report_box_graphics.h"
  #include "ui/controls/userpic_button.h"
-@@ -1868,6 +1869,15 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1870,6 +1871,15 @@ BlockPart DetailsFiller::makeInfo() {
  			_peer,
  			controller);
  	}
@@ -1171,10 +1171,10 @@ index 0000000000000000000000000000000000000000..664a9918929ddd4b6b26414cdc111de4
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index f0e76caa6ee58dd01a9de2ac67b1baad9c8ce80b..89a843a82f1e548b3e6da3d7f932b1729d9d0459 100644
+index ed917d41e2c9ce118cfe53f1e284c4fd02a3d512..2368c8444d50aca466ac72eb032dd29246c1236e 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ghost.h"
  #include "tele/tele_ignored.h"
  #include "tele/tele_jump_to_first.h"
@@ -1182,7 +1182,7 @@ index f0e76caa6ee58dd01a9de2ac67b1baad9c8ce80b..89a843a82f1e548b3e6da3d7f932b172
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/feature_list.h"
-@@ -1976,6 +1977,7 @@ void Filler::fillHistoryActions() {
+@@ -2007,6 +2008,7 @@ void Filler::fillHistoryActions() {
  	addCreateTopic();
  	addInfo();
  	Tele::AddJumpToFirstAction(_controller, _thread, _addAction);
@@ -1190,7 +1190,7 @@ index f0e76caa6ee58dd01a9de2ac67b1baad9c8ce80b..89a843a82f1e548b3e6da3d7f932b172
  	addViewAsTopics();
  	addManageChat();
  	addPostStory();
-@@ -2005,6 +2007,7 @@ void Filler::fillProfileActions() {
+@@ -2036,6 +2038,7 @@ void Filler::fillProfileActions() {
  	addNewContact();
  	addShareContact();
  	addEditContact();
@@ -1199,10 +1199,10 @@ index f0e76caa6ee58dd01a9de2ac67b1baad9c8ce80b..89a843a82f1e548b3e6da3d7f932b172
  	addNewMembers();
  	addSendGift();
 diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
-index 846e542dbd01f74e1fe9ac2ba832ce18cbb1ca35..9c61ce76f907a1f12d5e704bd9ca1bf752ab1ff7 100644
+index daacfc09a2fc2bef9ee8755f984328112e613991..f942c1b149471b683d83470f0eecb80b939a1df9 100644
 --- a/Telegram/SourceFiles/window/window_session_controller.cpp
 +++ b/Telegram/SourceFiles/window/window_session_controller.cpp
-@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "support/support_helper.h"
  #include "tele/tele_folders.h"
@@ -1210,7 +1210,7 @@ index 846e542dbd01f74e1fe9ac2ba832ce18cbb1ca35..9c61ce76f907a1f12d5e704bd9ca1bf7
  #include "ui/boxes/boost_box.h"
  #include "ui/boxes/calendar_box.h"
  #include "ui/boxes/collectible_info_box.h"
-@@ -582,6 +583,9 @@ void SessionNavigation::resolveUsername(
+@@ -589,6 +590,9 @@ void SessionNavigation::resolveUsername(
  		const QString &username,
  		Fn<void(not_null<PeerData*>)> done,
  		const QString &referral) {

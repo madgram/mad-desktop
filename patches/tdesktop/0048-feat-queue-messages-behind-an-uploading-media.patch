@@ -13,7 +13,7 @@ Subject: [PATCH] feat: queue messages behind an uploading media
  6 files changed, 330 insertions(+)
 
 diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
-index ebb472c3ccd07055819634265a8bbadb652a7666..8b58cba97f3e4d7318205e6be1c3406c31f4f64d 100644
+index 70eae9dfd2a0304fd1ae57f15ee4c32cadb72298..91fcdc4627f5394f5c0e6c35e2304962c1b5a5bd 100644
 --- a/Telegram/SourceFiles/data/data_histories.cpp
 +++ b/Telegram/SourceFiles/data/data_histories.cpp
 @@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -24,7 +24,7 @@ index ebb472c3ccd07055819634265a8bbadb652a7666..8b58cba97f3e4d7318205e6be1c3406c
  #include "window/notifications_manager.h"
  
  namespace Data {
-@@ -1181,6 +1182,11 @@ int Histories::sendPreparedMessage(
+@@ -1186,6 +1187,11 @@ int Histories::sendPreparedMessage(
  		_creatingTopicRequests.emplace(id);
  		return id;
  	}

@@ -20,10 +20,10 @@ Subject: [PATCH] feat: choose when links get previews and set your own
  create mode 100644 Telegram/SourceFiles/tele/tele_link_previews.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 507d3453a98594e03af399b62cd3a0ec92a1a2c7..baafa94d4ea7b8812f54e501ee6588006fed92f4 100644
+index f0b69314042bdb7fbdc70b5b6f85706ace96337e..dd45ce26b9b5188c71929aee5ec88b07dc11e0ad 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2860,6 +2860,8 @@ PRIVATE
+@@ -2975,6 +2975,8 @@ PRIVATE
      tele/tele_message_menu.h
      tele/tele_jump_to_first.cpp
      tele/tele_jump_to_first.h
@@ -33,10 +33,10 @@ index 507d3453a98594e03af399b62cd3a0ec92a1a2c7..baafa94d4ea7b8812f54e501ee658800
      tele/tele_link_rewrites.h
      tele/tele_link_rewrites_box.cpp
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 7bace3361b7da8c82ad6c5dfa207fe024f6cc498..7a7f481cb6ad0db697eb8138be2124ebb1269c01 100644
+index f67e0aba8339eb241517a2c61e33129fb7ad6322..b62aa4977544c37e2285830c8ec4d8f1e5d22b1a 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -173,6 +173,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -176,6 +176,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_emoji_panel.h"
  #include "tele/tele_ghost.h"
@@ -44,7 +44,7 @@ index 7bace3361b7da8c82ad6c5dfa207fe024f6cc498..7a7f481cb6ad0db697eb8138be2124eb
  #include "tele/tele_shortcuts.h"
  #include "tgw/tgw_scroll.h"
  #include "ui/boxes/confirm_box.h"
-@@ -542,6 +543,16 @@ HistoryWidget::HistoryWidget(
+@@ -558,6 +559,16 @@ HistoryWidget::HistoryWidget(
  		},
  		.send = [=] { sendWithModifiers(Qt::KeyboardModifiers()); },
  	});
@@ -62,10 +62,10 @@ index 7bace3361b7da8c82ad6c5dfa207fe024f6cc498..7a7f481cb6ad0db697eb8138be2124eb
  		checkCharsLimitation();
  		updateAiButtonVisibility();
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index ec2cd6e917c9dc0c0331b8e27fc4861b8e798d7c..dcd43d4da52365bdd1f14417155bb99aeb7d1e61 100644
+index 6444df850126e860b7571efc9a243eb27322f35a..37c480677df81ec3c05b5249f95a4e6ae07c7151 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "support/support_common.h"
  #include "tele/tele_calcmula_preview.h"
@@ -73,7 +73,7 @@ index ec2cd6e917c9dc0c0331b8e27fc4861b8e798d7c..dcd43d4da52365bdd1f14417155bb99a
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_emoji_panel.h"
  #include "support/support_helper.h"
-@@ -3299,6 +3300,12 @@ void ComposeControls::initField() {
+@@ -3336,6 +3337,12 @@ void ComposeControls::initField() {
  		},
  		.send = [=] { _fieldSubmits.fire({}); },
  	});

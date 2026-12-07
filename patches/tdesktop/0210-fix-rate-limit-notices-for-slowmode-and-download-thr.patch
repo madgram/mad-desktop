@@ -14,7 +14,7 @@ Subject: [PATCH] fix: rate limit notices for slowmode and download throttling
  7 files changed, 81 insertions(+), 22 deletions(-)
 
 diff --git a/Telegram/SourceFiles/mtproto/mtp_instance.cpp b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
-index df698361090e961917967eb33f11047d4968a7c8..83eef29730692a30fffc8abb3e71fbd5f3c53034 100644
+index 17ab2fa19b4c2179b8c529219558a8f35773f382..f21f81a535c74702a575127363ddbaa337808642 100644
 --- a/Telegram/SourceFiles/mtproto/mtp_instance.cpp
 +++ b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
 @@ -201,7 +201,11 @@ private:
@@ -30,7 +30,7 @@ index df698361090e961917967eb33f11047d4968a7c8..83eef29730692a30fffc8abb3e71fbd5
  
  	void unpaused();
  
-@@ -593,7 +597,8 @@ rpl::producer<Tele::FloodWait> Instance::Private::teleFloodWaits() const {
+@@ -588,7 +592,8 @@ rpl::producer<Tele::FloodWait> Instance::Private::teleFloodWaits() const {
  void Instance::Private::teleFloodEvent(
  		mtpRequestId requestId,
  		int seconds,
@@ -40,7 +40,7 @@ index df698361090e961917967eb33f11047d4968a7c8..83eef29730692a30fffc8abb3e71fbd5
  	if (!requestId || seconds < 0) {
  		return;
  	}
-@@ -614,6 +619,7 @@ void Instance::Private::teleFloodEvent(
+@@ -609,6 +614,7 @@ void Instance::Private::teleFloodEvent(
  		.request = request,
  		.seconds = seconds,
  		.resent = resent,
@@ -48,7 +48,7 @@ index df698361090e961917967eb33f11047d4968a7c8..83eef29730692a30fffc8abb3e71fbd5
  	});
  }
  
-@@ -1316,7 +1322,8 @@ bool Instance::Private::rpcErrorOccured(
+@@ -1304,7 +1310,8 @@ bool Instance::Private::rpcErrorOccured(
  	teleFloodEvent(
  		response.requestId,
  		Tele::FloodWaitSeconds(error.type()),

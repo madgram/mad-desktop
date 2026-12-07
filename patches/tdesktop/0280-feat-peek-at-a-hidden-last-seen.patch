@@ -21,10 +21,10 @@ Subject: [PATCH] feat: peek at a hidden last seen
  create mode 100644 Telegram/SourceFiles/tele/tele_peek.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b103a2862706206ad5a03364baf82875449668f5..9b4cbdceaed1463bdac2b504088ab4350b691a60 100644
+index fbf2107fd8ff7dcd365cee3c8885569112266738..67a223f1e2c189f8b2fdd145a5d0bb629f9c06dc 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3065,6 +3065,8 @@ PRIVATE
+@@ -3180,6 +3180,8 @@ PRIVATE
      tele/tele_options.h
      tele/tele_past_limit.cpp
      tele/tele_past_limit.h
@@ -34,7 +34,7 @@ index b103a2862706206ad5a03364baf82875449668f5..9b4cbdceaed1463bdac2b504088ab435
      tele/tele_peer_id.h
      tele/tele_phones.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 075248e1a32e5017093d83de670487c7267051ef..67a6279a536ec4d70c6ce9f413d56bbe49566094 100644
+index d6142b498aadd76acab281eac7ef25ecd7b7a4a9..951aa645f400fd687bd88e2b36dd65a2eb0cac46 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 @@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -45,7 +45,7 @@ index 075248e1a32e5017093d83de670487c7267051ef..67a6279a536ec4d70c6ce9f413d56bbe
  #include "tele/tele_phones.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/report_box_graphics.h" // Ui::ReportReason
-@@ -928,6 +929,7 @@ void TopBarWidget::setActiveChat(
+@@ -936,6 +937,7 @@ void TopBarWidget::setActiveChat(
  		_titleNameVersion = 0;
  		_emojiInteractionSeen = nullptr;
  		_activeChatLifetime.destroy();
@@ -53,7 +53,7 @@ index 075248e1a32e5017093d83de670487c7267051ef..67a6279a536ec4d70c6ce9f413d56bbe
  		if (const auto peer = _activeChat.key.peer()) {
  			session().changes().peerFlagsValue(
  				peer,
-@@ -1961,7 +1963,10 @@ void TopBarWidget::updateOnlineDisplay() {
+@@ -1969,7 +1971,10 @@ void TopBarWidget::updateOnlineDisplay() {
  			text = QString::fromUtf8("\xe2\x9a\xa0\xef\xb8\x8f check info");
  			titlePeerTextOnline = false;
  		} else {
@@ -66,10 +66,10 @@ index 075248e1a32e5017093d83de670487c7267051ef..67a6279a536ec4d70c6ce9f413d56bbe
  		}
  	} else if (const auto chat = peer->asChat()) {
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index f190f59501a8db5cd2ea7052d1c54277cf60cc9c..97fab37937f498a7e25ad5e7f8694ce2d7ec4531 100644
+index 141e1b7ffe669988bae6b577d9474a43fbaa6d7e..c2ac9fc9825aac2627690356d9679b82541f59b9 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-@@ -84,6 +84,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_lowercase.h"
  #include "tele/tele_name_badges.h"
  #include "tele/tele_options.h"
@@ -77,7 +77,7 @@ index f190f59501a8db5cd2ea7052d1c54277cf60cc9c..97fab37937f498a7e25ad5e7f8694ce2
  #include "tele/tele_peer_id.h"
  #include "tele/tele_phones.h"
  #include "tele/tele_username_aliases.h"
-@@ -1651,6 +1652,11 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1653,6 +1654,11 @@ BlockPart DetailsFiller::makeInfo() {
  				user->session().supportHelper().infoTextValue(user));
  		}
  
@@ -90,7 +90,7 @@ index f190f59501a8db5cd2ea7052d1c54277cf60cc9c..97fab37937f498a7e25ad5e7f8694ce2
  			tr::lng_info_mobile_label(),
  			Tele::ProfilePhoneValue(
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index d74ab55f24c827368dbab984c1ba9eac2d02f0ac..d860f0b9cb85214eaa801a4012860e499c2bc9a8 100644
+index d0b920be98f163fdf2bd603a42d8c09511fc651b..ae6d5e8a6b62ea0123233d3633b8ca999b10bb96 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -68,6 +68,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -101,7 +101,7 @@ index d74ab55f24c827368dbab984c1ba9eac2d02f0ac..d860f0b9cb85214eaa801a4012860e49
  #include "tele/tele_protected.h"
  #include "tele/tele_punctual_scheduled.h"
  #include "tele/tele_send_order.h"
-@@ -303,6 +304,7 @@ Session::Session(
+@@ -299,6 +300,7 @@ Session::Session(
  	Tele::SetupBookmarks(this);
  	Tele::SetupNoAi(this);
  	Tele::SetupOnlineNotify(this);
@@ -1035,10 +1035,10 @@ index 69bc34c55482381ff2db6e263d5645df0b945917..22848ab6f11877ab1fcbbebfedda1e22
  		Toggle(kOptionNoticesLimits),
  		Toggle(kOptionNoticesLogLimits),
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 50c789e88d0e312b2cfbb30632cabe4670f631e8..1fb0f36569eb2292bdcf0188b207f7fb26c90de5 100644
+index 6929afd3957ec5ebffad992b07174581d59c34f5..9470c2510649272e324bcb62a1cb3bad84d5a9d2 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -121,6 +121,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_menu_apply.h"
  #include "tele/tele_mtp_inspector.h"
  #include "tele/tele_online_notify.h"
@@ -1046,7 +1046,7 @@ index 50c789e88d0e312b2cfbb30632cabe4670f631e8..1fb0f36569eb2292bdcf0188b207f7fb
  #include "tele/tele_show_pinned.h"
  #include "tele/tele_silent.h"
  #include "tele/tele_unsorted_folder.h"
-@@ -1993,6 +1994,7 @@ void Filler::fillHistoryActions() {
+@@ -2024,6 +2025,7 @@ void Filler::fillHistoryActions() {
  	Tele::AddGhostChatAction(_peer, _addAction);
  	Tele::AddSilentChatAction(_peer, _addAction);
  	Tele::AddOnlineNotifyAction(_peer, _addAction);
@@ -1054,7 +1054,7 @@ index 50c789e88d0e312b2cfbb30632cabe4670f631e8..1fb0f36569eb2292bdcf0188b207f7fb
  	addCreateTopic();
  	addInfo();
  	Tele::AddJumpToFirstAction(_controller, _thread, _addAction);
-@@ -2037,6 +2039,7 @@ void Filler::fillProfileActions() {
+@@ -2068,6 +2070,7 @@ void Filler::fillProfileActions() {
  	Tele::AddChatBackgroundAction(_controller, _peer, _addAction);
  	Tele::AddDownloadFolderAction(_controller, _peer, _addAction);
  	Tele::AddOnlineNotifyAction(_peer, _addAction);

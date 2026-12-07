@@ -13,7 +13,7 @@ Subject: [PATCH] feat: copy and open transaction links from money transfer
  5 files changed, 75 insertions(+), 11 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 852daec2eb22796f312dffaf2cf5902f2d942894..d982a21b1d0dfded6ff5e3630e688ccb5bbaae13 100644
+index 5159578057b40351e8dc5f76705753c1c8a199e2..7b4ae2a16037b705290b6546afa5b4bf1cf44295 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -125,6 +125,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -24,7 +24,7 @@ index 852daec2eb22796f312dffaf2cf5902f2d942894..d982a21b1d0dfded6ff5e3630e688ccb
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
-@@ -3777,6 +3778,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3779,6 +3780,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  							Ui::Menu::CreateAddActionCallback(_menu));
  					}
  				}
@@ -36,10 +36,10 @@ index 852daec2eb22796f312dffaf2cf5902f2d942894..d982a21b1d0dfded6ff5e3630e688ccb
  					const auto hasRestriction = hasCopyRestriction(item);
  					if (!hasRestriction
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 76dc832e5f20ed22cd16d04be3951f1c50d1a952..cc601520f01d094e23214632c38e1c63bda560b0 100644
+index 4b03487d7cc8f7795c2c173229bed6d62f5ff687..fe82d225a02f032be14d10c1e2f944056c5ed619 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -103,6 +103,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_secret_media.h"
  #include "tele/tele_send_order.h"
  #include "tele/tele_shot.h"
@@ -47,7 +47,7 @@ index 76dc832e5f20ed22cd16d04be3951f1c50d1a952..cc601520f01d094e23214632c38e1c63
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_selection.h"
  #include "ui/boxes/confirm_box.h"
-@@ -1920,6 +1921,10 @@ void FillContextMenuItems(
+@@ -1933,6 +1934,10 @@ void FillContextMenuItems(
  					Ui::Menu::CreateAddActionCallback(result));
  			}
  		}

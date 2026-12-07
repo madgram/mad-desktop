@@ -22,10 +22,10 @@ Subject: [PATCH] feat: turn off money
  create mode 100644 Telegram/SourceFiles/tele/tele_no_money.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index c4d58ada3f85143fff452cd8ae7bb63f2e0f284e..954cb524f85a77aa2eb37b2b58264fe8230908ec 100644
+index 5aea76712d859a76f7303c1087ce05c722538447..0406ee4c3dbab105b65934d4ac419b4639c1a715 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3048,6 +3048,8 @@ PRIVATE
+@@ -3163,6 +3163,8 @@ PRIVATE
      tele/tele_new_settings.h
      tele/tele_no_ai.cpp
      tele/tele_no_ai.h
@@ -35,7 +35,7 @@ index c4d58ada3f85143fff452cd8ae7bb63f2e0f284e..954cb524f85a77aa2eb37b2b58264fe8
      tele/tele_notices.h
      tele/tele_notices_mentions.cpp
 diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
-index f89cd0d0b7e341cbfdca0f8733e46146c3347711..1d85c00f68dcd02af3f9a6b2038050b5f119c54a 100644
+index 22ec3278fa19464b0bb0f88d223b5b31201bad60..67c648b257645e8b4dc6bea8c8ad95d796b09b74 100644
 --- a/Telegram/SourceFiles/history/history_item.cpp
 +++ b/Telegram/SourceFiles/history/history_item.cpp
 @@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -46,7 +46,7 @@ index f89cd0d0b7e341cbfdca0f8733e46146c3347711..1d85c00f68dcd02af3f9a6b2038050b5
  #include "tele/tele_send_order.h"
  #include "tele/tele_shot.h"
  #include "tgw/tgw_media.h"
-@@ -8949,7 +8950,7 @@ PreparedServiceText HistoryItem::prepareTonConnectRequestText() {
+@@ -8962,7 +8963,7 @@ PreparedServiceText HistoryItem::prepareTonConnectRequestText() {
  			tr::lng_action_ton_connect_expired_unknown);
  	} else {
  		const auto text = Wallet::TonConnectRequestText(request->topic, name);
@@ -55,7 +55,7 @@ index f89cd0d0b7e341cbfdca0f8733e46146c3347711..1d85c00f68dcd02af3f9a6b2038050b5
  			request->notificationText = text;
  			result.text = tr::lng_action_ton_connect_review(
  				tr::now,
-@@ -9259,7 +9260,9 @@ void HistoryItem::setupTonConnectRequest() {
+@@ -9272,7 +9273,9 @@ void HistoryItem::setupTonConnectRequest() {
  	const auto sessionId = request->sessionId;
  	auto &wallet = _history->session().wallet();
  	if (TonConnectRequestPending(request)) {
@@ -67,10 +67,10 @@ index f89cd0d0b7e341cbfdca0f8733e46146c3347711..1d85c00f68dcd02af3f9a6b2038050b5
  		// the store that names the dApp fills only once the wallet is
  		// Ready, so the first pending request asks for that one load.
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 5624591725d9a797097b57984aeef0625d0e05a6..19fe5a511ddb1297f72e01b9eb52f0311a336ee7 100644
+index e1f8fdca9585e05047b95429cdf311075e6c1435..7966bac239d5dffd17f7ba91c6a06f1a8d08f6ce 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -1766,7 +1766,9 @@ void Element::refreshMedia(Element *replacing) {
+@@ -1784,7 +1784,9 @@ void Element::refreshMedia(Element *replacing) {
  			? nullptr
  			: media->createView(this, replacing);
  	} else if (item->Has<HistoryServiceGramTransfer>()) {
@@ -81,7 +81,7 @@ index 5624591725d9a797097b57984aeef0625d0e05a6..19fe5a511ddb1297f72e01b9eb52f031
  	} else if (item->showSimilarChannels()
  		&& !Tele::HideSimilarAfterJoin()) {
  		_media = std::make_unique<SimilarChannels>(this);
-@@ -1949,7 +1951,7 @@ int Element::textHeightFor(int textWidth) const {
+@@ -1967,7 +1969,7 @@ int Element::textHeightFor(int textWidth) const {
  
  auto Element::contextDependentServiceText() -> TextWithLinks {
  	const auto item = data();
@@ -91,7 +91,7 @@ index 5624591725d9a797097b57984aeef0625d0e05a6..19fe5a511ddb1297f72e01b9eb52f031
  		return { std::move(prepared.text), std::move(prepared.links) };
  	}
 diff --git a/Telegram/SourceFiles/history/view/history_view_service_message.cpp b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
-index 256dbd41650cb496c3c24cff00324a49af2f9baa..a57ed7fffdd0ad3489ff0da8ba1b6749ebfb9e16 100644
+index 9ba394b15a500c3015abbff5c7f32ed1728b0269..dc8482a624fc164b4215610856624f6675068985 100644
 --- a/Telegram/SourceFiles/history/view/history_view_service_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_service_message.cpp
 @@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -114,7 +114,7 @@ index 256dbd41650cb496c3c24cff00324a49af2f9baa..a57ed7fffdd0ad3489ff0da8ba1b6749
  		? selection
  		: (selection == FullSelection)
 diff --git a/Telegram/SourceFiles/main/main_app_config.cpp b/Telegram/SourceFiles/main/main_app_config.cpp
-index dc9f3cb8d6f6a2eea07415f1b50941154f7ab404..cf890d423219f66f1f73208c34270c6489f95526 100644
+index ff4d77e449c6010fb315272569a5643a86670af7..b91fc5c3d0e04e9e20c4b4ff484208dc39fc4739 100644
 --- a/Telegram/SourceFiles/main/main_app_config.cpp
 +++ b/Telegram/SourceFiles/main/main_app_config.cpp
 @@ -305,7 +305,8 @@ QString AppConfig::oldWalletBotUsername() const {
@@ -126,7 +126,7 @@ index dc9f3cb8d6f6a2eea07415f1b50941154f7ab404..cf890d423219f66f1f73208c34270c64
 +		&& (Tele::ForceWallet() || get<bool>(u"wallet_available"_q, true));
  }
  
- int AppConfig::storiesAlbumLimit() const {
+ QString AppConfig::speechToText() const {
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index fee70b1cd5f8994734ee6bfc6a171281400a7f31..37bd702260184aa8b30042109c1fce90b3741479 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
@@ -304,10 +304,10 @@ index 053df8ece40f59fed4c04c10543dfdd67f2962a5..0c0cc14a1a668e6eadb9c3f11c6b364d
  		controller,
  		itemId);
 diff --git a/Telegram/SourceFiles/wallet/wallet_session.cpp b/Telegram/SourceFiles/wallet/wallet_session.cpp
-index 152f4386fbafcd40b4513080027125bf8c6420c4..7454f12fde14616ed7e797650967fefc7458f015 100644
+index 0a23a99e122faf7956679a16d1b531eb1a382c3b..933fc2ac16a0668a828bb0f5fcd5675d73359d4c 100644
 --- a/Telegram/SourceFiles/wallet/wallet_session.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_session.cpp
-@@ -2282,6 +2282,9 @@ Session::Session(not_null<Main::Session*> session)
+@@ -2284,6 +2284,9 @@ Session::Session(not_null<Main::Session*> session)
  		refreshGaslessInfo();
  	}, _lifetime);
  	resetGaslessInfo();
@@ -317,7 +317,7 @@ index 152f4386fbafcd40b4513080027125bf8c6420c4..7454f12fde14616ed7e797650967fefc
  }
  
  Session::~Session() {
-@@ -2351,6 +2354,9 @@ void Session::setPanel(std::unique_ptr<Ui::SeparatePanel> panel) {
+@@ -2354,6 +2357,9 @@ void Session::setPanel(std::unique_ptr<Ui::SeparatePanel> panel) {
  }
  
  void Session::ensureLoaded() {
@@ -327,7 +327,7 @@ index 152f4386fbafcd40b4513080027125bf8c6420c4..7454f12fde14616ed7e797650967fefc
  	if (_loaded) {
  		return;
  	}
-@@ -2444,6 +2450,9 @@ rpl::producer<> Session::transferWalletIdentityChanges() const {
+@@ -2447,6 +2453,9 @@ rpl::producer<> Session::transferWalletIdentityChanges() const {
  }
  
  void Session::refreshState() {
@@ -337,7 +337,7 @@ index 152f4386fbafcd40b4513080027125bf8c6420c4..7454f12fde14616ed7e797650967fefc
  	if ((_presence.current() == Presence::Unavailable) || _stateRequestId) {
  		return;
  	}
-@@ -3013,10 +3022,16 @@ void Session::applyState(const MTPWalletState &state, bool pushed) {
+@@ -3016,10 +3025,16 @@ void Session::applyState(const MTPWalletState &state, bool pushed) {
  }
  
  void Session::applyUpdate(const MTPDupdateWalletState &data) {
@@ -354,7 +354,7 @@ index 152f4386fbafcd40b4513080027125bf8c6420c4..7454f12fde14616ed7e797650967fefc
  	const auto &hash = data.vmsg_hash().v;
  	if (hash.isEmpty()) {
  		return;
-@@ -3052,6 +3067,9 @@ void Session::applyUpdate(const MTPDupdateSentWalletTransaction &data) {
+@@ -3055,6 +3070,9 @@ void Session::applyUpdate(const MTPDupdateSentWalletTransaction &data) {
  }
  
  void Session::applyUpdate(const MTPDupdateWalletGaslessInfo &data) {
@@ -364,7 +364,7 @@ index 152f4386fbafcd40b4513080027125bf8c6420c4..7454f12fde14616ed7e797650967fefc
  	const auto weak = base::make_weak(_engine.get());
  	applyGaslessInfo(GaslessInfoFromServer(data), true);
  	if (weak) {
-@@ -3060,11 +3078,17 @@ void Session::applyUpdate(const MTPDupdateWalletGaslessInfo &data) {
+@@ -3063,11 +3081,17 @@ void Session::applyUpdate(const MTPDupdateWalletGaslessInfo &data) {
  }
  
  void Session::applyUpdate(const MTPDupdateWalletTonConnectSession &data) {
@@ -382,7 +382,7 @@ index 152f4386fbafcd40b4513080027125bf8c6420c4..7454f12fde14616ed7e797650967fefc
  	_tonConnect->applyPendingDisconnect(data.vsession_ids().v);
  }
  
-@@ -8106,6 +8130,9 @@ void Session::stopPolling() {
+@@ -8109,6 +8133,9 @@ void Session::stopPolling() {
  }
  
  void Session::updatePollingState() {

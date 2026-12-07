@@ -14,10 +14,10 @@ Subject: [PATCH] feat: hide the gift button in the message field
  7 files changed, 41 insertions(+)
 
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 0de4dc8d878664f1eb682108c1b599f2ed1ab7cf..9515dce45cf67b20df600fe22f10ea3fe329f9c4 100644
+index ac1b97dd95f8bc592b28b6fedf231a49069b941a..e77d911761e0c9f161c450f16c94f17b9bbb8cfe 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -177,6 +177,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -180,6 +180,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ghost.h"
  #include "tele/tele_inline_text.h"
  #include "tele/tele_link_previews.h"
@@ -25,8 +25,8 @@ index 0de4dc8d878664f1eb682108c1b599f2ed1ab7cf..9515dce45cf67b20df600fe22f10ea3f
  #include "tele/tele_send_order.h"
  #include "tele/tele_shortcuts.h"
  #include "tele/tele_username_aliases.h"
-@@ -485,6 +486,12 @@ HistoryWidget::HistoryWidget(
- 	_muteUnmute->addClickHandler([=] { toggleMuteUnmute(); });
+@@ -501,6 +502,12 @@ HistoryWidget::HistoryWidget(
+ 	});
  	setupGiftToChannelButton();
  	setupDirectMessageButton();
 +	Tele::HideGiftButtonChanges() | rpl::on_next([=] {
@@ -38,7 +38,7 @@ index 0de4dc8d878664f1eb682108c1b599f2ed1ab7cf..9515dce45cf67b20df600fe22f10ea3f
  	_reportMessages->addClickHandler([=] { reportSelectedMessages(); });
  	_field->submits(
  	) | rpl::on_next([=](Qt::KeyboardModifiers modifiers) {
-@@ -1396,6 +1403,7 @@ void HistoryWidget::refreshGiftToChannelShown() {
+@@ -1427,6 +1434,7 @@ void HistoryWidget::refreshGiftToChannelShown() {
  	const auto channel = _peer->asChannel();
  	_giftToChannel->setVisible(channel
  		&& channel->isBroadcast()
@@ -46,7 +46,7 @@ index 0de4dc8d878664f1eb682108c1b599f2ed1ab7cf..9515dce45cf67b20df600fe22f10ea3f
  		&& channel->stargiftsAvailable());
  }
  
-@@ -4282,6 +4290,7 @@ void HistoryWidget::refreshSendGiftToggle() {
+@@ -4357,6 +4365,7 @@ void HistoryWidget::refreshSendGiftToggle() {
  		| Type::Unique;
  	const auto has = user
  		&& _canSendMessages
@@ -55,10 +55,10 @@ index 0de4dc8d878664f1eb682108c1b599f2ed1ab7cf..9515dce45cf67b20df600fe22f10ea3f
  		&& !user->isSelf()
  		&& !user->isBot()
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_bottom_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_bottom_controls.cpp
-index 5cd986e13e5d37cd2f54f6c9fdf315efe40daa26..b961cd378f492c7ac9633d2562f6cb18f487b94a 100644
+index 72cc8f44922688978ceb2fc89f80beac4177280b..240124220dfeaac47b879061568f7a05bc3f8f06 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_bottom_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_bottom_controls.cpp
-@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "history/history_item_helpers.h"
  #include "lang/lang_keys.h"
  #include "main/main_session.h"
@@ -66,7 +66,7 @@ index 5cd986e13e5d37cd2f54f6c9fdf315efe40daa26..b961cd378f492c7ac9633d2562f6cb18
  #include "ui/text/text_utilities.h"
  #include "ui/widgets/buttons.h"
  #include "ui/painter.h"
-@@ -300,6 +301,9 @@ void BottomControls::setupGiftToChannelButton() {
+@@ -308,6 +309,9 @@ void BottomControls::setupGiftToChannelButton() {
  	setupOverlayIconButton(_giftToChannel, true, [=] {
  		refreshGiftToChannelShown();
  	});
@@ -76,7 +76,7 @@ index 5cd986e13e5d37cd2f54f6c9fdf315efe40daa26..b961cd378f492c7ac9633d2562f6cb18
  }
  
  void BottomControls::setupDirectMessageButton() {
-@@ -482,6 +486,7 @@ void BottomControls::refreshGiftToChannelShown() {
+@@ -492,6 +496,7 @@ void BottomControls::refreshGiftToChannelShown() {
  	const auto channel = _peer->asChannel();
  	_giftToChannel->setVisible(channel
  		&& channel->isBroadcast()
@@ -85,10 +85,10 @@ index 5cd986e13e5d37cd2f54f6c9fdf315efe40daa26..b961cd378f492c7ac9633d2562f6cb18
  }
  
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 99ed6eec61cd293f7c406ac38caef281caff842e..43866e0d9077fd57071deee88e1bc366efa6997c 100644
+index 10f587c6b49e5767dcb4abe9fc150922242047a5..a1a120e64d379623901c6857acccb6e4c95948c1 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -119,6 +119,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_inline_text.h"
  #include "tele/tele_send_order.h"
  #include "tele/tele_username_aliases.h"
@@ -96,7 +96,7 @@ index 99ed6eec61cd293f7c406ac38caef281caff842e..43866e0d9077fd57071deee88e1bc366
  #include "support/support_helper.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/choose_send_as.h"
-@@ -2970,6 +2971,9 @@ void ComposeControls::init() {
+@@ -2999,6 +3000,9 @@ void ComposeControls::init() {
  		initEditStarsButton();
  		updateControlsGeometry(_wrap->size());
  	}, _wrap->lifetime());
@@ -106,7 +106,7 @@ index 99ed6eec61cd293f7c406ac38caef281caff842e..43866e0d9077fd57071deee88e1bc366
  
  	_hidden.changes(
  	) | rpl::on_next([=] {
-@@ -5857,6 +5861,7 @@ void ComposeControls::refreshSendGiftToggle() {
+@@ -5930,6 +5934,7 @@ void ComposeControls::refreshSendGiftToggle() {
  	const auto has = _regularWindow
  		&& user
  		&& !_writeRestriction.current()

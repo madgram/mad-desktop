@@ -72,10 +72,10 @@ Subject: [PATCH] feat: notification centre
  create mode 100644 Telegram/SourceFiles/tele/tele_rate_limits.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 768cfca262081daf1b05c64f9b664b4b322f1dbe..2475013bddd3bbbd4ea94c937965878c0b2dcd47 100644
+index c56253bf7b7d81360a1115368b5f7afd0006dbd0..233fe45f29116fb671185388b3b7262f5a2eb643 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2884,6 +2884,7 @@ PRIVATE
+@@ -2999,6 +2999,7 @@ PRIVATE
      tele/tele_edit_history_section.h
      tele/tele_field_resize.cpp
      tele/tele_field_resize.h
@@ -83,7 +83,7 @@ index 768cfca262081daf1b05c64f9b664b4b322f1dbe..2475013bddd3bbbd4ea94c937965878c
      tele/tele_folders.cpp
      tele/tele_folders.h
      tele/tele_freeze_watchdog.cpp
-@@ -2990,6 +2991,10 @@ PRIVATE
+@@ -3105,6 +3106,10 @@ PRIVATE
      tele/tele_new_settings.h
      tele/tele_no_ai.cpp
      tele/tele_no_ai.h
@@ -94,7 +94,7 @@ index 768cfca262081daf1b05c64f9b664b4b322f1dbe..2475013bddd3bbbd4ea94c937965878c
      tele/tele_online_notify.cpp
      tele/tele_online_notify.h
      tele/tele_jump_to_first.cpp
-@@ -3024,6 +3029,8 @@ PRIVATE
+@@ -3139,6 +3144,8 @@ PRIVATE
      tele/tele_protected.h
      tele/tele_punctual_scheduled.cpp
      tele/tele_punctual_scheduled.h
@@ -167,7 +167,7 @@ index c45f35c4da4256aa9b3246c63dc3c7df4caad88e..47738fedc0cdd5b1d29bdb2ebed2f1c5
  }
  
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index a560c81fd7ee594e33f03d4b781dacbf88dcba1c..ef3bd4341b4d1f668ec34c15b069750049ed8caf 100644
+index d426cd230e3863450624225fa584d6fed6953903..be04d44b7e89df07da73518fd5e393600ae41a14 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -65,6 +65,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -178,7 +178,7 @@ index a560c81fd7ee594e33f03d4b781dacbf88dcba1c..ef3bd4341b4d1f668ec34c15b0697500
  #include "tele/tele_online_notify.h"
  #include "tele/tele_past_limit.h"
  #include "tele/tele_protected.h"
-@@ -301,6 +302,7 @@ Session::Session(
+@@ -297,6 +298,7 @@ Session::Session(
  	Tele::SetupBookmarks(this);
  	Tele::SetupNoAi(this);
  	Tele::SetupOnlineNotify(this);
@@ -187,7 +187,7 @@ index a560c81fd7ee594e33f03d4b781dacbf88dcba1c..ef3bd4341b4d1f668ec34c15b0697500
  	Tele::SetupMediaPastLimit(this);
  	Tele::SetupKeptStore(this);
 diff --git a/Telegram/SourceFiles/mtproto/mtp_instance.cpp b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
-index 199d1381fc7a4048c1ca2a75bd8d20e886b42522..df698361090e961917967eb33f11047d4968a7c8 100644
+index 968da14bce06854caf122a33d345ce8c7e9be238..17ab2fa19b4c2179b8c529219558a8f35773f382 100644
 --- a/Telegram/SourceFiles/mtproto/mtp_instance.cpp
 +++ b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
 @@ -102,6 +102,7 @@ public:
@@ -206,7 +206,7 @@ index 199d1381fc7a4048c1ca2a75bd8d20e886b42522..df698361090e961917967eb33f11047d
  
  	void unpaused();
  
-@@ -301,6 +303,7 @@ private:
+@@ -302,6 +304,7 @@ private:
  
  	rpl::event_stream<mtpRequestId> _nonPremiumDelayedRequests;
  	rpl::event_stream<> _frozenErrorReceived;
@@ -214,7 +214,7 @@ index 199d1381fc7a4048c1ca2a75bd8d20e886b42522..df698361090e961917967eb33f11047d
  
  	base::Timer _checkDelayedTimer;
  
-@@ -583,6 +586,37 @@ rpl::producer<> Instance::Private::frozenErrorReceived() const {
+@@ -578,6 +581,37 @@ rpl::producer<> Instance::Private::frozenErrorReceived() const {
  	return _frozenErrorReceived.events();
  }
  
@@ -252,7 +252,7 @@ index 199d1381fc7a4048c1ca2a75bd8d20e886b42522..df698361090e961917967eb33f11047d
  void Instance::Private::requestConfigIfOld() {
  	const auto timeout = _config->values().blockedMode
  		? kConfigBecomesOldForBlockedIn
-@@ -1052,6 +1086,7 @@ void Instance::Private::checkDelayedRequests() {
+@@ -1040,6 +1074,7 @@ void Instance::Private::checkDelayedRequests() {
  		}
  		const auto session = getSession(std::abs(dcWithShift));
  		session->sendPrepared(request);
@@ -260,7 +260,7 @@ index 199d1381fc7a4048c1ca2a75bd8d20e886b42522..df698361090e961917967eb33f11047d
  	}
  
  	if (!_delayedRequests.empty()) {
-@@ -1278,6 +1313,10 @@ bool Instance::Private::rpcErrorOccured(
+@@ -1266,6 +1301,10 @@ bool Instance::Private::rpcErrorOccured(
  		const Response &response,
  		const FailHandler &onFail,
  		const Error &error) { // return true if need to clean request data

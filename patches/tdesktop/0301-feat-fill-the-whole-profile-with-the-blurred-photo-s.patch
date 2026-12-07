@@ -18,7 +18,7 @@ Subject: [PATCH] feat: fill the whole profile with the blurred photo's colour
  11 files changed, 535 insertions(+), 6 deletions(-)
 
 diff --git a/Telegram/SourceFiles/info/info_layer_widget.cpp b/Telegram/SourceFiles/info/info_layer_widget.cpp
-index 823aea2cb2a1ba5adfbd669f5a15fb854d0feeb5..ea292446a79d01b02041de1fb9e4fb3b3b3beb9b 100644
+index b61954d38db1c841d5638092d519225903776532..63fdb3b3bd3c16749cfb9d8042f2038dce1b7c7a 100644
 --- a/Telegram/SourceFiles/info/info_layer_widget.cpp
 +++ b/Telegram/SourceFiles/info/info_layer_widget.cpp
 @@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -29,7 +29,7 @@ index 823aea2cb2a1ba5adfbd669f5a15fb854d0feeb5..ea292446a79d01b02041de1fb9e4fb3b
  #include "ui/widgets/buttons.h"
  #include "ui/cached_round_corners.h"
  #include "ui/focus_persister.h"
-@@ -369,7 +370,7 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
+@@ -375,7 +376,7 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
  		if (clip.intersects(bottom)) {
  			if (const auto rounding = _contentWrap->bottomSkipRounding()) {
  				rounding->paint(p, rect(), RectPart::FullBottom);
@@ -38,7 +38,7 @@ index 823aea2cb2a1ba5adfbd669f5a15fb854d0feeb5..ea292446a79d01b02041de1fb9e4fb3b
  				Ui::FillRoundRect(p, bottom, st::boxBg, {
  					.p = { QPixmap(), QPixmap(), corners.p[2], corners.p[3] }
  				});
-@@ -379,6 +380,13 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
+@@ -385,6 +386,13 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
  		const auto rounding = _contentWrap->bottomSkipRounding();
  		const auto &color = rounding ? rounding->color() : st::boxBg;
  		p.fillRect(0, height() - radius, width(), radius, color);
@@ -53,10 +53,10 @@ index 823aea2cb2a1ba5adfbd669f5a15fb854d0feeb5..ea292446a79d01b02041de1fb9e4fb3b
  	if (_contentWrap->animatingShow()) {
  		const auto top = QRect{ 0, 0, width(), radius };
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index d18238a17225380f1911adae4bc3aa4370a1522c..4572b32a4810dfbed02f2849eacf99718e009e30 100644
+index 0d410c7fb623b6da93a6f16f8a1a62e5ae2f6db0..cc78e392974cdad0d3e9ae55c2ab2b83b417259b 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -500,6 +500,10 @@ TopBar::TopBar(
+@@ -501,6 +501,10 @@ TopBar::TopBar(
  	_photoBg = Tele::MakeProfilePhotoBg(
  		_peer,
  		!_topic && !_savedMessages && _source != Source::Preview);
@@ -67,7 +67,7 @@ index d18238a17225380f1911adae4bc3aa4370a1522c..4572b32a4810dfbed02f2849eacf9971
  
  	if (_peer->isMegagroup() || _peer->isChat()) {
  		_statusLabel->setMembersLinkCallback([=, peer = _peer] {
-@@ -3161,6 +3165,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
+@@ -3176,6 +3180,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
  		} else {
  			p.drawImage(x, y, _cachedGradient);
  		}

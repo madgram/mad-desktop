@@ -13,7 +13,7 @@ Subject: [PATCH] feat: hide call buttons
  6 files changed, 36 insertions(+), 3 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 7de8ca76d984ecd582937e6428d0e9039d0c2906..57d4266c3bcbb442ba7aea5a231867a60c4f2608 100644
+index 54eec9d467f39ec303697bc1a3347686e3f470bd..8ec1406035a5603aefae990bad592f40afa80456 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 @@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -24,7 +24,7 @@ index 7de8ca76d984ecd582937e6428d0e9039d0c2906..57d4266c3bcbb442ba7aea5a231867a6
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/report_box_graphics.h" // Ui::ReportReason
  #include "ui/controls/button_context_menu.h"
-@@ -261,6 +262,11 @@ TopBarWidget::TopBarWidget(
+@@ -265,6 +266,11 @@ TopBarWidget::TopBarWidget(
  		updateConnectingState();
  	}, lifetime());
  
@@ -36,7 +36,7 @@ index 7de8ca76d984ecd582937e6428d0e9039d0c2906..57d4266c3bcbb442ba7aea5a231867a6
  	setCursor(style::cur_pointer);
  	_call->setAccessibleName(tr::lng_profile_action_short_call(tr::now));
  	_groupCall->setAccessibleName(tr::lng_group_call_title(tr::now));
-@@ -1439,7 +1445,8 @@ void TopBarWidget::updateControlsVisibility() {
+@@ -1447,7 +1453,8 @@ void TopBarWidget::updateControlsVisibility() {
  	}();
  	_call->setVisible(historyMode
  		&& callsEnabled
@@ -47,7 +47,7 @@ index 7de8ca76d984ecd582937e6428d0e9039d0c2906..57d4266c3bcbb442ba7aea5a231867a6
  		if (const auto peer = _activeChat.key.peer()) {
  			if (!peer->isUser() && peer->canManageGroupCall()) {
 diff --git a/Telegram/SourceFiles/info/info_wrap_widget.cpp b/Telegram/SourceFiles/info/info_wrap_widget.cpp
-index bdfaac833c154c62f3abc3a7faa0b99eb87979cd..495a12c6f56394601fe8c82f75bb80a9d853f9f8 100644
+index 3f43d936d530ce47b6325323c3acc4992f0dc7f1..9753f247de17070a9759177329191f3cec945d81 100644
 --- a/Telegram/SourceFiles/info/info_wrap_widget.cpp
 +++ b/Telegram/SourceFiles/info/info_wrap_widget.cpp
 @@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -58,7 +58,7 @@ index bdfaac833c154c62f3abc3a7faa0b99eb87979cd..495a12c6f56394601fe8c82f75bb80a9
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/peer_qr_box.h"
  #include "ui/effects/ripple_animation.h" // MaskByDrawer.
-@@ -658,7 +659,10 @@ void WrapWidget::addProfileCallsButton() {
+@@ -672,7 +673,10 @@ void WrapWidget::addProfileCallsButton() {
  
  	const auto peer = key().peer();
  	const auto user = peer ? peer->asUser() : nullptr;
@@ -71,10 +71,10 @@ index bdfaac833c154c62f3abc3a7faa0b99eb87979cd..495a12c6f56394601fe8c82f75bb80a9
  	}
  
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 2255b8be2ca9412f2510f16d24636a8c87c5bea9..1edf2cd82097a23671419781a6daca1e659c747f 100644
+index 16b406f5c04e2314175e168500f4aba73818a47e..b153dc90fd1387ea808949b9ab79d1d40b3645b4 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -74,6 +74,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_credits_graphics.h"
  #include "storage/storage_media_prepare.h"
@@ -82,7 +82,7 @@ index 2255b8be2ca9412f2510f16d24636a8c87c5bea9..1edf2cd82097a23671419781a6daca1e
  #include "ui/boxes/show_or_premium_box.h"
  #include "ui/controls/stars_rating.h"
  #include "ui/controls/swipe_handler.h"
-@@ -1319,7 +1320,8 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
+@@ -1334,7 +1335,8 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
  		&& user
  		&& !user->sharedMediaInfo()
  		&& !user->isInaccessible()

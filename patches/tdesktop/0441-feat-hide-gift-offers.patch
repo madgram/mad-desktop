@@ -21,10 +21,10 @@ Subject: [PATCH] feat: hide gift offers
  create mode 100644 Telegram/SourceFiles/tele/tele_gift_offers.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 75ee9a7e0e44028890289669437633cbe2bda62d..2dfb5cac9c544d610215475cb2b99a6fe4ddc031 100644
+index 21858ad30688edfd676c870eab89b9e1eba809a3..1b105d519d4efee1cb7f81672072157173fe4dc8 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3040,6 +3040,8 @@ PRIVATE
+@@ -3155,6 +3155,8 @@ PRIVATE
      tele/tele_companion.h
      tele/tele_communities.cpp
      tele/tele_communities.h
@@ -47,10 +47,10 @@ index 3a20f28d2d2f5ec756df03c3bec57e3695cdb15d..6f1b9a535f2b7d0100b2119ddae7db35
 +  "Offers to buy your gifts, with their notifications.": "Предложения купить ваши подарки вместе с уведомлениями."
  }
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 9610ad28e3251dc463f5e3d465a1335b98b41906..bf5f1fbc581f0d201cdb4a9d64f37aa57ceea78c 100644
+index 3b935acdc128fa52f56cc048324ba8649998bcd0..57169b3bf25a269c83e7978f098fd16efa08b80b 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -63,6 +63,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -65,6 +65,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_code_lines.h"
  #include "tele/tele_communities.h"
  #include "tele/tele_foreign_agent.h"
@@ -58,7 +58,7 @@ index 9610ad28e3251dc463f5e3d465a1335b98b41906..bf5f1fbc581f0d201cdb4a9d64f37aa5
  #include "tele/tele_html_card.h"
  #include "tele/tele_ignored.h"
  #include "tele/tele_invisible.h"
-@@ -1665,7 +1666,8 @@ bool Element::isHidden() const {
+@@ -1683,7 +1684,8 @@ bool Element::isHidden() const {
  	return isHiddenByGroup()
  		|| Tele::IgnoredHidden(this)
  		|| Tele::Scripting::DecoratedHidden(data())
@@ -69,7 +69,7 @@ index 9610ad28e3251dc463f5e3d465a1335b98b41906..bf5f1fbc581f0d201cdb4a9d64f37aa5
  
  void Element::overrideMedia(std::unique_ptr<Media> media) {
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index 32951e70a9a5cb105881eae918de268628a62153..197cd3745f4a6c9143e25f2dd4cc60de24badea5 100644
+index 0225e8773c8756ccd19e9e0619a3b8cb6cdf5bd9..01cfd152f1ecebacd1948361f3a1f8f8ebed0bca 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -64,6 +64,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -80,7 +80,7 @@ index 32951e70a9a5cb105881eae918de268628a62153..197cd3745f4a6c9143e25f2dd4cc60de
  #include "tele/tele_html_playground.h"
  #include "tele/tele_kept_chats.h"
  #include "tele/tele_kept_store.h"
-@@ -308,6 +309,7 @@ Session::Session(
+@@ -304,6 +305,7 @@ Session::Session(
  	Tele::SetupPunctualScheduled(this);
  	Tele::SetupProtectedCopies(this);
  	Tele::SetupCommunities(this);
@@ -289,10 +289,10 @@ index 90dd1bb861f8cb4d3f8c37f451f6079780b7bb5d..332a600eadc465894de99209a2d82153
  		Toggle(kOptionHideSimilarJoin),
  		Toggle(kOptionHideSimilarProfile),
 diff --git a/Telegram/SourceFiles/window/notifications_manager.cpp b/Telegram/SourceFiles/window/notifications_manager.cpp
-index 5f36e1cbe843d5a969bc41753770cb373bb868eb..73e73f7ddf3cbd0e5af2d943befa7c3e4e0adb14 100644
+index ab871f7ff61786dbafffe2e7cc1635d48194a1fc..37e3491fcdb0d7c4c73f42ba148768d50c04cdef 100644
 --- a/Telegram/SourceFiles/window/notifications_manager.cpp
 +++ b/Telegram/SourceFiles/window/notifications_manager.cpp
-@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "platform/platform_notifications_manager.h"
  #include "platform/platform_specific.h"
  #include "tele/scripting/tele_script_hooks.h"
@@ -300,7 +300,7 @@ index 5f36e1cbe843d5a969bc41753770cb373bb868eb..73e73f7ddf3cbd0e5af2d943befa7c3e
  #include "tele/tele_ignored.h"
  #include "tele/tele_mute.h"
  #include "tele/tele_options.h"
-@@ -331,6 +332,7 @@ System::SkipState System::skipNotification(
+@@ -375,6 +376,7 @@ System::SkipState System::skipNotification(
  		|| Tele::SilencedCompletely(thread)
  		|| (messageType && item->skipNotification())
  		|| (messageType && Tele::MutedIgnored(item))

@@ -25,10 +25,10 @@ Subject: [PATCH] feat: select more than 100 messages
  create mode 100644 Telegram/SourceFiles/tele/tele_select_many.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 52479a6df0c652a331abd679682f17225280d9e5..659ba7b6829e7ce19c17d9ee0030919868d31768 100644
+index 4577ab94831afc806418fdabe5623c734bf9efc8..d1c16b4ed3e2544c851c3cf6a6f2633d76c6f82e 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3095,6 +3095,8 @@ PRIVATE
+@@ -3210,6 +3210,8 @@ PRIVATE
      tele/tele_screen_capture.h
      tele/tele_secret_media.cpp
      tele/tele_secret_media.h
@@ -69,7 +69,7 @@ index 9e2a00150a8f8823235bf715bce3f239eac78408..df2e1a87e194fdcf0444cae31e787d2f
  
  } // namespace Api
 diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
-index 5e959de0252b6cd42c5021e206b347b9d7d9113f..a6578891df29881fff29e35adbf70037564ab26d 100644
+index 95a0f439dfc0f9f886221858c906c97cb189d361..a402b4053b790f09f189d40f852491d3ddb33285 100644
 --- a/Telegram/SourceFiles/data/data_histories.cpp
 +++ b/Telegram/SourceFiles/data/data_histories.cpp
 @@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -80,7 +80,7 @@ index 5e959de0252b6cd42c5021e206b347b9d7d9113f..a6578891df29881fff29e35adbf70037
  #include "tele/tele_send_order.h"
  #include "window/notifications_manager.h"
  
-@@ -838,6 +839,12 @@ void Histories::deleteMessages(
+@@ -842,6 +843,12 @@ void Histories::deleteMessages(
  		not_null<History*> history,
  		const QVector<MTPint> &ids,
  		bool revoke) {
@@ -94,7 +94,7 @@ index 5e959de0252b6cd42c5021e206b347b9d7d9113f..a6578891df29881fff29e35adbf70037
  		const auto done = [=](const MTPmessages_AffectedMessages &result) {
  			session().api().applyAffectedMessages(history->peer, result);
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index eb94228c9de31e7d6212b24c1ec975439057fabb..4be953e723446353b9cba23c71e46a58245f05f5 100644
+index df2ff9eb6810fe0d89a457432763ca633c1c84f7..03dfba4dab20bca3b8f85040cb4d58b5a7599e34 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -121,6 +121,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -105,7 +105,7 @@ index eb94228c9de31e7d6212b24c1ec975439057fabb..4be953e723446353b9cba23c71e46a58
  #include "tele/tele_select_service.h"
  #include "tele/tele_send_order.h"
  #include "tele/tele_shot.h"
-@@ -3363,7 +3364,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3365,7 +3366,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  				}
  				const auto start = (topToBottom ? nearestItem : toItem);
  				const auto end = (topToBottom ? toItem : nearestItem);
@@ -114,7 +114,7 @@ index eb94228c9de31e7d6212b24c1ec975439057fabb..4be953e723446353b9cba23c71e46a58
  					- selectedState.count
  					+ (topToBottom ? 0 : 1);
  				if (collectBetween(start, end, left).empty()) {
-@@ -6211,7 +6212,7 @@ void HistoryInner::changeSelection(
+@@ -6216,7 +6217,7 @@ void HistoryInner::changeSelection(
  	const auto add = (action == SelectAction::Select);
  	if (add
  		&& goodForSelection(toItems, item, total)
@@ -123,7 +123,7 @@ index eb94228c9de31e7d6212b24c1ec975439057fabb..4be953e723446353b9cba23c71e46a58
  		addToSelection(toItems, item);
  	} else {
  		removeFromSelection(toItems, item);
-@@ -6238,7 +6239,7 @@ void HistoryInner::changeSelectionAsGroup(
+@@ -6243,7 +6244,7 @@ void HistoryInner::changeSelectionAsGroup(
  				return false;
  			}
  		}
@@ -132,7 +132,7 @@ index eb94228c9de31e7d6212b24c1ec975439057fabb..4be953e723446353b9cba23c71e46a58
  	}();
  	if (action == SelectAction::Select && canSelect) {
  		for (const auto &other : group->items) {
-@@ -6506,7 +6507,7 @@ void HistoryInner::addSelectionRange(
+@@ -6511,7 +6512,7 @@ void HistoryInner::addSelectionRange(
  				auto item = block->messages[fromitem]->data();
  				changeSelectionAsGroup(toItems, item, SelectAction::Select);
  			}
@@ -142,7 +142,7 @@ index eb94228c9de31e7d6212b24c1ec975439057fabb..4be953e723446353b9cba23c71e46a58
  		}
  	}
 diff --git a/Telegram/SourceFiles/history/history_item_helpers.cpp b/Telegram/SourceFiles/history/history_item_helpers.cpp
-index 6e6f9e15afc0121dd1da965f983ab6c0108c7c0b..6b6f3945acd20b8c1bb199f8889cc6397863c377 100644
+index 309decacade6be929fc68b269a957bcb9d047b68..87391d4ca5a82622789c59d40fd5a23460f26357 100644
 --- a/Telegram/SourceFiles/history/history_item_helpers.cpp
 +++ b/Telegram/SourceFiles/history/history_item_helpers.cpp
 @@ -51,6 +51,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -167,7 +167,7 @@ index 6e6f9e15afc0121dd1da965f983ab6c0108c7c0b..6b6f3945acd20b8c1bb199f8889cc639
  		}
  		result.back().items.push_back(item);
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 6d488fcccb49273d4f8153b212aaa6bad7df7b78..dbed8ffe974d4f1db32e148258f08aecc960475b 100644
+index 3c16da14f740cbf945d644fcf8a364ec796fabf6..a632ab1e16d2b96f715c6d2bd776fcbcce48becd 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -178,7 +178,7 @@ index 6d488fcccb49273d4f8153b212aaa6bad7df7b78..dbed8ffe974d4f1db32e148258f08aec
  #include "tele/tele_select_service.h"
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
-@@ -2022,7 +2023,7 @@ bool ListWidget::isGoodForSelection(
+@@ -2084,7 +2085,7 @@ bool ListWidget::isGoodForSelection(
  	if (!applyTo.contains(item->fullId())) {
  		++totalCount;
  	}
@@ -187,7 +187,7 @@ index 6d488fcccb49273d4f8153b212aaa6bad7df7b78..dbed8ffe974d4f1db32e148258f08aec
  }
  
  bool ListWidget::addToSelection(
-@@ -2267,7 +2268,7 @@ std::vector<not_null<HistoryItem*>> ListWidget::selectionUpTo(
+@@ -2329,7 +2330,7 @@ std::vector<not_null<HistoryItem*>> ListWidget::selectionUpTo(
  	}
  	const auto startItem = topToBottom ? nearestItem : toItem.get();
  	const auto endItem = topToBottom ? toItem.get() : nearestItem;
@@ -196,7 +196,7 @@ index 6d488fcccb49273d4f8153b212aaa6bad7df7b78..dbed8ffe974d4f1db32e148258f08aec
  		- int(_selected.size())
  		+ (topToBottom ? 0 : 1);
  	return collectBetween(startItem, endItem, left);
-@@ -3917,7 +3918,7 @@ void ListWidget::applyDragSelection(SelectedMap &applyTo) const {
+@@ -4009,7 +4010,7 @@ void ListWidget::applyDragSelection(SelectedMap &applyTo) const {
  	if (_dragSelectAction == DragSelectAction::Selecting) {
  		auto already = int(applyTo.size());
  		for (const auto &itemId : _dragSelected) {

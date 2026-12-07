@@ -21,10 +21,10 @@ Subject: [PATCH] feat: compact icon-only folders
  create mode 100644 Telegram/SourceFiles/tele/tele_compact_folders.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 64ea0354f93ddace079cd1434586ceda56dd595e..ac7fa7ffc6e1ac5f6d3a69591f433e41550a2323 100644
+index 2a206941f7edd6aacea4994507c1499d04168adc..a07027f20d8a86fad75b64c72ae8b5912d6fd270 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2865,6 +2865,8 @@ PRIVATE
+@@ -2980,6 +2980,8 @@ PRIVATE
      tele/tele_confirm_send.h
      tele/tele_communities.cpp
      tele/tele_communities.h
@@ -745,7 +745,7 @@ index 17d4637e737960608d7ac46a4ec8490388cdf2f0..8a131522f5abc6eca6d0ac7214407b37
  				}
  			}
 diff --git a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
-index 6007ff5d7ca3e52d762d6512a95e25e97382577d..d059ac4e174188a3f9ccdf3d625e6a2b288d5336 100644
+index 7783d3c0884c8b8323512755af8c7793684c0aab..fcca506fc1932934ea9f784e8b9eda405b622042 100644
 --- a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
 +++ b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
 @@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -756,7 +756,7 @@ index 6007ff5d7ca3e52d762d6512a95e25e97382577d..d059ac4e174188a3f9ccdf3d625e6a2b
  #include "tele/tele_folders.h"
  #include "tele/tele_local_folders.h"
  #include "tele/tele_menu_apply.h"
-@@ -241,9 +242,9 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
+@@ -238,9 +239,9 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
  	const auto slider = scroll->setOwnedWidget(
  		object_ptr<Ui::ChatsFiltersTabs>(
  			parent,
@@ -884,10 +884,10 @@ index 0be758137d7eebf21162f7fae3f9b7c2d3463b70..5f8120f5da38ab77452a677fe49a8f67
  				raw->setAccessibleName(count
  					? tr::lng_filter_unread_chats(
 diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
-index c671b5169f218cd15a51d66e4553c6e9c7fad63b..cc2fd1f9079e427f5d2fc8d384d6d054dcb57495 100644
+index bf0cfc80deb6c9bed180bc062eff3313232dc154..f38d8371f34ccf97759c4c857f8052dbd3269a35 100644
 --- a/Telegram/SourceFiles/window/window_session_controller.cpp
 +++ b/Telegram/SourceFiles/window/window_session_controller.cpp
-@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -115,6 +115,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_changelog_chat.h"
  #include "tele/tele_communities.h"
@@ -895,7 +895,7 @@ index c671b5169f218cd15a51d66e4553c6e9c7fad63b..cc2fd1f9079e427f5d2fc8d384d6d054
  #include "tele/tele_folders.h"
  #include "tele/tele_local_folders.h"
  #include "tele/tele_options.h"
-@@ -1877,6 +1878,11 @@ SessionController::SessionController(
+@@ -1884,6 +1885,11 @@ SessionController::SessionController(
  		checkOpenedFilter();
  		crl::on_main(this, processFiltersMenu);
  	}, lifetime());
@@ -907,7 +907,7 @@ index c671b5169f218cd15a51d66e4553c6e9c7fad63b..cc2fd1f9079e427f5d2fc8d384d6d054
  	Tele::SetupFolderTabs(this);
  
  	session->data().itemIdChanged(
-@@ -3518,11 +3524,11 @@ not_null<MainWidget*> SessionController::content() const {
+@@ -3551,11 +3557,11 @@ not_null<MainWidget*> SessionController::content() const {
  }
  
  int SessionController::filtersWidth() const {

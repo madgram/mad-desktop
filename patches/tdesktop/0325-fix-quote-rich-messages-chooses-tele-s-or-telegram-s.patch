@@ -12,10 +12,10 @@ Subject: [PATCH] fix: quote rich messages chooses tele's or telegram's quotes
  5 files changed, 44 insertions(+), 18 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 6cfa095d6012300ad21537248215eb182d5288de..0a0f42e426fc0d4e7fd7da2c636e461b1199c010 100644
+index c8c10b983c3542cd1edca8016de2c4b9a197726d..938a99afa1611368cbb10c213635f429a7a31cc7 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
-@@ -837,15 +837,22 @@ void HistoryInner::setupSwipeReplyAndBack() {
+@@ -841,15 +841,22 @@ void HistoryInner::setupSwipeReplyAndBack() {
  			result.msgBareId = viewItemId.msg.bare;
  			result.callback = [=] {
  				const auto still = show->session().data().message(viewItemId);
@@ -39,7 +39,7 @@ index 6cfa095d6012300ad21537248215eb182d5288de..0a0f42e426fc0d4e7fd7da2c636e461b
  				Window::ActivateWindow(_controller);
  				_widget->replyToMessage({
  					.messageId = exact->fullId(),
-@@ -3538,8 +3545,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3540,8 +3547,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  		const auto canSendReply = CanSendReply(item);
  		const auto canReply = canSendReply || item->allowsForward();
  		if (canReply) {
@@ -51,10 +51,10 @@ index 6cfa095d6012300ad21537248215eb182d5288de..0a0f42e426fc0d4e7fd7da2c636e461b
  				(_selectedTextItem == item) ? item->mainView() : nullptr,
  				_selectedTextSelection);
 diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-index 2ed880ba95e23aad48178b5095aba2c60b7768e7..77a8b08b174da738a449720cad13bfeb7be36ae7 100644
+index d6306c87b0d475c7ed3e7decafb53ec17acf201b..682a24a820605f77c498b2ec5394b795a2f0d1b0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -114,6 +114,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ghost.h"
  #include "tele/tele_kept_chats.h"
  #include "tele/tele_options.h"
@@ -62,7 +62,7 @@ index 2ed880ba95e23aad48178b5095aba2c60b7768e7..77a8b08b174da738a449720cad13bfeb
  #include "tele/tele_shortcuts.h"
  #include "tele/tele_silent.h"
  #include "tele/tele_sticker_captions.h"
-@@ -2036,16 +2037,23 @@ void ChatWidget::setupSwipeReplyAndBack() {
+@@ -2063,16 +2064,23 @@ void ChatWidget::setupSwipeReplyAndBack() {
  			const auto view = still
  				? _inner->viewByPosition(still->position())
  				: nullptr;
@@ -88,10 +88,10 @@ index 2ed880ba95e23aad48178b5095aba2c60b7768e7..77a8b08b174da738a449720cad13bfeb
  			_inner->replyToMessageRequestNotify({
  				.messageId = exact->fullId(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 0a53c300c56f0a7727537f77ee916b99e9297ec9..931c685be754f5b5b6f1f39bcc5654588b707d9c 100644
+index 767f8a9d820806ea3f7cec17f5b318317b8a343d..d0a9bf99e8b3642e983c3ddfc8217392fb90e085 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -872,8 +872,8 @@ bool AddReplyToMessageAction(
+@@ -864,8 +864,8 @@ bool AddReplyToMessageAction(
  	const auto todoListTaskId = request.link
  		? request.link->property(kTodoListItemIdProperty).toInt()
  		: 0;

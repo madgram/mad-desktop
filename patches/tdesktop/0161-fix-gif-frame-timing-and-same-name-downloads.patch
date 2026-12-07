@@ -16,10 +16,10 @@ Subject: [PATCH] fix: gif frame timing and same-name downloads
  create mode 100644 Telegram/SourceFiles/tele/tele_download_paths.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 28b41d38820b0a5623f6f406b02553fb853fa8a2..8298c52bf046ee7f87991c415a956d137b084cb2 100644
+index e95b9eecc2b81c45c4efd6e4d2ee327243f140e8..a46ced44ad4767bec76e8e9b57663b7a6c838595 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2852,6 +2852,8 @@ PRIVATE
+@@ -2967,6 +2967,8 @@ PRIVATE
      tele/tele_docked_media.h
      tele/tele_download_folders.cpp
      tele/tele_download_folders.h
@@ -50,7 +50,7 @@ index a4d0713da30b3a4cac90a70059ad6489469dc5a9..b2a86e27576d0c499b6827b135a0f305
  		}
  	}
 diff --git a/Telegram/SourceFiles/data/data_document.cpp b/Telegram/SourceFiles/data/data_document.cpp
-index 2a8a4bd1143e04fa389598859394dce1e5583049..ce3addf77c2977845e33a36a34b088dee8692bae 100644
+index a08a477a0ac369f365991015e7831e5903bb8caf..a2d1d974949d06c7c131f38d5f55c5b329f553ee 100644
 --- a/Telegram/SourceFiles/data/data_document.cpp
 +++ b/Telegram/SourceFiles/data/data_document.cpp
 @@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -71,10 +71,10 @@ index 2a8a4bd1143e04fa389598859394dce1e5583049..ce3addf77c2977845e33a36a34b088de
  	}
  
 diff --git a/Telegram/SourceFiles/media/streaming/media_streaming_video_track.cpp b/Telegram/SourceFiles/media/streaming/media_streaming_video_track.cpp
-index 460fcd9c9a6a6d7933a23b228b78c07f9b565584..bfb1e14fdea20f7d4e680b912d273e81a209f231 100644
+index 01f761497f5368300b55ed6acde622b81ebc40f9..a9a5a6b6e57f4c2c9949d0c6a0285419dae1d08a 100644
 --- a/Telegram/SourceFiles/media/streaming/media_streaming_video_track.cpp
 +++ b/Telegram/SourceFiles/media/streaming/media_streaming_video_track.cpp
-@@ -1132,8 +1132,11 @@ not_null<VideoTrack::Frame*> VideoTrack::Shared::frameForPaint() {
+@@ -1162,8 +1162,11 @@ not_null<VideoTrack::Frame*> VideoTrack::Shared::frameForPaint() {
  }
  
  VideoTrack::FrameWithIndex VideoTrack::Shared::frameForPaintWithIndex() {
@@ -89,7 +89,7 @@ index 460fcd9c9a6a6d7933a23b228b78c07f9b565584..bfb1e14fdea20f7d4e680b912d273e81
  	Assert(frame->position != kTimeUnknown);
  	Assert(frame->displayed != kTimeUnknown);
 diff --git a/Telegram/SourceFiles/storage/file_download.cpp b/Telegram/SourceFiles/storage/file_download.cpp
-index 23be1aa4d0bf4b935a0cdca3836ef3c98c3a0d2a..6802dd56b35dd19aaaec414ec3b8ffdf9d6e193c 100644
+index 4d042944e41f18a742d73a713b1785a33b12d7ec..7749d1953251830ccc57d44fc747439e7f634461 100644
 --- a/Telegram/SourceFiles/storage/file_download.cpp
 +++ b/Telegram/SourceFiles/storage/file_download.cpp
 @@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

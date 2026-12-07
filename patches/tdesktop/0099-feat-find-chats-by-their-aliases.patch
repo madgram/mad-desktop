@@ -11,7 +11,7 @@ Subject: [PATCH] feat: find chats by their aliases
  4 files changed, 216 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/boxes/peer_list_box.cpp b/Telegram/SourceFiles/boxes/peer_list_box.cpp
-index 4fc055ce407161e291d5204eac0dd9d73a8f0cfd..717a3f4c2cdd0c9bbd8a06c21c296a9dcbd6aab4 100644
+index 4eab928160c3dc20cfa19d537a2a154ef6466bd1..b4945dc613585b32191bfddcb2e54562749d2a30 100644
 --- a/Telegram/SourceFiles/boxes/peer_list_box.cpp
 +++ b/Telegram/SourceFiles/boxes/peer_list_box.cpp
 @@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -43,10 +43,10 @@ index 4fc055ce407161e291d5204eac0dd9d73a8f0cfd..717a3f4c2cdd0c9bbd8a06c21c296a9d
  		if (_controller->hasComplexSearch()) {
  			_controller->search(_searchQuery);
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index a91a750b01668d14c4aafd97ae14c2d2233cc5bb..dd5baccff84ba45bf2742c4bce74c579c92ad74c 100644
+index 28bb344ea4eb25f4f4a2296a08df6f1b14428a0c..015204e7d8c7957de605e73ac8d022b121071128 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/settings_common.h"
  #include "storage/storage_account.h"
  #include "tele/tele_options.h"
@@ -54,7 +54,7 @@ index a91a750b01668d14c4aafd97ae14c2d2233cc5bb..dd5baccff84ba45bf2742c4bce74c579
  #include "ui/chat/chats_filter_tag.h"
  #include "ui/controls/delete_message_context_action.h"
  #include "ui/effects/loading_element.h"
-@@ -425,6 +426,31 @@ InnerWidget::InnerWidget(
+@@ -451,6 +452,31 @@ InnerWidget::InnerWidget(
  		refresh();
  	}, lifetime());
  
@@ -86,7 +86,7 @@ index a91a750b01668d14c4aafd97ae14c2d2233cc5bb..dd5baccff84ba45bf2742c4bce74c579
  	Ui::ScheduleThanosEffectWarmUp(&session(), lifetime());
  
  	session().settings().archiveCollapsedChanges(
-@@ -4656,6 +4682,45 @@ void InnerWidget::refreshFilterResults() {
+@@ -4761,6 +4787,45 @@ void InnerWidget::refreshFilterResults() {
  			_filterResults.back().row->recountHeight(_narrowRatio, _filterId);
  		}
  	}
@@ -132,7 +132,7 @@ index a91a750b01668d14c4aafd97ae14c2d2233cc5bb..dd5baccff84ba45bf2742c4bce74c579
  }
  
  void InnerWidget::appendToFiltered(Key key) {
-@@ -5106,7 +5171,11 @@ void InnerWidget::peerSearchReceived(Api::PeerSearchResult result) {
+@@ -5214,7 +5279,11 @@ void InnerWidget::peerSearchReceived(Api::PeerSearchResult result) {
  	const auto inlist = [&](not_null<PeerData*> peer) {
  		if (const auto history = peer->owner().historyLoaded(peer)) {
  			// Skip existing chats.

@@ -17,10 +17,10 @@ Subject: [PATCH] feat: move late-sent messages to the bottom
  create mode 100644 Telegram/SourceFiles/tele/tele_send_order.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 5a9cab8e5a356b48f2f75989f9af29d45552e7c1..c7f44772e18df8c98a42bb8819309b03c4089426 100644
+index 725347a08df4a16e9487f16e9819c04520ca9e9f..475605827287eb854a55dcffe1d020375e4c60b8 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2836,6 +2836,8 @@ PRIVATE
+@@ -2951,6 +2951,8 @@ PRIVATE
      tele/tele_rich_timestamps.h
      tele/tele_secret_media.cpp
      tele/tele_secret_media.h
@@ -30,10 +30,10 @@ index 5a9cab8e5a356b48f2f75989f9af29d45552e7c1..c7f44772e18df8c98a42bb8819309b03
      tele/tele_shortcuts.h
      tele/tele_time.cpp
 diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
-index 3fe68512679d625ff6dab8ad14708bb979e2e0f3..10ff7b39c3b040e6576ccf9472c5b430f6f7f673 100644
+index cb6a729f4057e0c00ba5826e79903f38e01f2845..a83f0c152fdcd46f46024341d37b05fc733ae0fd 100644
 --- a/Telegram/SourceFiles/api/api_updates.cpp
 +++ b/Telegram/SourceFiles/api/api_updates.cpp
-@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -71,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_shared_media.h"
  #include "storage/storage_user_photos.h"
  #include "tele/tele_ghost.h"
@@ -41,7 +41,7 @@ index 3fe68512679d625ff6dab8ad14708bb979e2e0f3..10ff7b39c3b040e6576ccf9472c5b430
  #include "tgw/tgw_state.h"
  #include "tgw/tgw_storage.h"
  #include "ui/boxes/confirm_box.h"
-@@ -1819,6 +1820,7 @@ void Updates::feedUpdate(const MTPUpdate &update) {
+@@ -1820,6 +1821,7 @@ void Updates::feedUpdate(const MTPUpdate &update) {
  								local->date());
  						}
  						local->setRealId(newId);
@@ -50,7 +50,7 @@ index 3fe68512679d625ff6dab8ad14708bb979e2e0f3..10ff7b39c3b040e6576ccf9472c5b430
  							topic->applyMaybeLast(local);
  						}
 diff --git a/Telegram/SourceFiles/history/history.h b/Telegram/SourceFiles/history/history.h
-index 95f84e084acb8516c12adea51b885373b399da3f..423583cd905ceae1110a3fd8152f65bdbc461bc5 100644
+index 308435e7f3266f2dad06fe6a34159d19138c1875..f8ebeab18e0bef1ce75e2da01abb7650e3be10b2 100644
 --- a/Telegram/SourceFiles/history/history.h
 +++ b/Telegram/SourceFiles/history/history.h
 @@ -50,6 +50,10 @@ namespace HistoryView {
@@ -64,7 +64,7 @@ index 95f84e084acb8516c12adea51b885373b399da3f..423583cd905ceae1110a3fd8152f65bd
  enum class NewMessageType {
  	Unread,
  	Last,
-@@ -579,6 +583,7 @@ private:
+@@ -580,6 +584,7 @@ private:
  	void applyStreamedDraftFinish(not_null<HistoryItem*> item);
  
  	friend class Data::SponsoredMessages;

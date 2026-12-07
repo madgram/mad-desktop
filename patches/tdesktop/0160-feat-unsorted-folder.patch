@@ -26,10 +26,10 @@ Subject: [PATCH] feat: unsorted folder
  create mode 100644 Telegram/SourceFiles/tele/tele_unsorted_folder.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 38937c8bc5af49d4572da4685bca961bf20c8615..28b41d38820b0a5623f6f406b02553fb853fa8a2 100644
+index 9321ab7319a2de27baea37c3f9b52ba9497d7fbc..e95b9eecc2b81c45c4efd6e4d2ee327243f140e8 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2998,6 +2998,8 @@ PRIVATE
+@@ -3113,6 +3113,8 @@ PRIVATE
      tele/tele_title_template.h
      tele/tele_translate_out.cpp
      tele/tele_translate_out.h
@@ -39,7 +39,7 @@ index 38937c8bc5af49d4572da4685bca961bf20c8615..28b41d38820b0a5623f6f406b02553fb
      tele/tele_updater.h
      tele/tele_uploads.h
 diff --git a/Telegram/SourceFiles/boxes/choose_filter_box.cpp b/Telegram/SourceFiles/boxes/choose_filter_box.cpp
-index 33b783df86886c4e0a15cc89bec8369bd3a4427a..c48b3158a8e99bd0b080b9836637988a9ed1ad06 100644
+index d53064c0822a5569550c65a343743c1258f31153..3de98edc38948980709e18383d66fd38dc8b0238 100644
 --- a/Telegram/SourceFiles/boxes/choose_filter_box.cpp
 +++ b/Telegram/SourceFiles/boxes/choose_filter_box.cpp
 @@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -79,7 +79,7 @@ index 33b783df86886c4e0a15cc89bec8369bd3a4427a..c48b3158a8e99bd0b080b9836637988a
  			continue;
  		}
  
-@@ -399,7 +402,8 @@ void FillChooseFilterMenu(
+@@ -398,7 +401,8 @@ void FillChooseFilterMenu(
  
  	const auto limit = [session = &controller->session()] {
  		return Tele::FolderCountLimit(
@@ -136,10 +136,10 @@ index f6fd16e7e30b2209a89a6a17dc2f178197d1dc1b..57c85941b7a1ab908ef5e2a7aa521cc1
  		const auto peer = history->peer;
  		if (const auto user = peer->asUser()) {
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index 92c64a5e5a79c2a70d41fd58834e4204a6c6c661..56423cce7c50bba3891e34a4a16cfc6fda676875 100644
+index 2fad616dc16c9f62f7ee4aa64d50f75a29f161ee..d99379def1db3c8863f1392bf6e0f0c381b9f147 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_list_previews.h"
  #include "tele/tele_local_pins.h"
  #include "tele/tele_options.h"
@@ -147,7 +147,7 @@ index 92c64a5e5a79c2a70d41fd58834e4204a6c6c661..56423cce7c50bba3891e34a4a16cfc6f
  #include "tele/tele_username_aliases.h"
  #include "ui/chat/chats_filter_tag.h"
  #include "ui/controls/delete_message_context_action.h"
-@@ -5408,7 +5409,8 @@ void InnerWidget::refreshEmpty() {
+@@ -5516,7 +5517,8 @@ void InnerWidget::refreshEmpty() {
  		: tr::lng_contacts_loading();
  	auto link = (state == EmptyState::NoContacts)
  		? tr::lng_add_contact_button()
@@ -671,7 +671,7 @@ index e82fb44d6ef6764bc7a10750f864f2e1eff70ab5..34257d131d66d2bebcea81d25d9be97d
  	}
  	const auto extract = [=](const MTPmessages_DialogFilters &result) {
 diff --git a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
-index 3abd5531e1994533eedf5f8e0a732c2bbba3e243..d82f052116904e88d5837f4c896f75a2650806e1 100644
+index ce695cb30ef072431331499544cb65db342dd2db..8db8615c18b24b81850a79eaf49ebb76a61e1d36 100644
 --- a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
 +++ b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
 @@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -717,10 +717,10 @@ index a9fa0493ea992ef65eb26dbf0bd13b9560e07a1b..22b9ac161509a5b99ac78853e4d1ab3c
  			tr::lng_filters_context_edit(tr::now),
  			crl::guard(&_outer, [=] { EditExistingFilter(_session, id); }),
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 2a1cb99922a635954582a30f976f28ff877bb0c4..f1d87e56558103a06117c1611dec90f718e8917e 100644
+index ae3fa3fdb415511e133310f382259433426d0cea..66596e2c224b700a573090c74963b952582a7d0c 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -121,6 +121,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_online_notify.h"
  #include "tele/tele_show_pinned.h"
  #include "tele/tele_silent.h"
@@ -728,7 +728,7 @@ index 2a1cb99922a635954582a30f976f28ff877bb0c4..f1d87e56558103a06117c1611dec90f7
  #include "tele/tele_username_aliases.h"
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
-@@ -581,6 +582,8 @@ void Filler::addTogglePin() {
+@@ -588,6 +589,8 @@ void Filler::addTogglePin() {
  	const auto entry = _thread ? (Dialogs::Entry*)_thread : _sublist;
  	if (!entry || entry->fixedOnTopIndex()) {
  		return;

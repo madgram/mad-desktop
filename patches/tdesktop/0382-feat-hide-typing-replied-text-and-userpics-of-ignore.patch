@@ -26,10 +26,10 @@ index 492537c60a1b3640fd828d4acd65f279db8c2fef..00ae363a0d7981092a817712e9d8fea4
    "Shot copied to clipboard.": "Снимок скопирован в буфер обмена.",
    "Shot in the message menu": "Снимок в меню сообщения",
 diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
-index 2e8bde2d39e2d404d436770ed5913cb957cfa55d..8728ddb9d72bb05c8a739428bc69743bc1c793b2 100644
+index eb827eeec095270dc0ad8813db778eacc622eb5a..d072531ee695e7ab69d61b622228bb36ed5ec47d 100644
 --- a/Telegram/SourceFiles/api/api_updates.cpp
 +++ b/Telegram/SourceFiles/api/api_updates.cpp
-@@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -73,6 +73,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/scripting/tele_script_messages.h"
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_ghost.h"
@@ -37,7 +37,7 @@ index 2e8bde2d39e2d404d436770ed5913cb957cfa55d..8728ddb9d72bb05c8a739428bc69743b
  #include "tele/tele_send_order.h"
  #include "tgw/tgw_state.h"
  #include "tgw/tgw_storage.h"
-@@ -1214,6 +1215,8 @@ void Updates::handleSendActionUpdate(
+@@ -1215,6 +1216,8 @@ void Updates::handleSendActionUpdate(
  	}
  	if (!from || !from->isUser() || from->isSelf()) {
  		return;
@@ -47,10 +47,10 @@ index 2e8bde2d39e2d404d436770ed5913cb957cfa55d..8728ddb9d72bb05c8a739428bc69743b
  		handleEmojiInteraction(peer, action.c_sendMessageEmojiInteraction());
  		return;
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index a3978c3cd09ed5648e0972e853fe4280217b7552..7c1383776fddd9246bfa33cb7933a556c27b911a 100644
+index bc367af95f6427551c28f28cea727da5023f9a24..65a910a5c21681b203fd680b1f80a42df6f1b8c7 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
-@@ -1910,7 +1910,8 @@ void HistoryInner::paintChatOverlay(
+@@ -1912,7 +1912,8 @@ void HistoryInner::paintChatOverlay(
  		}
  
  		// paint the userpic if it intersects the painted rect
@@ -60,7 +60,7 @@ index a3978c3cd09ed5648e0972e853fe4280217b7552..7c1383776fddd9246bfa33cb7933a556
  			const auto item = view->data();
  			const auto fade = Tele::IgnoredFade(p, view);
  			const auto shift = context.gestureHorizontal.visualTranslationFor(
-@@ -5965,7 +5966,9 @@ void HistoryInner::mouseActionUpdate() {
+@@ -5970,7 +5971,9 @@ void HistoryInner::mouseActionUpdate() {
  						}
  
  						// stop enumeration if we've found a userpic under the cursor
@@ -72,10 +72,10 @@ index a3978c3cd09ed5648e0972e853fe4280217b7552..7c1383776fddd9246bfa33cb7933a556
  							dragState.cursor = CursorState::FromPhoto;
  							dragStateUserpic = true;
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 301faa42c24e580332035b475659cc3987a14b1d..3d1eba06c5acba747164771e1f3e31a0786fdcca 100644
+index 4dad680a9e101cd7baab8f84ff2fc4aaa86ffdee..b1dc87fbbd460a63e25ba614478868bd49e6a0bc 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-@@ -3716,7 +3716,8 @@ void ListWidget::paintUserpics(
+@@ -3808,7 +3808,8 @@ void ListWidget::paintUserpics(
  		}
  
  		// paint the userpic if it intersects the painted rect
@@ -85,7 +85,7 @@ index 301faa42c24e580332035b475659cc3987a14b1d..3d1eba06c5acba747164771e1f3e31a0
  			const auto item = view->data();
  			const auto fade = Tele::IgnoredFade(p, view);
  			const auto shift = context.gestureHorizontal.visualTranslationFor(
-@@ -5851,7 +5852,9 @@ void ListWidget::mouseActionUpdate() {
+@@ -5953,7 +5954,9 @@ void ListWidget::mouseActionUpdate() {
  						}
  
  						// stop enumeration if we've found a userpic under the cursor
@@ -97,7 +97,7 @@ index 301faa42c24e580332035b475659cc3987a14b1d..3d1eba06c5acba747164771e1f3e31a0
  							dragState.cursor = CursorState::FromPhoto;
  							dragStateUserpicItemId = view->data()->fullId();
 diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
-index 503206741c7f60cf040e2cc9913f8569bdcde190..3118c536656cd203c57e9cc4428b8612677bdec7 100644
+index 49ee9ac3e51273390a795532dd9e01977e1bbd22..6571d7337fc31b2fab3a86c9444626d53a2081fd 100644
 --- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
 @@ -28,6 +28,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

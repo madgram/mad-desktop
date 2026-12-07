@@ -18,10 +18,10 @@ Subject: [PATCH] feat: regex search in loaded history
  create mode 100644 Telegram/SourceFiles/tele/tele_regex_search.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 185f6457fb3fcc69a27e85507ef99a52181a2570..cda4807cb2732de25bbacaf914b662ebd5edd83e 100644
+index c0a33099487881f18550ce1a3c732363c32d9dd1..5c906ea7a899cbcbdee6a522123189ec9b59dbae 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2964,6 +2964,8 @@ PRIVATE
+@@ -3079,6 +3079,8 @@ PRIVATE
      tele/tele_recent_emoji.h
      tele/tele_reduce_motion.cpp
      tele/tele_reduce_motion.h
@@ -31,7 +31,7 @@ index 185f6457fb3fcc69a27e85507ef99a52181a2570..cda4807cb2732de25bbacaf914b662eb
      tele/tele_rich_timestamps.h
      tele/tele_rmb_beside_bubble.cpp
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
-index 2cf4a0ab307d71e4a8e26c1cd12ec9aebd412112..25238374413723e73762e612e5f1e01402c7edce 100644
+index 4acc8a49a6ba9e2d2ee906204780e0a4c65330be..9cee40d13850904798510b46565b9f9f8be0cafc 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 @@ -74,6 +74,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -94,7 +94,7 @@ index 2cf4a0ab307d71e4a8e26c1cd12ec9aebd412112..25238374413723e73762e612e5f1e014
  		if (row.newWindow) {
  			controller()->showInNewWindow(peer, showAtMsgId);
  			closeSuggestions();
-@@ -3109,6 +3137,9 @@ void Widget::loadMoreBlockedByDate() {
+@@ -3113,6 +3141,9 @@ void Widget::loadMoreBlockedByDate() {
  }
  
  bool Widget::search(bool inCache, SearchRequestDelay delay) {
@@ -104,7 +104,7 @@ index 2cf4a0ab307d71e4a8e26c1cd12ec9aebd412112..25238374413723e73762e612e5f1e014
  	_processingSearch = true;
  	const auto guard = gsl::finally([&] {
  		_processingSearch = false;
-@@ -3421,6 +3452,9 @@ void Widget::searchTopics() {
+@@ -3425,6 +3456,9 @@ void Widget::searchTopics() {
  }
  
  void Widget::searchMore() {
@@ -114,7 +114,7 @@ index 2cf4a0ab307d71e4a8e26c1cd12ec9aebd412112..25238374413723e73762e612e5f1e014
  	const auto process = currentSearchProcess();
  	if (process->requestId
  		|| _historiesRequest
-@@ -4673,6 +4707,7 @@ void Widget::updateSearchFromVisibility(bool fast) {
+@@ -4677,6 +4711,7 @@ void Widget::updateSearchFromVisibility(bool fast) {
  		}
  		_search->setAdditionalMargins(additional);
  	}
@@ -122,7 +122,7 @@ index 2cf4a0ab307d71e4a8e26c1cd12ec9aebd412112..25238374413723e73762e612e5f1e014
  }
  
  void Widget::updateControlsGeometry() {
-@@ -4788,6 +4823,8 @@ void Widget::updateControlsGeometry() {
+@@ -4792,6 +4827,8 @@ void Widget::updateControlsGeometry() {
  	putBottomButton(_updateTelegram);
  	putBottomButton(_downloadBar);
  	putBottomButton(_loadMoreChats);

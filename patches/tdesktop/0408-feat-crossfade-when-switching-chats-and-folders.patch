@@ -19,10 +19,10 @@ Subject: [PATCH] feat: crossfade when switching chats and folders
  create mode 100644 Telegram/SourceFiles/tele/tele_crossfade.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index d0abcfc750570d7d111a2e633ee3d44163662946..dbb7a28b98b036fbbd2b8b8581cf0ef586706208 100644
+index caecb64b32fa270b513705c20fd226ff0988c114..7633df37587ecdc0ae205d916419b5bbd889cd4a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2827,6 +2827,8 @@ PRIVATE
+@@ -2942,6 +2942,8 @@ PRIVATE
      tele/tele_jump_plan.h
      tele/tele_incoming_fade.cpp
      tele/tele_incoming_fade.h
@@ -45,7 +45,7 @@ index c937bf196dd9c980238a2271a80f442124a8b7c1..7bd4b20f2d77f06eb741e1aa6f2bbf00
 +  "Opening another chat or folder fades from the old one instead of changing at once.": "Другой чат или папка плавно проявляются поверх старых, а не меняются резко."
  }
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
-index da11438d16ba648ff851490a08cc365b466d25cd..00cba27774c601c7b3ee31b45b8c67dbb4b2667f 100644
+index 93519c212412381be5f8a6c5d857ea6370221b30..a1c4401b0b16d80ee2bc588407f0496aad82915a 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 @@ -73,7 +73,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -72,10 +72,10 @@ index da11438d16ba648ff851490a08cc365b466d25cd..00cba27774c601c7b3ee31b45b8c67db
  		return;
  	}
 diff --git a/Telegram/SourceFiles/mainwidget.cpp b/Telegram/SourceFiles/mainwidget.cpp
-index fa33c210d5053a10e8db5ea155f261d5b06a5eff..53203e91a84b2c2348b48c6f85cb5851b9a86e64 100644
+index ecc520361322be64cacfcf5ed401eeac534138d4..753738930c3085f4354ddbeef87ef0de3d643b03 100644
 --- a/Telegram/SourceFiles/mainwidget.cpp
 +++ b/Telegram/SourceFiles/mainwidget.cpp
-@@ -77,6 +77,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -79,6 +79,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_user_photos.h"
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_changelog_chat.h"
@@ -84,7 +84,7 @@ index fa33c210d5053a10e8db5ea155f261d5b06a5eff..53203e91a84b2c2348b48c6f85cb5851
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_theme.h"
  #include "ui/text/text_utilities.h"
-@@ -1686,6 +1688,16 @@ void MainWidget::showHistory(
+@@ -1718,6 +1720,16 @@ void MainWidget::showHistory(
  		? prepareHistoryAnimation(peerId)
  		: Window::SectionSlideParams();
  

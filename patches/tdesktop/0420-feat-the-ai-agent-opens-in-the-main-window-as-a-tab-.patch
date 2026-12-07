@@ -47,10 +47,10 @@ Subject: [PATCH] feat: the ai agent opens in the main window as a tab or a
  create mode 100644 Telegram/SourceFiles/tele/agent/agent_section.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b91849daf24806f5904aa5b4a09b557713b0ac5a..de77e0fbed2241a9e42eac65c66e67fbd8894341 100644
+index f0eb040a851aadb4b82a232c31bf517105f8fdf0..65ed2ef2606ad01c0efd43826100e882ca2fe69e 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2844,8 +2844,16 @@ PRIVATE
+@@ -2959,8 +2959,16 @@ PRIVATE
      tele/tele_card_widgets.h
      tele/agent/agent_auto_reply.cpp
      tele/agent/agent_auto_reply.h
@@ -115,7 +115,7 @@ index 492fa726672fd47035fd2bf12644ad915b74418a..3af185f0699c8d5f00d9434401bf4935
 +  "Works with your own API key": "Работает на твоём API-ключе"
  }
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-index 714e554593397a020add64b6c43a7b54b28a8f6f..60ca9a89767a59d472ec3af6794026b4270cb3d8 100644
+index 457c6ecc3716845450c48c7bae427a5ede676b83..10cd055eeb20d2b790feba8c6e675925b12228df 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
 @@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -126,7 +126,7 @@ index 714e554593397a020add64b6c43a7b54b28a8f6f..60ca9a89767a59d472ec3af6794026b4
  #include "tele/scripting/tele_script_peers.h"
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_corner_buttons.h"
-@@ -1366,16 +1367,21 @@ void RowPainter::Paint(
+@@ -1367,16 +1368,21 @@ void RowPainter::Paint(
  			texttop,
  			availableWidth,
  			st::dialogsTextFont->height);
@@ -157,7 +157,7 @@ index 714e554593397a020add64b6c43a7b54b28a8f6f..60ca9a89767a59d472ec3af6794026b4
  			? QString()
  			: Tele::Scripting::ListPreview(peer);
 diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
-index d5f2f139ee99a74ec7e9bcaffff7b6809f90b82c..32951e70a9a5cb105881eae918de268628a62153 100644
+index 98df7360f2ddfdd86469550230eb9369d579e5eb..0225e8773c8756ccd19e9e0619a3b8cb6cdf5bd9 100644
 --- a/Telegram/SourceFiles/main/main_session.cpp
 +++ b/Telegram/SourceFiles/main/main_session.cpp
 @@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -168,7 +168,7 @@ index d5f2f139ee99a74ec7e9bcaffff7b6809f90b82c..32951e70a9a5cb105881eae918de2686
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_bookmarks.h"
  #include "tele/tele_communities.h"
-@@ -323,6 +324,7 @@ Session::Session(
+@@ -319,6 +320,7 @@ Session::Session(
  	Tele::Html::SetupPlayground(this);
  	Tele::Scripting::SetupScripts(this);
  	Tele::Agent::SetupAutoReplies(this);

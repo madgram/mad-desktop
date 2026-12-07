@@ -12,18 +12,18 @@ Subject: [PATCH] feat: open links without confirmation
  5 files changed, 22 insertions(+), 2 deletions(-)
 
 diff --git a/Telegram/SourceFiles/core/click_handler_types.cpp b/Telegram/SourceFiles/core/click_handler_types.cpp
-index 870727bef20a142f89a7c91eca1805783c1b0e3b..138f189d993fc41a623865e4419a6ef6ec83a082 100644
+index 630dfa495abfee28511b100d8b6d7253a763bb45..361a01888b1e7b750305f40fb2a55343211a409a 100644
 --- a/Telegram/SourceFiles/core/click_handler_types.cpp
 +++ b/Telegram/SourceFiles/core/click_handler_types.cpp
-@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_session.h"
+@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "wallet/wallet_panel.h"
  #include "window/window_controller.h"
  #include "window/window_session_controller.h"
 +#include "tele/tele_options.h"
  #include "window/window_session_controller_link_info.h"
- #include "apiwrap.h"
- #include "history/view/history_view_schedule_box.h"
-@@ -543,7 +544,8 @@ void HiddenUrlClickHandler::Open(QString url, QVariant context) {
+ 
+ #include "styles/style_calls.h" // groupCallBoxLabel
+@@ -547,7 +548,8 @@ void HiddenUrlClickHandler::Open(QString url, QVariant context) {
  		auto openContext = context;
  		const auto forceConfirmation = my.forceExternalUrlConfirmation
  			&& my.ignoreIv;
@@ -34,7 +34,7 @@ index 870727bef20a142f89a7c91eca1805783c1b0e3b..138f189d993fc41a623865e4419a6ef6
  			my.forceExternalUrlConfirmation = false;
  			openContext = QVariant::fromValue(my);
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_poll.cpp b/Telegram/SourceFiles/history/view/media/history_view_poll.cpp
-index fa51c083afb42029109feece997bb715b8fd0917..d7b8dd4c90699e5e637473e6e2106efb140defea 100644
+index 0f39fc31b9e542d47dd9ee18d0198bc305207816..a1ca15a794586478a64d3d542cd314c721976c6e 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_poll.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_poll.cpp
 @@ -50,6 +50,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
