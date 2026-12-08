@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Thu, 3 Dec 2026 19:41:14 +0300
+Subject: [PATCH] feat: let menus detach items and move submenus
+
+---
+ ui/widgets/menu/menu.cpp        | 13 +++++++++++++
+ ui/widgets/menu/menu.h          |  1 +
+ ui/widgets/menu/menu_action.cpp |  1 +
+ ui/widgets/popup_menu.cpp       | 11 +++++++++++
+ ui/widgets/popup_menu.h         |  3 +++
+ 5 files changed, 29 insertions(+)
+
+diff --git a/ui/widgets/menu/menu.cpp b/ui/widgets/menu/menu.cpp
+index 829d7088912087203e5b12f6bf53de3e263ddc07..9fd942e12cf84d4ab02957fd8d09e4f0c56b6d31 100644
+--- a/ui/widgets/menu/menu.cpp
++++ b/ui/widgets/menu/menu.cpp
+@@ -184,6 +184,19 @@ void Menu::removeAction(int position) {
+ 	resizeFromInner(width(), recountHeight());
+ }
+ 
++base::unique_qptr<ItemBase> Menu::takeAction(int position) {
++	Expects(position >= 0 && position < _items.size());
++
++	auto widget = base::take(_items[position]);
++	_items.erase(begin(_items) + position);
++	for (auto i = position; i < _items.size(); ++i) {
++		_items[i]->setIndex(i);
++	}
++	widget->hide();
++	resizeFromInner(width(), recountHeight());
++	return widget;
++}
++
+ not_null<ItemBase*> Menu::addSeparator(const style::MenuSeparator *st) {
+ 	const auto &style = st ? *st : _st.separator;
+ 	return addAction(base::make_unique_q<Separator>(this, _st, style));
+diff --git a/ui/widgets/menu/menu.h b/ui/widgets/menu/menu.h
+index 7dcc6fe43306fe23f93f3921f728c955a18f5b3b..ff1524ea444cb24c76f78cd8aa83bba6a94223e6 100644
+--- a/ui/widgets/menu/menu.h
++++ b/ui/widgets/menu/menu.h
+@@ -50,6 +50,7 @@ public:
+ 		int position,
+ 		base::unique_qptr<ItemBase> widget);
+ 	void removeAction(int position);
++	[[nodiscard]] base::unique_qptr<ItemBase> takeAction(int position);
+ 	void clearActions();
+ 	void clearLastSeparator();
+ 	void finishAnimating();
+diff --git a/ui/widgets/menu/menu_action.cpp b/ui/widgets/menu/menu_action.cpp
+index 2fd7376ab71a42c6ccf5ac32b923e2598c2aac04..7ebd3d3a42bdf1eabdb255886161e6611c715bdb 100644
+--- a/ui/widgets/menu/menu_action.cpp
++++ b/ui/widgets/menu/menu_action.cpp
+@@ -260,6 +260,7 @@ ImportedAction::ImportedAction(
+ 	not_null<QAction*> action)
+ : Action(parent, st, action->text(), nullptr, nullptr, nullptr)
+ , _action(action) {
++	setObjectName(action->objectName());
+ 	const auto sync = [=] {
+ 		setText(action->text());
+ 		setEnabled(action->isEnabled());
+diff --git a/ui/widgets/popup_menu.cpp b/ui/widgets/popup_menu.cpp
+index 6a41ea25b5e0337a698e34846d48e13ca8962cbf..b679355ccb1c61cfea0b11db0ea89911bf53110c 100644
+--- a/ui/widgets/popup_menu.cpp
++++ b/ui/widgets/popup_menu.cpp
+@@ -213,6 +213,17 @@ void PopupMenu::removeSubmenu(not_null<Menu::ItemBase*> action) {
+ 	}
+ }
+ 
++void PopupMenu::moveSubmenu(
++		not_null<Menu::ItemBase*> from,
++		not_null<Menu::ItemBase*> to) {
++	auto menu = _submenus.take(from);
++	if (!menu) {
++		return;
++	}
++	from->setHasSubmenu(false);
++	attachSubmenu(to, std::move(*menu));
++}
++
+ void PopupMenu::checkSubmenuShow() {
+ 	if (_activeSubmenu) {
+ 		return;
+diff --git a/ui/widgets/popup_menu.h b/ui/widgets/popup_menu.h
+index 304d48e4103fab953df34a7150cf123f65013a97..761504c777393aaaaf43771ad465f5263f9d37fb 100644
+--- a/ui/widgets/popup_menu.h
++++ b/ui/widgets/popup_menu.h
+@@ -95,6 +95,9 @@ public:
+ 		not_null<Menu::ItemBase*> action,
+ 		const style::PopupMenu &st);
+ 	void removeSubmenu(not_null<Menu::ItemBase*> action);
++	void moveSubmenu(
++		not_null<Menu::ItemBase*> from,
++		not_null<Menu::ItemBase*> to);
+ 	void checkSubmenuShow();
+ 	bool empty() const;
+ 
