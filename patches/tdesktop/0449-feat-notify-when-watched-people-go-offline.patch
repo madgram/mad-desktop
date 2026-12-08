@@ -4,13 +4,13 @@ Date: Wed, 2 Dec 2026 03:56:16 +0300
 Subject: [PATCH] feat: notify when watched people go offline
 
 ---
- Telegram/Resources/langs/mad_ru.json          |  4 +++-
+ Telegram/Resources/langs/mad_ru.json          |  4 ++-
  .../SourceFiles/settings/settings_tele.cpp    |  5 ++++
- .../SourceFiles/tele/tele_online_notify.cpp   | 24 ++++++++++++++++++-
- Telegram/SourceFiles/tele/tele_options.cpp    | 10 ++++++++
+ .../SourceFiles/tele/tele_online_notify.cpp   | 28 +++++++++++++++++--
+ Telegram/SourceFiles/tele/tele_options.cpp    | 10 +++++++
  Telegram/SourceFiles/tele/tele_options.h      |  2 ++
  .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
- 6 files changed, 44 insertions(+), 2 deletions(-)
+ 6 files changed, 46 insertions(+), 4 deletions(-)
 
 diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
 index 2c9ead769e8acbaec94610dc4626dbdc6f2fd525..4f2c0ce63a57ddceece921c799a95567fe3ef99b 100644
@@ -42,7 +42,7 @@ index ce7849eda53a66b35811bf8ad60abf9f5aefcc01..518f548ba29bf01db5fdaa5202bbfd59
  		const auto button = AddButton(builder, {
  			.id = id,
 diff --git a/Telegram/SourceFiles/tele/tele_online_notify.cpp b/Telegram/SourceFiles/tele/tele_online_notify.cpp
-index d0fdcd0e4e738f7f1f0c8fd285db9e95bb5b9ce1..c9c5877137267aaaa9905e6cc5a6f3a0c98a93e9 100644
+index d0fdcd0e4e738f7f1f0c8fd285db9e95bb5b9ce1..d414fbf8178264c9fc9312377bf6884ff7c47949 100644
 --- a/Telegram/SourceFiles/tele/tele_online_notify.cpp
 +++ b/Telegram/SourceFiles/tele/tele_online_notify.cpp
 @@ -42,6 +42,7 @@ constexpr auto kNotificationId = MsgId(SpecialMsgIdShift + 1024);
@@ -90,6 +90,17 @@ index d0fdcd0e4e738f7f1f0c8fd285db9e95bb5b9ce1..c9c5877137267aaaa9905e6cc5a6f3a0
  		return;
  	}
  	const auto ms = crl::now();
+@@ -340,8 +362,8 @@ void AddOnlineNotifyAction(
+ 			[=] { SetWatched(user, !watched); },
+ 			&st::menuIconNotifications,
+ 			&st::menuIconNotifications);
+-		result->action()->setCheckable(true);
+-		result->action()->setChecked(watched);
++		result->setCheckable(true);
++		result->setChecked(watched);
+ 		FitMenuToggle(result.get());
+ 		return base::unique_qptr<Ui::Menu::ItemBase>(std::move(result));
+ 	} });
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
 index 74d68c0c270def301bf0db1ceb2c1e21c5fad0bc..dbe64eea90dad86a84575117724a40b8470a998f 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp

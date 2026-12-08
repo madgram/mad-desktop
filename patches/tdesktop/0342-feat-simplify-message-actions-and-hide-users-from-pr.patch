@@ -4,22 +4,22 @@ Date: Tue, 27 Oct 2026 10:26:36 +0200
 Subject: [PATCH] feat: simplify message actions and hide users from profiles
 
 ---
- Telegram/CMakeLists.txt                       |  2 +
- Telegram/Resources/langs/mad_ru.json          |  5 +-
- .../SourceFiles/history/history_widget.cpp    |  8 ++
- .../view/history_view_chat_section.cpp        |  7 ++
- .../view/history_view_pinned_section.cpp      |  7 ++
- .../view/history_view_top_bar_widget.cpp      |  7 +-
- Telegram/SourceFiles/tele/tele_ignored.cpp    | 79 +++++++++++++++----
- Telegram/SourceFiles/tele/tele_ignored.h      |  3 +
- Telegram/SourceFiles/tele/tele_menu_apply.cpp |  8 +-
- .../SourceFiles/tele/tele_menu_registry.cpp   | 10 ++-
- .../SourceFiles/tele/tele_selection_shot.cpp  | 66 ++++++++++++++++
- .../SourceFiles/tele/tele_selection_shot.h    | 15 ++++
- Telegram/SourceFiles/tele/tele_shot.cpp       | 72 +++++++++++++----
- Telegram/SourceFiles/tele/tele_shot.h         |  6 ++
- .../SourceFiles/window/window_peer_menu.cpp   |  1 +
- 15 files changed, 259 insertions(+), 37 deletions(-)
+ Telegram/CMakeLists.txt                       |   2 +
+ Telegram/Resources/langs/mad_ru.json          |   5 +-
+ .../SourceFiles/history/history_widget.cpp    |   8 +
+ .../view/history_view_chat_section.cpp        |   7 +
+ .../view/history_view_pinned_section.cpp      |   7 +
+ .../view/history_view_top_bar_widget.cpp      |   7 +-
+ Telegram/SourceFiles/tele/tele_ignored.cpp    |  79 ++++--
+ Telegram/SourceFiles/tele/tele_ignored.h      |   3 +
+ Telegram/SourceFiles/tele/tele_menu_apply.cpp | 252 ++++++++----------
+ .../SourceFiles/tele/tele_menu_registry.cpp   |  10 +-
+ .../SourceFiles/tele/tele_selection_shot.cpp  |  66 +++++
+ .../SourceFiles/tele/tele_selection_shot.h    |  15 ++
+ Telegram/SourceFiles/tele/tele_shot.cpp       |  77 ++++--
+ Telegram/SourceFiles/tele/tele_shot.h         |   6 +
+ .../SourceFiles/window/window_peer_menu.cpp   |   1 +
+ 15 files changed, 372 insertions(+), 173 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_selection_shot.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_selection_shot.h
 
@@ -362,10 +362,110 @@ index 0ba27ec963cb1fd33cf09caa5b9de273d272a223..e3987c887103875ca126ea66381b98f6
  	not_null<QWidget*> parent,
  	not_null<PeerData*> peer);
 diff --git a/Telegram/SourceFiles/tele/tele_menu_apply.cpp b/Telegram/SourceFiles/tele/tele_menu_apply.cpp
-index 483c5f42a86838e92424e18bfa081bb852fa6bab..c1c478ef35dffff1038603d831357b6562f208b9 100644
+index 483c5f42a86838e92424e18bfa081bb852fa6bab..36fa360bde3613151016f721688f300db99db062 100644
 --- a/Telegram/SourceFiles/tele/tele_menu_apply.cpp
 +++ b/Telegram/SourceFiles/tele/tele_menu_apply.cpp
-@@ -302,9 +302,15 @@ void Emit(
+@@ -28,7 +28,7 @@ namespace {
+ 
+ class Tag final : public QObject {
+ public:
+-	explicit Tag(not_null<QAction*> action) : QObject(action.get()) {
++	explicit Tag(not_null<Ui::Menu::ItemBase*> item) : QObject(item.get()) {
+ 	}
+ 
+ 	QString key;
+@@ -39,8 +39,8 @@ public:
+ 
+ };
+ 
+-[[nodiscard]] Tag *FindTag(not_null<QAction*> action) {
+-	for (const auto child : action->children()) {
++[[nodiscard]] Tag *FindTag(not_null<Ui::Menu::ItemBase*> item) {
++	for (const auto child : item->children()) {
+ 		if (const auto tag = dynamic_cast<Tag*>(child)) {
+ 			return tag;
+ 		}
+@@ -48,11 +48,11 @@ public:
+ 	return nullptr;
+ }
+ 
+-[[nodiscard]] not_null<Tag*> EnsureTag(not_null<QAction*> action) {
+-	if (const auto tag = FindTag(action)) {
++[[nodiscard]] not_null<Tag*> EnsureTag(not_null<Ui::Menu::ItemBase*> item) {
++	if (const auto tag = FindTag(item)) {
+ 		return tag;
+ 	}
+-	return new Tag(action);
++	return new Tag(item);
+ }
+ 
+ struct Matcher {
+@@ -72,7 +72,7 @@ enum class ElementKind : uchar {
+ };
+ 
+ struct Element {
+-	not_null<QAction*> action;
++	not_null<Ui::Menu::ItemBase*> action;
+ 	int index = 0;
+ 	int item = -1;
+ 	ElementKind kind = ElementKind::Fixed;
+@@ -163,7 +163,7 @@ struct Context {
+ 
+ [[nodiscard]] bool Matches(
+ 		const Matcher &matcher,
+-		not_null<QAction*> action) {
++		not_null<Ui::Menu::ItemBase*> action) {
+ 	if (matcher.name) {
+ 		return (action->objectName() == QLatin1String(matcher.name));
+ 	}
+@@ -202,16 +202,14 @@ struct Context {
+ 		const MenuInfo &info,
+ 		const style::ComposeIcons *icons) {
+ 	const auto matchers = CollectMatchers(info, icons);
+-	const auto &actions = raw->actions();
++	const auto &items = raw->items();
+ 	auto result = std::vector<Element>();
+ 	const style::MenuSeparator *separator = nullptr;
+ 	auto hasSeparator = false;
+-	for (auto i = 0; i != int(actions.size()); ++i) {
+-		const auto action = actions[i];
+-		const auto widget = raw->itemForAction(action);
+-		if (!widget) {
+-			continue;
+-		} else if (action->isSeparator()) {
++	for (auto i = 0; i != int(items.size()); ++i) {
++		const auto widget = items[i].get();
++		const auto action = widget;
++		if (action->isSeparator()) {
+ 			separator = SeparatorStyle(widget, raw->st());
+ 			hasSeparator = true;
+ 			if (!result.empty() && !result.back().hasSeparatorAfter) {
+@@ -254,19 +252,20 @@ struct Context {
+ 			&& (info.items[element.item].flags & MenuItemFlag::Fixed);
+ 		const auto &type = typeid(*widget);
+ 		const auto plain = (type == typeid(Ui::Menu::Action))
++			|| (type == typeid(Ui::Menu::ImportedAction))
+ 			|| (type == typeid(IconMenuAction));
+ 		if (known && !fixed && plain) {
+ 			element.kind = ElementKind::Plain;
+ 		} else if (known && !fixed && type == typeid(Ui::Menu::Toggle)) {
+ 			element.kind = ElementKind::Toggle;
+-			element.text = action->text();
+-			element.checkable = action->isCheckable();
+-			element.checked = action->isChecked();
+ 		}
+ 		if (element.kind != ElementKind::Fixed) {
+ 			element.st = &static_cast<Ui::Menu::Action*>(widget)->st();
++			element.text = action->text();
++			element.checkable = action->isCheckable();
++			element.checked = action->isChecked();
+ 		}
+-		element.submenu = (action->menu() != nullptr);
++		element.submenu = action->hasSubmenu();
+ 		result.push_back(std::move(element));
+ 	}
+ 	return result;
+@@ -302,9 +301,15 @@ void Emit(
  				HideAll(entry.entries, context);
  				continue;
  			}
@@ -382,6 +482,360 @@ index 483c5f42a86838e92424e18bfa081bb852fa6bab..c1c478ef35dffff1038603d831357b65
  				.icon = MenuSubmenuIcon(entry.icon),
  			};
  			Emit(entry.entries, node.children, context);
+@@ -514,7 +519,7 @@ void KeepFixedOrder(
+ void FitToggleNow(not_null<Ui::Menu::Toggle*> item) {
+ 	const auto &st = item->st();
+ 	const auto &toggle = st.itemToggle;
+-	const auto text = item->action()->text().split('\t').front();
++	const auto text = item->text().split('\t').front();
+ 	const auto needed = std::clamp(
+ 		st.itemPadding.left()
+ 			+ st.itemStyle.font->width(text)
+@@ -538,62 +543,68 @@ void FitToggleNow(not_null<Ui::Menu::Toggle*> item) {
+ 	const auto &st = (element.st && element.st != &topSt)
+ 		? *element.st
+ 		: parent->st();
++	auto result = base::unique_qptr<Ui::Menu::ItemBase>();
+ 	if (element.kind == ElementKind::Toggle) {
+-		const auto weak = QPointer<QAction>(element.action.get());
+-		auto result = base::make_unique_q<Ui::Menu::Toggle>(
++		result = base::make_unique_q<Ui::Menu::Toggle>(
+ 			parent,
+ 			st,
+ 			element.text,
+-			[=] {
+-				if (const auto strong = weak.data()) {
+-					strong->trigger();
+-				}
+-			},
++			Fn<void()>(),
+ 			element.icon,
+ 			element.icon);
+-		result->action()->setCheckable(element.checkable);
+-		result->action()->setChecked(element.checked);
+-		result->action()->setEnabled(element.action->isEnabled());
+-		QObject::connect(result->action(), &QObject::destroyed, [=] {
+-			if (const auto strong = weak.data()) {
+-				strong->deleteLater();
+-			}
+-		});
+-		FitMenuToggle(result.get());
+-		return base::unique_qptr<Ui::Menu::ItemBase>(std::move(result));
+ 	} else if (element.custom) {
+-		return base::make_unique_q<IconMenuAction>(
++		result = base::make_unique_q<IconMenuAction>(
+ 			parent,
+ 			st,
+-			element.action,
++			element.text,
++			nullptr,
+ 			element.custom);
++	} else {
++		result = base::make_unique_q<Ui::Menu::Action>(
++			parent,
++			st,
++			element.text,
++			nullptr,
++			element.icon,
++			element.icon);
+ 	}
+-	return base::make_unique_q<Ui::Menu::Action>(
+-		parent,
+-		st,
+-		element.action,
+-		element.icon,
+-		element.icon);
++	const auto original = element.action;
++	result->setCheckable(element.checkable);
++	result->setChecked(element.checked);
++	result->setEnabled(original->isEnabled());
++	result->setPreventClose(original->preventClose());
++	const auto weak = QPointer<Ui::Menu::ItemBase>(original.get());
++	result->setActionTriggered([=] {
++		if (const auto strong = weak.data()) {
++			strong->trigger();
++		}
++	});
++	if (element.kind == ElementKind::Toggle) {
++		FitToggleNow(static_cast<Ui::Menu::Toggle*>(result.get()));
++	}
++	return result;
+ }
+ 
+ [[nodiscard]] base::unique_qptr<Ui::Menu::ItemBase> MakeSeparator(
+ 		not_null<Ui::Menu::Menu*> parent,
+ 		const style::MenuSeparator *separator) {
+-	const auto action = new QAction(parent);
+-	action->setSeparator(true);
+ 	return base::make_unique_q<Ui::Menu::Separator>(
+ 		parent,
+ 		parent->st(),
+-		separator ? *separator : parent->st().separator,
+-		action);
++		separator ? *separator : parent->st().separator);
+ }
+ 
+-[[nodiscard]] not_null<QAction*> MakeSubmenuAction(
++[[nodiscard]] base::unique_qptr<Ui::Menu::ItemBase> MakeSubmenuItem(
+ 		not_null<Ui::Menu::Menu*> parent,
+-		const QString &title) {
+-	const auto action = new QAction(Lower(title), parent);
+-	action->setMenu(Ui::CreateChild<QMenu>(parent.get()));
+-	return action;
++		const style::Menu &st,
++		const Node &node) {
++	return base::make_unique_q<Ui::Menu::Action>(
++		parent,
++		st,
++		Lower(node.title),
++		nullptr,
++		node.icon,
++		node.icon);
+ }
+ 
+ void Fill(
+@@ -604,11 +615,11 @@ void Fill(
+ 
+ void FillSubmenu(
+ 		not_null<Ui::PopupMenu*> menu,
+-		not_null<QAction*> action,
++		not_null<Ui::Menu::ItemBase*> item,
+ 		const Node &node,
+ 		const style::Menu &topSt,
+ 		const std::vector<Element> &elements) {
+-	const auto submenu = menu->ensureSubmenu(action, menu->st());
++	const auto submenu = menu->ensureSubmenu(item, menu->st());
+ 	Fill(submenu, node.children, topSt, elements);
+ }
+ 
+@@ -622,19 +633,14 @@ void Fill(
+ 		if (node.type == Node::Type::Separator) {
+ 			menu->addSeparator(node.separator);
+ 		} else if (node.type == Node::Type::Submenu) {
+-			const auto action = MakeSubmenuAction(raw, node.title);
+-			menu->addAction(base::make_unique_q<Ui::Menu::Action>(
+-				raw,
+-				raw->st(),
+-				action,
+-				node.icon,
+-				node.icon));
+-			FillSubmenu(menu, action, node, topSt, elements);
++			const auto item = menu->addAction(
++				MakeSubmenuItem(raw, raw->st(), node));
++			FillSubmenu(menu, item, node, topSt, elements);
+ 		} else {
+ 			const auto &element = elements[node.element];
+-			menu->addAction(MakeItem(raw, topSt, element));
++			const auto item = menu->addAction(MakeItem(raw, topSt, element));
+ 			if (element.submenu && element.fill) {
+-				element.fill(menu->ensureSubmenu(element.action, menu->st()));
++				element.fill(menu->ensureSubmenu(item, menu->st()));
+ 			}
+ 		}
+ 	}
+@@ -646,36 +652,20 @@ void Realize(
+ 		std::vector<Element> &elements) {
+ 	const auto raw = menu->menu();
+ 	const auto &topSt = raw->st();
+-	auto keep = base::flat_set<not_null<QAction*>>();
+-	auto moved = base::flat_set<not_null<QAction*>>();
+-	for (auto &element : elements) {
++	auto keep = base::flat_set<not_null<Ui::Menu::ItemBase*>>();
++	for (const auto &element : elements) {
+ 		if (element.kind == ElementKind::Fixed && !element.hidden) {
+ 			keep.emplace(element.action);
+-			continue;
+-		}
+-		QObject::disconnect(
+-			element.action.get(),
+-			&QAction::changed,
+-			nullptr,
+-			nullptr);
+-		if (element.hidden) {
+-			continue;
+-		}
+-		moved.emplace(element.action);
+-		if (element.action->parent() != raw.get()) {
+-			continue;
+-		} else if (element.kind == ElementKind::Toggle) {
+-			element.action->setParent(nullptr);
+-		} else {
+-			element.action->setParent(menu.get());
+ 		}
+ 	}
+-	for (auto i = int(raw->actions().size()); i != 0;) {
+-		const auto action = raw->actions()[--i];
+-		if (moved.contains(action)) {
++	for (auto i = int(raw->items().size()); i != 0;) {
++		const auto item = raw->items()[--i].get();
++		if (keep.contains(item)) {
++			continue;
++		} else if (item->isSeparator()) {
+ 			raw->removeAction(i);
+-		} else if (!keep.contains(action)) {
+-			menu->removeAction(i);
++		} else {
++			raw->takeAction(i).release();
+ 		}
+ 	}
+ 	auto position = 0;
+@@ -685,29 +675,24 @@ void Realize(
+ 				position++,
+ 				MakeSeparator(raw, node.separator));
+ 		} else if (node.type == Node::Type::Submenu) {
+-			const auto action = MakeSubmenuAction(raw, node.title);
+-			raw->insertAction(
++			const auto item = raw->insertAction(
+ 				position++,
+-				base::make_unique_q<Ui::Menu::Action>(
+-					raw,
+-					topSt,
+-					action,
+-					node.icon,
+-					node.icon));
+-			FillSubmenu(menu, action, node, topSt, elements);
++				MakeSubmenuItem(raw, topSt, node));
++			FillSubmenu(menu, item, node, topSt, elements);
+ 		} else {
+ 			const auto &element = elements[node.element];
+ 			if (element.kind == ElementKind::Fixed) {
+ 				++position;
+-			} else {
+-				raw->insertAction(position++, MakeItem(raw, topSt, element));
++				continue;
++			}
++			const auto item = raw->insertAction(
++				position++,
++				MakeItem(raw, topSt, element));
++			if (element.submenu && element.fill) {
++				element.fill(menu->ensureSubmenu(item, menu->st()));
++			} else if (element.submenu) {
++				menu->moveSubmenu(element.action, item);
+ 			}
+-		}
+-	}
+-	const auto &actions = raw->actions();
+-	for (auto i = 0; i != int(actions.size()); ++i) {
+-		if (const auto item = raw->itemForAction(actions[i])) {
+-			item->setIndex(i);
+ 		}
+ 	}
+ }
+@@ -727,8 +712,8 @@ void Realize(
+ 	return std::nullopt;
+ }
+ 
+-[[nodiscard]] Ui::PopupMenu *FindPopup(not_null<QAction*> action) {
+-	for (auto object = action->parent(); object; object = object->parent()) {
++[[nodiscard]] Ui::PopupMenu *FindPopup(not_null<Ui::Menu::ItemBase*> item) {
++	for (auto object = item->parent(); object; object = object->parent()) {
+ 		if (const auto popup = dynamic_cast<Ui::PopupMenu*>(object)) {
+ 			return popup;
+ 		}
+@@ -791,14 +776,12 @@ void CloseSubmenus(not_null<Ui::PopupMenu*> menu) {
+ 	const auto raw = menu->menu();
+ 	raw->setMouseSelectionFrozen(false);
+ 	raw->setChildShownAction(nullptr);
+-	const auto &actions = raw->actions();
+-	for (auto i = 0; i != int(actions.size()); ++i) {
+-		const auto action = actions[i];
+-		const auto item = raw->itemForAction(action);
+-		if (item
+-			&& item->isEnabled()
+-			&& !action->isSeparator()
+-			&& !action->menu()) {
++	const auto &items = raw->items();
++	for (auto i = 0; i != int(items.size()); ++i) {
++		const auto item = items[i].get();
++		if (item->isEnabled()
++			&& !item->isSeparator()
++			&& !item->hasSubmenu()) {
+ 			raw->setSelected(i, true);
+ 			break;
+ 		}
+@@ -876,7 +859,7 @@ struct MenuScope::State {
+ 	std::optional<MenuKind> kind;
+ 	int context = -1;
+ 	PeerData *peer = nullptr;
+-	QPointer<QAction> last;
++	QPointer<Ui::Menu::ItemBase> last;
+ };
+ 
+ const style::MenuSeparator &MenuSeparatorFor(
+@@ -897,14 +880,11 @@ const style::MenuSeparator &MenuSeparatorFor(
+ }
+ 
+ void FitMenuToggle(not_null<Ui::Menu::Toggle*> item) {
+-	QObject::connect(item->action(), &QAction::changed, item, [=] {
+-		FitToggleNow(item);
+-	});
+ 	FitToggleNow(item);
+ }
+ 
+-QAction *TagMenuAction(
+-		QAction *action,
++Ui::Menu::ItemBase *TagMenuAction(
++		Ui::Menu::ItemBase *action,
+ 		const QString &key,
+ 		const style::icon *icon) {
+ 	if (action) {
+@@ -918,8 +898,8 @@ QAction *TagMenuAction(
+ 	return action;
+ }
+ 
+-QAction *TagMenuAction(
+-		QAction *action,
++Ui::Menu::ItemBase *TagMenuAction(
++		Ui::Menu::ItemBase *action,
+ 		const QString &key,
+ 		std::shared_ptr<const MenuIcon> custom) {
+ 	if (action) {
+@@ -930,8 +910,8 @@ QAction *TagMenuAction(
+ 	return action;
+ }
+ 
+-QAction *TagMenuSubmenu(
+-		QAction *action,
++Ui::Menu::ItemBase *TagMenuSubmenu(
++		Ui::Menu::ItemBase *action,
+ 		const QString &key,
+ 		Fn<void(not_null<Ui::PopupMenu*>)> fill) {
+ 	if (action) {
+@@ -943,9 +923,9 @@ QAction *TagMenuSubmenu(
+ }
+ 
+ void TagLastMenuAction(not_null<Ui::PopupMenu*> menu, const QString &key) {
+-	const auto &actions = menu->actions();
+-	if (!actions.empty()) {
+-		TagMenuAction(actions.back(), key);
++	const auto &items = menu->menu()->items();
++	if (!items.empty()) {
++		TagMenuAction(items.back().get(), key);
+ 	}
+ }
+ 
+@@ -992,7 +972,7 @@ MenuScope::MenuScope(
+ 	const Ui::Menu::MenuCallback &callback)
+ : _state(std::make_shared<State>())
+ , _callback([state = _state, callback](
+-		Ui::Menu::MenuCallback::Args &&args) -> QAction* {
++		Ui::Menu::MenuCallback::Args &&args) -> Ui::Menu::ItemBase* {
+ 	const auto plain = !args.isSeparator
+ 		&& !args.separatorSt
+ 		&& !args.make
+@@ -1026,8 +1006,10 @@ void MenuScope::apply() const {
+ 		return;
+ 	}
+ 	const auto popup = FindPopup(last);
+-	if (!popup
+-		|| !ranges::contains(popup->actions(), not_null<QAction*>(last))) {
++	if (!popup || !ranges::any_of(popup->menu()->items(), [&](
++			const base::unique_qptr<Ui::Menu::ItemBase> &item) {
++		return (item.get() == last);
++	})) {
+ 		return;
+ 	}
+ 	if (const auto peer = _state->peer) {
 diff --git a/Telegram/SourceFiles/tele/tele_menu_registry.cpp b/Telegram/SourceFiles/tele/tele_menu_registry.cpp
 index 93e0afc25731cfba786943a51b3733efacc2b7a6..cd4d74bcc4e330a2826acc4b4725b5d92540ced4 100644
 --- a/Telegram/SourceFiles/tele/tele_menu_registry.cpp
@@ -511,10 +965,26 @@ index 0000000000000000000000000000000000000000..cfb371c045dc0e0dcbb714232146b6c0
 +
 +}
 diff --git a/Telegram/SourceFiles/tele/tele_shot.cpp b/Telegram/SourceFiles/tele/tele_shot.cpp
-index 72ab1a6c0a9e6e46a9366d5bd0622a694031ffa8..d4d0ea423c71f4fb0dbda11b817c4a0799b479a3 100644
+index 72ab1a6c0a9e6e46a9366d5bd0622a694031ffa8..d2ba3e692854a6b19d68609e44df59c9d1ccf589 100644
 --- a/Telegram/SourceFiles/tele/tele_shot.cpp
 +++ b/Telegram/SourceFiles/tele/tele_shot.cpp
-@@ -1908,6 +1908,31 @@ void InsertShotAction(
+@@ -1886,7 +1886,7 @@ void InsertShotAction(
+ 	const auto icon = &st::menuIconPhoto;
+ 	const auto select = tr::lng_context_select_msg(tr::now);
+ 	const auto clear = tr::lng_context_clear_selection(tr::now);
+-	const auto &actions = menu->actions();
++	const auto &actions = menu->menu()->items();
+ 	auto position = -1;
+ 	for (auto i = int(actions.size()); i != 0;) {
+ 		const auto label = actions[--i]->text();
+@@ -1903,11 +1903,37 @@ void InsertShotAction(
+ 	menu->insertAction(position, base::make_unique_q<Ui::Menu::Action>(
+ 		raw,
+ 		menu->st().menu,
+-		Ui::Menu::CreateAction(raw, text, std::move(callback)),
++		text,
++		std::move(callback),
+ 		icon,
  		icon));
  }
  
@@ -546,7 +1016,7 @@ index 72ab1a6c0a9e6e46a9366d5bd0622a694031ffa8..d4d0ea423c71f4fb0dbda11b817c4a07
  void AddShot(
  		not_null<Ui::PopupMenu*> menu,
  		not_null<Window::SessionController*> controller,
-@@ -1916,26 +1941,12 @@ void AddShot(
+@@ -1916,26 +1942,12 @@ void AddShot(
  		int chatWidth,
  		Fn<void()> clearSelection,
  		Fn<bool(not_null<HistoryItem*>)> displayed) {
@@ -575,7 +1045,7 @@ index 72ab1a6c0a9e6e46a9366d5bd0622a694031ffa8..d4d0ea423c71f4fb0dbda11b817c4a07
  	});
  }
  
-@@ -1947,6 +1958,35 @@ bool ShotHides(
+@@ -1947,6 +1959,35 @@ bool ShotHides(
  	return FlagsFor(view).hidden & uint16(part);
  }
  

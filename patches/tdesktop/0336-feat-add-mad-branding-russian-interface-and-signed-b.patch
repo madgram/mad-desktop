@@ -40,7 +40,7 @@ Subject: [PATCH] feat: add mad branding russian interface and signed badges
  .../tele/scripting/tele_script_catalog.cpp    |    2 +-
  .../tele/scripting/tele_script_dialogs.cpp    |    2 +-
  .../tele/scripting/tele_script_groupcalls.cpp |   16 +-
- .../tele/scripting/tele_script_hooks.cpp      |   40 +-
+ .../tele/scripting/tele_script_hooks.cpp      |   50 +-
  .../tele/scripting/tele_script_inline.cpp     |    8 +-
  .../tele/scripting/tele_script_instance.cpp   |    2 +-
  .../tele/scripting/tele_script_manager.cpp    |  192 +-
@@ -68,7 +68,7 @@ Subject: [PATCH] feat: add mad branding russian interface and signed badges
  .../SourceFiles/tele/tele_chats_selection.cpp |   10 +-
  .../SourceFiles/tele/tele_confirm_send.cpp    |    2 +-
  .../SourceFiles/tele/tele_copy_markdown.cpp   |    4 +-
- Telegram/SourceFiles/tele/tele_counters.cpp   |    2 +-
+ Telegram/SourceFiles/tele/tele_counters.cpp   |    6 +-
  Telegram/SourceFiles/tele/tele_crash.cpp      |    4 +-
  Telegram/SourceFiles/tele/tele_debug_logs.cpp |    8 +-
  .../SourceFiles/tele/tele_delete_fail.cpp     |    2 +-
@@ -81,7 +81,7 @@ Subject: [PATCH] feat: add mad branding russian interface and signed badges
  .../SourceFiles/tele/tele_drafts_section.cpp  |   48 +-
  .../SourceFiles/tele/tele_edit_history.cpp    |    2 +-
  .../tele/tele_edit_history_section.cpp        |   10 +-
- .../SourceFiles/tele/tele_failed_sends.cpp    |    2 +-
+ .../SourceFiles/tele/tele_failed_sends.cpp    |    5 +-
  .../SourceFiles/tele/tele_full_preview.cpp    |    6 +-
  Telegram/SourceFiles/tele/tele_ghost.cpp      |   14 +-
  .../SourceFiles/tele/tele_ghost_pending.cpp   |    2 +-
@@ -129,7 +129,7 @@ Subject: [PATCH] feat: add mad branding russian interface and signed badges
  Telegram/SourceFiles/tele/tele_mad_badges.h   |   43 +
  .../SourceFiles/tele/tele_mad_registry.cpp    |  203 ++
  Telegram/SourceFiles/tele/tele_mad_registry.h |   50 +
- .../SourceFiles/tele/tele_menu_editor.cpp     |   54 +-
+ .../SourceFiles/tele/tele_menu_editor.cpp     |   95 +-
  .../SourceFiles/tele/tele_menu_registry.cpp   |  236 +-
  .../SourceFiles/tele/tele_message_menu.cpp    |   12 +-
  .../SourceFiles/tele/tele_mtp_console.cpp     |   10 +-
@@ -146,7 +146,7 @@ Subject: [PATCH] feat: add mad branding russian interface and signed badges
  Telegram/SourceFiles/tele/tele_peek.cpp       |   26 +-
  Telegram/SourceFiles/tele/tele_peer_id.cpp    |   24 +-
  Telegram/SourceFiles/tele/tele_pin_sets.cpp   |    6 +-
- .../SourceFiles/tele/tele_profile_preview.cpp |    4 +-
+ .../SourceFiles/tele/tele_profile_preview.cpp |   10 +-
  .../tele/tele_punctual_scheduled.cpp          |    3 +-
  Telegram/SourceFiles/tele/tele_quick_view.cpp |    4 +-
  .../SourceFiles/tele/tele_rate_limits.cpp     |   42 +-
@@ -162,7 +162,7 @@ Subject: [PATCH] feat: add mad branding russian interface and signed badges
  .../SourceFiles/tele/tele_settings_io_box.cpp |   78 +-
  Telegram/SourceFiles/tele/tele_shot.cpp       |   26 +-
  .../SourceFiles/tele/tele_show_pinned.cpp     |    4 +-
- Telegram/SourceFiles/tele/tele_silent.cpp     |    6 +-
+ Telegram/SourceFiles/tele/tele_silent.cpp     |   10 +-
  .../SourceFiles/tele/tele_stars_tools.cpp     |   22 +-
  Telegram/SourceFiles/tele/tele_start_menu.cpp |    4 +-
  .../tele/tele_sticker_captions.cpp            |    4 +-
@@ -193,7 +193,7 @@ Subject: [PATCH] feat: add mad branding russian interface and signed badges
  .../window/window_restore_shell.cpp           |    2 +-
  .../window/window_saved_windows.cpp           |    2 +-
  Telegram/cmake/mad_tests.cmake                |   13 +
- 189 files changed, 5032 insertions(+), 1841 deletions(-)
+ 189 files changed, 5068 insertions(+), 1873 deletions(-)
  create mode 100644 Telegram/Resources/art/mad.png
  create mode 100644 Telegram/Resources/langs/mad_ru.json
  create mode 100644 Telegram/SourceFiles/tele/tele_mad_badges.cpp
@@ -12382,7 +12382,7 @@ index 8b953a2d41aad15c5d10b1fa49df9d8896628154..6f633e5f55ebf4c7d27d71a71d3d2b55
  		}
  		if (joinAs) {
 diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_hooks.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_hooks.cpp
-index 6c534dff5001ecdb467f4e1968f47c1cc675cdf3..4db6b9f41483cb765c0e1a03094ab7602f654e90 100644
+index 6c534dff5001ecdb467f4e1968f47c1cc675cdf3..4c66a99f4a2da790a5c3026b2ce467892a0c8fda 100644
 --- a/Telegram/SourceFiles/tele/scripting/tele_script_hooks.cpp
 +++ b/Telegram/SourceFiles/tele/scripting/tele_script_hooks.cpp
 @@ -529,7 +529,7 @@ void Fetch(
@@ -12475,6 +12475,51 @@ index 6c534dff5001ecdb467f4e1968f47c1cc675cdf3..4db6b9f41483cb765c0e1a03094ab760
  				QDir::toNativeSeparators(path));
  		}
  	}
+@@ -2244,7 +2242,7 @@ bool Host::interceptSendMessage(
+ 			.peer = peer,
+ 			.replyTo = replyTo,
+ 			.scheduled = message.action.options.scheduled,
+-			.silent = message.action.options.silent,
++			.silent = message.action.options.silent.value_or(false),
+ 		},
+ 		.initialReplyTo = replyTo,
+ 		.replay = [=](const SendData &data) {
+@@ -2299,7 +2297,7 @@ bool Host::interceptSendFiles(
+ 			.peer = peer,
+ 			.replyTo = replyTo,
+ 			.scheduled = action.options.scheduled,
+-			.silent = action.options.silent,
++			.silent = action.options.silent.value_or(false),
+ 			.files = std::move(files),
+ 		},
+ 		.initialReplyTo = replyTo,
+@@ -2332,7 +2330,7 @@ bool Host::interceptSendExisting(
+ 			.peer = peer,
+ 			.replyTo = replyTo,
+ 			.scheduled = message.action.options.scheduled,
+-			.silent = message.action.options.silent,
++			.silent = message.action.options.silent.value_or(false),
+ 			.document = document,
+ 			.photo = photo,
+ 		},
+@@ -2375,7 +2373,7 @@ bool Host::interceptSendInline(
+ 			.peer = peer,
+ 			.replyTo = replyTo,
+ 			.scheduled = action.options.scheduled,
+-			.silent = action.options.silent,
++			.silent = action.options.silent.value_or(false),
+ 			.document = result->document(),
+ 			.inlineResult = InlineSendInfo{
+ 				.bot = bot->id,
+@@ -2426,7 +2424,7 @@ bool Host::interceptForward(
+ 			.kind = u"forward"_q,
+ 			.peer = peer,
+ 			.scheduled = action.options.scheduled,
+-			.silent = action.options.silent,
++			.silent = action.options.silent.value_or(false),
+ 			.forwards = ids,
+ 		},
+ 		.replay = [=](const SendData &data) {
 @@ -2941,13 +2939,13 @@ QString ScriptInstallTarget(const QString &fileName) {
  QString InstallScript(const QString &fileName, const QByteArray &content) {
  	const auto target = ScriptInstallTarget(fileName);
@@ -14574,10 +14619,10 @@ index 21c3a2ddfb14d82a1d9dd62122c5cb6405d1f9bf..4b7368078b4d67b398b23fab890cc169
  	}, &st::menuIconCopy);
  }
 diff --git a/Telegram/SourceFiles/tele/tele_counters.cpp b/Telegram/SourceFiles/tele/tele_counters.cpp
-index 88dec2179e1a8d1cdcae8570320d96c77fb2fee0..43a487d7c1c5ef69a39c340885613815d0b14528 100644
+index 88dec2179e1a8d1cdcae8570320d96c77fb2fee0..22f0f68255585dbbe076545fd3807068a7a6c1a4 100644
 --- a/Telegram/SourceFiles/tele/tele_counters.cpp
 +++ b/Telegram/SourceFiles/tele/tele_counters.cpp
-@@ -124,7 +124,7 @@ void AddAccountCounterAction(
+@@ -124,12 +124,12 @@ void AddAccountCounterAction(
  		auto result = base::make_unique_q<Ui::Menu::Toggle>(
  			menu->menu(),
  			menu->st().menu,
@@ -14586,6 +14631,13 @@ index 88dec2179e1a8d1cdcae8570320d96c77fb2fee0..43a487d7c1c5ef69a39c340885613815
  			[=] { SetUncounted(session, !uncounted); },
  			&st::menuIconMarkUnread,
  			&st::menuIconMarkUnread);
+-		result->action()->setCheckable(true);
+-		result->action()->setChecked(uncounted);
++		result->setCheckable(true);
++		result->setChecked(uncounted);
+ 		FitMenuToggle(result.get());
+ 		return base::unique_qptr<Ui::Menu::ItemBase>(std::move(result));
+ 	} });
 diff --git a/Telegram/SourceFiles/tele/tele_crash.cpp b/Telegram/SourceFiles/tele/tele_crash.cpp
 index 603b7ad428dbae61e0a0ec7fdb9b82e2a7740b78..da1064db69f073fb64341af1c5e55a8cfb67b8a6 100644
 --- a/Telegram/SourceFiles/tele/tele_crash.cpp
@@ -15641,10 +15693,20 @@ index b6c3e2100881edfc24456c96663221db230a19a2..baac65acd0d46be835caced8af817a07
  		? tr::lng_saved_messages(tr::now)
  		: _peer->name();
 diff --git a/Telegram/SourceFiles/tele/tele_failed_sends.cpp b/Telegram/SourceFiles/tele/tele_failed_sends.cpp
-index 63047accb6f80259984db15e30ac3dfe0b54c795..43995e8218740bf2bd387f8107fb70c646992a82 100644
+index 63047accb6f80259984db15e30ac3dfe0b54c795..67c3bd21edd1caaf0227198451e1c7bdff3686c4 100644
 --- a/Telegram/SourceFiles/tele/tele_failed_sends.cpp
 +++ b/Telegram/SourceFiles/tele/tele_failed_sends.cpp
-@@ -184,7 +184,7 @@ void AddRetryFailedActions(
+@@ -128,7 +128,8 @@ void InsertAction(
+ 	menu->insertAction(position, base::make_unique_q<Ui::Menu::Action>(
+ 		raw,
+ 		menu->st().menu,
+-		Ui::Menu::CreateAction(raw, text, std::move(callback)),
++		text,
++		std::move(callback),
+ 		icon,
+ 		icon));
+ }
+@@ -184,7 +185,7 @@ void AddRetryFailedActions(
  		}
  	});
  	if (Retryable(history).size() > 1) {
@@ -20479,7 +20541,7 @@ index 0000000000000000000000000000000000000000..236e5aa9370a4613545a4328d6281045
 +
 +}
 diff --git a/Telegram/SourceFiles/tele/tele_menu_editor.cpp b/Telegram/SourceFiles/tele/tele_menu_editor.cpp
-index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..a50695624a0692855c0537137076e196666abbf9 100644
+index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..d401a8e9ba52ccb697fcd3b30ed60bdb941de871 100644
 --- a/Telegram/SourceFiles/tele/tele_menu_editor.cpp
 +++ b/Telegram/SourceFiles/tele/tele_menu_editor.cpp
 @@ -51,7 +51,7 @@ struct State {
@@ -20585,7 +20647,143 @@ index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..a50695624a0692855c0537137076e196
  	const auto &font = st::normalFont;
  	resize(
  		font->width(_text) + font->height * 2,
-@@ -1977,7 +1977,7 @@ void Preview::paintEvent(QPaintEvent *e) {
+@@ -1473,7 +1473,7 @@ private:
+ 	struct Level {
+ 		base::unique_qptr<MenuFrame> frame;
+ 		Ui::Menu::Menu *menu = nullptr;
+-		base::flat_map<QAction*, Path> paths;
++		base::flat_map<Ui::Menu::ItemBase*, Path> paths;
+ 		Path path;
+ 		int top = 0;
+ 	};
+@@ -1491,13 +1491,13 @@ private:
+ 		not_null<Ui::Menu::Menu*> menu,
+ 		const MenuLayout &list,
+ 		const Path &prefix,
+-		base::flat_map<QAction*, Path> &paths,
++		base::flat_map<Ui::Menu::ItemBase*, Path> &paths,
+ 		bool top);
+ 	[[nodiscard]] Ui::Menu::Menu *levelMenu(int level) const;
+-	[[nodiscard]] const base::flat_map<QAction*, Path> *levelPaths(
++	[[nodiscard]] const base::flat_map<Ui::Menu::ItemBase*, Path> *levelPaths(
+ 		int level) const;
+ 	void setupMenu(not_null<Ui::Menu::Menu*> menu, int level);
+-	void clicked(int level, QAction *action);
++	void clicked(int level, Ui::Menu::ItemBase *action);
+ 	void open(int level, const Path &path);
+ 	void closeFrom(int level);
+ 	[[nodiscard]] QRect stripRect() const;
+@@ -1512,7 +1512,7 @@ private:
+ 	Ui::ScrollArea *_scroll = nullptr;
+ 	const not_null<MenuFrame*> _mainFrame;
+ 	const not_null<Ui::Menu::Menu*> _main;
+-	base::flat_map<QAction*, Path> _mainPaths;
++	base::flat_map<Ui::Menu::ItemBase*, Path> _mainPaths;
+ 	std::vector<Level> _levels;
+ 	bool _pending = false;
+ 	bool _restoring = false;
+@@ -1551,7 +1551,7 @@ Preview::Widths Preview::NaturalWidths(not_null<State*> state) {
+ 			icon,
+ 			icon);
+ 		if (item.flags & MenuItemFlag::Submenu) {
+-			action->setMenu(Ui::CreateChild<QMenu>(menu.get()));
++			action->setHasSubmenu(true);
+ 		}
+ 	}
+ 	auto submenus = std::vector<Path>();
+@@ -1563,7 +1563,7 @@ Preview::Widths Preview::NaturalWidths(not_null<State*> state) {
+ 	}
+ 	for (const auto &title : titles) {
+ 		const auto action = menu->addAction(title, [] {});
+-		action->setMenu(Ui::CreateChild<QMenu>(menu.get()));
++		action->setHasSubmenu(true);
+ 	}
+ 	const auto column = menu->width()
+ 		+ popup.scrollPadding.left()
+@@ -1682,7 +1682,7 @@ void Preview::fill(
+ 		not_null<Ui::Menu::Menu*> menu,
+ 		const MenuLayout &list,
+ 		const Path &prefix,
+-		base::flat_map<QAction*, Path> &paths,
++		base::flat_map<Ui::Menu::ItemBase*, Path> &paths,
+ 		bool top) {
+ 	const auto shown = visible(list, prefix, top);
+ 	auto thickest = (const style::MenuSeparator*)nullptr;
+@@ -1719,13 +1719,13 @@ void Preview::fill(
+ 			icon,
+ 			icon);
+ 		if (entry->type == Type::Submenu) {
+-			action->setMenu(Ui::CreateChild<QMenu>(menu.get()));
++			action->setHasSubmenu(true);
+ 			paths.emplace(action.get(), path);
+ 		} else {
+ 			const auto item = LookupMenuItem(_state->kind, entry->key);
+ 			action->setEnabled(enabled(*entry));
+ 			if (item && (item->flags & MenuItemFlag::Submenu)) {
+-				action->setMenu(Ui::CreateChild<QMenu>(menu.get()));
++				action->setHasSubmenu(true);
+ 			}
+ 		}
+ 	}
+@@ -1739,7 +1739,7 @@ Ui::Menu::Menu *Preview::levelMenu(int level) const {
+ 		: nullptr;
+ }
+ 
+-const base::flat_map<QAction*, Path> *Preview::levelPaths(int level) const {
++const base::flat_map<Ui::Menu::ItemBase*, Path> *Preview::levelPaths(int level) const {
+ 	return (level < 0)
+ 		? &_mainPaths
+ 		: (level < int(_levels.size()))
+@@ -1756,7 +1756,7 @@ void Preview::setupMenu(not_null<Ui::Menu::Menu*> menu, int level) {
+ 	});
+ }
+ 
+-void Preview::clicked(int level, QAction *action) {
++void Preview::clicked(int level, Ui::Menu::ItemBase *action) {
+ 	if (_pending) {
+ 		return;
+ 	}
+@@ -1788,7 +1788,7 @@ void Preview::open(int level, const Path &path) {
+ 	if (!parent || !paths || !IsSubmenu(_state->layout, path)) {
+ 		return;
+ 	}
+-	auto action = (QAction*)nullptr;
++	auto action = (Ui::Menu::ItemBase*)nullptr;
+ 	for (const auto &[key, value] : *paths) {
+ 		if (value == path) {
+ 			action = key;
+@@ -1797,13 +1797,16 @@ void Preview::open(int level, const Path &path) {
+ 	if (!action) {
+ 		return;
+ 	}
+-	const auto &actions = parent->actions();
+-	const auto i = ranges::find(actions, not_null<QAction*>(action));
+-	const auto item = parent->itemForAction(not_null<QAction*>(action));
+-	if (i == end(actions) || !item) {
++	const auto &items = parent->items();
++	const auto i = ranges::find(
++		items,
++		action,
++		&base::unique_qptr<Ui::Menu::ItemBase>::get);
++	if (i == end(items)) {
+ 		return;
+ 	}
+-	const auto index = int(i - begin(actions));
++	const auto item = action;
++	const auto index = int(i - begin(items));
+ 	const auto top = item->mapTo(this, QPoint()).y();
+ 	closeFrom(level + 1);
+ 	parent->setMouseSelectionFrozen(true);
+@@ -1812,7 +1815,7 @@ void Preview::open(int level, const Path &path) {
+ 
+ 	auto frame = base::make_unique_q<MenuFrame>(this, _popup);
+ 	const auto menu = frame->menu();
+-	auto children = base::flat_map<QAction*, Path>();
++	auto children = base::flat_map<Ui::Menu::ItemBase*, Path>();
+ 	fill(menu, At(_state->layout, path).entries, path, children, false);
+ 	setupMenu(menu, level + 1);
+ 	frame->show();
+@@ -1977,7 +1980,7 @@ void Preview::paintEvent(QPaintEvent *e) {
  	p.setPen(st::windowSubTextFg);
  	p.drawText(
  		strip.marginsRemoved({ skip * 2 + icon.width(), 0, 0, 0 }),
@@ -20594,7 +20792,7 @@ index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..a50695624a0692855c0537137076e196
  		style::al_left);
  }
  
-@@ -2010,10 +2010,10 @@ void MenuEditorBox(
+@@ -2010,10 +2013,10 @@ void MenuEditorBox(
  	const auto &font = st::normalFont;
  	const auto pill = font->height * 2;
  	const auto margin = st::boxRowPadding.left() / 2;
@@ -20607,7 +20805,7 @@ index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..a50695624a0692855c0537137076e196
  		+ (font->width(presetsText) + pill)
  		+ margin / 2
  		+ pill;
-@@ -2041,7 +2041,7 @@ void MenuEditorBox(
+@@ -2041,7 +2044,7 @@ void MenuEditorBox(
  	const auto toolbar = chip->height();
  	const auto presets = Ui::CreateChild<Pill>(
  		content,
@@ -20616,7 +20814,7 @@ index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..a50695624a0692855c0537137076e196
  		nullptr,
  		toolbar);
  	const auto more = Ui::CreateChild<Pill>(
-@@ -2121,10 +2121,10 @@ void MenuEditorBox(
+@@ -2121,10 +2124,10 @@ void MenuEditorBox(
  				apply(MenuPresetLayout(kind, preset));
  			});
  		};
@@ -20631,7 +20829,7 @@ index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..a50695624a0692855c0537137076e196
  		popupBelow(presets);
  	});
  	const auto copy = [=] {
-@@ -2132,7 +2132,7 @@ void MenuEditorBox(
+@@ -2132,7 +2135,7 @@ void MenuEditorBox(
  		QGuiApplication::clipboard()->setText(text);
  		ShowCopiedToast(
  			box,
@@ -20640,7 +20838,7 @@ index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..a50695624a0692855c0537137076e196
  			{ text });
  	};
  	const auto paste = [=] {
-@@ -2142,7 +2142,7 @@ void MenuEditorBox(
+@@ -2142,7 +2145,7 @@ void MenuEditorBox(
  		} else {
  			ShowTeleToast(
  				box,
@@ -20649,7 +20847,7 @@ index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..a50695624a0692855c0537137076e196
  		}
  	};
  	more->setClickedCallback([=] {
-@@ -2150,11 +2150,11 @@ void MenuEditorBox(
+@@ -2150,11 +2153,11 @@ void MenuEditorBox(
  			more,
  			st::popupMenuWithIcons);
  		(*presetsMenu)->addAction(
@@ -20663,7 +20861,7 @@ index 2d836619cdcdf3cb355f391d64fc439fb6f11e57..a50695624a0692855c0537137076e196
  			paste,
  			&st::menuIconImportTheme);
  		popupBelow(more);
-@@ -2206,7 +2206,7 @@ void MenuEditorBox(
+@@ -2206,7 +2209,7 @@ void MenuEditorBox(
  	box->addButton(tr::lng_cancel(), [=] {
  		box->closeBox();
  	});
@@ -22315,9 +22513,22 @@ index b68586c9e1643934e859d2be6617a6bee57e099b..d2875958b7a3ce844417c25db47c55c5
  			&st::menuIconReorder);
  	}
 diff --git a/Telegram/SourceFiles/tele/tele_profile_preview.cpp b/Telegram/SourceFiles/tele/tele_profile_preview.cpp
-index 9d179d703c50ea6b109bf4db8f005eecf15631aa..2a5d0701b53a3f579d7c6f3c88b4221a2a586e03 100644
+index 9d179d703c50ea6b109bf4db8f005eecf15631aa..4bcdfdbd3c4d246efff758698c6bcc18756050eb 100644
 --- a/Telegram/SourceFiles/tele/tele_profile_preview.cpp
 +++ b/Telegram/SourceFiles/tele/tele_profile_preview.cpp
+@@ -66,9 +66,9 @@ void AddFormatToggle(
+ 		[=] { option->set(!option->value()); },
+ 		icon,
+ 		icon);
+-	item->action()->setCheckable(true);
+-	item->action()->setChecked(option->value());
+-	item->action()->setEnabled(enabled);
++	item->setCheckable(true);
++	item->setChecked(option->value());
++	item->setEnabled(enabled);
+ 	FitMenuToggle(item.get());
+ 	menu->addAction(std::move(item));
+ }
 @@ -162,7 +162,7 @@ object_ptr<Ui::RpWidget> CreateProfilePreview(
  			}));
  	}
@@ -23227,7 +23438,7 @@ index 74c1dce3a1240e2ce3fa32ab1cf829586903269c..544cbc0d09b49e0321212b91c0625c38
  		if (!strong) {
  			return;
 diff --git a/Telegram/SourceFiles/tele/tele_silent.cpp b/Telegram/SourceFiles/tele/tele_silent.cpp
-index 1363d59fe64a101752a40c2d330e13b36fa185d2..6e8e2d02332e697a182ef22c2683b08f2cd87022 100644
+index 1363d59fe64a101752a40c2d330e13b36fa185d2..2a80dbe302384c47cb7bf15f7f3c7c026942cd4b 100644
 --- a/Telegram/SourceFiles/tele/tele_silent.cpp
 +++ b/Telegram/SourceFiles/tele/tele_silent.cpp
 @@ -214,7 +214,7 @@ rpl::producer<QString> SilentPlaceholder(
@@ -23248,7 +23459,7 @@ index 1363d59fe64a101752a40c2d330e13b36fa185d2..6e8e2d02332e697a182ef22c2683b08f
  		: tr::lng_send_silent_message(tr::now);
  }
  
-@@ -254,7 +254,7 @@ void AddSilentChatAction(
+@@ -254,12 +254,12 @@ void AddSilentChatAction(
  		auto result = base::make_unique_q<Ui::Menu::Toggle>(
  			menu->menu(),
  			menu->st().menu,
@@ -23257,6 +23468,13 @@ index 1363d59fe64a101752a40c2d330e13b36fa185d2..6e8e2d02332e697a182ef22c2683b08f
  			[=] { SetSilentInChat(peer, !silent); },
  			&st::menuIconMute,
  			&st::menuIconMute);
+-		result->action()->setCheckable(true);
+-		result->action()->setChecked(silent);
++		result->setCheckable(true);
++		result->setChecked(silent);
+ 		FitMenuToggle(result.get());
+ 		return base::unique_qptr<Ui::Menu::ItemBase>(std::move(result));
+ 	} });
 diff --git a/Telegram/SourceFiles/tele/tele_stars_tools.cpp b/Telegram/SourceFiles/tele/tele_stars_tools.cpp
 index a6263b1fe1e984d1d1b57ae6fdc67e71bf08f672..4262f8ae042e91a05407b5242ce01694f758a891 100644
 --- a/Telegram/SourceFiles/tele/tele_stars_tools.cpp

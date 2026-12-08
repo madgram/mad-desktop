@@ -20,15 +20,15 @@ Subject: [PATCH] feat: let scripts give their menu items icons
  .../tele/scripting/tele_script_section.h      |   3 +
  .../tele/scripting/tele_script_stories.cpp    |  21 +-
  .../tele/scripting/tele_script_typings.cpp    |   9 +-
- .../tele/scripting/tele_script_widgets.cpp    |   6 +-
+ .../tele/scripting/tele_script_widgets.cpp    |  11 +-
  .../tele/scripting/tele_script_widgets.h      |   5 +
  Telegram/SourceFiles/tele/tele_menu_apply.cpp |  29 +-
- Telegram/SourceFiles/tele/tele_menu_apply.h   |   6 +
- Telegram/SourceFiles/tele/tele_menu_icon.cpp  | 373 +++++++++++
- Telegram/SourceFiles/tele/tele_menu_icon.h    |  77 +++
+ Telegram/SourceFiles/tele/tele_menu_apply.h   |  15 +-
+ Telegram/SourceFiles/tele/tele_menu_icon.cpp  | 372 +++++++++++
+ Telegram/SourceFiles/tele/tele_menu_icon.h    |  78 +++
  .../SourceFiles/tele/tele_menu_registry.cpp   |  12 +-
  .../SourceFiles/tele/tele_menu_registry.h     |   3 +-
- 24 files changed, 1282 insertions(+), 26 deletions(-)
+ 24 files changed, 1290 insertions(+), 32 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/scripting/tele_script_icons.cpp
  create mode 100644 Telegram/SourceFiles/tele/scripting/tele_script_icons.h
  create mode 100644 Telegram/SourceFiles/tele/tele_menu_icon.cpp
@@ -1227,7 +1227,7 @@ index b1e3518431f8008a1c5499f6b18bd91942a5a1f6..bbad9c116b3e075bae562782d2eaa6c9
  	return QByteArray::fromStdString(out);
  }
 diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_widgets.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_widgets.cpp
-index cdadd1fa25cbedc4f8792ba44c3ec653ebbde67a..e510f3403d7065d5a90bbae10106025af65b76a5 100644
+index cdadd1fa25cbedc4f8792ba44c3ec653ebbde67a..dd3b540865c8496e94b845785e42612e4c9f3b75 100644
 --- a/Telegram/SourceFiles/tele/scripting/tele_script_widgets.cpp
 +++ b/Telegram/SourceFiles/tele/scripting/tele_script_widgets.cpp
 @@ -1,3 +1,4 @@
@@ -1235,6 +1235,24 @@ index cdadd1fa25cbedc4f8792ba44c3ec653ebbde67a..e510f3403d7065d5a90bbae10106025a
  #include "tele/scripting/tele_script_widgets.h"
  
  #include "ui/abstract_button.h"
+@@ -281,7 +282,7 @@ struct Change {
+ 	std::optional<bool> wasVisible;
+ 	std::optional<Ui::Text::String> wasText;
+ 	std::vector<QPointer<QWidget>> added;
+-	QPointer<QAction> action;
++	QPointer<Ui::Menu::ItemBase> action;
+ 	Fn<void()> gone;
+ };
+ 
+@@ -294,7 +295,7 @@ void Undo(Change &change) {
+ 	if (const auto action = change.action.data()) {
+ 		if (const auto menu = dynamic_cast<Ui::PopupMenu*>(
+ 				change.widget.data())) {
+-			const auto &actions = menu->actions();
++			const auto &actions = menu->menu()->items();
+ 			for (auto i = 0; i != int(actions.size()); ++i) {
+ 				if (actions[i].get() == action) {
+ 					menu->removeAction(i);
 @@ -593,6 +594,7 @@ bool AddMenuAction(
  		int key,
  		int id,
@@ -1243,14 +1261,15 @@ index cdadd1fa25cbedc4f8792ba44c3ec653ebbde67a..e510f3403d7065d5a90bbae10106025a
  		Fn<void()> click,
  		Fn<void()> gone) {
  	auto widget = ById(id);
-@@ -604,7 +606,9 @@ bool AddMenuAction(
+@@ -604,7 +606,10 @@ bool AddMenuAction(
  	if (!menu) {
  		return false;
  	}
 -	const auto action = menu->addAction(text, std::move(click));
 +	const auto action = icon
 +		? AddIconMenuAction(menu, text, std::move(click), std::move(icon))
-+		: menu->addAction(text, std::move(click));
++		: not_null<Ui::Menu::ItemBase*>(
++			menu->addAction(text, std::move(click)));
  	Remember({
  		.owner = owner,
  		.key = key,
@@ -1357,10 +1376,16 @@ index 16a83217b10a0ef49468283e920990c4104bef75..483c5f42a86838e92424e18bfa081bb8
  		QAction *action,
  		const QString &key,
 diff --git a/Telegram/SourceFiles/tele/tele_menu_apply.h b/Telegram/SourceFiles/tele/tele_menu_apply.h
-index 266d048d3e2710a47f561a1960be30195284ae7e..0dd2c70196d401470e4eafbb9ffe82227efc9ff7 100644
+index 266d048d3e2710a47f561a1960be30195284ae7e..82980bb510a1c4e9d2f416bcd0e4aa34548b9ce4 100644
 --- a/Telegram/SourceFiles/tele/tele_menu_apply.h
 +++ b/Telegram/SourceFiles/tele/tele_menu_apply.h
-@@ -28,6 +28,8 @@ class Toggle;
+@@ -23,23 +23,30 @@ class PopupMenu;
+ } // namespace Ui
+ 
+ namespace Ui::Menu {
++class ItemBase;
+ class Toggle;
+ } // namespace Ui::Menu
  
  namespace Tele {
  
@@ -1369,23 +1394,32 @@ index 266d048d3e2710a47f561a1960be30195284ae7e..0dd2c70196d401470e4eafbb9ffe8222
  [[nodiscard]] const style::MenuSeparator &MenuSeparatorFor(
  	const style::Menu &st,
  	MenuSeparatorStyle style,
-@@ -38,6 +40,10 @@ QAction *TagMenuAction(
- 	QAction *action,
+ 	bool expandedNext,
+ 	bool top);
+ void FitMenuToggle(not_null<Ui::Menu::Toggle*> item);
+-QAction *TagMenuAction(
+-	QAction *action,
++Ui::Menu::ItemBase *TagMenuAction(
++	Ui::Menu::ItemBase *action,
  	const QString &key,
  	const style::icon *icon = nullptr);
-+QAction *TagMenuAction(
-+	QAction *action,
+-QAction *TagMenuSubmenu(
+-	QAction *action,
++Ui::Menu::ItemBase *TagMenuAction(
++	Ui::Menu::ItemBase *action,
 +	const QString &key,
 +	std::shared_ptr<const MenuIcon> custom);
- QAction *TagMenuSubmenu(
- 	QAction *action,
++Ui::Menu::ItemBase *TagMenuSubmenu(
++	Ui::Menu::ItemBase *action,
  	const QString &key,
+ 	Fn<void(not_null<Ui::PopupMenu*>)> fill);
+ void TagLastMenuAction(not_null<Ui::PopupMenu*> menu, const QString &key);
 diff --git a/Telegram/SourceFiles/tele/tele_menu_icon.cpp b/Telegram/SourceFiles/tele/tele_menu_icon.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..7f0024439d4059c52badc14ea24a454108cf8f11
+index 0000000000000000000000000000000000000000..4766b932bde470a77e366a3c5aae856939a711a0
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_menu_icon.cpp
-@@ -0,0 +1,373 @@
+@@ -0,0 +1,372 @@
 +#include "tele/tele_menu_icon.h"
 +
 +#include "data/data_session.h"
@@ -1646,9 +1680,10 @@ index 0000000000000000000000000000000000000000..7f0024439d4059c52badc14ea24a4541
 +IconMenuAction::IconMenuAction(
 +	not_null<Ui::Menu::Menu*> parent,
 +	const style::Menu &st,
-+	not_null<QAction*> action,
++	const QString &text,
++	Fn<void()> callback,
 +	std::shared_ptr<const MenuIcon> icon)
-+: Action(parent, st, action, nullptr, nullptr)
++: Action(parent, st, text, std::move(callback), nullptr, nullptr)
 +, _icon(std::move(icon))
 +, _paint(_icon ? _icon->bind([=] { update(); }) : MenuIcon::PaintFn()) {
 +}
@@ -1684,28 +1719,26 @@ index 0000000000000000000000000000000000000000..7f0024439d4059c52badc14ea24a4541
 +		std::shared_ptr<const MenuIcon> icon) {
 +	const auto raw = menu->menu();
 +	const auto &st = raw->st();
-+	const auto action = Ui::Menu::CreateAction(
-+		raw.get(),
-+		text,
-+		std::move(callback));
 +	if (!icon || !MenuHasIcons(st)) {
 +		return base::make_unique_q<Ui::Menu::Action>(
 +			raw,
 +			st,
-+			action,
++			text,
++			std::move(callback),
 +			nullptr,
 +			nullptr);
 +	}
 +	return base::make_unique_q<IconMenuAction>(
 +		raw,
 +		st,
-+		action,
++		text,
++		std::move(callback),
 +		std::move(icon));
 +}
 +
 +} // namespace
 +
-+not_null<QAction*> AddIconMenuAction(
++not_null<Ui::Menu::ItemBase*> AddIconMenuAction(
 +		not_null<Ui::PopupMenu*> menu,
 +		const QString &text,
 +		Fn<void()> callback,
@@ -1761,10 +1794,10 @@ index 0000000000000000000000000000000000000000..7f0024439d4059c52badc14ea24a4541
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_menu_icon.h b/Telegram/SourceFiles/tele/tele_menu_icon.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..34017698066992a1df954d8d263fb9ee68a8589d
+index 0000000000000000000000000000000000000000..5e4658bf4c7128bb8a71550cc5f7119905e4c6f0
 --- /dev/null
 +++ b/Telegram/SourceFiles/tele/tele_menu_icon.h
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,78 @@
 +#pragma once
 +
 +#include "ui/widgets/menu/menu_action.h"
@@ -1812,7 +1845,8 @@ index 0000000000000000000000000000000000000000..34017698066992a1df954d8d263fb9ee
 +	IconMenuAction(
 +		not_null<Ui::Menu::Menu*> parent,
 +		const style::Menu &st,
-+		not_null<QAction*> action,
++		const QString &text,
++		Fn<void()> callback,
 +		std::shared_ptr<const MenuIcon> icon);
 +
 +	[[nodiscard]] const std::shared_ptr<const MenuIcon> &menuIcon() const;
@@ -1826,7 +1860,7 @@ index 0000000000000000000000000000000000000000..34017698066992a1df954d8d263fb9ee
 +
 +};
 +
-+not_null<QAction*> AddIconMenuAction(
++not_null<Ui::Menu::ItemBase*> AddIconMenuAction(
 +	not_null<Ui::PopupMenu*> menu,
 +	const QString &text,
 +	Fn<void()> callback,

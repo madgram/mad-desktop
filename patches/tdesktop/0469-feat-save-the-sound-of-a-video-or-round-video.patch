@@ -9,11 +9,11 @@ Subject: [PATCH] feat: save the sound of a video or round video
  .../SourceFiles/settings/settings_tele.cpp    |   4 +
  .../SourceFiles/tele/tele_extract_audio.cpp   | 187 ++++++++++++++++++
  .../SourceFiles/tele/tele_extract_audio.h     |  20 ++
- .../SourceFiles/tele/tele_message_menu.cpp    |   2 +
+ .../SourceFiles/tele/tele_message_menu.cpp    |   9 +-
  Telegram/SourceFiles/tele/tele_options.cpp    |  11 ++
  Telegram/SourceFiles/tele/tele_options.h      |   2 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
- 9 files changed, 235 insertions(+), 1 deletion(-)
+ 9 files changed, 237 insertions(+), 6 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_extract_audio.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_extract_audio.h
 
@@ -281,7 +281,7 @@ index 0000000000000000000000000000000000000000..83b1ae7f310df203d33732b765a7637b
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_message_menu.cpp b/Telegram/SourceFiles/tele/tele_message_menu.cpp
-index 45985b6f6a12fb5ba62b043b2c72c5188d8bd237..2398b892d293c30af2e3bd0efbe507a5db058283 100644
+index 45985b6f6a12fb5ba62b043b2c72c5188d8bd237..c2958357548702def81d92c6451202202a59475c 100644
 --- a/Telegram/SourceFiles/tele/tele_message_menu.cpp
 +++ b/Telegram/SourceFiles/tele/tele_message_menu.cpp
 @@ -12,6 +12,7 @@
@@ -292,7 +292,24 @@ index 45985b6f6a12fb5ba62b043b2c72c5188d8bd237..2398b892d293c30af2e3bd0efbe507a5
  #include "tele/tele_lowercase.h"
  #include "tele/tele_menu_apply.h"
  #include "tele/tele_message_details.h"
-@@ -162,6 +163,7 @@ void AppendTools(
+@@ -56,14 +57,11 @@ void CopyMessageId(std::shared_ptr<Main::SessionShow> show, MsgId id) {
+ 		std::shared_ptr<Main::SessionShow> show,
+ 		MsgId id) {
+ 	const auto parent = menu->menu();
+-	const auto action = Ui::Menu::CreateAction(
+-		parent,
+-		Tr(u"ID: "_q) + QString::number(id.bare),
+-		[=] { CopyMessageId(show, id); });
+ 	return base::make_unique_q<Ui::Menu::Action>(
+ 		parent,
+ 		st::whoSentItem,
+-		action,
++		Tr(u"ID: "_q) + QString::number(id.bare),
++		[=] { CopyMessageId(show, id); },
+ 		nullptr,
+ 		nullptr);
+ }
+@@ -162,6 +160,7 @@ void AppendTools(
  	}
  	AddRemindAction(menu, show, item);
  	AddMessageDetailsAction(menu, show, item);

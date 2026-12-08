@@ -13,12 +13,12 @@ Subject: [PATCH] feat: notify when messages are deleted or edited and when
  .../SourceFiles/tele/tele_archive_notify.h    |  11 +
  .../SourceFiles/tele/tele_edit_history.cpp    |   7 +
  Telegram/SourceFiles/tele/tele_edit_history.h |   2 +
- Telegram/SourceFiles/tele/tele_kept_chats.cpp |  12 +
+ Telegram/SourceFiles/tele/tele_kept_chats.cpp |  14 +-
  Telegram/SourceFiles/tele/tele_kept_chats.h   |   1 +
  Telegram/SourceFiles/tele/tele_options.cpp    |  32 +++
  Telegram/SourceFiles/tele/tele_options.h      |   6 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   3 +
- 13 files changed, 316 insertions(+), 1 deletion(-)
+ 13 files changed, 317 insertions(+), 2 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_archive_notify.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_archive_notify.h
 
@@ -383,7 +383,7 @@ index 4a2958f20ca361e98f46d27c941fcaa5008ac928..288a1091affa7a47418ca77ed2eb704d
  void AddEditHistoryAction(
  	not_null<Ui::PopupMenu*> menu,
 diff --git a/Telegram/SourceFiles/tele/tele_kept_chats.cpp b/Telegram/SourceFiles/tele/tele_kept_chats.cpp
-index b8f731ae92ea4f40d7394cd31ce11fb520a03778..88359ff1704defb444856604b6fe754430259ad1 100644
+index b8f731ae92ea4f40d7394cd31ce11fb520a03778..4b5a994ab0f76357dfce651940f7b33dff6faaf0 100644
 --- a/Telegram/SourceFiles/tele/tele_kept_chats.cpp
 +++ b/Telegram/SourceFiles/tele/tele_kept_chats.cpp
 @@ -41,6 +41,11 @@ namespace {
@@ -409,6 +409,15 @@ index b8f731ae92ea4f40d7394cd31ce11fb520a03778..88359ff1704defb444856604b6fe7544
  void NoteLeavingChannel(not_null<ChannelData*> channel) {
  	if (const auto state = Find(&channel->session())) {
  		if (channel->amIn()) {
+@@ -979,7 +988,7 @@ void KeptChannelAmInChanged(not_null<ChannelData*> channel) {
+ 		return;
+ 	}
+ 	const auto history = channel->owner().historyLoaded(channel);
+-	if (channel->amIn()) {
++	if (channel->amParticipant()) {
+ 		state->leaving.remove(channel->id);
+ 		if (history && IsKeptHistory(history)) {
+ 			UnmarkChat(history);
 @@ -987,6 +996,9 @@ void KeptChannelAmInChanged(not_null<ChannelData*> channel) {
  		return;
  	}

@@ -8,11 +8,11 @@ Subject: [PATCH] feat: hide folders only on this device
  .../SourceFiles/settings/settings_tele.cpp    |  25 +++
  Telegram/SourceFiles/tele/tele_folders.cpp    | 201 +++++++++++++++---
  Telegram/SourceFiles/tele/tele_folders.h      |  16 ++
- Telegram/SourceFiles/tele/tele_mute.cpp       |   2 +
+ Telegram/SourceFiles/tele/tele_mute.cpp       |   6 +-
  Telegram/SourceFiles/tele/tele_options.cpp    |  36 ++++
  Telegram/SourceFiles/tele/tele_options.h      |   6 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   2 +
- 8 files changed, 267 insertions(+), 28 deletions(-)
+ 8 files changed, 269 insertions(+), 30 deletions(-)
 
 diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
 index a0dfd3867061ab656ac6c3e4e04ce4102b73a9f3..6a479cb34c860f9e68aaadaa9a5e847ca55a0050 100644
@@ -374,7 +374,7 @@ index d3b96761b106c72a0a024802d0d11190d804d8f8..2a911bac2bc3043355c4d7fb277c36bb
  
  } // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_mute.cpp b/Telegram/SourceFiles/tele/tele_mute.cpp
-index 32f1e6d9fd43d00f84242c07b4d7abbd145b2a3b..11b06e65a5f173633a3a57ff302d76d57c8a5672 100644
+index 32f1e6d9fd43d00f84242c07b4d7abbd145b2a3b..6e0428274f54b3ce2e4caeeb86ea29082c51e011 100644
 --- a/Telegram/SourceFiles/tele/tele_mute.cpp
 +++ b/Telegram/SourceFiles/tele/tele_mute.cpp
 @@ -16,6 +16,7 @@
@@ -393,6 +393,17 @@ index 32f1e6d9fd43d00f84242c07b4d7abbd145b2a3b..11b06e65a5f173633a3a57ff302d76d5
  	const auto state = State::Find(session);
  	if (!id || !state || !MuteFolders()) {
  		return;
+@@ -407,8 +409,8 @@ void AddSilenceAction(not_null<Ui::PopupMenu*> menu, Data::Thread *thread) {
+ 		}),
+ 		&st::menuIconBlock,
+ 		&st::menuIconBlock);
+-	item->action()->setCheckable(true);
+-	item->action()->setChecked(silenced);
++	item->setCheckable(true);
++	item->setChecked(silenced);
+ 	FitMenuToggle(item.get());
+ 	menu->addAction(std::move(item));
+ }
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
 index 41df215b55fe1a6fb860ab89ce839987e936c2de..6fd203b6418a6d711f77b3880364e27ee6e12b81 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp

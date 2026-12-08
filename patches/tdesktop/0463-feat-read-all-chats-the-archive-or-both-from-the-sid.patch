@@ -7,7 +7,7 @@ Subject: [PATCH] feat: read all chats, the archive or both from the side menu
  Telegram/CMakeLists.txt                       |   2 +
  Telegram/Resources/langs/mad_ru.json          |   7 +-
  .../SourceFiles/settings/settings_tele.cpp    |   4 +
- Telegram/SourceFiles/tele/tele_ghost.cpp      |  17 +++
+ Telegram/SourceFiles/tele/tele_ghost.cpp      |  21 ++-
  Telegram/SourceFiles/tele/tele_ghost.h        |   1 +
  .../tele/tele_gift_studio_menu.cpp            |   2 +
  Telegram/SourceFiles/tele/tele_options.cpp    |  17 +++
@@ -15,7 +15,7 @@ Subject: [PATCH] feat: read all chats, the archive or both from the side menu
  Telegram/SourceFiles/tele/tele_read_all.cpp   | 135 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_read_all.h     |  17 +++
  .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
- 11 files changed, 204 insertions(+), 1 deletion(-)
+ 11 files changed, 206 insertions(+), 3 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_read_all.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_read_all.h
 
@@ -64,7 +64,7 @@ index 7e07f9d50fa4363249d767e078e639c9649ade3b..4d52e9b765bb7335907109d8b117985c
  	AddGroupTitle(builder, u"Title bar"_q);
  	AddTitle(builder);
 diff --git a/Telegram/SourceFiles/tele/tele_ghost.cpp b/Telegram/SourceFiles/tele/tele_ghost.cpp
-index 05b5bb8b11d731ef2e97f8c444310341222292c9..b17444c0ed5ed875569209f7f36944bc4d1f7bb0 100644
+index 05b5bb8b11d731ef2e97f8c444310341222292c9..1ed54e10d5a05ddbbbfa24f3fce6a0aab72070e5 100644
 --- a/Telegram/SourceFiles/tele/tele_ghost.cpp
 +++ b/Telegram/SourceFiles/tele/tele_ghost.cpp
 @@ -10,6 +10,7 @@
@@ -98,6 +98,17 @@ index 05b5bb8b11d731ef2e97f8c444310341222292c9..b17444c0ed5ed875569209f7f36944bc
  void OfflineAfterSend(not_null<Main::Session*> session) {
  	if (!HideOnline()) {
  		return;
+@@ -660,8 +677,8 @@ void AddGhostChatAction(
+ 				},
+ 				&st::menuIconStealth,
+ 				&st::menuIconStealth);
+-			result->action()->setCheckable(true);
+-			result->action()->setChecked(always);
++			result->setCheckable(true);
++			result->setChecked(always);
+ 			FitMenuToggle(result.get());
+ 			return base::unique_qptr<Ui::Menu::ItemBase>(std::move(result));
+ 		} });
 diff --git a/Telegram/SourceFiles/tele/tele_ghost.h b/Telegram/SourceFiles/tele/tele_ghost.h
 index a827fe083a37154879dac0ccfa22fb3a9bf689cf..9e2f5f4dfa0f91bad32a72edbef70a23fbd4f080 100644
 --- a/Telegram/SourceFiles/tele/tele_ghost.h
