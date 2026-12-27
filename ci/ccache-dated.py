@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""compile the objects whose sources use __DATE__, __TIME__ or __TIMESTAMP__ again, past ccache.
+"""Refresh objects with time macros not already covered by the per-source build day."""
 
-precompiled headers need ccache's time_macros sloppiness, so a cache hit would carry the date of the build that
-filled the cache. run after a full build: the objects are deleted and compiled with CCACHE_RECACHE set, and the
-target links again."""
-
+from datetime import date
 import json
 import os
 import re
@@ -25,9 +22,10 @@ def main():
         sys.exit('no CMAKE_MAKE_PROGRAM in CMakeCache.txt')
     ninja = found.group(1).strip()
     compdb = json.loads(subprocess.run(
-        [ninja, '-C', build, '-f', f'build-{config}.ninja', '-t', 'compdb'],
+        [ninja, '-C', build, '-f', f'build-{config}.ninja', '-t', 'compdb', '-x'],
         check=True, capture_output=True, text=True).stdout)
 
+    day_flag = f"MAD_CCACHE_DAY={date.today():%Y%m%d}"
     dated = []
     for entry in compdb:
         if 'output' not in entry:
@@ -40,11 +38,14 @@ def main():
                 text = file.read()
         except OSError:
             continue
-        if MACRO.search(text):
+        macros = set(MACRO.findall(text))
+        if macros == {b'DATE'} and day_flag in entry.get('command', ''):
+            continue
+        if macros:
             dated.append((entry['file'], os.path.join(entry['directory'], entry['output'])))
 
     if not dated:
-        print('no source uses __DATE__, __TIME__ or __TIMESTAMP__')
+        print('no time-dependent objects need recompiling')
         return
     for source, output in dated:
         print(f'compiling again: {source}')

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
 brew install automake libtool meson nasm ninja pkg-config oras zstd > /dev/null
 sudo mdutil -a -i off > /dev/null
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer

@@ -91,7 +91,7 @@ jobs:
           git config --global core.autocrlf true
           git config --global user.name mad-ci
           git config --global user.email ci@mad.invalid
-          git clone --quiet --branch $env:UPSTREAM_TAG --recurse-submodules https://github.com/telegramdesktop/tdesktop.git tdesktop
+          git clone --quiet --branch $env:UPSTREAM_TAG --depth 1 --recurse-submodules --shallow-submodules --jobs 8 https://github.com/telegramdesktop/tdesktop.git tdesktop
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python mad/tele.py --tdesktop tdesktop apply
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -107,8 +107,9 @@ jobs:
             echo "::error::no AppVersion in core/version.h"
             exit 1
           fi
-          prepare_hash=$(sha256sum < tdesktop/Telegram/build/prepare/prepare.py | cut -c1-16)
-          echo "CACHE_KEY=mad-win64d-$SDK-$VCVARS_VER-$prepare_hash" >> "$GITHUB_ENV"
+          key=$(bash mad/ci/library-key.sh windows)
+          echo "CACHE_PREFIX=${key%-*}" >> "$GITHUB_ENV"
+          echo "CACHE_KEY=$key" >> "$GITHUB_ENV"
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "counter=$MAD_BUILD" >> "$GITHUB_OUTPUT"
           echo "base=$base" >> "$GITHUB_OUTPUT"
@@ -123,11 +124,29 @@ jobs:
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ env.CACHE_KEY }}-
-            mad-win64d-
+            ${{ env.CACHE_PREFIX }}-
 
-      - name: remember library state
+      - name: check cached libraries
         shell: bash
         run: |
+          libs="$TBUILD/Libraries/win64"
+          qt=$(python -c 'import os,runpy; runpy.run_path("tdesktop/Telegram/build/qt_version.py")["resolve"]("x64"); print(os.environ["QT"])' | tr -d '\r')
+          check_output() {
+            if [ ! -s "$1" ]; then
+              rm -f "$2" "$libs/cache_keys/mad-prepared"
+            fi
+          }
+          check_output "$libs/Qt-$qt/lib/Qt6Core.lib" "$libs/cache_keys/qt_$qt"
+          check_output "$libs/tdesktop_rust/out/lib/tdesktop_rust.lib" "$libs/cache_keys/tdesktop_rust"
+          check_output "$libs/tdesktop_rust/out/src/wallet_engine/wallet_engine.cpp" "$libs/cache_keys/tdesktop_rust"
+          tools="$TBUILD/ThirdParty"
+          check_output "$tools/NuGet/nuget.exe" "$tools/cache_keys/NuGet"
+          check_output "$tools/python/Scripts/python.exe" "$tools/cache_keys/python"
+          check_output "$tools/rust/cargo/bin/cargo.exe" "$tools/cache_keys/rust"
+          if [ "$(cat "$libs/cache_keys/mad-prepared" 2>/dev/null)" = "$CACHE_KEY" ]; then
+            echo "LIBS_READY=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
           state=$( { find "$TBUILD/ThirdParty/cache_keys" "$TBUILD/Libraries/win64/cache_keys" -type f -exec sha256sum {} + 2>/dev/null || true; } | sort | sha256sum)
           echo "LIBS_STATE=$state" >> "$GITHUB_ENV"
 
@@ -139,12 +158,9 @@ jobs:
           Set-Content -LiteralPath (Join-Path $directory NuGet.Config) -Value $config -Encoding utf8
 
       - name: install atl for the pinned toolset
+        if: env.LIBS_READY != 'true'
         timeout-minutes: 20
         run: |
-          $prepared = "$env:TBUILD\Libraries\win64\cache_keys\mad-prepared"
-          if ((Test-Path $prepared) -and (Get-Content $prepared -Raw).Trim() -eq $env:CACHE_KEY) {
-            "libraries were fully prepared for this prepare.py, atl is not needed"; exit 0
-          }
           $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
           $vs = & "$installer\vswhere.exe" -latest -products * -property installationPath
           $atl = "$vs\VC\Tools\MSVC\14.44.*\atlmfc\include\atlbase.h"
@@ -155,11 +171,10 @@ jobs:
 
       - name: prepare libraries
         id: prepare
+        if: env.LIBS_READY != 'true'
         shell: cmd
         run: |
           call mad\ci\msvc.cmd || exit /b 1
-          set "keys=%TBUILD%\Libraries\win64\cache_keys"
-          if exist "%keys%\tdesktop_rust" if not exist "%TBUILD%\Libraries\win64\tdesktop_rust\out\src\wallet_engine\wallet_engine.cpp" del "%keys%\tdesktop_rust" "%keys%\tlottie" "%keys%\wallet-engine"
           tdesktop\Telegram\build\prepare\win.bat silent
 
       - name: trim libraries
@@ -174,7 +189,7 @@ jobs:
           if [ ! -d "$libs" ]; then
             exit 0
           fi
-          find "$libs" '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' ')' -type f ')' -o -empty ')' -delete
+          bash tdesktop/Telegram/build/libraries_prune.sh "$libs" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' -o -path '*/qt6_windows7/*.patch'
           if [ "$PREPARE_OUTCOME" = success ]; then
             echo "$CACHE_KEY" > "$libs/cache_keys/mad-prepared"
           else
@@ -203,7 +218,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           current="$CACHE_KEY-${{ github.run_id }}-${{ github.run_attempt }}"
-          gh cache list --key mad-win64d- --limit 100 --json id,key --jq ".[] | select(.key != \"$current\") | .id" \
+          gh cache list --ref "$GITHUB_REF" --key mad-win64d- --limit 100 --json id,key --jq ".[] | select(.key != \"$current\") | .id" \
             | xargs -r -n1 gh cache delete
 
       - name: set up ccache
@@ -223,7 +238,8 @@ jobs:
           {
             echo "CCACHE_EXE=$temp/ccache/ccache.exe"
             echo "CCACHE_DIR=$temp/ccache-cache"
-            echo "CCACHE_MAXSIZE=3G"
+            echo "CCACHE_PREFIX=mad-ccache-$CCACHE_VERSION-$SDK-$VCVARS_VER"
+            echo "CCACHE_MAXSIZE=4G"
             echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime"
             echo "CCACHE_DEPEND=true"
           } >> "$GITHUB_ENV"
@@ -232,8 +248,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: mad-ccache-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: mad-ccache-
+          key: ${{ env.CCACHE_PREFIX }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ env.CCACHE_PREFIX }}-
 
       - name: reset ccache statistics
         shell: bash
@@ -242,7 +258,6 @@ jobs:
           "$CCACHE_EXE" -z
 
       - name: build and run tests
-        id: tests
         env:
           TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
           TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
@@ -253,24 +268,36 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: build mad
-        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         run: |
-          foreach ($jobs in @($env:NUMBER_OF_PROCESSORS, 2, 1)) {
-            python mad/build-mad.py --config Release --prepared-qt --build-number $env:MAD_BUILD --launcher $env:CCACHE_EXE --jobs $jobs
+          $parallel = [Math]::Min(32, [int]$env:NUMBER_OF_PROCESSORS)
+          $attempts = @($parallel, 2, 1) | Where-Object { $_ -le $parallel } | Sort-Object -Unique -Descending
+          foreach ($jobs in $attempts) {
+            $memoryError = $false
+            python mad/build-mad.py --config Release --prepared-qt --build-number $env:MAD_BUILD --launcher $env:CCACHE_EXE --jobs $jobs 2>&1 |
+              ForEach-Object {
+                if ($_ -match '\b(C1060|C1076|C3859|LNK1102)\b|out of (heap )?memory') { $memoryError = $true }
+                $_
+              }
             if (-not $LASTEXITCODE) { exit 0 }
-            "build with $jobs jobs failed, continuing with fewer"
+            if (-not $memoryError -or $jobs -eq 1) { exit $LASTEXITCODE }
+            "memory exhausted with $jobs jobs, retrying with fewer"
           }
-          exit 1
 
       - name: save ccache
         id: ccache
         if: always() && env.CCACHE_EXE != ''
         shell: bash
         run: |
-          "$CCACHE_EXE" -s
+          "$CCACHE_EXE" -s | tee "$RUNNER_TEMP/ccache-stats.txt"
+          {
+            echo '### Windows ccache'
+            echo '```'
+            cat "$RUNNER_TEMP/ccache-stats.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           misses=$("$CCACHE_EXE" --print-stats | awk '$1 == "cache_miss" { print $2 }')
           echo "ccache misses: ${misses:-0}"
-          if [ "${misses:-0}" -gt 100 ]; then
+          if [ "${misses:-0}" -ge 10 ]; then
             echo "save=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -280,7 +307,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: mad-ccache-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ env.CCACHE_PREFIX }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: drop older ccaches
         if: always() && steps.upload-ccache.outcome == 'success'
@@ -289,7 +316,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh cache list --key mad-ccache- --limit 100 --json id,key --jq '.[] | select(.key != "mad-ccache-${{ github.run_id }}-${{ github.run_attempt }}") | .id' \
+          current="$CCACHE_PREFIX-${{ github.run_id }}-${{ github.run_attempt }}"
+          gh cache list --ref "$GITHUB_REF" --key mad-ccache- --limit 100 --json id,key --jq ".[] | select(.key != \"$current\") | .id" \
             | xargs -r -n1 gh cache delete
 
       - name: package and verify the standalone executable
@@ -306,6 +334,7 @@ jobs:
         with:
           name: release-win64
           path: dist/*
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
 
@@ -319,6 +348,7 @@ jobs:
         with:
           name: release-win64
           path: dist/*
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
           overwrite: true
@@ -347,7 +377,7 @@ jobs:
       - name: clone and apply the exact patch queue
         run: |
           upstream=$(tr -d '[:space:]' < mad/UPSTREAM)
-          git -c advice.detachedHead=false clone --quiet --depth 1 --recurse-submodules --shallow-submodules \
+          git -c advice.detachedHead=false clone --quiet --depth 1 --recurse-submodules --shallow-submodules --jobs 8 \
             --branch "$upstream" https://github.com/telegramdesktop/tdesktop.git tdesktop
           git config --global user.name mad-ci
           git config --global user.email ci@mad.invalid
@@ -356,26 +386,23 @@ jobs:
       - name: pick the libraries
         id: key
         run: |
-          key=macos-$(shasum -a 256 < tdesktop/Telegram/build/prepare/prepare.py | cut -c1-16)
+          key=$(bash mad/ci/library-key.sh macos)
           echo "LIBS_KEY=$key" >> "$GITHUB_ENV"
           echo "key=$key" >> "$GITHUB_OUTPUT"
+          if bash mad/ci/macos-libs.sh exists "$key"; then
+            echo "found prepared libraries for $key"
+            echo "READY=true" >> "$GITHUB_ENV"
+          fi
 
-      - name: restore libraries
+      - name: restore partial or previous libraries
+        if: env.READY != 'true'
         run: |
-          bash mad/ci/macos-libs.sh pull "$LIBS_KEY" latest || true
-          if [ -f Libraries/cache_keys/tdesktop_rust ] && [ ! -f Libraries/local/src/wallet_engine/wallet_engine.cpp ]; then
-            rm -f Libraries/cache_keys/tdesktop_rust Libraries/cache_keys/tlottie Libraries/cache_keys/wallet-engine Libraries/cache_keys/mad-prepared
+          bash mad/ci/macos-libs.sh pull "${LIBS_KEY%-*}" || true
+          if [ ! -s Libraries/local/src/wallet_engine/wallet_engine.cpp ] || [ ! -s Libraries/local/lib/libtdesktop_rust.a ]; then
+            rm -f Libraries/cache_keys/tdesktop_rust
           fi
           state=$( { find ThirdParty/cache_keys Libraries/cache_keys -type f -exec shasum -a 256 {} + 2>/dev/null || true; } | sort | shasum -a 256)
           echo "LIBS_STATE=$state" >> "$GITHUB_ENV"
-          for s in tlottie wallet-engine; do
-            if [ -f "Libraries/cache_keys/$s" ] && [ ! -f "Libraries/$s/Cargo.toml" ]; then
-              rm -f "Libraries/cache_keys/$s"
-            fi
-          done
-          if [ "$(cat Libraries/cache_keys/mad-prepared 2>/dev/null)" = "$LIBS_KEY" ]; then
-            echo "READY=true" >> "$GITHUB_ENV"
-          fi
 
       - name: prepare libraries
         id: prepare
@@ -389,14 +416,17 @@ jobs:
           PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
         run: |
           [ -d Libraries ] || exit 0
-          find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o -perm +111 ')' -type f ')' -o -empty ')' -delete
+          bash tdesktop/Telegram/build/libraries_prune.sh Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o -name macos_toolchain.json -o -perm +111
+          du -sh Libraries ThirdParty || true
           if [ "$PREPARE_OUTCOME" = success ]; then
             echo "$LIBS_KEY" > Libraries/cache_keys/mad-prepared
-          fi
-          du -sh Libraries ThirdParty || true
-          state=$( { find ThirdParty/cache_keys Libraries/cache_keys -type f -exec shasum -a 256 {} + 2>/dev/null || true; } | sort | shasum -a 256)
-          if [ "$state" != "$LIBS_STATE" ]; then
-            bash mad/ci/macos-libs.sh push "$LIBS_KEY"
+            bash mad/ci/macos-libs.sh push "$LIBS_KEY" "${LIBS_KEY%-*}"
+          else
+            rm -f Libraries/cache_keys/mad-prepared
+            state=$( { find ThirdParty/cache_keys Libraries/cache_keys -type f -exec shasum -a 256 {} + 2>/dev/null || true; } | sort | shasum -a 256)
+            if [ "$state" != "$LIBS_STATE" ]; then
+              bash mad/ci/macos-libs.sh push "${LIBS_KEY%-*}"
+            fi
           fi
 
   macos-build:
@@ -435,7 +465,7 @@ jobs:
             exit 1
           fi
           echo "MAD_BUILD=$build" >> "$GITHUB_ENV"
-          git -c advice.detachedHead=false clone --quiet --depth 1 --recurse-submodules --shallow-submodules \
+          git -c advice.detachedHead=false clone --quiet --depth 1 --recurse-submodules --shallow-submodules --jobs 8 \
             --branch "$upstream" https://github.com/telegramdesktop/tdesktop.git tdesktop
           git config --global user.name mad-ci
           git config --global user.email ci@mad.invalid
@@ -484,6 +514,7 @@ jobs:
         with:
           name: macos-app-${{ matrix.arch }}
           path: mad-macos-${{ matrix.arch }}.tar
+          compression-level: 1
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -498,6 +529,7 @@ jobs:
         with:
           name: macos-app-${{ matrix.arch }}
           path: mad-macos-${{ matrix.arch }}.tar
+          compression-level: 1
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -572,6 +604,7 @@ jobs:
         with:
           name: release-macos
           path: dist/*
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
 
@@ -585,6 +618,7 @@ jobs:
         with:
           name: release-macos
           path: dist/*
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
           overwrite: true

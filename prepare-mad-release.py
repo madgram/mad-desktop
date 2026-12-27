@@ -23,6 +23,14 @@ def qt_version():
     return version
 
 
+def visual_studio_generator(environment):
+    version = environment.get("VISUALSTUDIOVERSION", "").split(".")[0]
+    generators = {"17": "Visual Studio 17 2022", "18": "Visual Studio 18 2026"}
+    if version not in generators:
+        raise SystemExit("unsupported visual studio version")
+    return generators[version]
+
+
 def build_environment():
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     installation = subprocess.check_output([

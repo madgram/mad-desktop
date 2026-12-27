@@ -13,6 +13,9 @@ rm -rf "$work"
 mkdir -p "$work"
 
 case "$action" in
+  exists)
+    oras resolve "$repo:$1" > /dev/null
+    ;;
   pull)
     for tag in "$@"; do
       if oras pull --output "$work" "$repo:$tag" > /dev/null 2>&1; then
@@ -31,11 +34,13 @@ case "$action" in
     key=$1
     tar -cf - Libraries ThirdParty | zstd -q -T0 -3 | (cd "$work" && split -b 1900m - libs.tar.zst.part-)
     (cd "$work" && oras push "$repo:$key" --artifact-type application/vnd.tele.macos-libs libs.tar.zst.part-*)
-    oras tag "$repo:$key" latest
+    if [ "$#" -gt 1 ]; then
+      oras tag "$repo:$key" "$2"
+    fi
     rm -rf "$work"
     ;;
   *)
-    echo "usage: $0 pull TAG... | push TAG" >&2
+    echo "usage: $0 exists TAG | pull TAG... | push TAG [ALIAS]" >&2
     exit 2
     ;;
 esac

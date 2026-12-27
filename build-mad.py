@@ -21,20 +21,16 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.jobs <= 32:
         raise SystemExit("jobs must be between 1 and 32")
-    root = Path(__file__).resolve().parent.parent
+    project = Path(__file__).resolve().parent
+    root = project.parent
     original = root / "tdesktop/out"
     build = original / "release-build" if args.config == "Release" else original
     if args.build_dir:
         build = args.build_dir.resolve()
-    prepare = runpy.run_path(str(root / "mad/prepare-mad-release.py"))
+    prepare = runpy.run_path(str(project / "prepare-mad-release.py"))
     environment = prepare["build_environment"]()
     qt_version = prepare["qt_version"]()
-    generators = {"17": "Visual Studio 17 2022", "18": "Visual Studio 18 2026"}
-    generator = generators.get(environment.get("VISUALSTUDIOVERSION", "17.0").split(".")[0])
-    if not generator:
-        raise SystemExit("unsupported visual studio version")
-    if args.launcher:
-        generator = "Ninja Multi-Config"
+    generator = "Ninja Multi-Config" if args.launcher else prepare["visual_studio_generator"](environment)
     environment["CMAKE_GENERATOR"] = generator
     environment["LINK"] = "/PDBPAGESIZE:8192"
     cmake = shutil.which("cmake", path=environment["PATH"])
@@ -78,7 +74,14 @@ def main():
             preload.write_text(f'set(TDESKTOP_API_ID "{api_id}" CACHE STRING "" FORCE)\nset(TDESKTOP_API_HASH "{api_hash}" CACHE STRING "" FORCE)\n', encoding="utf-8")
             if args.launcher:
                 launcher = args.launcher.resolve().as_posix()
-                layout = ["-G", generator, f"-DCMAKE_C_COMPILER_LAUNCHER={launcher}", f"-DCMAKE_CXX_COMPILER_LAUNCHER={launcher}", "-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT="]
+                dated = (project / "ci/ccache-dated.cmake").as_posix()
+                layout = [
+                    "-G", generator,
+                    f"-DCMAKE_C_COMPILER_LAUNCHER={launcher}",
+                    f"-DCMAKE_CXX_COMPILER_LAUNCHER={launcher}",
+                    f"-DCMAKE_PROJECT_Telegram_INCLUDE:FILEPATH={dated}",
+                    "-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=",
+                ]
             else:
                 layout = ["-G", generator, "-A", "x64", "-T", "v143,version=14.44"]
             result = run(configure + layout + ["-C", preload])
@@ -90,13 +93,11 @@ def main():
         return result.returncode
     targets = ["mad_registry_tests", "mad_history_crypto_tests", "mad_links_tests", "mad_logic_tests"] if args.tests else ["Telegram"]
     command = [cmake, "--build", build, "--config", args.config, "--target", *targets, "--parallel", args.jobs]
-    if args.launcher:
-        command += ["--", "-k", "0"]
-    else:
+    if not args.launcher:
         command += ["--", f"/p:CL_MPCount={args.jobs}"]
     result = run(command)
     if result.returncode == 0 and args.launcher and not args.tests:
-        result = run(["python", root / "mad/ci/ccache-dated.py", build, args.config, "Telegram"])
+        result = run(["python", project / "ci/ccache-dated.py", build, args.config, "Telegram"])
     if result.returncode == 0 and args.tests:
         for target in targets:
             result = run([build / args.config / f"{target}.exe"])
