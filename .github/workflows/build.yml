@@ -238,7 +238,7 @@ jobs:
           {
             echo "CCACHE_EXE=$temp/ccache/ccache.exe"
             echo "CCACHE_DIR=$temp/ccache-cache"
-            echo "CCACHE_PREFIX=mad-ccache-$CCACHE_VERSION-$SDK-$VCVARS_VER"
+            echo "MAD_CCACHE_KEY=mad-ccache-$CCACHE_VERSION-$SDK-$VCVARS_VER"
             echo "CCACHE_MAXSIZE=4G"
             echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime"
             echo "CCACHE_DEPEND=true"
@@ -248,8 +248,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ${{ env.CCACHE_PREFIX }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ env.CCACHE_PREFIX }}-
+          key: ${{ env.MAD_CCACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ env.MAD_CCACHE_KEY }}-
 
       - name: reset ccache statistics
         shell: bash
@@ -307,7 +307,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ${{ env.CCACHE_PREFIX }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ env.MAD_CCACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: drop older ccaches
         if: always() && steps.upload-ccache.outcome == 'success'
@@ -316,7 +316,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          current="$CCACHE_PREFIX-${{ github.run_id }}-${{ github.run_attempt }}"
+          current="$MAD_CCACHE_KEY-${{ github.run_id }}-${{ github.run_attempt }}"
           gh cache list --ref "$GITHUB_REF" --key mad-ccache- --limit 100 --json id,key --jq ".[] | select(.key != \"$current\") | .id" \
             | xargs -r -n1 gh cache delete
 
