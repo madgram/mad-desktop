@@ -13,7 +13,7 @@ Subject: [PATCH] fix: adapt mad and tele to telegram desktop 7.5.4
  .../SourceFiles/history/history_widget.cpp    |  4 +-
  .../history_view_compose_ai_rewrite.cpp       |  4 +-
  .../history/view/history_view_list_widget.cpp | 10 ++-
- .../history/view/history_view_message.cpp     |  7 +-
+ .../history/view/history_view_message.cpp     |  9 ++-
  .../history/view/history_view_message.h       |  2 +-
  .../history/view/history_view_reply.h         |  2 +-
  .../history/view/media/history_view_gif.cpp   | 34 +++++---
@@ -69,7 +69,7 @@ Subject: [PATCH] fix: adapt mad and tele to telegram desktop 7.5.4
  .../ui/widgets/chat_filters_tabs_slider.cpp   | 12 ++-
  .../window/window_filters_menu.cpp            |  3 +-
  .../SourceFiles/window/window_main_menu.cpp   |  1 +
- 65 files changed, 337 insertions(+), 202 deletions(-)
+ 65 files changed, 338 insertions(+), 203 deletions(-)
 
 diff --git a/Telegram/SourceFiles/boxes/star_gift_onchain_buy_box.cpp b/Telegram/SourceFiles/boxes/star_gift_onchain_buy_box.cpp
 index fc65efb51212771c9f03f7011b401e3f4ebbe7c0..a44d894f047fbfa7c0588503766599b466516b31 100644
@@ -258,7 +258,7 @@ index eb6361cceac0810a5a9d10d5ff5ff5b0f2658b5e..55018ba6b29a1d8db33442a03c733395
  		: nullptr;
  	auto reactionTop = std::optional<int>();
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index 37f0de2ea137d64ee81f191b2f2531db98c72ac6..46577732dd00b1afe17bb4fd971332d52d5c2031 100644
+index 37f0de2ea137d64ee81f191b2f2531db98c72ac6..21a256dceb1862fff1c49409da98d4628158639f 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
 @@ -1532,9 +1532,12 @@ QSize Message::performCountOptimalSize() {
@@ -275,6 +275,15 @@ index 37f0de2ea137d64ee81f191b2f2531db98c72ac6..46577732dd00b1afe17bb4fd971332d5
  			itemTextUpdated();
  		}
  	} else {
+@@ -2833,7 +2836,7 @@ void Message::paintFromName(
+ 		nameFg,
+ 		context.now);
+ 	if (nameAvailableWidth > 0) {
+-		prepareCustomEmojiPaint(p, context, *nameText);
++		prepareCustomEmojiPaint(*nameText);
+ 		Tele::ApplyMadNameColor(
+ 			p,
+ 			from,
 @@ -7866,7 +7869,7 @@ ClickHandlerPtr Message::scriptQuickLink(QPoint point, QRect g) const {
  }
  
