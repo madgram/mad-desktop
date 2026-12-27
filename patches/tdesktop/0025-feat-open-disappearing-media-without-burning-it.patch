@@ -22,10 +22,10 @@ Subject: [PATCH] feat: open disappearing media without burning it
  create mode 100644 Telegram/SourceFiles/tele/tele_secret_media.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 17da2c8b2677873e929b04e814136921a1757288..199e51a8e104f672558663f74a2c6c60effc456d 100644
+index 68956d1818c393c618fdf3c31aa72a73fdf7131d..859400015307e46905cc66a8a3d2d7a48fdeae61 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2931,6 +2931,8 @@ PRIVATE
+@@ -3023,6 +3023,8 @@ PRIVATE
      tele/tele_options.h
      tele/tele_peer_id.cpp
      tele/tele_peer_id.h
@@ -35,10 +35,10 @@ index 17da2c8b2677873e929b04e814136921a1757288..199e51a8e104f672558663f74a2c6c60
      tele/tele_shortcuts.h
      tele/tele_time.cpp
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index 62d44b1fcdfb4919bf7fb0858ac30265356ad291..8fa7e7a1efa5d596179515a4d782a2b662b5735a 100644
+index cabaf757e13cb586881afce1500f8b71287b219a..b175a458a7d9735808efc952ec2bae1d56da300b 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/localimageloader.h"
  #include "storage/storage_account.h"
  #include "support/support_helper.h"
@@ -46,7 +46,7 @@ index 62d44b1fcdfb4919bf7fb0858ac30265356ad291..8fa7e7a1efa5d596179515a4d782a2b6
  #include "tgw/tgw_storage.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/emoji_stake_box.h"
-@@ -1520,7 +1521,9 @@ void ApiWrap::markContentsRead(
+@@ -1598,7 +1599,9 @@ void ApiWrap::markContentsRead(
  		QVector<MTPint>>();
  	markedIds.reserve(items.size());
  	for (const auto &item : items) {
@@ -57,7 +57,7 @@ index 62d44b1fcdfb4919bf7fb0858ac30265356ad291..8fa7e7a1efa5d596179515a4d782a2b6
  			continue;
  		}
  		if (const auto channel = item->history()->peer->asChannel()) {
-@@ -1545,7 +1548,9 @@ void ApiWrap::markContentsRead(
+@@ -1623,7 +1626,9 @@ void ApiWrap::markContentsRead(
  }
  
  void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
@@ -69,18 +69,18 @@ index 62d44b1fcdfb4919bf7fb0858ac30265356ad291..8fa7e7a1efa5d596179515a4d782a2b6
  	}
  	const auto ids = MTP_vector<MTPint>(1, MTP_int(item->id));
 diff --git a/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp b/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
-index c99cdcbdcb815e1dfb81a7e60607b4622f8645c0..5e647e6318f99c71e2709b0adea3d95c8273c95e 100644
+index 8b20864aec6b862db0c031df652aac70dbf8424e..351506eb343ea519a979bc15b68d0f48ab6da7a7 100644
 --- a/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
-@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "styles/style_chat.h"
  #include "styles/style_chat_helpers.h"
  #include "styles/style_dialogs.h"
 +#include "tele/tele_secret_media.h"
  
- namespace ChatHelpers {
- namespace {
-@@ -434,7 +435,9 @@ void ShowTTLMediaLayerWidget(
+ #include <QtGui/QPainter>
+ 
+@@ -562,7 +563,9 @@ void ShowTTLMediaLayerWidget(
  				}
  				data->markMediaRead(document);
  			}
@@ -92,7 +92,7 @@ index c99cdcbdcb815e1dfb81a7e60607b4622f8645c0..5e647e6318f99c71e2709b0adea3d95c
  	}
  	auto preview = base::make_unique_q<PreviewWrap>(
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 2016527bfef0b9cc71ed963a398ad21e6545171a..cd25611a0c8b682ccdd95c6051d72cb810a55f5b 100644
+index ded7972ab9e29161583bedd8af924e0f6dafc7c2..54ea857bb9c9a0ae9e7b89b5132f62b17b26d218 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -108,6 +108,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -103,7 +103,7 @@ index 2016527bfef0b9cc71ed963a398ad21e6545171a..cd25611a0c8b682ccdd95c6051d72cb8
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
-@@ -3109,6 +3110,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3124,6 +3125,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  			_menu.get(),
  			controller,
  			albumPartItem ? albumPartItem : item);
@@ -112,18 +112,18 @@ index 2016527bfef0b9cc71ed963a398ad21e6545171a..cd25611a0c8b682ccdd95c6051d72cb8
  			const auto text = item->factcheckText();
  			const auto phrase = text.empty()
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index d03f1ace52bffd9cb36f92247cfac3b070cc3a5a..16441063c8ccda80b37ab6520129d4a84285acbe 100644
+index ee9325d54d32d14fc74cc0d37a5ea53a5cc52535..4cf78899fbea3bd35bb3b96fefc685c849c7b385 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "spellcheck/spellcheck_types.h"
+@@ -118,6 +118,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_session_controller.h"
  #include "tele/tele_deleted.h"
  #include "tele/tele_edit_history.h"
 +#include "tele/tele_secret_media.h"
- #include "tgw/tgw_log_box.h"
- #include "tgw/tgw_selection.h"
- #include "ui/boxes/confirm_box.h"
-@@ -1385,6 +1386,7 @@ void AddTopMessageActions(
+ 
+ #include "styles/style_chat.h"
+ #include "styles/style_chat_helpers.h"
+@@ -1392,6 +1393,7 @@ void AddTopMessageActions(
  	AddViewRepliesAction(menu, request, list);
  	AddEditMessageAction(menu, request, list);
  	Tele::AddEditHistoryAction(menu, request.navigation, request.item);
@@ -132,7 +132,7 @@ index d03f1ace52bffd9cb36f92247cfac3b070cc3a5a..16441063c8ccda80b37ab6520129d4a8
  	AddPinMessageAction(menu, request, list);
  	AddViewStatisticsAction(menu, request, list);
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_document.cpp b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
-index c8d48be2210e4938ab6f965b5975421132bf4951..623c21d7745f4132c0c014682a0d18c118dad91f 100644
+index 782b64291f248cf1f5901aacb70be1ea77e50523..9fc57a844852836a0583258d9d40b8d4c1966e9b 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_document.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
 @@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -141,25 +141,25 @@ index c8d48be2210e4938ab6f965b5975421132bf4951..623c21d7745f4132c0c014682a0d18c1
  #include "storage/localstorage.h"
 +#include "tele/tele_secret_media.h"
  #include "ui/chat/chat_style.h"
+ #include "ui/effects/animation_value_f.h"
  #include "ui/effects/voice_once_particles.h"
- #include "ui/paint/blobs.h"
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-index ad76a12383119b856004f9b0f5529ae6f6219da6..fa92fd8c60a68aa1feb84521a38e621e51876090 100644
+index 8b5817fcd664999ab5ee2a090a3327cbf93cc6bb..93780acfdbb365e92a0063cdabb054a83b5d057a 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-@@ -48,6 +48,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -47,6 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "media/view/media_view_playback_progress.h"
  #include "media/media_common.h"
  #include "storage/storage_account.h"
 +#include "tele/tele_secret_media.h"
- #include "ui/boxes/confirm_box.h"
  #include "ui/chat/attach/attach_prepare.h"
  #include "ui/chat/chat_style.h"
+ #include "ui/effects/spoiler_mess.h"
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index 46396469c08aa54c64c288e0f56f1f29c59d0b7d..31f3ad5c80509abc4a2293661eb32209a357ce91 100644
+index a82239eafce1360411b59f27bd7ed8348d6df6c5..a5abb29af9ef90d229f1b1d1a39105e1e35a9756 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/file_download.h"
  #include "storage/storage_account.h"
  #include "tele/tele_options.h"
@@ -167,7 +167,7 @@ index 46396469c08aa54c64c288e0f56f1f29c59d0b7d..31f3ad5c80509abc4a2293661eb32209
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_style.h"
  #include "ui/controls/swipe_handler.h"
-@@ -1432,7 +1433,7 @@ void OverlayWidget::markTimedMediaRead() {
+@@ -1417,7 +1418,7 @@ void OverlayWidget::markTimedMediaRead() {
  
  void OverlayWidget::checkSingleViewMediaBurn() {
  	const auto item = _message;

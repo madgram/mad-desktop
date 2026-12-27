@@ -14,7 +14,7 @@ Subject: [PATCH] fix: keep pending sends stable on confirmation
  7 files changed, 347 insertions(+), 31 deletions(-)
 
 diff --git a/Telegram/SourceFiles/data/data_history_messages.cpp b/Telegram/SourceFiles/data/data_history_messages.cpp
-index 237c5ac779eb18c7f6e75235a7d9339757fe8f52..320581ae42a9d113f4b424f32d73685f8aa368fa 100644
+index 38840cc20c94981e20a6287e6af13cef0bac92af..1834b3ae68614eb46879f34aa85c87e9ed4d8d61 100644
 --- a/Telegram/SourceFiles/data/data_history_messages.cpp
 +++ b/Telegram/SourceFiles/data/data_history_messages.cpp
 @@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -136,7 +136,7 @@ index 237c5ac779eb18c7f6e75235a7d9339757fe8f52..320581ae42a9d113f4b424f32d73685f
  }
  
  [[nodiscard]] bool HistoryHeldAround(
-@@ -697,6 +696,7 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
+@@ -701,6 +700,7 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
  	const auto around = NormalizeHistoryMessagesAround(history, aroundId);
  	return [=](auto consumer) {
  		auto lifetime = rpl::lifetime();
@@ -144,7 +144,7 @@ index 237c5ac779eb18c7f6e75235a7d9339757fe8f52..320581ae42a9d113f4b424f32d73685f
  		const auto viewer = lifetime.make_state<HistoryMessagesViewerState>();
  		const auto push = [=] {
  			if (!viewer->scheduled || (!viewer->sparse && !held)) {
-@@ -712,7 +712,7 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
+@@ -716,7 +716,7 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
  			const auto confirmed = viewer->sparse
  				? ConfirmedHistoryMessages(
  					history,
@@ -153,7 +153,7 @@ index 237c5ac779eb18c7f6e75235a7d9339757fe8f52..320581ae42a9d113f4b424f32d73685f
  					viewer->slice)
  				: std::vector<not_null<HistoryItem*>>();
  			if (held) {
-@@ -724,9 +724,9 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
+@@ -728,9 +728,9 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
  			}
  			AppendHistoryClientSideMessages(
  				history,
@@ -164,7 +164,7 @@ index 237c5ac779eb18c7f6e75235a7d9339757fe8f52..320581ae42a9d113f4b424f32d73685f
  			const auto unresolvedCountOnly = viewer->slice.ids.empty()
  				&& !viewer->slice.skippedBefore
  				&& !viewer->slice.skippedAfter
-@@ -799,13 +799,10 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
+@@ -803,13 +803,10 @@ rpl::producer<MessagesSlice> HistoryMessagesViewer(
  			return (event.newId.peer == history->peer->id);
  		}) | rpl::on_next([=](const Session::IdChange &event) {
  			const auto oldId = FullMsgId(event.newId.peer, event.oldId);
@@ -180,7 +180,7 @@ index 237c5ac779eb18c7f6e75235a7d9339757fe8f52..320581ae42a9d113f4b424f32d73685f
  
  		return lifetime;
 diff --git a/Telegram/SourceFiles/data/data_replies_list.cpp b/Telegram/SourceFiles/data/data_replies_list.cpp
-index 63a9e174e968ee5f8b9987d55d950a0dc5428671..3682c77057e500a5d8a727e9d7b765b404a132b1 100644
+index 6906bb04ed00db66f62cd1362c34525de7f47f47..64f6e2c5080a380e17a087db95216395f7affbdd 100644
 --- a/Telegram/SourceFiles/data/data_replies_list.cpp
 +++ b/Telegram/SourceFiles/data/data_replies_list.cpp
 @@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -212,7 +212,7 @@ index 63a9e174e968ee5f8b9987d55d950a0dc5428671..3682c77057e500a5d8a727e9d7b765b4
  		return lifetime;
  	};
 diff --git a/Telegram/SourceFiles/data/data_saved_sublist.cpp b/Telegram/SourceFiles/data/data_saved_sublist.cpp
-index 37e534df12a57865b42d45e19c58a3c42b1aeec8..050b7522fff4a2708767f855f0f69bfe4ad3f376 100644
+index 2927f08ce8b74f82e2b7b6b9085ea287a5a3ff3c..eeb60aed6c8e492960918792b1471b2ebca07997 100644
 --- a/Telegram/SourceFiles/data/data_saved_sublist.cpp
 +++ b/Telegram/SourceFiles/data/data_saved_sublist.cpp
 @@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -222,8 +222,8 @@ index 37e534df12a57865b42d45e19c58a3c42b1aeec8..050b7522fff4a2708767f855f0f69bfe
 +#include "tele/tele_send_order.h"
  #include "window/notifications_manager.h"
  
- namespace Data {
-@@ -136,6 +137,7 @@ rpl::producer<MessagesSlice> SavedSublist::source(
+ #include <QtGui/QPainter>
+@@ -138,6 +139,7 @@ rpl::producer<MessagesSlice> SavedSublist::source(
  		int limitAfter) {
  	const auto around = aroundId.fullId.msg;
  	return [=](auto consumer) {
@@ -231,7 +231,7 @@ index 37e534df12a57865b42d45e19c58a3c42b1aeec8..050b7522fff4a2708767f855f0f69bfe
  		auto lifetime = rpl::lifetime();
  		const auto viewer = lifetime.make_state<Viewer>();
  		const auto push = [=] {
-@@ -161,7 +163,6 @@ rpl::producer<MessagesSlice> SavedSublist::source(
+@@ -163,7 +165,6 @@ rpl::producer<MessagesSlice> SavedSublist::source(
  		viewer->limitBefore = limitBefore;
  		viewer->limitAfter = limitAfter;
  
@@ -239,7 +239,7 @@ index 37e534df12a57865b42d45e19c58a3c42b1aeec8..050b7522fff4a2708767f855f0f69bfe
  		history->session().changes().historyUpdates(
  			history,
  			HistoryUpdate::Flag::ClientSideMessages
-@@ -173,6 +174,19 @@ rpl::producer<MessagesSlice> SavedSublist::source(
+@@ -175,6 +176,19 @@ rpl::producer<MessagesSlice> SavedSublist::source(
  		_instantChanges.events(
  		) | rpl::on_next(pushInstant, lifetime);
  
@@ -260,7 +260,7 @@ index 37e534df12a57865b42d45e19c58a3c42b1aeec8..050b7522fff4a2708767f855f0f69bfe
  		return lifetime;
  	};
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 3444781fbb2597a0aeb47a9ebd5893e21ea36e3a..4dad680a9e101cd7baab8f84ff2fc4aaa86ffdee 100644
+index ada5e6e5fda3126f84089839f3880a0da581f355..34f70863fc610eaa79aa105980cbcbbb02fd2aeb 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -92,6 +92,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -271,7 +271,7 @@ index 3444781fbb2597a0aeb47a9ebd5893e21ea36e3a..4dad680a9e101cd7baab8f84ff2fc4aa
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
  #include "tgw/tgw_touch.h"
-@@ -634,6 +635,7 @@ ListWidget::ListWidget(
+@@ -632,6 +633,7 @@ ListWidget::ListWidget(
  		[=](const QCursor &cursor) { setCursor(cursor); },
  		[=] { mouseActionUpdate(QCursor::pos()); setCursor(_cursor); },
  		[=] { return window()->isActiveWindow(); }) {
@@ -279,7 +279,7 @@ index 3444781fbb2597a0aeb47a9ebd5893e21ea36e3a..4dad680a9e101cd7baab8f84ff2fc4aa
  	setAttribute(Qt::WA_AcceptTouchEvents);
  	setMouseTracking(true);
  	setAccessibleName(tr::lng_sr_message_list(tr::now));
-@@ -846,8 +848,25 @@ not_null<ListDelegate*> ListWidget::delegate() const {
+@@ -854,8 +856,25 @@ not_null<ListDelegate*> ListWidget::delegate() const {
  	return _delegate;
  }
  
@@ -305,7 +305,7 @@ index 3444781fbb2597a0aeb47a9ebd5893e21ea36e3a..4dad680a9e101cd7baab8f84ff2fc4aa
  	_refreshingViewer = true;
  	const auto hold = _firstContentShown
  		? nullptr
-@@ -873,6 +892,14 @@ void ListWidget::refreshViewer() {
+@@ -881,6 +900,14 @@ void ListWidget::refreshViewer() {
  
  void ListWidget::applyViewerSlice(Data::MessagesSlice &&slice) {
  	_refreshingViewer = false;
@@ -321,10 +321,10 @@ index 3444781fbb2597a0aeb47a9ebd5893e21ea36e3a..4dad680a9e101cd7baab8f84ff2fc4aa
  	refreshRows(slice);
  }
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.h b/Telegram/SourceFiles/history/view/history_view_list_widget.h
-index c38cf4675f5aaa6bdeee735a62b3e58591a9d219..d1f98354292cebf177e119e458e46262af4746ab 100644
+index cab84072d5e501813df540aac46f13a657bbd8eb..e00f98abbd14346b91dda8f731ec362f3e0392eb 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.h
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.h
-@@ -79,6 +79,10 @@ class Manager;
+@@ -82,6 +82,10 @@ class Manager;
  struct ButtonParameters;
  } // namespace HistoryView::ReplyButton
  
@@ -335,7 +335,7 @@ index c38cf4675f5aaa6bdeee735a62b3e58591a9d219..d1f98354292cebf177e119e458e46262
  namespace Tgw {
  class ListSelection;
  class ListTouch;
-@@ -652,6 +656,8 @@ protected:
+@@ -663,6 +667,8 @@ protected:
  	int resizeGetHeight(int newWidth) override;
  
  private:
@@ -344,7 +344,7 @@ index c38cf4675f5aaa6bdeee735a62b3e58591a9d219..d1f98354292cebf177e119e458e46262
  	friend class Tgw::ListScroll;
  	friend class Tgw::ListSelection;
  	friend class Tgw::ListTouch;
-@@ -1022,6 +1028,7 @@ private:
+@@ -1045,6 +1051,7 @@ private:
  	int _aroundIndex = -1;
  	int _idsLimit = kMinimalIdsLimit;
  	Data::MessagesSlice _slice;

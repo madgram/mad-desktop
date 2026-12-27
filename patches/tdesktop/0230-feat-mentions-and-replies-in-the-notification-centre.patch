@@ -19,10 +19,10 @@ Subject: [PATCH] feat: mentions and replies in the notification centre
  create mode 100644 Telegram/SourceFiles/tele/tele_notices_mentions.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 1f798f06991a7620c8d161eb2edbeebd9f3137e4..d11ba81b7eebd9d1500016143aa3229219ed6c1d 100644
+index 5aecb86e7f28b6ad3dc684e93c7a928e312d978e..46783951856b4ccef768a063514bef79e8489ab2 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3124,6 +3124,8 @@ PRIVATE
+@@ -3216,6 +3216,8 @@ PRIVATE
      tele/tele_no_ai.h
      tele/tele_notices.cpp
      tele/tele_notices.h
@@ -787,7 +787,7 @@ index cba2d6fa02281c3479aa7977fd7b28882c83cba0..582a0fa810172be3eec8e27be023b2e7
  			std::pair{ Filter::Server, u"Server"_q },
  			std::pair{ Filter::Tele, u"tele"_q } }) {
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 8bf96aa5d4b41640311592b3970dcf2ee95c9b11..1b3ff87e7fc45418fbb1c86bbe67fe90c21fa1cd 100644
+index 489138ad2256a24b776f7ed3b417feb5fd3e888b..2ab65c233ce110ee2c8748226a535f9eb5128f18 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -141,6 +141,7 @@ const char kOptionNotices[] = "tele-notices";
@@ -812,7 +812,7 @@ index 8bf96aa5d4b41640311592b3970dcf2ee95c9b11..1b3ff87e7fc45418fbb1c86bbe67fe90
  base::options::toggle SilenceChatsOption({
  	.id = kOptionSilenceChats,
  	.name = "Silence chats completely",
-@@ -2503,6 +2511,10 @@ bool NoticesTeleToasts() {
+@@ -2502,6 +2510,10 @@ bool NoticesTeleToasts() {
  	return NoticesTeleToastsOption.value();
  }
  

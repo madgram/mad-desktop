@@ -19,10 +19,10 @@ Subject: [PATCH] feat: pinned gifts orbit the profile photo in glass bubbles
  create mode 100644 Telegram/SourceFiles/tele/tele_profile_gift_bubbles.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 3291b52e31998ffbf04e5c89dc2f1a5bcb7b1e5c..02b68fb715d3f7623f2fe0014dad66a15f6612c2 100644
+index 5d507ad1a0389c570043b18e03801cbe35113e2f..284dc739e705313b103bc7cdb621b895a2ca2838 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3436,6 +3436,8 @@ PRIVATE
+@@ -3528,6 +3528,8 @@ PRIVATE
      tele/tele_phones.h
      tele/tele_pin_sets.cpp
      tele/tele_pin_sets.h
@@ -45,7 +45,7 @@ index 24302c9796c2e95bca4347d6ca9a6d1459d2e950..fbe0618cc030eeab75a2578e936d40b6
    "Filter stickers and emoji by format": "Фильтрация стикеров и эмодзи по формату",
    "Fit to 64 KB": "Сжать до 64 КБ",
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb0389f74d 100644
+index 7d6ab545cfa69c7426807f716a8c3554847ecd4c..6d9cdbc461597ef91ca6f30597b423aed21c5bd9 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 @@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -56,7 +56,7 @@ index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb
  #include "tele/tele_profile_photo_bg.h"
  #include "tele/tele_verify_details.h"
  #include "ui/boxes/show_or_premium_box.h"
-@@ -3207,8 +3208,9 @@ void TopBar::paintEvent(QPaintEvent *e) {
+@@ -3213,8 +3214,9 @@ void TopBar::paintEvent(QPaintEvent *e) {
  		paintAnimatedPattern(p, clipBounds, geometry);
  	}
  
@@ -68,7 +68,7 @@ index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb
  		paintPinnedToTopGifts(p, clipBounds, geometry);
  	}
  
-@@ -3216,6 +3218,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
+@@ -3222,6 +3224,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
  		paintUserpic(p, geometry);
  		paintStoryOutline(p, geometry);
  	}
@@ -76,7 +76,7 @@ index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb
  
  	paintTabSubtitle(p);
  }
-@@ -3735,6 +3738,12 @@ void TopBar::setupNewGifts(
+@@ -3741,6 +3744,12 @@ void TopBar::setupNewGifts(
  	}
  
  	_giftsAppearing = std::make_unique<Ui::Animations::Simple>();
@@ -89,7 +89,7 @@ index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb
  
  	constexpr auto kMaxPinnedToTopGifts = 6;
  
-@@ -3761,6 +3770,7 @@ void TopBar::setupNewGifts(
+@@ -3767,6 +3776,7 @@ void TopBar::setupNewGifts(
  					unique->backdrop.centerColor,
  					anim::with_alpha(unique->backdrop.edgeColor, 0.0),
  					false);
@@ -97,7 +97,7 @@ index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb
  			}
  		}
  		entry.position = positions[i];
-@@ -3778,6 +3788,9 @@ void TopBar::setupNewGifts(
+@@ -3784,6 +3794,9 @@ void TopBar::setupNewGifts(
  			return base;
  		}());
  		entry.button->show();
@@ -107,7 +107,7 @@ index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb
  
  		entry.button->setClickedCallback([=, giftData = gift, peer = _peer] {
  			::Settings::ShowSavedStarGiftBox(controller, peer, giftData);
-@@ -3785,6 +3798,9 @@ void TopBar::setupNewGifts(
+@@ -3791,6 +3804,9 @@ void TopBar::setupNewGifts(
  
  		_pinnedToTopGifts.push_back(std::move(entry));
  	}
@@ -117,7 +117,7 @@ index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb
  	updateGiftButtonsGeometry(_progress.current(), userpicGeometry());
  
  	using namespace ChatHelpers;
-@@ -3840,6 +3856,9 @@ QPointF TopBar::calculateGiftPosition(
+@@ -3846,6 +3862,9 @@ QPointF TopBar::calculateGiftPosition(
  		int position,
  		float64 progress,
  		const QRect &userpicRect) const {
@@ -127,7 +127,7 @@ index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb
  	const auto acx = userpicRect.x() + userpicRect.width() / 2.;
  	const auto acy = userpicRect.y() + userpicRect.height() / 2.;
  	const auto aw = userpicRect.width();
-@@ -3965,7 +3984,14 @@ void TopBar::paintPinnedToTopGifts(
+@@ -3971,7 +3990,14 @@ void TopBar::paintPinnedToTopGifts(
  				}
  			}
  		}
@@ -143,7 +143,7 @@ index 4984caa064d38eb13f845b6c0e179578ba8e6176..b73d47e9fd3e55b086b1ce18b10b66bb
  			const auto frameSize = frameToRender.width()
  				/ style::DevicePixelRatio();
  			const auto halfFrameSize = frameSize / 2.;
-@@ -3993,6 +4019,9 @@ void TopBar::paintPinnedToTopGifts(
+@@ -3999,6 +4025,9 @@ void TopBar::paintPinnedToTopGifts(
  		}
  	}
  	p.setOpacity(1.);
@@ -197,7 +197,7 @@ index 1ef0e9bdd9ad81aeab2ae92d249f54d01276181b..1bf32297e1f57b86e4b9f28b4be3d140
  	AddGroupTitle(builder, u"Gifts"_q);
  	AddOptionToggle(builder, ::Tele::kOptionShowGiftIds);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index e56c148d3a5e227bcdf8ab50b44dd625bc88a789..e90b48bed158ff4f462127f848b1c06cc8004a2b 100644
+index 2ffb9600e91e5155ca325097046370b16c277272..21040f0547759c5315d4366d66141b7c8f2fed4a 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -403,6 +403,7 @@ const char kOptionShowHiddenChars[] = "tele-show-hidden-chars";
@@ -208,7 +208,7 @@ index e56c148d3a5e227bcdf8ab50b44dd625bc88a789..e90b48bed158ff4f462127f848b1c06c
  const char kOptionRemoveMyMessages[] = "tele-remove-my-messages";
  
  namespace {
-@@ -2888,6 +2889,12 @@ base::options::toggle ProfilePhotoBgWholeOption({
+@@ -2887,6 +2888,12 @@ base::options::toggle ProfilePhotoBgWholeOption({
  	.name = "Fill the whole profile",
  });
  
@@ -221,7 +221,7 @@ index e56c148d3a5e227bcdf8ab50b44dd625bc88a789..e90b48bed158ff4f462127f848b1c06c
  base::options::toggle RemoveMyMessagesOption({
  	.id = kOptionRemoveMyMessages,
  	.name = "Remove my messages",
-@@ -5738,6 +5745,10 @@ bool ProfilePhotoBgWhole() {
+@@ -5737,6 +5744,10 @@ bool ProfilePhotoBgWhole() {
  	return ProfilePhotoBgWholeOption.value();
  }
  

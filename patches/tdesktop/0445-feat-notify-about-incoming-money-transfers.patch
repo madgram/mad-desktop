@@ -23,10 +23,10 @@ Subject: [PATCH] feat: notify about incoming money transfers
  create mode 100644 Telegram/SourceFiles/tele/tele_money_incoming.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 1b105d519d4efee1cb7f81672072157173fe4dc8..e46a704234416fa0f9df87771df3f44d25f857b3 100644
+index c9e5b26f26f939cbc1f6f56a004ac91c5f7fb402..8c5c262d66686803472d2edc40f01d81d31423a1 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3157,6 +3157,8 @@ PRIVATE
+@@ -3249,6 +3249,8 @@ PRIVATE
      tele/tele_communities.h
      tele/tele_gift_offers.cpp
      tele/tele_gift_offers.h
@@ -570,7 +570,7 @@ index 5486f62af892489057161abcec814d2e0eae3826..1ef5686269f8d7b4fe9fc3512bee86ce
  		ShowMentionNotice(_controller, _notice);
  	} else if (_notice.peer) {
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index d1f5936b509f953e4790d5718306db16b2f80b3f..fe0bb2f66bdce9e0e548938a5cff1de93ad7baca 100644
+index 2268f7f7205f77e12764a671e3ffa4e08242df5d..e3a0d6611b22d07763d2fd45d29378a18e5a0df2 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -118,6 +118,8 @@ const char kOptionReactionsOrder[] = "tele-reactions-order";
@@ -602,7 +602,7 @@ index d1f5936b509f953e4790d5718306db16b2f80b3f..fe0bb2f66bdce9e0e548938a5cff1de9
  base::options::toggle MoneyHideBalancesOption({
  	.id = kOptionMoneyHideBalances,
  	.name = "Hide other balances",
-@@ -3182,6 +3197,20 @@ bool NoAi() {
+@@ -3181,6 +3196,20 @@ bool NoAi() {
  	return NoAiOption.value();
  }
  
@@ -660,7 +660,7 @@ index 332a600eadc465894de99209a2d82153d40e0aa6..33761899b8e70110d1f482ce18462479
  		Toggle(kOptionAttachMenuClick),
  		Toggle(kOptionPinSets),
 diff --git a/Telegram/SourceFiles/wallet/wallet_panel.cpp b/Telegram/SourceFiles/wallet/wallet_panel.cpp
-index 4bc56ca95a4f364546b18adbf3a357c90e031909..97f70b96fec1a2e38766050a3663cce3765f6941 100644
+index 8036aaa81d04c476a29b9b5828e14c188f38177d..e8cc02cb99860776852c184529151c9392d16f2e 100644
 --- a/Telegram/SourceFiles/wallet/wallet_panel.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_panel.cpp
 @@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -680,18 +680,18 @@ index 4bc56ca95a4f364546b18adbf3a357c90e031909..97f70b96fec1a2e38766050a3663cce3
  	wallet.tonConnect().refreshSessions();
  	RefreshOwnCard(session);
 diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
-index c7622be9a9232081be65a4946e2ceb550e34cbb6..8b2ea5d2141afe3f4d8373fd9124558a0a6f2c81 100644
+index 1ad8a1baa74880282c6f361deb3b49653e6350dd..ff60f8f514b1a937aae94c0f85f43e112f5ca43c 100644
 --- a/Telegram/SourceFiles/window/window_main_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_main_menu.cpp
-@@ -57,6 +57,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_counters.h"
  #include "tele/tele_ghost.h"
  #include "tele/tele_gift_studio_menu.h"
- #include "tele/tele_lowercase.h"
 +#include "tele/tele_money_incoming.h"
  #include "tele/tele_new_settings.h"
- #include "tele/tele_settings_widgets.h"
  #include "tele/tele_streamer_mode.h"
-@@ -789,6 +790,11 @@ void MainMenu::setupMenu() {
+ #include "tele/scripting/tele_script_menus_ui.h"
+@@ -783,6 +784,11 @@ void MainMenu::setupMenu() {
  			controller->window().hideSettingsAndLayer();
  			Wallet::ShowWallet(session);
  		});
@@ -700,6 +700,6 @@ index c7622be9a9232081be65a4946e2ceb550e34cbb6..8b2ea5d2141afe3f4d8373fd9124558a
 +			session,
 +			tr::lng_wallet_menu(),
 +			st::mainMenuButton);
- 		addBadgedAction(
- 			tr::lng_menu_news(),
- 			{ &st::menuIconNews },
+ 		const auto showNews = [=](Qt::KeyboardModifiers modifiers) {
+ 			controller->window().hideSettingsAndLayer();
+ 			if (!(modifiers & Qt::ControlModifier)) {

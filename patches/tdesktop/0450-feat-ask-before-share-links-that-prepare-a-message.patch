@@ -18,10 +18,10 @@ Subject: [PATCH] feat: ask before share links that prepare a message
  create mode 100644 Telegram/SourceFiles/tele/tele_share_links.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index d86838d6652e179e81c63940a46757b24fa74bd1..0f83dc65e02c0b50b5a9ca7813bfc882c873060d 100644
+index 82aa3efe8b1674433c049abfbe78d5e48bb8092d..2f6389bdf9699ebe04e0dbcf088ae4ab79c11615 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3486,6 +3486,8 @@ PRIVATE
+@@ -3578,6 +3578,8 @@ PRIVATE
      tele/tele_send_files.h
      tele/tele_send_order.cpp
      tele/tele_send_order.h
@@ -46,10 +46,10 @@ index 4f2c0ce63a57ddceece921c799a95567fe3ef99b..a5f331ce72cb1893bcb4c40ed0808250
 +  "Send a prepared message?": "Отправить готовое сообщение?"
  }
 diff --git a/Telegram/SourceFiles/core/local_url_handlers.cpp b/Telegram/SourceFiles/core/local_url_handlers.cpp
-index 7e8e45858e3eaf16457d9c5a97edc24f2d4fc0c2..b502c0bd232cf0aa80ff71208cdf721a51eb7e5a 100644
+index 72bdce9d67ca895d2c0e6dc0e54e937087ffc176..c401273844a3813ef3c5e31eb919acf3a5dead7e 100644
 --- a/Telegram/SourceFiles/core/local_url_handlers.cpp
 +++ b/Telegram/SourceFiles/core/local_url_handlers.cpp
-@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -78,6 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "wallet/wallet_ton_connect_link.h"
  #include "apiwrap.h"
  #include "tele/tele_options.h"
@@ -57,7 +57,7 @@ index 7e8e45858e3eaf16457d9c5a97edc24f2d4fc0c2..b502c0bd232cf0aa80ff71208cdf721a
  #include "tele/scripting/tele_script_catalog.h"
  
  #include "styles/style_chat_helpers.h"
-@@ -364,6 +365,9 @@ bool ShareUrl(
+@@ -362,6 +363,9 @@ bool ShareUrl(
  		const auto content = controller->content();
  		return content->shareUrl(thread, url, text);
  	};
@@ -83,7 +83,7 @@ index 518f548ba29bf01db5fdaa5202bbfd59d7e42bde..4c790a1968ff12c54b6f0058d449f1cc
  		builder,
  		::Tele::kOptionLinkPreviews,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index dbe64eea90dad86a84575117724a40b8470a998f..557e42c4df7669a5232ce677a96e534460aaa606 100644
+index c067454efefc3ad4aea512a3edbb3c1274f572f8..c7fa618897ec0ef7ac68a982795a395a08eacca3 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -85,6 +85,7 @@ const char kOptionAppLinks[] = "tele-app-links";
@@ -108,7 +108,7 @@ index dbe64eea90dad86a84575117724a40b8470a998f..557e42c4df7669a5232ce677a96e5344
  base::options::option<QString> LinkPreviewsOption({
  	.id = kOptionLinkPreviews,
  	.name = "Automatic link previews",
-@@ -2905,6 +2913,10 @@ bool RemoveInvisibleCopyLinks() {
+@@ -2904,6 +2912,10 @@ bool RemoveInvisibleCopyLinks() {
  	return RemoveInvisibleCopyLinksOption.value();
  }
  

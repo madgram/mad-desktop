@@ -38,10 +38,10 @@ Subject: [PATCH] feat: sync encrypted message history across devices
  create mode 100644 Telegram/SourceFiles/tele/tests/history_crypto_tests.cpp
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index c461e60d4aa97c2116fe8fd8b02df28ef154d6c8..325e92cf37169a765f1a5d176d7b1aa32bbcc30f 100644
+index 2343b81be1871bdf212611f8ff8b7a9e4cd94fe9..51a6b027e61a98c656dd8c3373469050754fa312 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2913,6 +2913,12 @@ target_link_libraries(Telegram PRIVATE tdesktop::lib_litehtml)
+@@ -3005,6 +3005,12 @@ target_link_libraries(Telegram PRIVATE tdesktop::lib_litehtml)
  set(TELE_BUILD 0 CACHE STRING "mad release number, 0 for local builds")
  nice_target_sources(Telegram ${src_loc}
  PRIVATE
@@ -4546,7 +4546,7 @@ index e04c99ce7b728eeffec121782878953f2104c90d..f877cf8e358090a73a5781d696455624
  			}
  			_images.insert(key, image);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 6dc638a461498486b0cb132b6da72835be3ce8c2..80d020ca7f71cf6eacb1aede141fd4460835d325 100644
+index 0f0fadbc1725e52a9af44e8c534977b7cfceaa62..6c94b4caa3679423a786e7805fe233b51c93aa79 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -5,6 +5,8 @@
@@ -4654,17 +4654,17 @@ index 0000000000000000000000000000000000000000..72b9981510a1dc8263670f8ef7f78b75
 +	qInfo("history crypto and merge tests passed");
 +}
 diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
-index aefdaa35f24ee0b9283f041633c1d3b892b7ec00..cec467a5ca91559704d3eda10023bb0c8e537574 100644
+index 748a3d9712a6ff3aede3773b920407b8c3cd024e..24645e56bef477d9174e64d92a62ecd5d0541147 100644
 --- a/Telegram/SourceFiles/window/window_main_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_main_menu.cpp
-@@ -55,6 +55,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "tele/tele_counters.h"
- #include "tele/tele_ghost.h"
- #include "tele/tele_gift_studio_menu.h"
+@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/localstorage.h"
+ #include "storage/storage_account.h"
+ #include "support/support_templates.h"
 +#include "tele/tele_lowercase.h"
- #include "tele/tele_new_settings.h"
- #include "tele/tele_streamer_mode.h"
  #include "ui/boxes/confirm_box.h"
+ #include "ui/controls/button_context_menu.h"
+ #include "ui/controls/swipe_handler.h"
 diff --git a/Telegram/cmake/mad_tests.cmake b/Telegram/cmake/mad_tests.cmake
 index 9a63eb7597f02a63213d7b1574d768b783a0c811..3de2902d141d5dce701822ae3b8dc347cadcb15e 100644
 --- a/Telegram/cmake/mad_tests.cmake

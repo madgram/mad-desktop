@@ -28,10 +28,10 @@ Subject: [PATCH] feat: your own reaction strip
  create mode 100644 Telegram/SourceFiles/tele/tele_reaction_strip.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 40dff8f7cb88a5f0dcae85e76d8d9ce40b7856e3..d6f2a523a4ba6d3b5308488fdd624b320b32f633 100644
+index 6e7356dcd94eca7fe88a07ffe00793cd78d9248f..df0ebe4d69bd342f6fdb487e03d8a8d004fd1cdd 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3168,6 +3168,12 @@ PRIVATE
+@@ -3260,6 +3260,12 @@ PRIVATE
      tele/tele_punctual_scheduled.h
      tele/tele_rate_limits.cpp
      tele/tele_rate_limits.h
@@ -45,7 +45,7 @@ index 40dff8f7cb88a5f0dcae85e76d8d9ce40b7856e3..d6f2a523a4ba6d3b5308488fdd624b32
      tele/tele_read_log.h
      tele/tele_recent_emoji.cpp
 diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions_selector.cpp b/Telegram/SourceFiles/history/view/reactions/history_view_reactions_selector.cpp
-index 28981109d3baf2d2863eedc96ed7770864e6ae51..0d8db61c6a0257b62518de1f08244d56afd31de8 100644
+index cb61618d419e3b68fd3e9a8d0353a452b0661ed4..ca42b1bfa73dccec70c6ef936af7b012dc34be90 100644
 --- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions_selector.cpp
 +++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions_selector.cpp
 @@ -24,6 +24,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -154,10 +154,10 @@ index 28981109d3baf2d2863eedc96ed7770864e6ae51..0d8db61c6a0257b62518de1f08244d56
  
  int Selector::effectPreviewHeight() const {
 diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions_selector.h b/Telegram/SourceFiles/history/view/reactions/history_view_reactions_selector.h
-index f8f008ba3e77f57735ae6934aea71f8805dfc977..137ddc6dedbea91a17556c854f1e70bfbe0ddde5 100644
+index e11e1414d13a025575ac4a0fa32ca6743c4e7765..722e669f428668031484ab662f8c260708f087bc 100644
 --- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions_selector.h
 +++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions_selector.h
-@@ -123,6 +123,14 @@ public:
+@@ -127,6 +127,14 @@ public:
  		bool appearing,
  		bool toggling);
  
@@ -172,19 +172,23 @@ index f8f008ba3e77f57735ae6934aea71f8805dfc977..137ddc6dedbea91a17556c854f1e70bf
  private:
  	static constexpr int kFramesCount = 32;
  
-@@ -173,10 +181,8 @@ private:
+@@ -184,14 +192,12 @@ private:
  	[[nodiscard]] int recentCount() const;
  	[[nodiscard]] int countSkipLeft() const;
  	[[nodiscard]] bool inVisibleArea(QPoint position) const;
 -	[[nodiscard]] int lookupSelectedIndex(QPoint position) const;
 -	void setSelected(int index);
 +	void applyStripList(bool keepState);
+ 	void activateStripSelection();
+ 	void paintKeyboardSelection(QPainter &p);
+ 	[[nodiscard]] bool handleMenuKey(QWidget *target, QKeyEvent *e);
+ 	void moveGridSelection(int key);
  
 -	void expand();
  	void cacheExpandIcon();
  	void createList();
  	void finishExpand();
-@@ -187,7 +193,7 @@ private:
+@@ -202,7 +208,7 @@ private:
  
  	const style::EmojiPan &_st;
  	const std::shared_ptr<ChatHelpers::Show> _show;
@@ -194,10 +198,10 @@ index f8f008ba3e77f57735ae6934aea71f8805dfc977..137ddc6dedbea91a17556c854f1e70bf
  	const ChatHelpers::EmojiListMode _listMode;
  	const Fn<bool()> _paused;
 diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions_strip.cpp b/Telegram/SourceFiles/history/view/reactions/history_view_reactions_strip.cpp
-index bae930ad5e5459e0068eeec514b771a582a3f370..725e63af518dc5e6f48f6e74e05c0aec7156e3ac 100644
+index 0cc45c7ae768e70a2cbd0e11b0f3edf0fe532511..e0490400444ec9d32f18e5c912cdcf91a66b3697 100644
 --- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions_strip.cpp
 +++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions_strip.cpp
-@@ -26,6 +26,7 @@ constexpr auto kSizeForDownscale = 96;
+@@ -25,6 +25,7 @@ constexpr auto kSizeForDownscale = 96;
  constexpr auto kEmojiCacheIndex = 0;
  constexpr auto kHoverScaleDuration = crl::time(200);
  constexpr auto kHoverScale = 1.24;
@@ -205,7 +209,7 @@ index bae930ad5e5459e0068eeec514b771a582a3f370..725e63af518dc5e6f48f6e74e05c0aec
  
  [[nodiscard]] int MainReactionSize() {
  	return style::ConvertScale(kSizeForDownscale);
-@@ -109,6 +110,87 @@ void Strip::applyList(
+@@ -108,6 +109,87 @@ void Strip::applyList(
  	resolveMainReactionIcon();
  }
  
@@ -293,7 +297,7 @@ index bae930ad5e5459e0068eeec514b771a582a3f370..725e63af518dc5e6f48f6e74e05c0aec
  void Strip::paint(
  		QPainter &p,
  		QPoint position,
-@@ -121,16 +203,33 @@ void Strip::paint(
+@@ -120,16 +202,33 @@ void Strip::paint(
  
  	auto hq = PainterHighQualityEnabler(p);
  	const auto countTarget = resolveCountTargetMethod(scale);
@@ -331,7 +335,7 @@ index bae930ad5e5459e0068eeec514b771a582a3f370..725e63af518dc5e6f48f6e74e05c0aec
  		} else if (!hiding) {
  			clearStateForHidden(icon);
  		}
-@@ -230,6 +329,10 @@ int Strip::count() const {
+@@ -229,6 +328,10 @@ int Strip::count() const {
  	return _icons.size();
  }
  
@@ -444,7 +448,7 @@ index 46c662aaefe65fa757345970b64072966e305625..9a9224371f69a171629c5ce4c5fe7458
  	AddOptionToggle(
  		builder,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 11f056afc293c14b35b78f04cf1bd93935bfb1e1..dd70376b29237b337e2304ffc9bdd6283bca88d0 100644
+index cfbd1fac65fc5ac2142b5850b20f7000c6059074..4f7c50ed2ce914557ab67b7d3966cf1a765dc1d2 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -56,6 +56,8 @@ const char kOptionListKeys[] = "tele-list-keys";
@@ -477,7 +481,7 @@ index 11f056afc293c14b35b78f04cf1bd93935bfb1e1..dd70376b29237b337e2304ffc9bdd628
  base::options::toggle NoAiOption({
  	.id = kOptionNoAi,
  	.name = "Turn off AI features",
-@@ -1887,6 +1903,42 @@ rpl::producer<> HideReactionsButtonChanges() {
+@@ -1886,6 +1902,42 @@ rpl::producer<> HideReactionsButtonChanges() {
  	return HideReactionsButtonOption.changes();
  }
  

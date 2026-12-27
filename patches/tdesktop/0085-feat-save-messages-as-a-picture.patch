@@ -20,10 +20,10 @@ Subject: [PATCH] feat: save messages as a picture
  create mode 100644 Telegram/SourceFiles/tele/tele_shot.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index dd45ce26b9b5188c71929aee5ec88b07dc11e0ad..88f0c7a76d9c30b4a162a600709dbfeb3b428c37 100644
+index d7556dfd0900e7f4f9de8ec9853a4605edc83d0a..f9ba9549b670c49df3731220121e57583f4962a7 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2999,6 +2999,8 @@ PRIVATE
+@@ -3091,6 +3091,8 @@ PRIVATE
      tele/tele_send_order.h
      tele/tele_shortcuts.cpp
      tele/tele_shortcuts.h
@@ -33,7 +33,7 @@ index dd45ce26b9b5188c71929aee5ec88b07dc11e0ad..88f0c7a76d9c30b4a162a600709dbfeb
      tele/tele_spoilers.h
      tele/tele_time.cpp
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 7f45b2ebd549f11223a18d0ec35499c5833cb25c..585ccba4b720bf629df22da1649a0113041a32a3 100644
+index c06d50a49acfb0a9d8746ef03205b04c4fca24a8..db7f1e1b2c8070f081db8157955b45b5a8bc0f23 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -44,7 +44,7 @@ index 7f45b2ebd549f11223a18d0ec35499c5833cb25c..585ccba4b720bf629df22da1649a0113
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
-@@ -3953,6 +3954,12 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3983,6 +3984,12 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  			Menu::RateTranscribeCallbackFactory(rateTranscriptionItem)));
  	}
  
@@ -58,18 +58,18 @@ index 7f45b2ebd549f11223a18d0ec35499c5833cb25c..585ccba4b720bf629df22da1649a0113
  		_menu.get(),
  		controller->uiShow(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 11f25c23a0159edc2c6310f172ecf50ef5343d7a..c95ec3c02b26298ce9f146e256cff4f94a81eae9 100644
+index 54d5bdf781f1eb17fb93f0956b06fdcaaef03ca9..2eacf702b6b01940daf7274c2c7e3bc5508e8c1e 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -90,6 +90,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "tele/tele_ghost.h"
- #include "tele/tele_message_menu.h"
+@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_deleted_reply.h"
+ #include "tele/tele_edit_history.h"
  #include "tele/tele_secret_media.h"
 +#include "tele/tele_shot.h"
- #include "tgw/tgw_log_box.h"
- #include "tgw/tgw_selection.h"
- #include "ui/boxes/confirm_box.h"
-@@ -2019,6 +2020,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
+ #include "tele/tele_message_menu.h"
+ #include "tele/tele_ghost.h"
+ 
+@@ -2097,6 +2098,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
  			InsertPollVoteRestrictionsLabel(result.get(), item, poll);
  		}
  	}
@@ -78,7 +78,7 @@ index 11f25c23a0159edc2c6310f172ecf50ef5343d7a..c95ec3c02b26298ce9f146e256cff4f9
  		result.get(),
  		list->controller()->uiShow(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index dee41ecabf80e3fadb84fdfe63c89bf34e817924..3b0229fe68ff357b4bf43eac631c81a8571232d1 100644
+index a8c109ce5d2d60ababd56d6a93ec537be0690143..70602ee5489eaa4888c26aae96e9760faad09a05 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
 @@ -62,6 +62,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -89,7 +89,7 @@ index dee41ecabf80e3fadb84fdfe63c89bf34e817924..3b0229fe68ff357b4bf43eac631c81a8
  #include "tele/tele_time.h"
  #include "ui/chat/chat_style.h"
  #include "ui/chat/torn_edge.h"
-@@ -1615,7 +1616,8 @@ bool Element::isTopicRootReply() const {
+@@ -1613,7 +1614,8 @@ bool Element::isTopicRootReply() const {
  bool Element::hidesBottomInfo() const {
  	return data()->isWelcomeTemplate()
  		|| (data()->isFakeHistoryItem()
@@ -100,7 +100,7 @@ index dee41ecabf80e3fadb84fdfe63c89bf34e817924..3b0229fe68ff357b4bf43eac631c81a8
  
  ReplyKeyboard *Element::inlineReplyKeyboard() const {
 diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
-index 415377b03fee5b7cabf1cb87af89bccc77cbb77b..b566653532fb987f70fd3646c88c2b6276264e4d 100644
+index 91ef87a0b0960707915fef45c19ae519f79be5c9..6f19899b7ddd53efd70cbd2bd1685139348291b9 100644
 --- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
 +++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
 @@ -369,7 +369,7 @@ QSize InlineList::countOptimalSize() {

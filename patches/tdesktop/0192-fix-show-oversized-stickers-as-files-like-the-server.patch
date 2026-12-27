@@ -6,19 +6,18 @@ Subject: [PATCH] fix: show oversized stickers as files like the server does
 ---
  Telegram/CMakeLists.txt                       |  2 +
  Telegram/SourceFiles/data/data_document.cpp   |  5 ++
- .../SourceFiles/data/data_media_types.cpp     |  3 +-
  .../SourceFiles/storage/localimageloader.cpp  |  7 ++-
  .../SourceFiles/tele/tele_sticker_truth.cpp   | 48 +++++++++++++++++++
  .../SourceFiles/tele/tele_sticker_truth.h     | 12 +++++
- 6 files changed, 74 insertions(+), 3 deletions(-)
+ 5 files changed, 72 insertions(+), 2 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_sticker_truth.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_sticker_truth.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 4197e36b72c8d6740122c4ab1e0586fc14be76cc..57e0287d314c4e00054da0ecfef4b66dcc6125e8 100644
+index 3cf7ad8c30ff63df47403cc6db4652c136486532..5401a292249f38d25adacfdc9c57f2733a527eb0 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3137,6 +3137,8 @@ PRIVATE
+@@ -3229,6 +3229,8 @@ PRIVATE
      tele/tele_stars_tools.h
      tele/tele_sticker_captions.cpp
      tele/tele_sticker_captions.h
@@ -28,10 +27,10 @@ index 4197e36b72c8d6740122c4ab1e0586fc14be76cc..57e0287d314c4e00054da0ecfef4b66d
      tele/tele_streamer_mode.h
      tele/tele_streaming_audio.cpp
 diff --git a/Telegram/SourceFiles/data/data_document.cpp b/Telegram/SourceFiles/data/data_document.cpp
-index a2d1d974949d06c7c131f38d5f55c5b329f553ee..d980a1c8ccf4df2941c4ece110dc9d9d4da3b781 100644
+index 2daa21e4ec5d73d1a2c16e8858ce6cbc43827be2..9baba6c6d1493c34bc0b72ebf8c483ad59e660c4 100644
 --- a/Telegram/SourceFiles/data/data_document.cpp
 +++ b/Telegram/SourceFiles/data/data_document.cpp
-@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/streamed_file_downloader.h"
  #include "tele/tele_download_folders.h"
  #include "tele/tele_download_paths.h"
@@ -39,7 +38,7 @@ index a2d1d974949d06c7c131f38d5f55c5b329f553ee..d980a1c8ccf4df2941c4ece110dc9d9d
  #include "test/test_transfer.h"
  #include "ui/boxes/confirm_box.h"
  #include "window/window_session_controller.h"
-@@ -366,6 +367,10 @@ void DocumentData::setattributes(
+@@ -369,6 +370,10 @@ void DocumentData::setattributes(
  		| kStreamingSupportedMask);
  	_flags |= kStreamingSupportedUnknown;
  
@@ -50,29 +49,11 @@ index a2d1d974949d06c7c131f38d5f55c5b329f553ee..d980a1c8ccf4df2941c4ece110dc9d9d
  	validateLottieSticker();
  
  	auto wasVideoData = isVideoFile() ? std::move(_additional) : nullptr;
-diff --git a/Telegram/SourceFiles/data/data_media_types.cpp b/Telegram/SourceFiles/data/data_media_types.cpp
-index 7d7a78839c1caac11ab4183b791a6cf7c13dc60e..1ee83ee5e79aabe8bb53db827a5be8bfe670404b 100644
---- a/Telegram/SourceFiles/data/data_media_types.cpp
-+++ b/Telegram/SourceFiles/data/data_media_types.cpp
-@@ -1483,11 +1483,12 @@ bool MediaFile::updateSentMedia(const MTPMessageMedia &media) {
- 		return false;
- 	}
- 	const auto owner = &parent()->history()->owner();
-+	const auto sticker = (_document->sticker() != nullptr);
- 	owner->documentConvert(_document, *content);
- 	if (const auto cover = _videoCover ? data.vvideo_cover() : nullptr) {
- 		owner->photoConvert(_videoCover, *cover);
- 	}
--	return true;
-+	return (_document->sticker() != nullptr) == sticker;
- }
- 
- std::unique_ptr<HistoryView::Media> MediaFile::createView(
 diff --git a/Telegram/SourceFiles/storage/localimageloader.cpp b/Telegram/SourceFiles/storage/localimageloader.cpp
-index a926522242cd9efc7048ddb3596c2d3b7dfad25c..4b83f440bcda9ce462e8fa68d49b12ab24affefb 100644
+index 282ba67c1810c6e8b20caa75496533ddd769a5e4..e582500c6e95edd5ee5604026dc3e960557edcf2 100644
 --- a/Telegram/SourceFiles/storage/localimageloader.cpp
 +++ b/Telegram/SourceFiles/storage/localimageloader.cpp
-@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_folder_archive.h"
  #include "storage/storage_media_prepare.h"
  #include "tele/tele_gif_video.h"
@@ -80,7 +61,7 @@ index a926522242cd9efc7048ddb3596c2d3b7dfad25c..4b83f440bcda9ce462e8fa68d49b12ab
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/attach/attach_prepare.h"
  #include "ui/image/image_prepare.h"
-@@ -675,8 +676,10 @@ bool FileLoadTask::CheckForImage(
+@@ -676,8 +677,10 @@ bool FileLoadTask::CheckForImage(
  		std::unique_ptr<Ui::PreparedFileInformation> &result) {
  	auto read = [&] {
  		if (filepath.endsWith(u".tgs"_q, Qt::CaseInsensitive)) {

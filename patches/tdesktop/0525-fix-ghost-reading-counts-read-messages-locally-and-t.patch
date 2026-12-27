@@ -1,0 +1,108 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 6 Dec 2026 18:20:24 +0300
+Subject: [PATCH] fix: ghost reading counts read messages locally and the down
+ button goes to the end
+
+---
+ .../SourceFiles/history/history_widget.cpp    |  3 ++
+ .../view/history_view_chat_section.cpp        |  5 ++-
+ Telegram/SourceFiles/tele/tele_ghost.cpp      | 36 ++++++++++++++++++-
+ 3 files changed, 42 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 2c410c7b4845e063a312891938422874c2ba26ba..14ccf9d8bad2f35e175ae3f5f6d83f93f7567479 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -7220,6 +7220,9 @@ void HistoryWidget::cornerButtonsShowAtPosition(
+ 		Data::MessagePosition position) {
+ 	if (!_peer) {
+ 		return;
++	} else if (position == Data::UnreadMessagePosition
++		&& Tele::HideRead(_peer)) {
++		showHistory(_peer->id, ShowAtTheEndMsgId);
+ 	} else if (position == Data::UnreadMessagePosition) {
+ 		DEBUG_LOG(("JumpToEnd(%1, %2, %3): Show at unread requested."
+ 			).arg(_history->peer->name()
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index 07676acf5af0a8b765dae193543bdc733947e6c9..8f11f6be82e3a9d3f8d5b507a1e5d83618ef2d32 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -4160,7 +4160,10 @@ void ChatWidget::refreshUnreadCountBadge(std::optional<int> count) {
+ 
+ void ChatWidget::cornerButtonsShowAtPosition(
+ 		Data::MessagePosition position) {
+-	showAtPosition(position);
++	showAtPosition((position == Data::UnreadMessagePosition
++		&& Tele::HideRead(_history->peer))
++		? Data::MaxMessagePosition
++		: position);
+ }
+ 
+ Data::Thread *ChatWidget::cornerButtonsThread() {
+diff --git a/Telegram/SourceFiles/tele/tele_ghost.cpp b/Telegram/SourceFiles/tele/tele_ghost.cpp
+index 5761f54be1575ff3a4cb775b2ae6b8bdd0dd45fb..98c40a6ec731ab9ea501738482ae4c134bd87016 100644
+--- a/Telegram/SourceFiles/tele/tele_ghost.cpp
++++ b/Telegram/SourceFiles/tele/tele_ghost.cpp
+@@ -16,6 +16,7 @@
+ #include "data/data_peer.h"
+ #include "data/data_saved_sublist.h"
+ #include "data/data_session.h"
++#include "data/data_history_messages.h"
+ #include "data/data_user.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+@@ -24,6 +25,7 @@
+ #include "main/main_session.h"
+ #include "mtproto/mtp_instance.h"
+ #include "settings/settings_common.h"
++#include "tele/tele_deleted.h"
+ #include "tele/tele_ghost_pending.h"
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_menu_apply.h"
+@@ -415,12 +417,44 @@ bool HideOnline() {
+ 	return Ghost() && GhostOnline();
+ }
+ 
++namespace {
++
++[[nodiscard]] std::optional<int> LocalStillUnread(
++		not_null<History*> history,
++		MsgId tillId) {
++	if (const auto local = history->countStillUnreadLocal(tillId)) {
++		return local;
++	}
++	const auto from = history->inboxReadTillId();
++	const auto messages = history->maybeMessages();
++	if (!history->unreadCountKnown() || tillId <= from || !messages) {
++		return std::nullopt;
++	}
++	const auto ids = messages->snapshot({ tillId, 10000, 0 }).messageIds;
++	auto read = 0;
++	for (const auto id : ids) {
++		if (id <= from || id > tillId) {
++			continue;
++		}
++		const auto item = history->owner().message(history->peer->id, id);
++		if (item
++			&& item->isRegular()
++			&& !item->out()
++			&& !LeftOutOfLists(item)) {
++			++read;
++		}
++	}
++	return std::max(history->unreadCount() - read, 0);
++}
++
++} // namespace
++
+ bool SkipReadInbox(not_null<History*> history, MsgId tillId) {
+ 	if (!HideRead(history->peer)) {
+ 		return false;
+ 	}
+ 	crl::on_main(&history->session(), [=] {
+-		history->inboxRead(tillId);
++		history->inboxRead(tillId, LocalStillUnread(history, tillId));
+ 	});
+ 	return true;
+ }

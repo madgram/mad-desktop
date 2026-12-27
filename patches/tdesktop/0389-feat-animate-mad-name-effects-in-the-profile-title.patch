@@ -10,10 +10,10 @@ Subject: [PATCH] feat: animate mad name effects in the profile title
  3 files changed, 35 insertions(+), 2 deletions(-)
 
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 2a7526d4a26a0ebb4c1b226a198686b073d1bf0c..8edb1936760a89a2492efebc11ca9f0f811a67ef 100644
+index 3b8be2b4617476391229f0d5b9eef84f8376e2d3..4221888afc2b9c962acde2dbb57539d7fbe46ff8 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -723,11 +723,18 @@ void TopBar::adjustColors(const std::optional<QColor> &edgeColor) {
+@@ -728,11 +728,18 @@ void TopBar::adjustColors(const std::optional<QColor> &edgeColor) {
  	const auto shouldOverrideTitle = shouldOverride(_title->st().textFg);
  	const auto shouldOverrideStatus = shouldOverrideTitle
  		|| shouldOverride(_status->st().textFg);
@@ -35,7 +35,7 @@ index 2a7526d4a26a0ebb4c1b226a198686b073d1bf0c..8edb1936760a89a2492efebc11ca9f0f
  		? collectible->textColor
  		: shouldOverrideStatus
 diff --git a/Telegram/SourceFiles/ui/widgets/marquee_label.cpp b/Telegram/SourceFiles/ui/widgets/marquee_label.cpp
-index ac3ec0db64efd7acec48affe19f86f14a0983591..c9c7bc81adc3a223983b44794e5973809ef81172 100644
+index 3ed47edb36a7a24ead6286b6e760d401078aca8c..ac44db074f0140740a9231e0402bba37453d222d 100644
 --- a/Telegram/SourceFiles/ui/widgets/marquee_label.cpp
 +++ b/Telegram/SourceFiles/ui/widgets/marquee_label.cpp
 @@ -69,6 +69,13 @@ void MarqueeLabel::setTextColorOverride(std::optional<QColor> color) {
@@ -65,20 +65,20 @@ index ac3ec0db64efd7acec48affe19f86f14a0983591..c9c7bc81adc3a223983b44794e597380
 +			: 0;
 +		_textPenCallback(p, QRect(textLeft, 0, textWidth, height()));
 +	}
- 	p.setTextPalette(_st.palette);
  	_text.draw(p, {
  		.position = { 0, 0 },
-@@ -300,6 +316,9 @@ void MarqueeLabel::validateTape() {
+ 		.availableWidth = width(),
+@@ -299,6 +315,9 @@ void MarqueeLabel::validateTape() {
  	} else {
  		q.setPen(_st.textFg);
  	}
 +	if (_textPenCallback) {
 +		_textPenCallback(q, QRect(0, 0, natural, height()));
 +	}
- 	q.setTextPalette(_st.palette);
  	_text.draw(q, {
  		.position = { 0, 0 },
-@@ -378,6 +397,11 @@ void MarqueeLabel::validateFrame(float64 offset, TextSelection selection) {
+ 		.availableWidth = natural,
+@@ -376,6 +395,11 @@ void MarqueeLabel::validateFrame(float64 offset, TextSelection selection) {
  		} else {
  			q.setPen(_st.textFg);
  		}
@@ -87,11 +87,11 @@ index ac3ec0db64efd7acec48affe19f86f14a0983591..c9c7bc81adc3a223983b44794e597380
 +				q,
 +				QRect(int(-offset), 0, int(natural), height()));
 +		}
- 		q.setTextPalette(_st.palette);
  		const auto drawText = [&](float64 left) {
  			q.translate(left, 0);
+ 			_text.draw(q, {
 diff --git a/Telegram/SourceFiles/ui/widgets/marquee_label.h b/Telegram/SourceFiles/ui/widgets/marquee_label.h
-index 43748b533869d71935d80f0769b92ee94cffd41f..43568673c6f3578546fd4f0105ba5f2bf12cdb46 100644
+index 1bd8b3756e62a28104612db447ef29c29d6e8a3d..a39596a340375c71893e70c4983d39c698cb6b06 100644
 --- a/Telegram/SourceFiles/ui/widgets/marquee_label.h
 +++ b/Telegram/SourceFiles/ui/widgets/marquee_label.h
 @@ -35,6 +35,7 @@ public:

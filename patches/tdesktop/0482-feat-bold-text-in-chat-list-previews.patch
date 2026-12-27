@@ -18,10 +18,10 @@ Subject: [PATCH] feat: bold text in chat list previews
  create mode 100644 Telegram/SourceFiles/tele/tele_preview_format.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 5cfab900eb834d6cb4ca6d739fb24fc5c7fcf314..37a5ede71310b89ead03c1854680429e2576b486 100644
+index 2be8d0ffec2e4bd38a69f966d8e6c9b4f34bb34a..2d4c7b7c1d5b96fc22793f5346a34ecb5dd8be52 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3580,6 +3580,8 @@ PRIVATE
+@@ -3672,6 +3672,8 @@ PRIVATE
      tele/tele_local_chat_names.h
      tele/tele_session_transfer.cpp
      tele/tele_session_transfer.h
@@ -43,10 +43,10 @@ index 09210f0c120309ecd850d684206a1deb130bcc31..72f8f3d44ccbeea8e9dd0ea5c34f7ba0
 +  "Bold text in chat list previews": "Жирный текст в превью списка чатов"
  }
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
-index 35998217ceca4c7dd328d1e4569e7f2b02f55e35..f44b2d482260e2d74319f2dc3b010b50731f32ae 100644
+index 0b33b1c00cc4b7017ba0991e72aeb2e582be82e6..755566a0e4208256e04ca4d293ea1a53a933b6e2 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
-@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "main/main_session.h"
  #include "tele/tele_foreign_agent.h"
  #include "tele/tele_options.h"
@@ -54,7 +54,7 @@ index 35998217ceca4c7dd328d1e4569e7f2b02f55e35..f44b2d482260e2d74319f2dc3b010b50
  #include "tele/tele_spoilers.h"
  #include "ui/effects/spoiler_mess.h"
  #include "ui/text/custom_emoji_helper.h"
-@@ -94,7 +95,7 @@ namespace Dialogs::Ui {
+@@ -100,7 +101,7 @@ namespace Dialogs::Ui {
  TextWithEntities DialogsPreviewText(TextWithEntities text) {
  	auto result = Ui::Text::Filtered(
  		std::move(text),
@@ -63,7 +63,7 @@ index 35998217ceca4c7dd328d1e4569e7f2b02f55e35..f44b2d482260e2d74319f2dc3b010b50
  			EntityType::Pre,
  			EntityType::Code,
  			EntityType::Spoiler,
-@@ -103,7 +104,7 @@ TextWithEntities DialogsPreviewText(TextWithEntities text) {
+@@ -109,7 +110,7 @@ TextWithEntities DialogsPreviewText(TextWithEntities text) {
  			EntityType::Italic,
  			EntityType::CustomEmoji,
  			EntityType::Colorized,
@@ -88,7 +88,7 @@ index 0e0cb30909b901d77b89a06c6f711c8edcc06576..32a1181fb303a440afa1303276a78913
  		builder,
  		::Tele::kOptionHideFoldersHere,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 44f4d644e024f24b7e295655825888fc8925950d..1367ccafd9c99f1200f10e187148280623c43d3e 100644
+index a5d137cb71bc829ab79c797a51811f559e3a719d..96e2b2e928fc83a29414e0574c53f00d4f013926 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -92,6 +92,7 @@ const char kOptionShareLinkWarning[] = "tele-share-link-warning";
@@ -111,7 +111,7 @@ index 44f4d644e024f24b7e295655825888fc8925950d..1367ccafd9c99f1200f10e1871482806
  base::options::toggle HideAllChatsOption({
  	.id = kOptionHideAllChats,
  	.name = "Hide the All chats folder",
-@@ -3392,6 +3398,14 @@ rpl::producer<QString> HiddenFoldersListValue() {
+@@ -3391,6 +3397,14 @@ rpl::producer<QString> HiddenFoldersListValue() {
  	});
  }
  

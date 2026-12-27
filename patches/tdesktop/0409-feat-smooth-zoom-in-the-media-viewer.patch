@@ -27,10 +27,10 @@ index 7bd4b20f2d77f06eb741e1aa6f2bbf009685fcc5..d706326fa321527cf805d5e404d842a2
 +  "Zooming and rotating photos and videos glide to the new size.": "Фото и видео плавно меняют размер при зуме и повороте."
  }
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index e64373e1fdc9e304fe8070197c2dc809ce822675..939115f64472c7f846b0dd6b8917ac7deab701d5 100644
+index 67d833c338e4bc63c244701d2c9ac6c1e599d0fd..2304a78380b3e8452eb685a5c3cfc9065d5e9d4b 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -5887,7 +5887,18 @@ void OverlayWidget::playbackControlsRotate() {
+@@ -5929,7 +5929,18 @@ void OverlayWidget::playbackControlsRotate() {
  			redisplayContent();
  		}
  	}
@@ -50,7 +50,7 @@ index e64373e1fdc9e304fe8070197c2dc809ce822675..939115f64472c7f846b0dd6b8917ac7d
  		_geometryAnimation.start(
  			[=] { update(); },
  			0.,
-@@ -8153,14 +8164,7 @@ void OverlayWidget::setZoomLevel(
+@@ -8211,14 +8222,7 @@ void OverlayWidget::setZoomLevel(
  		_y = int(base::SafeRound(ny / (-z + 1) + anchorY));
  	}
  	snapXY();
@@ -67,10 +67,10 @@ index e64373e1fdc9e304fe8070197c2dc809ce822675..939115f64472c7f846b0dd6b8917ac7d
  }
  
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.h b/Telegram/SourceFiles/media/view/media_view_overlay_widget.h
-index b5dff597a3c6ee767c5c5c41b8dba24bf6cbccbc..0cb0078d4dee7337071a3f77ac9e1a7ce791cdd6 100644
+index 7b751cce7019c9880c48e98c1048339cf77a3043..4698d538ab6131663cf796d3ddb78f991673dac0 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.h
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.h
-@@ -266,6 +266,7 @@ private:
+@@ -271,6 +271,7 @@ private:
  	void playbackControlsFromFullScreen() override;
  	void playbackControlsToPictureInPicture() override;
  	void playbackControlsRotate() override;
@@ -94,7 +94,7 @@ index c308f3fcc8a2acd4a5e062e71a69c4cd93fec135..c401a174d0e923b341a9fd5848f8dde6
  	AddGroupTitle(builder, u"Playback"_q);
  	AddPlaybackVolumes(builder);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 0301c663a6851a9d67faa205cd86965a311bac72..3c89105d45609f72e5005d36d0958cdbead611ac 100644
+index ca3013a52d01c4f6b56343327cb258e7fd1b7d96..4567854adc9eda2f1a41575d10c11e78ceab11ad 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -79,6 +79,7 @@ const char kOptionSmoothScroll[] = "tele-smooth-scroll";
@@ -119,7 +119,7 @@ index 0301c663a6851a9d67faa205cd86965a311bac72..3c89105d45609f72e5005d36d0958cdb
  base::options::toggle SmoothScrollOption({
  	.id = kOptionSmoothScroll,
  	.name = "Smooth wheel scrolling",
-@@ -2657,6 +2665,12 @@ bool ChatCrossfade() {
+@@ -2656,6 +2664,12 @@ bool ChatCrossfade() {
  		&& !anim::Disabled();
  }
  

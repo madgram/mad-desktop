@@ -1,0 +1,122 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 5 Dec 2026 17:03:52 +0300
+Subject: [PATCH] feat: turn off post reading statistics
+
+---
+ Telegram/SourceFiles/api/api_read_metrics.cpp   |  5 +++++
+ Telegram/SourceFiles/settings/settings_tele.cpp |  6 ++++++
+ Telegram/SourceFiles/tele/tele_options.cpp      | 12 ++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h        |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp  |  1 +
+ 5 files changed, 26 insertions(+)
+
+diff --git a/Telegram/SourceFiles/api/api_read_metrics.cpp b/Telegram/SourceFiles/api/api_read_metrics.cpp
+index abdcb01f9ec993ee30f30e306b12e6f5ae073fec..eb8b05ac0260c4fdadea853246615ef9a47a7c6c 100644
+--- a/Telegram/SourceFiles/api/api_read_metrics.cpp
++++ b/Telegram/SourceFiles/api/api_read_metrics.cpp
+@@ -12,6 +12,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/unixtime.h"
+ #include "core/application.h"
+ #include "data/data_peer.h"
++#include "tele/tele_ghost.h"
++#include "tele/tele_options.h"
+ 
+ namespace Api {
+ namespace {
+@@ -74,6 +76,9 @@ ReadMetrics::ReadMetrics(not_null<ApiWrap*> api)
+ void ReadMetrics::add(
+ 		not_null<PeerData*> peer,
+ 		FinalizedReadMetric metric) {
++	if (Tele::NoReadMetrics() || Tele::HideRead(peer)) {
++		return;
++	}
+ 	_pending[peer].push_back(metric);
+ 	if (!_timer.isActive()) {
+ 		_timer.callOnce(kSendTimeout);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index e32d48951dd2b94f28c80adf26de26494b070927..a72af9dda95082b0703104dbb6d1dc5d83fd7ec6 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -4372,6 +4372,12 @@ void FillPrivacy(SectionBuilder &builder) {
+ 	AddOptionToggle(builder, ::Tele::kOptionGhostAtStartup);
+ 	AddGhostChats(builder);
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Statistics"_q);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNoReadMetrics,
++		{ u"metrics"_q, u"analytics"_q, u"views"_q });
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Stories"_q);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index f88d4b5adcf5459b1720b872b040fce516ffa025..582537e1a236ea65552f8807d1ae115bab3edf81 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -42,6 +42,7 @@ const char kOptionCompanionPlacement[] = "tele-companion-placement";
+ 
+ const char kOptionHideStories[] = "tele-hide-stories";
+ const char kOptionInvisibleStories[] = "tele-invisible-stories";
++const char kOptionNoReadMetrics[] = "tele-no-read-metrics";
+ const char kOptionHideBotPreviews[] = "tele-hide-bot-previews";
+ const char kOptionGhost[] = "tele-ghost";
+ const char kOptionGhostInMenu[] = "tele-ghost-in-menu";
+@@ -464,6 +465,13 @@ base::options::toggle InvisibleStoriesOption({
+ 	.description = "Reactions, replies and live stories still reveal you.",
+ });
+ 
++base::options::toggle NoReadMetricsOption({
++	.id = kOptionNoReadMetrics,
++	.name = "Don't send post reading statistics",
++	.description = "Telegram records how long you look at each channel post, "
++		"forwarded ones included.",
++});
++
+ base::options::toggle HideBotPreviewsOption({
+ 	.id = kOptionHideBotPreviews,
+ 	.name = "Hide bot previews",
+@@ -3013,6 +3021,10 @@ bool WatchStoriesInvisibly() {
+ 	return InvisibleStoriesOption.value();
+ }
+ 
++bool NoReadMetrics() {
++	return NoReadMetricsOption.value();
++}
++
+ bool HideBotPreviews() {
+ 	return HideBotPreviewsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index fa861245b6c8daff6bbd43fb691bbff71d2aaf60..9785519f58f1af3ff64c5f16ad90261861ebec13 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -40,6 +40,7 @@ extern const char kOptionCompanionPlacement[];
+ 
+ extern const char kOptionHideStories[];
+ extern const char kOptionInvisibleStories[];
++extern const char kOptionNoReadMetrics[];
+ extern const char kOptionHideBotPreviews[];
+ extern const char kOptionGhost[];
+ extern const char kOptionGhostRead[];
+@@ -414,6 +415,7 @@ extern const char kOptionRemoveMyMessages[];
+ 
+ [[nodiscard]] bool HideStories();
+ [[nodiscard]] bool WatchStoriesInvisibly();
++[[nodiscard]] bool NoReadMetrics();
+ [[nodiscard]] bool HideBotPreviews();
+ [[nodiscard]] bool GhostStories();
+ [[nodiscard]] rpl::producer<> InvisibleStoriesChanges();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index f998c5966a16872ee1cac449ccd7ceb88f85deb6..776c53f0bf86f4378bc17a41cb1f6a149e26d89a 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -120,6 +120,7 @@ struct Spec {
+ 		Toggle(kOptionReadAllMenu),
+ 		Toggle(kOptionHideStories),
+ 		Toggle(kOptionInvisibleStories),
++		Toggle(kOptionNoReadMetrics),
+ 		Toggle(kOptionHideBotPreviews),
+ 		Toggle(kOptionGhost),
+ 		Toggle(kOptionGhostInMenu),

@@ -18,10 +18,10 @@ Subject: [PATCH] feat: show hidden characters
  11 files changed, 455 insertions(+), 6 deletions(-)
 
 diff --git a/Telegram/SourceFiles/core/ui_integration.cpp b/Telegram/SourceFiles/core/ui_integration.cpp
-index f6c77e62ff487867550bec372899bb1c98fb9380..bdb3fa9a9300fcf56621389519e936231f914fe2 100644
+index 2ce4350fe6b11b254fd28570427ba384d9ed39d4..235de5ec97da45e33bd5d553c5159647cf2fec54 100644
 --- a/Telegram/SourceFiles/core/ui_integration.cpp
 +++ b/Telegram/SourceFiles/core/ui_integration.cpp
-@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "mainwindow.h"
  #include "base/unixtime.h"
  #include "tele/tele_app_links.h"
@@ -29,7 +29,7 @@ index f6c77e62ff487867550bec372899bb1c98fb9380..bdb3fa9a9300fcf56621389519e93623
  #include "tele/tele_links.h"
  #include "styles/style_chat_helpers.h"
  
-@@ -361,6 +362,9 @@ bool UiIntegration::screenIsLocked() {
+@@ -360,6 +361,9 @@ bool UiIntegration::screenIsLocked() {
  std::shared_ptr<ClickHandler> UiIntegration::createLinkHandler(
  		const EntityLinkData &data,
  		const Ui::Text::MarkedContext &context) {
@@ -40,10 +40,10 @@ index f6c77e62ff487867550bec372899bb1c98fb9380..bdb3fa9a9300fcf56621389519e93623
  	switch (data.type) {
  	case EntityType::Url:
 diff --git a/Telegram/SourceFiles/data/stickers/data_custom_emoji.cpp b/Telegram/SourceFiles/data/stickers/data_custom_emoji.cpp
-index f3c30cb3fb032d80231a058d8e61b3046b023242..96455bddd98195b25bfd1181f63d6a2fee867aaa 100644
+index d10476c12f7339bf3b646baeb29a99ee1a4e01cd..57dbad723dfd27e20cb101707d036330b0fa5292 100644
 --- a/Telegram/SourceFiles/data/stickers/data_custom_emoji.cpp
 +++ b/Telegram/SourceFiles/data/stickers/data_custom_emoji.cpp
-@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "main/main_app_config.h"
  #include "main/main_session.h"
  #include "storage/file_download.h" // kMaxFileInMemory
@@ -51,7 +51,7 @@ index f3c30cb3fb032d80231a058d8e61b3046b023242..96455bddd98195b25bfd1181f63d6a2f
  #include "tele/tele_shot_sharp.h"
  #include "ui/chat/chats_filter_tag.h"
  #include "ui/effects/credits_graphics.h"
-@@ -564,6 +565,9 @@ std::unique_ptr<Ui::Text::CustomEmoji> CustomEmojiManager::create(
+@@ -563,6 +564,9 @@ std::unique_ptr<Ui::Text::CustomEmoji> CustomEmojiManager::create(
  		Fn<void()> update,
  		SizeTag tag,
  		int sizeOverride) {
@@ -62,7 +62,7 @@ index f3c30cb3fb032d80231a058d8e61b3046b023242..96455bddd98195b25bfd1181f63d6a2f
  		const auto text = data.mid(ScaledSimplePrefix().size());
  		const auto emoji = Ui::Emoji::Find(text);
 diff --git a/Telegram/SourceFiles/history/view/history_view_about_view.cpp b/Telegram/SourceFiles/history/view/history_view_about_view.cpp
-index 879293808bc378abf026d537d736b6633b307756..f5f570ab0eaf547ab00ef8eadda0ade2de4f7b35 100644
+index ca436cd217112f4ec98ef810bed1a9b5ca3e0565..bbeeb6dd4c267924162dd9d2c68c91fbacc7a12a 100644
 --- a/Telegram/SourceFiles/history/view/history_view_about_view.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_about_view.cpp
 @@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -88,7 +88,7 @@ index 879293808bc378abf026d537d736b6633b307756..f5f570ab0eaf547ab00ef8eadda0ade2
  		const auto title = data.customPhrases()
  			? data.title
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 0b4e9c4dd0a2ea1405b06c9d779440e2cc361bdb..f1f65263de3aec2d59d502a606cbefa6780b9449 100644
+index 6537e4c8abd6950d0ae615452b82fdc142e0fdb0..d59e41b656305ca05a1819614d379d014ea21a06 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
 @@ -64,6 +64,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -99,7 +99,7 @@ index 0b4e9c4dd0a2ea1405b06c9d779440e2cc361bdb..f1f65263de3aec2d59d502a606cbefa6
  #include "tele/tele_options.h"
  #include "tele/tele_shot.h"
  #include "tele/tele_shot_sharp.h"
-@@ -2351,7 +2352,7 @@ void Element::setTextWithLinks(
+@@ -2355,7 +2356,7 @@ void Element::setTextWithLinks(
  		clearSpecialOnlyEmoji();
  		_text.setMarkedText(
  			Tele::CodeLinesTextStyle(this, text),
@@ -649,7 +649,7 @@ index 317bcbd479c2fd94ba256bc63632b606f7cbe348..b9496e606f637a3da23089e6f57ab106
 +
  } // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index c61bdac49c8deec354c6cac007b455ae80aa0f40..3ffa0c68f4a8a99f907800394c26fc2b23bda921 100644
+index 04a6e4e5fe9cdd9b95d84ed87d3ae691c4a6b376..f19036d48661874a1e6dc4549c488086ef0ae02b 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -202,6 +202,7 @@ const char kOptionLocalPasswordSubscriptions[] = "tele-local-password-subscripti
@@ -660,7 +660,7 @@ index c61bdac49c8deec354c6cac007b455ae80aa0f40..3ffa0c68f4a8a99f907800394c26fc2b
  
  namespace {
  
-@@ -1397,6 +1398,13 @@ base::options::option<QString> InvisibleNamesPhraseOption({
+@@ -1396,6 +1397,13 @@ base::options::option<QString> InvisibleNamesPhraseOption({
  	.name = "Phrase",
  });
  
@@ -674,7 +674,7 @@ index c61bdac49c8deec354c6cac007b455ae80aa0f40..3ffa0c68f4a8a99f907800394c26fc2b
  void MigrateHideCalls() {
  	if (!HideCallsOption.value()) {
  		return;
-@@ -2888,4 +2896,18 @@ rpl::producer<QString> InvisibleNamesPhraseValue() {
+@@ -2887,4 +2895,18 @@ rpl::producer<QString> InvisibleNamesPhraseValue() {
  	});
  }
  

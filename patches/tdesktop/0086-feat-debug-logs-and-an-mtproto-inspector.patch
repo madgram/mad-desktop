@@ -35,10 +35,10 @@ Subject: [PATCH] feat: debug logs and an mtproto inspector
  create mode 100644 Telegram/SourceFiles/tele/tele_mtp_log.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 88f0c7a76d9c30b4a162a600709dbfeb3b428c37..9a1df8b89136184648b8564cc2e39c3453497523 100644
+index f9ba9549b670c49df3731220121e57583f4962a7..586755beb4e28c00af3e58776f55feb88b868758 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2941,6 +2941,8 @@ PRIVATE
+@@ -3033,6 +3033,8 @@ PRIVATE
      tele/tele_corner_buttons.h
      tele/tele_crash.cpp
      tele/tele_crash.h
@@ -47,7 +47,7 @@ index 88f0c7a76d9c30b4a162a600709dbfeb3b428c37..9a1df8b89136184648b8564cc2e39c34
      tele/tele_deleted.cpp
      tele/tele_deleted.h
      tele/tele_deleted_reply.cpp
-@@ -2973,6 +2975,12 @@ PRIVATE
+@@ -3065,6 +3067,12 @@ PRIVATE
      tele/tele_menu_order.h
      tele/tele_message_menu.cpp
      tele/tele_message_menu.h
@@ -4616,10 +4616,10 @@ index 0000000000000000000000000000000000000000..efcb11fba09e3e4831e20c1dc7bc6618
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 22ce11551afdbb58fea1bc50570b17c598e910a3..86cfc70bffaf007e687a010f2d4541982420b350 100644
+index 30b096c9ff75639d5e7fb35eb9295ec909202121..355c42a79bbeab2e9fcbbd1a19e5601f2135d449 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -114,6 +114,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ignored.h"
  #include "tele/tele_jump_to_first.h"
  #include "tele/tele_local_names.h"
@@ -4627,15 +4627,15 @@ index 22ce11551afdbb58fea1bc50570b17c598e910a3..86cfc70bffaf007e687a010f2d454198
  #include "tele/tele_username_aliases.h"
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
-@@ -4378,6 +4379,7 @@ void FillDialogsEntryMenu(
- 	}
- 	Filler(controller, request, callback, std::move(restartBot)).fill();
+@@ -4408,6 +4409,7 @@ void FillDialogsEntryMenu(
+ 		std::move(restartBot));
+ 	filler.fill(std::move(selectChat));
  	Tele::AddViewTlAction(callback, controller->uiShow(), request);
 +	Tele::AddMtpInspectorAction(callback, controller->uiShow(), request);
  }
  
  bool FillVideoChatMenu(
-@@ -4529,6 +4531,7 @@ void FillSenderUserpicMenu(
+@@ -4559,6 +4561,7 @@ void FillSenderUserpicMenu(
  	}
  	Tele::AddIgnoreAction(peer, addAction);
  	Tele::AddViewTlAction(addAction, controller->uiShow(), peer);

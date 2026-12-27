@@ -14,18 +14,18 @@ Subject: [PATCH] feat: copy the owner id of sticker sets
  7 files changed, 62 insertions(+)
 
 diff --git a/Telegram/SourceFiles/boxes/sticker_set_box.cpp b/Telegram/SourceFiles/boxes/sticker_set_box.cpp
-index 5585b844e827d122fcf4458d1d80c3a7601b3101..c719526bd3cb5042b19025cabd659c84dc40233a 100644
+index 2cf1db4e46f087df7f14116d577d5cae1797b2cf..c1280a051d7d2113a1460dc275e9168bebfe1253 100644
 --- a/Telegram/SourceFiles/boxes/sticker_set_box.cpp
 +++ b/Telegram/SourceFiles/boxes/sticker_set_box.cpp
-@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "mtproto/sender.h"
- #include "settings/sections/settings_premium.h"
- #include "storage/storage_account.h"
+@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/rect.h"
+ #include "ui/vertical_list.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_peer_id.h"
  #include "tele/tele_view_tl.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/effects/animation_value_f.h"
-@@ -1095,6 +1096,7 @@ void StickerSetBox::updateButtons() {
+ 
+ #include "styles/style_chat.h"
+@@ -1092,6 +1093,7 @@ void StickerSetBox::updateButtons() {
  					tr::lng_context_copy_link(tr::now),
  					copyLink,
  					&st::menuIconCopy);
@@ -49,7 +49,7 @@ index 630c68f829bb83378e7b35ea59b0f9e9cb6d70b3..9d34edd970dc23a15bb774c3027ec8c8
  	AddGroupTitle(builder, u"Profiles"_q);
  	AddOptionToggle(builder, ::Tele::kOptionShowDc, { u"dc"_q });
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index ed39054323547414fd0ebc887c003e006317f28c..49d6b236ccf095b60c5c5a8c3c465c4282a93920 100644
+index 8bf90a1cea569c995d1d514da459e596bf39c87c..36497449639a193ff9b668da0bca9e5a1d744226 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -79,6 +79,7 @@ const char kOptionGiftStudioMainMenu[] = "tele-gift-studio-main-menu";
@@ -73,7 +73,7 @@ index ed39054323547414fd0ebc887c003e006317f28c..49d6b236ccf095b60c5c5a8c3c465c42
  base::options::toggle ShowDcOption({
  	.id = kOptionShowDc,
  	.name = "Show data center",
-@@ -2150,6 +2157,10 @@ bool BotApiPeerIds() {
+@@ -2149,6 +2156,10 @@ bool BotApiPeerIds() {
  	return BotApiPeerIdsOption.value();
  }
  

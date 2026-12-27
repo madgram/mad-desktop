@@ -13,18 +13,18 @@ Subject: [PATCH] feat: hide call buttons
  6 files changed, 36 insertions(+), 3 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 54eec9d467f39ec303697bc1a3347686e3f470bd..8ec1406035a5603aefae990bad592f40afa80456 100644
+index 8e524841cdc4adb2804691a75cc3a5ddf323db02..47599afc4ab11727759b9c9a92ec54213c94e072 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-@@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "storage/storage_media_prepare.h"
- #include "storage/storage_shared_media.h"
- #include "support/support_helper.h"
+@@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_columns.h"
+ #include "window/window_peer_menu.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_options.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/boxes/report_box_graphics.h" // Ui::ReportReason
- #include "ui/controls/button_context_menu.h"
-@@ -265,6 +266,11 @@ TopBarWidget::TopBarWidget(
+ 
+ #include "styles/style_chat.h"
+ #include "styles/style_dialogs.h"
+@@ -264,6 +265,11 @@ TopBarWidget::TopBarWidget(
  		updateConnectingState();
  	}, lifetime());
  
@@ -36,7 +36,7 @@ index 54eec9d467f39ec303697bc1a3347686e3f470bd..8ec1406035a5603aefae990bad592f40
  	setCursor(style::cur_pointer);
  	_call->setAccessibleName(tr::lng_profile_action_short_call(tr::now));
  	_groupCall->setAccessibleName(tr::lng_group_call_title(tr::now));
-@@ -1447,7 +1453,8 @@ void TopBarWidget::updateControlsVisibility() {
+@@ -1459,7 +1465,8 @@ void TopBarWidget::updateControlsVisibility() {
  	}();
  	_call->setVisible(historyMode
  		&& callsEnabled
@@ -47,18 +47,18 @@ index 54eec9d467f39ec303697bc1a3347686e3f470bd..8ec1406035a5603aefae990bad592f40
  		if (const auto peer = _activeChat.key.peer()) {
  			if (!peer->isUser() && peer->canManageGroupCall()) {
 diff --git a/Telegram/SourceFiles/info/info_wrap_widget.cpp b/Telegram/SourceFiles/info/info_wrap_widget.cpp
-index 3f43d936d530ce47b6325323c3acc4992f0dc7f1..9753f247de17070a9759177329191f3cec945d81 100644
+index 9c05f308c374552144634e717a3472f85bf48b7d..8614f935bce49651b829aebb6bd86d522d7b54af 100644
 --- a/Telegram/SourceFiles/info/info_wrap_widget.cpp
 +++ b/Telegram/SourceFiles/info/info_wrap_widget.cpp
-@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "settings/sections/settings_premium.h"
- #include "settings/sections/settings_shortcuts.h"
- #include "settings/settings_search.h"
+@@ -48,6 +48,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/ui_utility.h"
+ #include "window/window_session_controller.h"
+ #include "window/window_slide_animation.h"
 +#include "tele/tele_options.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/boxes/peer_qr_box.h"
- #include "ui/effects/ripple_animation.h" // MaskByDrawer.
-@@ -672,7 +673,10 @@ void WrapWidget::addProfileCallsButton() {
+ 
+ #include "styles/style_chat.h" // popupMenuExpandedSeparator
+ #include "styles/style_info.h"
+@@ -666,7 +667,10 @@ void WrapWidget::addProfileCallsButton() {
  
  	const auto peer = key().peer();
  	const auto user = peer ? peer->asUser() : nullptr;
@@ -71,7 +71,7 @@ index 3f43d936d530ce47b6325323c3acc4992f0dc7f1..9753f247de17070a9759177329191f3c
  	}
  
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 16b406f5c04e2314175e168500f4aba73818a47e..b153dc90fd1387ea808949b9ab79d1d40b3645b4 100644
+index 9633ac593969fc32083291422cc4295b28bc63b7..a635971bcdd66023144fbd9b884c4471893db946 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 @@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -82,7 +82,7 @@ index 16b406f5c04e2314175e168500f4aba73818a47e..b153dc90fd1387ea808949b9ab79d1d4
  #include "ui/boxes/show_or_premium_box.h"
  #include "ui/controls/stars_rating.h"
  #include "ui/controls/swipe_handler.h"
-@@ -1334,7 +1335,8 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
+@@ -1340,7 +1341,8 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
  		&& user
  		&& !user->sharedMediaInfo()
  		&& !user->isInaccessible()

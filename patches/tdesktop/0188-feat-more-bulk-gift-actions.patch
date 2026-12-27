@@ -14,10 +14,10 @@ Subject: [PATCH] feat: more bulk gift actions
  7 files changed, 970 insertions(+), 194 deletions(-)
 
 diff --git a/Telegram/SourceFiles/boxes/star_gift_box.cpp b/Telegram/SourceFiles/boxes/star_gift_box.cpp
-index b4671e237665dbab35744807fd1665c248d1bfe8..a8a34c188b644678323b523a189b4f17bff633c3 100644
+index 91aa0ae9b342d718cb4ac65970086085b15ac622..e75c931a20a74c4cec22ac6db739ff52c3160166 100644
 --- a/Telegram/SourceFiles/boxes/star_gift_box.cpp
 +++ b/Telegram/SourceFiles/boxes/star_gift_box.cpp
-@@ -3072,18 +3072,24 @@ void UpdateGiftSellPrice(
+@@ -3011,18 +3011,24 @@ void UpdateGiftSellPrice(
  		std::shared_ptr<ChatHelpers::Show> show,
  		std::shared_ptr<Data::UniqueGift> unique,
  		Data::SavedStarGiftId savedId,
@@ -45,7 +45,7 @@ index b4671e237665dbab35744807fd1665c248d1bfe8..a8a34c188b644678323b523a189b4f17
  		return;
  	}
  	const auto wasOnResale = Data::UniqueGiftOnSale(*unique);
-@@ -3095,14 +3101,16 @@ void UpdateGiftSellPrice(
+@@ -3034,14 +3040,16 @@ void UpdateGiftSellPrice(
  			: MTP_starsAmount(MTP_long(0), MTP_int(0)))
  	)).done([=](const MTPUpdates &result) {
  		session->api().applyUpdates(result);
@@ -70,9 +70,9 @@ index b4671e237665dbab35744807fd1665c248d1bfe8..a8a34c188b644678323b523a189b4f17
  		const auto setStars = [&](CreditsAmount amount) {
  			unique->starsForResale = amount.whole();
  		};
-@@ -3129,7 +3137,13 @@ void UpdateGiftSellPrice(
- 			.action = Data::GiftUpdate::Action::ResaleChange,
+@@ -3069,7 +3077,13 @@ void UpdateGiftSellPrice(
  			.listingChanged = (wasOnResale != bool(price)),
+ 			.offSale = !price,
  		});
 +		if (done) {
 +			done(true);
@@ -99,10 +99,10 @@ index d38b9a97c44cab9b67a055b2df87d66bf8c3f854..0d13aa211989eab40f8361c3385b9010
  	not_null<GenericBox*> box,
  	std::shared_ptr<ChatHelpers::Show> show,
 diff --git a/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp b/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp
-index ca21d310d7776216d353fbb33255f7ebf5e9fbfd..b36d96c1980e8fbfa378dcff9a43dd8abb3f4b39 100644
+index 8d30ea180bf4400ae327538227bd53edf42cfe75..e663586c7b12c1b7f07a87c08fbce19cfdf9eacb 100644
 --- a/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp
 +++ b/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp
-@@ -370,7 +370,16 @@ InnerWidget::InnerWidget(
+@@ -369,7 +369,16 @@ InnerWidget::InnerWidget(
  		_addingToCollectionId ? nullptr : _scroll,
  		_window,
  		_peer,
@@ -121,10 +121,10 @@ index ca21d310d7776216d353fbb33255f7ebf5e9fbfd..b36d96c1980e8fbfa378dcff9a43dd8a
  	if (peer->canManageGifts()) {
  		subscribeToUpdates();
 diff --git a/Telegram/SourceFiles/settings/settings_credits_graphics.cpp b/Telegram/SourceFiles/settings/settings_credits_graphics.cpp
-index 6300d1837a1ae04d716945e6a9a00ced324b4e0b..6b2b75d08bd4e14019a47a2f37033e9a58a86516 100644
+index 82faecd76d758e02a747f9f3293a3076b6f97de3..f25f86d50a93fbea29687c22e2b1269cef1c1fc6 100644
 --- a/Telegram/SourceFiles/settings/settings_credits_graphics.cpp
 +++ b/Telegram/SourceFiles/settings/settings_credits_graphics.cpp
-@@ -266,11 +266,12 @@ void ConvertStarGift(
+@@ -258,11 +258,12 @@ void ConvertStarGift(
  		std::shared_ptr<ChatHelpers::Show> show,
  		Data::SavedStarGiftId savedId,
  		int stars,
@@ -139,7 +139,7 @@ index 6300d1837a1ae04d716945e6a9a00ced324b4e0b..6b2b75d08bd4e14019a47a2f37033e9a
  			[=] { done(false); })) {
  		return;
  	}
-@@ -278,6 +279,10 @@ void ConvertStarGift(
+@@ -270,6 +271,10 @@ void ConvertStarGift(
  	api->request(MTPpayments_ConvertStarGift(
  		Api::InputSavedStarGiftId(savedId)
  	)).done([=] {
@@ -150,7 +150,7 @@ index 6300d1837a1ae04d716945e6a9a00ced324b4e0b..6b2b75d08bd4e14019a47a2f37033e9a
  		if (const auto window = show->resolveWindow()) {
  			if (const auto channel = savedId.chat()) {
  				window->showSection(Info::ChannelEarn::Make(channel));
-@@ -3978,4 +3983,20 @@ void AddUniqueCloseMoreButton(
+@@ -3982,4 +3987,20 @@ void AddUniqueCloseMoreButton(
  	}
  }
  
@@ -172,10 +172,10 @@ index 6300d1837a1ae04d716945e6a9a00ced324b4e0b..6b2b75d08bd4e14019a47a2f37033e9a
 +
  } // namespace Settings
 diff --git a/Telegram/SourceFiles/settings/settings_credits_graphics.h b/Telegram/SourceFiles/settings/settings_credits_graphics.h
-index e6d0a824fda8f470e1e774a5661f6eed57232df1..822797aef92d77aea612419f65c360f6315785c6 100644
+index 0ec9428c2c138150aa574641e529e44fb5afc77d..f4ebf3ebba472dccdbb1f044daaca30a497d353d 100644
 --- a/Telegram/SourceFiles/settings/settings_credits_graphics.h
 +++ b/Telegram/SourceFiles/settings/settings_credits_graphics.h
-@@ -223,6 +223,11 @@ void ShowSavedStarGiftBox(
+@@ -225,6 +225,11 @@ void ShowSavedStarGiftBox(
  	not_null<PeerData*> owner,
  	const Data::SavedStarGift &data,
  	Fn<std::vector<Data::CreditsHistoryEntry>()> pinned = nullptr);

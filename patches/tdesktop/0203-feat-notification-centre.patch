@@ -72,10 +72,10 @@ Subject: [PATCH] feat: notification centre
  create mode 100644 Telegram/SourceFiles/tele/tele_rate_limits.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index c56253bf7b7d81360a1115368b5f7afd0006dbd0..233fe45f29116fb671185388b3b7262f5a2eb643 100644
+index ccc7efdc03bc493082c13445c65d20229068b50d..b62c99c87d7ea2b18591b58b9cf6434d71731ce2 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2999,6 +2999,7 @@ PRIVATE
+@@ -3091,6 +3091,7 @@ PRIVATE
      tele/tele_edit_history_section.h
      tele/tele_field_resize.cpp
      tele/tele_field_resize.h
@@ -83,7 +83,7 @@ index c56253bf7b7d81360a1115368b5f7afd0006dbd0..233fe45f29116fb671185388b3b7262f
      tele/tele_folders.cpp
      tele/tele_folders.h
      tele/tele_freeze_watchdog.cpp
-@@ -3105,6 +3106,10 @@ PRIVATE
+@@ -3197,6 +3198,10 @@ PRIVATE
      tele/tele_new_settings.h
      tele/tele_no_ai.cpp
      tele/tele_no_ai.h
@@ -94,7 +94,7 @@ index c56253bf7b7d81360a1115368b5f7afd0006dbd0..233fe45f29116fb671185388b3b7262f
      tele/tele_online_notify.cpp
      tele/tele_online_notify.h
      tele/tele_jump_to_first.cpp
-@@ -3139,6 +3144,8 @@ PRIVATE
+@@ -3231,6 +3236,8 @@ PRIVATE
      tele/tele_protected.h
      tele/tele_punctual_scheduled.cpp
      tele/tele_punctual_scheduled.h
@@ -187,18 +187,18 @@ index d426cd230e3863450624225fa584d6fed6953903..be04d44b7e89df07da73518fd5e39360
  	Tele::SetupMediaPastLimit(this);
  	Tele::SetupKeptStore(this);
 diff --git a/Telegram/SourceFiles/mtproto/mtp_instance.cpp b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
-index 968da14bce06854caf122a33d345ce8c7e9be238..17ab2fa19b4c2179b8c529219558a8f35773f382 100644
+index bdef5d550fd1925dd9fa18da28712e71f28555af..4359d8fc97c973d6ce2ee2c6038bee807f8a4391 100644
 --- a/Telegram/SourceFiles/mtproto/mtp_instance.cpp
 +++ b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
-@@ -102,6 +102,7 @@ public:
- 	[[nodiscard]] auto nonPremiumDelayedRequests() const
+@@ -103,6 +103,7 @@ public:
  	-> rpl::producer<mtpRequestId>;
+ 	[[nodiscard]] rpl::producer<mtpRequestId> floodDelayedRequests() const;
  	[[nodiscard]] rpl::producer<> frozenErrorReceived() const;
 +	[[nodiscard]] rpl::producer<Tele::FloodWait> teleFloodWaits() const;
  
  	void restart();
  	void restart(ShiftedDcId shiftedDcId);
-@@ -200,6 +201,7 @@ private:
+@@ -201,6 +202,7 @@ private:
  		const std::vector<mtpRequestId> &waiters,
  		const Error &error);
  	bool onErrorDefault(const Error &error, const Response &response);
@@ -206,15 +206,15 @@ index 968da14bce06854caf122a33d345ce8c7e9be238..17ab2fa19b4c2179b8c529219558a8f3
  
  	void unpaused();
  
-@@ -302,6 +304,7 @@ private:
- 
+@@ -308,6 +310,7 @@ private:
  	rpl::event_stream<mtpRequestId> _nonPremiumDelayedRequests;
+ 	rpl::event_stream<mtpRequestId> _floodDelayedRequests;
  	rpl::event_stream<> _frozenErrorReceived;
 +	rpl::event_stream<Tele::FloodWait> _teleFloodWaits;
  
  	base::Timer _checkDelayedTimer;
  
-@@ -578,6 +581,37 @@ rpl::producer<> Instance::Private::frozenErrorReceived() const {
+@@ -597,6 +600,37 @@ rpl::producer<> Instance::Private::frozenErrorReceived() const {
  	return _frozenErrorReceived.events();
  }
  
@@ -252,7 +252,7 @@ index 968da14bce06854caf122a33d345ce8c7e9be238..17ab2fa19b4c2179b8c529219558a8f3
  void Instance::Private::requestConfigIfOld() {
  	const auto timeout = _config->values().blockedMode
  		? kConfigBecomesOldForBlockedIn
-@@ -1040,6 +1074,7 @@ void Instance::Private::checkDelayedRequests() {
+@@ -1066,6 +1100,7 @@ void Instance::Private::checkDelayedRequests() {
  		}
  		const auto session = getSession(std::abs(dcWithShift));
  		session->sendPrepared(request);
@@ -260,7 +260,7 @@ index 968da14bce06854caf122a33d345ce8c7e9be238..17ab2fa19b4c2179b8c529219558a8f3
  	}
  
  	if (!_delayedRequests.empty()) {
-@@ -1266,6 +1301,10 @@ bool Instance::Private::rpcErrorOccured(
+@@ -1313,6 +1348,10 @@ bool Instance::Private::rpcErrorOccured(
  		const Response &response,
  		const FailHandler &onFail,
  		const Error &error) { // return true if need to clean request data
@@ -271,7 +271,7 @@ index 968da14bce06854caf122a33d345ce8c7e9be238..17ab2fa19b4c2179b8c529219558a8f3
  	if (IsDefaultHandledError(error)) {
  		const auto guard = QPointer<Instance>(_instance);
  		if (onFail && onFail(error, response)) {
-@@ -2112,6 +2151,10 @@ rpl::producer<> Instance::frozenErrorReceived() const {
+@@ -2169,6 +2208,10 @@ rpl::producer<> Instance::frozenErrorReceived() const {
  	return _private->frozenErrorReceived();
  }
  
@@ -283,7 +283,7 @@ index 968da14bce06854caf122a33d345ce8c7e9be238..17ab2fa19b4c2179b8c529219558a8f3
  	_private->requestConfigIfOld();
  }
 diff --git a/Telegram/SourceFiles/mtproto/mtp_instance.h b/Telegram/SourceFiles/mtproto/mtp_instance.h
-index c18b567b146fa1ddfcde953d8fb2e60e3e731c8f..7296fd2c0374a7c0de40d2c20cb86fa7949a4d5a 100644
+index fa0c2c4a1e2cef098adf0d72abec3ccbbd97c61e..3067d2c1af9df0858384d836bc5e1493bbaf9920 100644
 --- a/Telegram/SourceFiles/mtproto/mtp_instance.h
 +++ b/Telegram/SourceFiles/mtproto/mtp_instance.h
 @@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -294,9 +294,9 @@ index c18b567b146fa1ddfcde953d8fb2e60e3e731c8f..7296fd2c0374a7c0de40d2c20cb86fa7
  
  namespace MTP {
  namespace details {
-@@ -145,6 +146,7 @@ public:
- 	[[nodiscard]] auto nonPremiumDelayedRequests() const
+@@ -148,6 +149,7 @@ public:
  		-> rpl::producer<mtpRequestId>;
+ 	[[nodiscard]] rpl::producer<mtpRequestId> floodDelayedRequests() const;
  	[[nodiscard]] rpl::producer<> frozenErrorReceived() const;
 +	[[nodiscard]] rpl::producer<Tele::FloodWait> teleFloodWaits() const;
  
@@ -3015,7 +3015,7 @@ index b3c5c0a94e686b8eb1700d29be6e13596912e79b..7affda5f6968d26cb3ed70b275d3071b
  }
  
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index c3f2811e3c3c261a9d6af5d1def91e5fba88885e..95c71ff5e875842364abfb1bc2c3e7e3b6f56238 100644
+index f7fd08fcf57214975fb16e466c44a7741474d9d9..f00ac2a3d305283ffe5cca94685969e5d58e90c5 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -132,6 +132,9 @@ const char kOptionHideGiftButton[] = "tele-hide-gift-button";
@@ -3058,7 +3058,7 @@ index c3f2811e3c3c261a9d6af5d1def91e5fba88885e..95c71ff5e875842364abfb1bc2c3e7e3
  base::options::toggle SilenceChatsOption({
  	.id = kOptionSilenceChats,
  	.name = "Silence chats completely",
-@@ -2322,6 +2348,28 @@ bool OnlineNotify() {
+@@ -2321,6 +2347,28 @@ bool OnlineNotify() {
  	return OnlineNotifyOption.value();
  }
  

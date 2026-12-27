@@ -23,10 +23,10 @@ Subject: [PATCH] feat: fake gift upgrades
  create mode 100644 Telegram/SourceFiles/tele/tele_gift_studio_roll.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 4b8b2ea45291ef4f8cce07bd5765c4a5432812b1..74b1b31e698593b45982222a8f40ecdedaa949f0 100644
+index eb165cfd4e50b350bc76c9a6c168eb3df2e2cd94..89427ad55078a364642a0314232c6c961eb079f9 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3005,6 +3005,8 @@ PRIVATE
+@@ -3097,6 +3097,8 @@ PRIVATE
      tele/tele_full_preview.h
      tele/tele_gif_video.cpp
      tele/tele_gif_video.h
@@ -35,7 +35,7 @@ index 4b8b2ea45291ef4f8cce07bd5765c4a5432812b1..74b1b31e698593b45982222a8f40ecde
      tele/tele_gift_quantity.cpp
      tele/tele_gift_quantity.h
      tele/tele_gift_studio.cpp
-@@ -3019,6 +3021,8 @@ PRIVATE
+@@ -3111,6 +3113,8 @@ PRIVATE
      tele/tele_gift_studio_owned.h
      tele/tele_gift_studio_render.cpp
      tele/tele_gift_studio_render.h
@@ -45,10 +45,10 @@ index 4b8b2ea45291ef4f8cce07bd5765c4a5432812b1..74b1b31e698593b45982222a8f40ecde
      tele/tele_gift_studio_sticker.h
      tele/tele_gift_studio_store.cpp
 diff --git a/Telegram/SourceFiles/boxes/star_gift_box.cpp b/Telegram/SourceFiles/boxes/star_gift_box.cpp
-index a8a34c188b644678323b523a189b4f17bff633c3..6de4bdc1260abee87566f2ec706af10696540be5 100644
+index e75c931a20a74c4cec22ac6db739ff52c3160166..102331cccf1533f7593d1152d1eb0d709270098e 100644
 --- a/Telegram/SourceFiles/boxes/star_gift_box.cpp
 +++ b/Telegram/SourceFiles/boxes/star_gift_box.cpp
-@@ -73,6 +73,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -74,6 +74,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_credits.h"
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_credits_graphics.h"
@@ -56,7 +56,7 @@ index a8a34c188b644678323b523a189b4f17bff633c3..6de4bdc1260abee87566f2ec706af106
  #include "tele/tele_gift_quantity.h"
  #include "tele/tele_local_password.h"
  #include "ui/boxes/about_cocoon_box.h" // Ui::AddUniqueCloseButton
-@@ -1338,6 +1339,9 @@ void UpgradeGift(
+@@ -1272,6 +1273,9 @@ void UpgradeGift(
  		int stars,
  		Fn<void(bool, std::shared_ptr<Data::GiftUpgradeResult>)> done) {
  	//AssertIsDebug(); return;
@@ -67,18 +67,18 @@ index a8a34c188b644678323b523a189b4f17bff633c3..6de4bdc1260abee87566f2ec706af106
  			window->uiShow(),
  			::Tele::LocalPasswordAction::UpgradeGifts,
 diff --git a/Telegram/SourceFiles/settings/settings_credits_graphics.cpp b/Telegram/SourceFiles/settings/settings_credits_graphics.cpp
-index 822bbeddc75d52c3f092e5d8d00d75a520be0dfb..afbb42242b559b2cbfb0bb88ac61fa5392ce2645 100644
+index 2fb6dc6052a7db50a3d9f0417c3f5840fc4d8276..64733ab9f73e3bfb20f1e18ef2289a2486978835 100644
 --- a/Telegram/SourceFiles/settings/settings_credits_graphics.cpp
 +++ b/Telegram/SourceFiles/settings/settings_credits_graphics.cpp
-@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "settings/sections/settings_credits.h"
- #include "settings/settings_common_session.h"
- #include "statistics/widgets/chart_header_widget.h"
+@@ -98,6 +98,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/vertical_list.h"
+ #include "wallet/wallet_move_to_gifts.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_gift_fake_upgrade.h"
  #include "tele/tele_gift_studio_menu.h"
  #include "tele/tele_gifts.h"
  #include "tele/tele_local_password.h"
-@@ -1290,6 +1291,7 @@ void FillUniqueGiftMenu(
+@@ -1282,6 +1283,7 @@ void FillUniqueGiftMenu(
  		}, st.share ? st.share : &st::menuIconShare);
  	}
  	Tele::AddGiftStudioAction(menu, show, unique);
@@ -977,7 +977,7 @@ index 0000000000000000000000000000000000000000..55d8341136e6f1eab32fc92a6a07a716
 +
 +} // namespace Tele::GiftStudio
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index dbd38fc2aab2f8e0df546a9997cddd61a201f6e0..c0cf402358e14b5f1e69c1a1bb9d794d787fcff5 100644
+index 76e93a5f5aebb628555e4c5e4ee6c248119588f6..ff71a961c3efe2aa51fbd4c7124a15f40af0130d 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -71,6 +71,7 @@ const char kOptionGiftHiddenDim[] = "tele-gift-hidden-dim";
@@ -1003,7 +1003,7 @@ index dbd38fc2aab2f8e0df546a9997cddd61a201f6e0..c0cf402358e14b5f1e69c1a1bb9d794d
  base::options::toggle PeerIdsWithoutSpacesOption({
  	.id = kOptionPeerIdsWithoutSpaces,
  	.name = "IDs without spaces",
-@@ -1799,6 +1808,10 @@ bool GiftStudioMainMenu() {
+@@ -1798,6 +1807,10 @@ bool GiftStudioMainMenu() {
  	return GiftStudioMainMenuOption.value();
  }
  

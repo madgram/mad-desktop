@@ -24,10 +24,10 @@ Subject: [PATCH] feat: reveal spoilers automatically
  create mode 100644 Telegram/SourceFiles/tele/tele_spoilers.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 99acb3ba0153ad48a1c347128f027a0118651e0e..00f0527a5ec86dc60a0101f3c8eb60be367b0180 100644
+index 903b7d392f0d41f4363960672f00a8c89e8cbd54..8ff523619efe729f7de57807ceefe36583977e5d 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2959,6 +2959,8 @@ PRIVATE
+@@ -3051,6 +3051,8 @@ PRIVATE
      tele/tele_send_order.h
      tele/tele_shortcuts.cpp
      tele/tele_shortcuts.h
@@ -37,10 +37,10 @@ index 99acb3ba0153ad48a1c347128f027a0118651e0e..00f0527a5ec86dc60a0101f3c8eb60be
      tele/tele_time.h
      tele/tele_title.cpp
 diff --git a/Telegram/SourceFiles/data/data_media_types.cpp b/Telegram/SourceFiles/data/data_media_types.cpp
-index 04900e32871be9dedb5eaa0666337f43c1c11da5..f9f0b4b1ef56e419f47615fafd065f34042489a2 100644
+index ce7c390818b661e57c29e0facb2c99eaab31a18f..c398391dc5ef8166d04806756ddacc3a78f07583 100644
 --- a/Telegram/SourceFiles/data/data_media_types.cpp
 +++ b/Telegram/SourceFiles/data/data_media_types.cpp
-@@ -71,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -68,6 +68,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/localstorage.h"
  #include "storage/storage_shared_media.h"
  #include "tele/tele_options.h"
@@ -78,10 +78,10 @@ index 04900e32871be9dedb5eaa0666337f43c1c11da5..f9f0b4b1ef56e419f47615fafd065f34
  				images.push_back(std::move(prepared));
  				if (!prepared.cacheKey) {
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
-index bb9ec92916010209ec9a582e49e9d018f79659e1..e33a1dcd5cf425e1e46256fcf3227038bf91ea74 100644
+index 2ccbcae8969abc02881661cc3868135d386b7384..70e0419f1b4d012533d0d8fe29c66f3f1e7e0c80 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
-@@ -19,6 +19,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -20,6 +20,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "lang/lang_keys.h"
  #include "lang/lang_text_entity.h"
  #include "main/main_session.h"
@@ -90,7 +90,7 @@ index bb9ec92916010209ec9a582e49e9d018f79659e1..e33a1dcd5cf425e1e46256fcf3227038
  #include "ui/effects/spoiler_mess.h"
  #include "ui/text/custom_emoji_helper.h"
  #include "ui/text/text_options.h"
-@@ -185,6 +187,7 @@ void MessageView::prepare(
+@@ -193,6 +195,7 @@ void MessageView::prepare(
  	options.existing = &_imagesCache;
  	options.ignoreTopic = true;
  	options.spoilerLoginCode = true;
@@ -98,7 +98,7 @@ index bb9ec92916010209ec9a582e49e9d018f79659e1..e33a1dcd5cf425e1e46256fcf3227038
  	auto preview = item->toPreview(options);
  	_leftIcon = (preview.icon == ItemPreview::Icon::ForwardedMessage)
  		? &st::dialogsMiniForward
-@@ -318,6 +321,7 @@ void MessageView::prepare(
+@@ -332,6 +335,7 @@ void MessageView::prepare(
  		std::move(textToCache),
  		DialogTextOptions(),
  		std::move(context));
@@ -119,7 +119,7 @@ index 79ff2ba631f4dae1a54b7069819a6ae7fc5fcd05..c761a58fc5a0816a6e5042714f040991
  };
  
 diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
-index c88fb094be42b68d77e64e230a3fbaab566fc29a..8978f78efa5afc9167c948cee648893b0a729d96 100644
+index b3ad0366acda56f9eb821e6d282adc215481701b..f01c02c3ec457062f76076e66f9ba0b7406e4706 100644
 --- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
 @@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -159,18 +159,18 @@ index 219a3fd22ed673010ea681d5669d3b73eaea7869..160861108ce61dd3e7e89286fc43ecfb
  		const auto weak = base::make_weak(view);
  		text.setBlockquoteExpandCallback([=](int quoteIndex, bool expanded) {
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-index fa92fd8c60a68aa1feb84521a38e621e51876090..3965430f7ef494226683bc93b369ad19bb83af15 100644
+index 93780acfdbb365e92a0063cdabb054a83b5d057a..b9a773ec2ca80a05048ff7ba8d297682f4575ca2 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "media/media_common.h"
- #include "storage/storage_account.h"
- #include "tele/tele_secret_media.h"
+@@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/rect.h"
+ #include "ui/ui_utility.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_spoilers.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/chat/attach/attach_prepare.h"
- #include "ui/chat/chat_style.h"
-@@ -236,6 +237,7 @@ Gif::Gif(
+ 
+ #include "styles/style_chat.h"
+ #include "styles/style_chat_style.h"
+@@ -232,6 +233,7 @@ Gif::Gif(
  
  	if (_spoiler) {
  		createSpoilerLink(_spoiler.get());
@@ -179,10 +179,10 @@ index fa92fd8c60a68aa1feb84521a38e621e51876090..3965430f7ef494226683bc93b369ad19
  
  	if ((_dataMedia = _data->activeMediaView())) {
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_photo.cpp b/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
-index 303364b617533c7d6ffee2b7ca7920b601659d5c..dacab870166712e710a1d5c2436655ddb0b8bac8 100644
+index 0aabf34ee13720d5c5a1122eab37c397c542abc3..356f203c2f9e315f5d170a22d5fc52d9bb42ea0a 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_photo.cpp
-@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "media/streaming/media_streaming_instance.h"
  #include "media/streaming/media_streaming_player.h"
  #include "media/streaming/media_streaming_utility.h"
@@ -190,7 +190,7 @@ index 303364b617533c7d6ffee2b7ca7920b601659d5c..dacab870166712e710a1d5c2436655dd
  #include "ui/chat/chat_style.h"
  #include "ui/effects/ripple_animation.h"
  #include "ui/effects/spoiler_mess.h"
-@@ -268,6 +269,7 @@ void Photo::create(FullMsgId contextId, PeerData *chat) {
+@@ -263,6 +264,7 @@ void Photo::create(FullMsgId contextId, PeerData *chat) {
  	}
  	if (_spoiler) {
  		createSpoilerLink(_spoiler.get());
@@ -219,10 +219,10 @@ index dbaac3bab4532ae6d2dc16fbeca67862e50bf481..4e2814bf660516c59574d6f30d6a31d4
  		leaf->setSpoilerLinkFilter([](const ClickContext &context) {
  			return context.button == Qt::LeftButton;
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index 28b5acfd5a09f22455d5772ee7036274bfee4f65..7b15d3f0584bd213c821478166681e0963d8c9b0 100644
+index 07cad0f6e0de8bff8d4ba41df8bd14e7494b4489..1554fe0bf40fb7f0fccff17e30aef2ee79dad4c3 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -90,6 +90,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_lowercase.h"
  #include "tele/tele_options.h"
  #include "tele/tele_secret_media.h"
@@ -230,7 +230,7 @@ index 28b5acfd5a09f22455d5772ee7036274bfee4f65..7b15d3f0584bd213c821478166681e09
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_style.h"
-@@ -4536,6 +4537,7 @@ void OverlayWidget::refreshCaption() {
+@@ -4574,6 +4575,7 @@ void OverlayWidget::refreshCaption() {
  			return (weak != nullptr);
  		});
  	}

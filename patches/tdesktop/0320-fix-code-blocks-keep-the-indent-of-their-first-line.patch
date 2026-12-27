@@ -9,10 +9,10 @@ Subject: [PATCH] fix: code blocks keep the indent of their first line
  2 files changed, 9 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_layout_blocks.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_layout_blocks.cpp
-index b28eb2835cd59c8e53febb1241d7b774a71ae797..99e286331bfda63e2aedcc01a8a41b83581caf4b 100644
+index 8cfff8b0d7f87bcabbb5e45189da6faf4ba31292..f7734983e6c8316dd0785accd566b01e5173630a 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_layout_blocks.cpp
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_layout_blocks.cpp
-@@ -1250,6 +1250,9 @@ bool LayoutMediaCaptionGeometry(
+@@ -1271,6 +1271,9 @@ bool LayoutMediaCaptionGeometry(
  QString CodeBlockDisplayText(const QString &text) {
  	auto result = QString();
  	result.reserve(text.size());
@@ -22,7 +22,7 @@ index b28eb2835cd59c8e53febb1241d7b774a71ae797..99e286331bfda63e2aedcc01a8a41b83
  	EnumerateCodeBlockDisplayChars(text, [&](QChar ch, int width) {
  		if (ch != QChar::Tabulation) {
  			result.append(ch);
-@@ -1268,7 +1271,9 @@ QString CodeBlockDisplayText(const QString &text) {
+@@ -1289,7 +1292,9 @@ QString CodeBlockDisplayText(const QString &text) {
  std::vector<int> CodeBlockDisplayOffsets(const QString &text) {
  	auto result = std::vector<int>();
  	result.reserve(text.size() + 1);
@@ -34,10 +34,10 @@ index b28eb2835cd59c8e53febb1241d7b774a71ae797..99e286331bfda63e2aedcc01a8a41b83
  		result.push_back(position);
  		position += width;
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp
-index 6ec91017564341e7fd0bf7c38b2d892aa43a1dab..76a76043d01fc39095bc49e03eeec7be025337dc 100644
+index 0690bba092068566e85e46d8c27ef1f82fa6a254..327b8d5774c6ad74f31d661ad64f6db2012622ec 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp
-@@ -177,6 +177,9 @@ void RefreshBlockSegmentRect(
+@@ -179,6 +179,9 @@ void RefreshBlockSegmentRect(
  	auto column = 0;
  	auto found = false;
  	const auto &text = block.codeText.text;

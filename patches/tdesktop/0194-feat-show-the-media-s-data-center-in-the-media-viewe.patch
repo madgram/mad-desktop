@@ -15,18 +15,18 @@ Subject: [PATCH] feat: show the media's data center in the media viewer
  8 files changed, 41 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/media/stories/media_stories_controller.cpp b/Telegram/SourceFiles/media/stories/media_stories_controller.cpp
-index 74f0c80bb12d9984496af3563e7cdcfdf3635d4f..40f2fcdd254073c04b185104668a877e6c3ad307 100644
+index 5675888e6ca292e66f9292139b61ba9b88dbf123..000065b349ac65fecd77e01ee334f7441da72d31 100644
 --- a/Telegram/SourceFiles/media/stories/media_stories_controller.cpp
 +++ b/Telegram/SourceFiles/media/stories/media_stories_controller.cpp
-@@ -51,6 +51,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -48,6 +48,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/stories/media_stories_stealth.h"
  #include "media/stories/media_stories_view.h"
  #include "payments/payments_reaction_process.h"
- #include "settings/settings_credits_graphics.h"
 +#include "tele/tele_peer_id.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/report_box_graphics.h"
  #include "ui/controls/send_button.h"
-@@ -933,6 +934,7 @@ void Controller::show(
+@@ -930,6 +931,7 @@ void Controller::show(
  		.video = (document != nullptr),
  		.videoStream = videoStream(),
  		.silent = (document && document->isSilentVideo()),
@@ -70,10 +70,10 @@ index 8e1ce8d55325368a9b376c433af5484c25b08e90..284c08a765a722b8d81ea9e0fb86f760
  	friend inline auto operator<=>(HeaderData, HeaderData) = default;
  	friend inline bool operator==(HeaderData, HeaderData) = default;
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index 00b170b18e6fe94e9a2efeaee23b2d75e96507ef..4ee746394c9274d5f9bb149cd6393ff38c37e92c 100644
+index f175d1dbcc1ea0a1cba3c092d131ba87ac2b06d0..bb83008ecb660041092db0ec04745e342f3a5513 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -90,6 +90,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_download_folders.h"
  #include "tele/tele_lowercase.h"
  #include "tele/tele_options.h"
@@ -81,7 +81,7 @@ index 00b170b18e6fe94e9a2efeaee23b2d75e96507ef..4ee746394c9274d5f9bb149cd6393ff3
  #include "tele/tele_protected.h"
  #include "tele/tele_secret_media.h"
  #include "tele/tele_spoilers.h"
-@@ -1886,6 +1887,10 @@ void OverlayWidget::updateControls() {
+@@ -1871,6 +1872,10 @@ void OverlayWidget::updateControls() {
  		return dNow;
  	}();
  	_dateText = d.isValid() ? Ui::FormatDateTime(d) : QString();
@@ -93,7 +93,7 @@ index 00b170b18e6fe94e9a2efeaee23b2d75e96507ef..4ee746394c9274d5f9bb149cd6393ff3
  	if (destroyAt > 0) {
  		const auto left = std::max(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 99e5c80a17f59e21746079e5f6d82bbde98c1d18..6e3263f96d8291e93fb5712be011b1d1b83223f4 100644
+index a44d635570ba41a023db4c44fccfd292b21c1301..c123a42ccadb110e65af91f99c31806007e6439a 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -597,7 +597,7 @@ base::options::toggle BotApiPeerIdsOption({
@@ -105,7 +105,7 @@ index 99e5c80a17f59e21746079e5f6d82bbde98c1d18..6e3263f96d8291e93fb5712be011b1d1
  });
  
  base::options::toggle MergeIdDcOption({
-@@ -1792,6 +1792,10 @@ rpl::producer<> PeerIdFormatChanges() {
+@@ -1791,6 +1791,10 @@ rpl::producer<> PeerIdFormatChanges() {
  		BotApiPeerIdsOption.changes());
  }
  

@@ -1,0 +1,581 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 12 Dec 2026 17:08:13 +0300
+Subject: [PATCH] feat: edit side menu items with right-click
+
+---
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ .../tele/scripting/tele_script_menus.cpp      |   1 +
+ .../tele/tele_gift_studio_menu.cpp            |  29 ++-
+ .../SourceFiles/tele/tele_menu_editor.cpp     |   6 +-
+ Telegram/SourceFiles/tele/tele_menu_editor.h  |   2 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  10 +
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ Telegram/SourceFiles/tele/tele_side_menu.cpp  | 171 +++++++++++++++++-
+ Telegram/SourceFiles/tele/tele_side_menu.h    |   9 +
+ .../SourceFiles/tele/tele_side_menu_boxes.cpp |  28 ++-
+ .../SourceFiles/tele/tele_side_menu_boxes.h   |   4 +
+ .../SourceFiles/window/window_main_menu.cpp   |   4 +
+ .../window/window_main_menu_helpers.cpp       |   9 +
+ 14 files changed, 261 insertions(+), 19 deletions(-)
+
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 50ab01a657bc96e16c409389c1ff0276a27c3b6c..9e02ea58ec3092e5fe36e80ab93857522e548a38 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -4391,6 +4391,10 @@ void FillMenus(SectionBuilder &builder) {
+ 	AddSkip(builder);
+ 	AddGroupTitle(builder, u"Menus"_q);
+ 	AddMessageMenu(builder);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionSideMenuRightClick,
++		{ u"main menu"_q, u"hamburger"_q, u"rename"_q, u"hide"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Menu items"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionJumpToFirst);
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_menus.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_menus.cpp
+index abea212293d7b802b11976f9c628ede6a09ab37a..7226868f5cdfd8061a23de765da6c13e2a8b604d 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_menus.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_menus.cpp
+@@ -160,6 +160,7 @@ void AddScriptMainMenuItems(
+ 					st::mainMenuButton.iconLeft,
+ 					icon->custom);
+ 			}
++			SetupSideMenuRowMenu(button, u"scripts"_q, controller);
+ 			button->setClickedCallback([=] {
+ 				const auto hide = close;
+ 				const auto copy = callback;
+diff --git a/Telegram/SourceFiles/tele/tele_gift_studio_menu.cpp b/Telegram/SourceFiles/tele/tele_gift_studio_menu.cpp
+index 10e8c6012ebffaf77562f6cd8421a350039efc36..f7461dfc13f08ead56d821864a9aebea302f0bc5 100644
+--- a/Telegram/SourceFiles/tele/tele_gift_studio_menu.cpp
++++ b/Telegram/SourceFiles/tele/tele_gift_studio_menu.cpp
+@@ -47,15 +47,26 @@ void AddGiftStudioAction(
+ void AddMainMenuItems(
+ 		not_null<Ui::VerticalLayout*> menu,
+ 		not_null<Window::SessionController*> controller) {
+-	const auto custom = MenuLayoutCustom(MenuKind::Side)
+-		&& !controller->session().supportMode();
+-	if (custom) {
+-		MarkSideMenuItem(menu, u"ghost"_q);
+-		AddQuickModeButton(menu, kOptionGhost, nullptr,
+-			Tr(u"Ghost mode"_q), st::menuIconStealth);
+-		MarkSideMenuItem(menu, u"streamer"_q);
+-		AddQuickModeButton(menu, kOptionStreamerMode, nullptr,
+-			Tr(u"Streamer mode"_q), st::menuIconStartStream);
++	const auto support = controller->session().supportMode();
++	const auto custom = !support && MenuLayoutCustom(MenuKind::Side);
++	if (custom || (!support && SideMenuRightClick())) {
++		const auto ghost = custom || GhostInMenu();
++		const auto streamer = custom || StreamerModeInMenu();
++		if (!custom && (ghost || streamer)) {
++			menu->add(
++				object_ptr<Ui::PlainShadow>(menu),
++				{ 0, st::mainMenuSkip, 0, st::mainMenuSkip });
++		}
++		if (ghost) {
++			MarkSideMenuItem(menu, u"ghost"_q);
++			AddQuickModeButton(menu, kOptionGhost, nullptr,
++				Tr(u"Ghost mode"_q), st::menuIconStealth);
++		}
++		if (streamer) {
++			MarkSideMenuItem(menu, u"streamer"_q);
++			AddQuickModeButton(menu, kOptionStreamerMode, nullptr,
++				Tr(u"Streamer mode"_q), st::menuIconStartStream);
++		}
+ 	} else {
+ 		AddQuickModesMenu(menu);
+ 	}
+diff --git a/Telegram/SourceFiles/tele/tele_menu_editor.cpp b/Telegram/SourceFiles/tele/tele_menu_editor.cpp
+index 5cead648cd6b424f6a1f627555b2f63950e17c03..38d501fa59dc4fb6aac3a73161375370113b0399 100644
+--- a/Telegram/SourceFiles/tele/tele_menu_editor.cpp
++++ b/Telegram/SourceFiles/tele/tele_menu_editor.cpp
+@@ -2393,6 +2393,10 @@ void FillSideMenuAdd(
+ 
+ } // namespace
+ 
++MenuLayout EditableMenuLayout(MenuKind kind) {
++	return WithListed(kind, CurrentMenuLayout(kind));
++}
++
+ void MenuEditorBox(
+ 		not_null<Ui::GenericBox*> box,
+ 		MenuKind kind,
+@@ -2403,7 +2407,7 @@ void MenuEditorBox(
+ 	const auto flat = FlatMenuKind(kind);
+ 	const auto state = box->lifetime().make_state<State>(State{
+ 		.kind = kind,
+-		.layout = WithListed(kind, CurrentMenuLayout(kind)),
++		.layout = EditableMenuLayout(kind),
+ 		.context = PreselectContext(info, context),
+ 		.show = box->uiShow(),
+ 	});
+diff --git a/Telegram/SourceFiles/tele/tele_menu_editor.h b/Telegram/SourceFiles/tele/tele_menu_editor.h
+index 048b283ca4ec5dc3cc271ff73d940676c3c8e9fb..fc250977952e8750723380b2e005a9d325ae6775 100644
+--- a/Telegram/SourceFiles/tele/tele_menu_editor.h
++++ b/Telegram/SourceFiles/tele/tele_menu_editor.h
+@@ -8,6 +8,8 @@ class GenericBox;
+ 
+ namespace Tele {
+ 
++[[nodiscard]] MenuLayout EditableMenuLayout(MenuKind kind);
++
+ void MenuEditorBox(
+ 	not_null<Ui::GenericBox*> box,
+ 	MenuKind kind,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 0c3b92f760319debafaee30a00e8a1c464add1f3..7464daf5b044fc75c130ef099728755b588ddc61 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -259,6 +259,7 @@ const char kOptionCopyFilePath[] = "tele-copy-file-path";
+ const char kOptionRestrictMenu[] = "tele-restrict-menu";
+ const char kOptionCopyMarkdown[] = "tele-copy-markdown";
+ const char kOptionRmbBesideBubble[] = "tele-rmb-beside-bubble";
++const char kOptionSideMenuRightClick[] = "tele-side-menu-right-click";
+ const char kOptionShot[] = "tele-shot";
+ const char kOptionShotView[] = "tele-shot-view";
+ const char kOptionServerUrl[] = "tele-server-url";
+@@ -2030,6 +2031,11 @@ base::options::toggle RmbBesideBubbleOption({
+ 		"its menu.",
+ });
+ 
++base::options::toggle SideMenuRightClickOption({
++	.id = kOptionSideMenuRightClick,
++	.name = "Edit side menu items with right-click",
++});
++
+ base::options::toggle ShotOption({
+ 	.id = kOptionShot,
+ 	.name = "Shot in the message menu",
+@@ -5058,6 +5064,10 @@ bool RmbBesideBubble() {
+ 	return RmbBesideBubbleOption.value();
+ }
+ 
++bool SideMenuRightClick() {
++	return SideMenuRightClickOption.value();
++}
++
+ bool ShotInMenu() {
+ 	return ShotOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 3e99f6f37f2adc5e8d6cbf0b139d12e01931ad0d..fd544cbcec0cccf2e508f3370943ef92514e9d48 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -255,6 +255,7 @@ extern const char kOptionCopyFilePath[];
+ extern const char kOptionRestrictMenu[];
+ extern const char kOptionCopyMarkdown[];
+ extern const char kOptionRmbBesideBubble[];
++extern const char kOptionSideMenuRightClick[];
+ extern const char kOptionShot[];
+ extern const char kOptionShotView[];
+ extern const char kOptionServerUrl[];
+@@ -784,6 +785,7 @@ void SetTranslator(const QString &value);
+ [[nodiscard]] bool RestrictMenu();
+ [[nodiscard]] bool CopyMarkdown();
+ [[nodiscard]] bool RmbBesideBubble();
++[[nodiscard]] bool SideMenuRightClick();
+ [[nodiscard]] bool ShotInMenu();
+ [[nodiscard]] QString ShotView();
+ void SetShotView(const QString &value);
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 40aafddd909bf545349f6ba80e84a8e067a1f84e..a9a6fcfda2978d13672f65f741a774bf1b50809a 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -344,6 +344,7 @@ struct Spec {
+ 		Toggle(kOptionRestrictMenu),
+ 		Toggle(kOptionCopyMarkdown),
+ 		Toggle(kOptionRmbBesideBubble),
++		Toggle(kOptionSideMenuRightClick),
+ 		Toggle(kOptionShot),
+ 		Toggle(kOptionServerUsernames),
+ 		Toggle(kOptionNoticesServer),
+diff --git a/Telegram/SourceFiles/tele/tele_side_menu.cpp b/Telegram/SourceFiles/tele/tele_side_menu.cpp
+index 591f048e647170ed53b5c1baf87721af4f396d61..59dba9e70393bb78a8f633d1347263c15acc4f32 100644
+--- a/Telegram/SourceFiles/tele/tele_side_menu.cpp
++++ b/Telegram/SourceFiles/tele/tele_side_menu.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "api/api_news_feed.h"
+ #include "base/binary_guard.h"
++#include "base/event_filter.h"
+ #include "base/options.h"
+ #include "base/timer.h"
+ #include "boxes/language_box.h"
+@@ -14,6 +15,7 @@
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
++#include "mainwindow.h"
+ #include "settings/sections/settings_active_sessions.h"
+ #include "settings/sections/settings_advanced.h"
+ #include "settings/sections/settings_blocked_peers.h"
+@@ -33,17 +35,22 @@
+ #include "tele/scripting/tele_script_icons.h"
+ #include "tele/scripting/tele_script_menus.h"
+ #include "tele/tele_lowercase.h"
++#include "tele/tele_menu_editor.h"
+ #include "tele/tele_menu_icon.h"
+ #include "tele/tele_menu_registry.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_settings_io.h"
++#include "tele/tele_side_menu_boxes.h"
+ #include "ui/basic_click_handlers.h"
+ #include "ui/new_badges.h"
+ #include "ui/boxes/confirm_box.h"
++#include "ui/controls/button_context_menu.h"
++#include "ui/layers/generic_box.h"
+ #include "ui/painter.h"
+ #include "ui/power_saving.h"
+ #include "ui/widgets/buttons.h"
+ #include "ui/widgets/labels.h"
++#include "ui/widgets/popup_menu.h"
+ #include "ui/widgets/shadow.h"
+ #include "ui/wrap/padding_wrap.h"
+ #include "ui/wrap/slide_wrap.h"
+@@ -874,6 +881,74 @@ void Arrange(
+ 	}
+ }
+ 
++[[nodiscard]] bool OwnRowMenu(const QString &key) {
++	return (key != u"archive"_q)
++		&& (key != u"new_group"_q)
++		&& (key != u"new_channel"_q)
++		&& (key != u"news"_q)
++		&& (key != u"bots"_q)
++		&& (key != u"scripts"_q);
++}
++
++[[nodiscard]] std::vector<std::pair<QString, not_null<Ui::SettingsButton*>>>
++CollectRowButtons(
++		not_null<Ui::VerticalLayout*> menu,
++		not_null<Marks*> marks) {
++	auto result = std::vector<
++		std::pair<QString, not_null<Ui::SettingsButton*>>>();
++	const auto &list = marks->list;
++	auto mark = 0;
++	for (auto i = 0; i != menu->count(); ++i) {
++		while (mark < int(list.size()) && list[mark].second <= i) {
++			++mark;
++		}
++		if (!mark || !OwnRowMenu(list[mark - 1].first)) {
++			continue;
++		}
++		const auto widget = menu->widgetAt(i);
++		if (dynamic_cast<Ui::PlainShadow*>(widget.get())) {
++			continue;
++		} else if (const auto button = FindButton(
++				not_null<QObject*>(widget))) {
++			result.emplace_back(list[mark - 1].first, button);
++		}
++	}
++	return result;
++}
++
++using SideBox = void(*)(
++	not_null<Ui::GenericBox*>,
++	MenuEntry,
++	Fn<void(MenuEntry)>);
++
++void EditSideMenuEntry(
++		const QString &key,
++		not_null<Window::SessionController*> controller,
++		SideBox box) {
++	const auto layout = EditableMenuLayout(MenuKind::Side);
++	const auto i = ranges::find(layout, key, &MenuEntry::key);
++	if (i == end(layout)) {
++		return;
++	}
++	controller->show(Box(box, *i, [=](MenuEntry entry) {
++		auto now = EditableMenuLayout(MenuKind::Side);
++		const auto j = ranges::find(now, key, &MenuEntry::key);
++		if (j != end(now)) {
++			*j = std::move(entry);
++			SaveMenuLayout(MenuKind::Side, now);
++		}
++	}));
++}
++
++void HideSideMenuEntry(const QString &key) {
++	auto layout = EditableMenuLayout(MenuKind::Side);
++	const auto i = ranges::find(layout, key, &MenuEntry::key);
++	if (i != end(layout)) {
++		i->hidden = true;
++		SaveMenuLayout(MenuKind::Side, layout);
++	}
++}
++
+ }
+ 
+ void MarkSideMenuItem(
+@@ -890,9 +965,13 @@ void ApplySideMenuLayout(
+ 		not_null<Ui::VerticalLayout*> menu,
+ 		not_null<Window::SessionController*> controller) {
+ 	const auto marks = FindMarks(menu);
+-	if (!marks
+-		|| controller->session().supportMode()
+-		|| !MenuLayoutCustom(MenuKind::Side)) {
++	if (!marks || controller->session().supportMode()) {
++		return;
++	}
++	for (const auto &[key, button] : CollectRowButtons(menu, marks)) {
++		SetupSideMenuRowMenu(button, key, controller);
++	}
++	if (!MenuLayoutCustom(MenuKind::Side)) {
+ 		return;
+ 	}
+ 	Arrange(
+@@ -901,8 +980,92 @@ void ApplySideMenuLayout(
+ 		CurrentMenuLayout(MenuKind::Side),
+ 		&controller->session(),
+ 		[=](const MenuEntry &entry) {
+-			return AddExtraRow(menu, entry, controller);
++			const auto button = AddExtraRow(menu, entry, controller);
++			SetupSideMenuRowMenu(button, entry.key, controller);
++			return button;
++		});
++}
++
++void AddSideMenuRowActions(
++		not_null<Ui::PopupMenu*> menu,
++		const QString &key,
++		not_null<Window::SessionController*> controller) {
++	if (!SideMenuRightClick() || controller->session().supportMode()) {
++		return;
++	}
++	const auto item = LookupMenuItem(MenuKind::Side, key);
++	const auto group = item && (item->flags & MenuItemFlag::Group);
++	const auto listed = !group && ranges::contains(
++		EditableMenuLayout(MenuKind::Side),
++		key,
++		&MenuEntry::key);
++	if (!menu->empty()) {
++		menu->addSeparator();
++	}
++	const auto later = [=](Fn<void()> callback) {
++		return [=] {
++			crl::on_main(controller, callback);
++		};
++	};
++	const auto inBox = [=](Fn<void()> callback) {
++		return later([=] {
++			controller->window().hideSettingsAndLayer(
++				anim::type::instant);
++			callback();
+ 		});
++	};
++	if (listed) {
++		menu->addAction(Tr(u"Rename\u2026"_q), inBox([=] {
++			EditSideMenuEntry(key, controller, SideMenuItemBox);
++		}), &st::menuIconEdit);
++		menu->addAction(Tr(u"Change icon\u2026"_q), inBox([=] {
++			EditSideMenuEntry(key, controller, SideMenuItemIconBox);
++		}), &st::menuIconEmoji);
++		const auto drawer = QPointer<QWidget>(menu->parentWidget());
++		menu->addAction(Tr(u"Hide"_q), later([=] {
++			HideSideMenuEntry(key);
++			if (drawer) {
++				controller->widget()->showMainMenu();
++			}
++		}), &st::menuIconStealth);
++	}
++	menu->addAction(Tr(u"Customize menu\u2026"_q), inBox([=] {
++		controller->show(Box(MenuEditorBox, MenuKind::Side, -1));
++	}), &st::menuIconCustomize);
++}
++
++void SetupSideMenuRowMenu(
++		not_null<Ui::SettingsButton*> button,
++		const QString &key,
++		not_null<Window::SessionController*> controller) {
++	if (!SideMenuRightClick() || controller->session().supportMode()) {
++		return;
++	}
++	const auto menu = button->lifetime().make_state<
++		base::unique_qptr<Ui::PopupMenu>>();
++	base::install_event_filter(button, [=](not_null<QEvent*> e) {
++		const auto type = e->type();
++		if (type != QEvent::MouseButtonPress
++			&& type != QEvent::MouseButtonDblClick
++			&& type != QEvent::MouseButtonRelease) {
++			return base::EventFilterResult::Continue;
++		} else if (static_cast<QMouseEvent*>(e.get())->button()
++			!= Qt::RightButton) {
++			return base::EventFilterResult::Continue;
++		} else if (type == QEvent::MouseButtonRelease) {
++			*menu = base::make_unique_q<Ui::PopupMenu>(
++				button,
++				st::popupMenuWithIcons);
++			AddSideMenuRowActions(menu->get(), key, controller);
++			if ((*menu)->empty()) {
++				*menu = nullptr;
++			} else {
++				Ui::KeepHoveredWhileShown(button, menu->get());
++				(*menu)->popup(QCursor::pos());
++			}
++		}
++		return base::EventFilterResult::Cancel;
++	});
+ }
+ 
+ bool SideMenuArranged(not_null<Ui::VerticalLayout*> menu) {
+diff --git a/Telegram/SourceFiles/tele/tele_side_menu.h b/Telegram/SourceFiles/tele/tele_side_menu.h
+index 04594a4365320f1ae5ac0e847650d112d38dee6d..79373c5d83d2a1e65a4bbfb105eb8a694c7e4533 100644
+--- a/Telegram/SourceFiles/tele/tele_side_menu.h
++++ b/Telegram/SourceFiles/tele/tele_side_menu.h
+@@ -7,6 +7,7 @@ class Session;
+ }
+ 
+ namespace Ui {
++class PopupMenu;
+ class RpWidget;
+ class SettingsButton;
+ class VerticalLayout;
+@@ -41,6 +42,14 @@ void ApplySideMenuLayout(
+ 	not_null<Ui::VerticalLayout*> menu,
+ 	not_null<Window::SessionController*> controller);
+ [[nodiscard]] bool SideMenuArranged(not_null<Ui::VerticalLayout*> menu);
++void AddSideMenuRowActions(
++	not_null<Ui::PopupMenu*> menu,
++	const QString &key,
++	not_null<Window::SessionController*> controller);
++void SetupSideMenuRowMenu(
++	not_null<Ui::SettingsButton*> button,
++	const QString &key,
++	not_null<Window::SessionController*> controller);
+ 
+ [[nodiscard]] SideMenuExtra SideMenuExtraOf(const QString &key);
+ [[nodiscard]] bool SideMenuEntryValid(const MenuEntry &entry);
+diff --git a/Telegram/SourceFiles/tele/tele_side_menu_boxes.cpp b/Telegram/SourceFiles/tele/tele_side_menu_boxes.cpp
+index b3320680062bdb231a5e31d311f0c417be3a4ca2..bf8c3a2e2766bfce47b7ebb805ed9067557011c7 100644
+--- a/Telegram/SourceFiles/tele/tele_side_menu_boxes.cpp
++++ b/Telegram/SourceFiles/tele/tele_side_menu_boxes.cpp
+@@ -464,6 +464,7 @@ struct ItemBoxFields {
+ 	QString text;
+ 	QString second;
+ 	bool icon = true;
++	bool focusIcon = false;
+ 	const style::icon *fallback = nullptr;
+ };
+ 
+@@ -661,8 +662,9 @@ void FillItemBox(
+ 		? AddIconField(box, entry.icon, fields.fallback).get()
+ 		: nullptr;
+ 
++	const auto focused = (fields.focusIcon && icon) ? icon : text.get();
+ 	box->setFocusCallback([=] {
+-		text->setFocusFast();
++		focused->setFocusFast();
+ 	});
+ 	const auto save = [=] {
+ 		auto result = entry;
+@@ -701,12 +703,11 @@ void FillItemBox(
+ 	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+ }
+ 
+-}
+-
+-void SideMenuItemBox(
++void FillSideItemBox(
+ 		not_null<Ui::GenericBox*> box,
+ 		MenuEntry entry,
+-		Fn<void(MenuEntry)> done) {
++		Fn<void(MenuEntry)> done,
++		bool focusIcon) {
+ 	const auto link = (SideMenuExtraOf(entry.key) == SideMenuExtra::Link);
+ 	auto plain = entry;
+ 	plain.icon = QString();
+@@ -715,11 +716,28 @@ void SideMenuItemBox(
+ 			? Tr(u"Custom button"_q)
+ 			: SideMenuDefaultTitle(entry)),
+ 		.text = link ? Tr(u"Text"_q) : SideMenuDefaultTitle(entry),
++		.focusIcon = focusIcon,
+ 		.fallback = SideMenuEntryIcon(plain),
+ 	};
+ 	FillItemBox(box, std::move(entry), std::move(done), std::move(fields));
+ }
+ 
++}
++
++void SideMenuItemBox(
++		not_null<Ui::GenericBox*> box,
++		MenuEntry entry,
++		Fn<void(MenuEntry)> done) {
++	FillSideItemBox(box, std::move(entry), std::move(done), false);
++}
++
++void SideMenuItemIconBox(
++		not_null<Ui::GenericBox*> box,
++		MenuEntry entry,
++		Fn<void(MenuEntry)> done) {
++	FillSideItemBox(box, std::move(entry), std::move(done), true);
++}
++
+ void TrayMenuItemBox(
+ 		not_null<Ui::GenericBox*> box,
+ 		MenuEntry entry,
+diff --git a/Telegram/SourceFiles/tele/tele_side_menu_boxes.h b/Telegram/SourceFiles/tele/tele_side_menu_boxes.h
+index aa29c34da6a5b634143c72aee8d911714d260d28..6083553838c771db2ab6eae62da51a491a631024 100644
+--- a/Telegram/SourceFiles/tele/tele_side_menu_boxes.h
++++ b/Telegram/SourceFiles/tele/tele_side_menu_boxes.h
+@@ -12,6 +12,10 @@ void SideMenuItemBox(
+ 	not_null<Ui::GenericBox*> box,
+ 	MenuEntry entry,
+ 	Fn<void(MenuEntry)> done);
++void SideMenuItemIconBox(
++	not_null<Ui::GenericBox*> box,
++	MenuEntry entry,
++	Fn<void(MenuEntry)> done);
+ void TrayMenuItemBox(
+ 	not_null<Ui::GenericBox*> box,
+ 	MenuEntry entry,
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index 0428f6db1da3581159ed60e9fe6031ac3b771a53..b0f3caf617be831bc14dd15bf5b348650c214d09 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -572,6 +572,10 @@ void MainMenu::setupArchive() {
+ 				.section = Dialogs::EntryState::Section::ContextMenu,
+ 			},
+ 			Ui::Menu::CreateAddActionCallback(_contextMenu));
++		Tele::AddSideMenuRowActions(
++			_contextMenu.get(),
++			u"archive"_q,
++			_controller);
+ 		_contextMenu->popup(QCursor::pos());
+ 	}, button->lifetime());
+ 
+diff --git a/Telegram/SourceFiles/window/window_main_menu_helpers.cpp b/Telegram/SourceFiles/window/window_main_menu_helpers.cpp
+index 8fc7e40af259ea013f24849bcabd819a0712cce0..26907145d14252ced78b531a4aae0c256aaf2968 100644
+--- a/Telegram/SourceFiles/window/window_main_menu_helpers.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu_helpers.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "lottie/lottie_icon.h"
+ #include "main/main_session.h"
++#include "tele/tele_side_menu.h"
+ #include "ui/controls/userpic_button.h"
+ #include "ui/layers/generic_box.h"
+ #include "ui/widgets/popup_menu.h"
+@@ -272,6 +273,10 @@ not_null<Ui::SettingsButton*> AddMyChannelsBox(
+ 				tr::now),
+ 			[=] { controller->uiShow()->showBox(Box(myChannelsBox)); },
+ 			chats ? &st::menuIconGroups : &st::menuIconChannel);
++		Tele::AddSideMenuRowActions(
++			menu->get(),
++			chats ? u"new_group"_q : u"new_channel"_q,
++			controller);
+ 		(*menu)->popup(QCursor::pos());
+ 	});
+ 
+@@ -351,6 +356,10 @@ void SetupMenuBots(
+ 						tr::lng_bot_remove_from_menu(tr::now),
+ 						[=] { bots->removeFromMenu(show, user); },
+ 						&st::menuIconDelete);
++					Tele::AddSideMenuRowActions(
++						menu->get(),
++						u"bots"_q,
++						controller);
+ 					(*menu)->popup(QCursor::pos());
+ 				}
+ 			}, button->lifetime());

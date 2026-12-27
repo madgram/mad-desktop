@@ -5,23 +5,23 @@ Subject: [PATCH] feat: select several chats in the list
 
 ---
  Telegram/CMakeLists.txt                       |   2 +
- .../dialogs/dialogs_inner_widget.cpp          |  18 +-
- .../SourceFiles/dialogs/dialogs_widget.cpp    |   2 +
+ .../dialogs/dialogs_inner_widget.cpp          |  16 +-
+ .../SourceFiles/dialogs/dialogs_widget.cpp    |   3 +
  .../SourceFiles/settings/settings_tele.cpp    |   4 +
  .../SourceFiles/tele/tele_chats_selection.cpp | 652 ++++++++++++++++++
  .../SourceFiles/tele/tele_chats_selection.h   |  34 +
  Telegram/SourceFiles/tele/tele_options.cpp    |  20 +
  Telegram/SourceFiles/tele/tele_options.h      |   3 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
- 9 files changed, 735 insertions(+), 1 deletion(-)
+ 9 files changed, 734 insertions(+), 1 deletion(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_chats_selection.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_chats_selection.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index efc43a670eb8be1677f9dc0a08638b8c0a1fdc9d..5dcfa68efabb2784ae18231229060b6eabaf01fa 100644
+index f9291f2ee5b52957124821d12cdb1f8fcdd6608e..74c2352875624d90cfebd7f7ac0acb9e718f1ada 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2943,6 +2943,8 @@ PRIVATE
+@@ -3035,6 +3035,8 @@ PRIVATE
      tele/tele_changelog_section.h
      tele/tele_chat_backgrounds.cpp
      tele/tele_chat_backgrounds.h
@@ -31,10 +31,10 @@ index efc43a670eb8be1677f9dc0a08638b8c0a1fdc9d..5dcfa68efabb2784ae18231229060b6e
      tele/tele_code_lines.h
      tele/tele_collectible_price.cpp
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index d99379def1db3c8863f1392bf6e0f0c381b9f147..75333fab99e9c3076e23be1fdcebbd8c0ec73e28 100644
+index 34a1f806238d35eb14dc1fe621e36530cc8cfac5..8371362f05a644025a1435ae14e63784f3d224f4 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -77,6 +77,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_sponsored.h"
  #include "settings/settings_common.h"
  #include "storage/storage_account.h"
@@ -42,7 +42,7 @@ index d99379def1db3c8863f1392bf6e0f0c381b9f147..75333fab99e9c3076e23be1fdcebbd8c
  #include "tele/tele_communities.h"
  #include "tele/tele_corner_buttons.h"
  #include "tele/tele_list_previews.h"
-@@ -1238,7 +1239,10 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
+@@ -1310,7 +1311,10 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
  			bool selected,
  			bool mayBeActive) {
  		const auto &key = row->key();
@@ -54,11 +54,11 @@ index d99379def1db3c8863f1392bf6e0f0c381b9f147..75333fab99e9c3076e23be1fdcebbd8c
  		const auto history = key.history();
  		const auto forum = history && history->peer->displayAsForum();
  		const auto monoforum = history && history->amMonoforumAdmin();
-@@ -2690,6 +2694,14 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
+@@ -2898,6 +2902,14 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
  		clearPressed();
  	}
  	selectByMouse(e->globalPos());
-+	if (::Tele::ChatsSelectionClick(
++	if (!selecting() && ::Tele::ChatsSelectionClick(
 +			this,
 +			_shownList,
 +			(_state == WidgetState::Default) ? _selected : nullptr,
@@ -67,28 +67,26 @@ index d99379def1db3c8863f1392bf6e0f0c381b9f147..75333fab99e9c3076e23be1fdcebbd8c
 +		return;
 +	}
  
- 	_pressButton = e->button();
- 	setPressed(_selected, _selectedTopicJump, _selectedRightButton);
-@@ -4117,6 +4129,7 @@ void InnerWidget::refreshShownList() {
- 		: session().data().chatsList(_openedFolder)->indexed();
- 	if (_shownList != list) {
+ 	_selectionPress = selecting()
+ 		|| ((e->modifiers() & Qt::ShiftModifier)
+@@ -4371,6 +4383,7 @@ void InnerWidget::refreshShownList() {
+ 			_selection->clear(anim::type::instant);
+ 		}
  		clearPressed();
 +		::Tele::ClearChatsSelection(this);
  		_shownList->unfreeze();
  		_shownList = list;
  		_shownList->updateHeights(_narrowRatio);
-@@ -5846,6 +5859,9 @@ void InnerWidget::clearFilter() {
- }
- 
+@@ -6096,6 +6109,7 @@ void InnerWidget::clearFilter() {
  void InnerWidget::setState(WidgetState state) {
-+	if (state != WidgetState::Default) {
+ 	if (state != WidgetState::Default) {
+ 		clearChatSelection();
 +		::Tele::ClearChatsSelection(this);
-+	}
+ 	}
  	_state = state;
  	updateCommunityRequestableGeometry();
- 	refreshListViews();
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
-index 9d94561bba4ac4f3ae7dd05363848b3044a30631..4acc8a49a6ba9e2d2ee906204780e0a4c65330be 100644
+index 6928eb5cb1c6952b16e9b6f102a19e9cc45673da..f7bd414be98ea2827153ec69693902674cab8177 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 @@ -71,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -99,10 +97,15 @@ index 9d94561bba4ac4f3ae7dd05363848b3044a30631..4acc8a49a6ba9e2d2ee906204780e0a4
  #include "tele/tele_communities.h"
  #include "tele/tele_folders.h"
  #include "tele/tele_updater.h"
-@@ -284,6 +285,7 @@ Widget::Widget(
- 			_childListPeerId.value(),
- 			_childListShown.value(),
- 			makeChildListShown)));
+@@ -291,10 +292,12 @@ Widget::Widget(
+ 		_searchControls,
+ 		[=] {
+ 			if (_inner->selecting()) {
++				Tele::ClearChatsSelection(_inner);
+ 				setInnerFocus(true);
+ 			}
+ 			updateForceDisplayWide();
+ 		});
 +	Tele::SetupChatsSelection(controller, _inner, _searchControls.data());
  	controller->activeChatsFilter(
  	) | rpl::on_next([=](FilterId id) {
@@ -821,7 +824,7 @@ index 0000000000000000000000000000000000000000..8ba86ea1916aa40e9e247b7f392d43a5
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index b91040a03059a8fb83854f9fa61eec5eebe0339e..4f161b3cc9d1fe24b88e6a8015945435cab20d75 100644
+index 6af9983a99b1ed9e917b18c9fbeee311d87d1969..d6a932235bb5745f9de5efbea74944684975516d 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -133,6 +133,7 @@ const char kOptionResizableField[] = "tele-resizable-field";
@@ -832,7 +835,7 @@ index b91040a03059a8fb83854f9fa61eec5eebe0339e..4f161b3cc9d1fe24b88e6a8015945435
  const char kOptionBookmarks[] = "tele-bookmarks";
  const char kOptionReturnPoint[] = "tele-return-point";
  const char kOptionNoGestures[] = "tele-no-gestures";
-@@ -919,6 +920,11 @@ base::options::toggle UnsortedFolderOption({
+@@ -918,6 +919,11 @@ base::options::toggle UnsortedFolderOption({
  		"archived ones.",
  });
  
@@ -844,7 +847,7 @@ index b91040a03059a8fb83854f9fa61eec5eebe0339e..4f161b3cc9d1fe24b88e6a8015945435
  base::options::toggle BookmarksOption({
  	.id = kOptionBookmarks,
  	.name = "Message bookmarks",
-@@ -2028,6 +2034,20 @@ rpl::producer<bool> UnsortedFolderValue() {
+@@ -2027,6 +2033,20 @@ rpl::producer<bool> UnsortedFolderValue() {
  	});
  }
  

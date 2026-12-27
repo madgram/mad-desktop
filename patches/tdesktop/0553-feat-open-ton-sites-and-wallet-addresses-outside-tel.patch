@@ -1,0 +1,377 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Fri, 11 Dec 2026 14:42:00 +0300
+Subject: [PATCH] feat: open ton sites and wallet addresses outside telegram
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ .../SourceFiles/core/click_handler_types.cpp  |  4 +
+ .../history/history_inner_widget.cpp          |  2 +
+ .../view/history_view_context_menu.cpp        |  2 +
+ Telegram/SourceFiles/iv/iv_instance.cpp       |  7 +-
+ .../SourceFiles/settings/settings_tele.cpp    | 17 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 48 ++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  6 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  4 +
+ Telegram/SourceFiles/tele/tele_ton_links.cpp  | 87 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_ton_links.h    | 17 ++++
+ 11 files changed, 195 insertions(+), 1 deletion(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_ton_links.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_ton_links.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 4103e10f15b7a0881bbd42ad041e5dc0852bb8a4..11c9f59f2a7b672b31f37175b0984dbf4fb16e08 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3739,6 +3739,8 @@ PRIVATE
+     tele/tele_tl_runtime.h
+     tele/tele_translate_out.cpp
+     tele/tele_translate_out.h
++    tele/tele_ton_links.cpp
++    tele/tele_ton_links.h
+     tele/tele_unsorted_folder.cpp
+     tele/tele_unsorted_folder.h
+     tele/tele_update_buttons.cpp
+diff --git a/Telegram/SourceFiles/core/click_handler_types.cpp b/Telegram/SourceFiles/core/click_handler_types.cpp
+index 07f1ec439690ce49dac01a29e7cb3a3986910528..d3df4b2803057c065dea0f19cbdb39883db30984 100644
+--- a/Telegram/SourceFiles/core/click_handler_types.cpp
++++ b/Telegram/SourceFiles/core/click_handler_types.cpp
+@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_links.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_protected.h"
++#include "tele/tele_ton_links.h"
+ #include "window/window_session_controller_link_info.h"
+ 
+ #include "styles/style_calls.h" // groupCallBoxLabel
+@@ -1028,6 +1029,9 @@ void TonAddressClickHandler::onClick(ClickContext context) const {
+ 	if (context.button != Qt::LeftButton) {
+ 		return;
+ 	}
++	if (Tele::OpenTonAddressInExplorer(_address)) {
++		return;
++	}
+ 	const auto my = context.other.value<ClickHandlerContext>();
+ 	if (const auto controller = my.sessionWindow.get()) {
+ 		Wallet::OpenAddressEntity(controller, _address);
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index dcd4c01e01856ef5e73aee05bf20e13abcea5fc9..d3de8c4fb28996c7e57d6a53d4b7fa9e869c4c3a 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -162,6 +162,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_controller.h"
+ #include "window/window_peer_menu.h"
+ #include "window/window_session_controller.h"
++#include "tele/tele_ton_links.h"
+ #include "tele/tele_file_names.h"
+ 
+ #include "styles/style_chat.h"
+@@ -4035,6 +4036,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ 					QGuiApplication::clipboard()->setText(text);
+ 				},
+ 				&st::menuIconCopy);
++			Tele::AddTonExplorerAction(_menu.get(), link);
+ 		} else if (item
+ 			&& item->hasDirectLink()
+ 			&& isUponSelected != 2
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 37d211a331c3128f07148617881da1de0f94021d..76483ce1c9a5b6d4352d33cd9002e9ce0744f68d 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -138,6 +138,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_session_controller.h"
+ #include "tele/secret/secret_chats.h"
+ #include "tele/tele_restrict.h"
++#include "tele/tele_ton_links.h"
+ #include "tele/tele_file_names.h"
+ 
+ #include "styles/style_chat.h"
+@@ -2085,6 +2086,7 @@ void FillContextMenuItems(
+ 	}
+ 
+ 	AddCopyLinkAction(result, link);
++	Tele::AddTonExplorerAction(result, link);
+ 	Tele::AddCopyButtonPayloadAction(
+ 		result,
+ 		list->controller()->uiShow(),
+diff --git a/Telegram/SourceFiles/iv/iv_instance.cpp b/Telegram/SourceFiles/iv/iv_instance.cpp
+index 7c115d25013ec36cfd43e3d291fdf9d0ba347648..f00cf80d7abc24c8dd186222f08d5a99bafe2655 100644
+--- a/Telegram/SourceFiles/iv/iv_instance.cpp
++++ b/Telegram/SourceFiles/iv/iv_instance.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/click_handler_types.h"
+ #include "core/core_settings.h"
+ #include "core/file_utilities.h"
++#include "tele/tele_ton_links.h"
+ #include "core/shortcuts.h"
+ #include "data/data_changes.h"
+ #include "data/data_channel.h"
+@@ -1197,7 +1198,11 @@ void Instance::openWithIvPreferred(
+ void Instance::showTonSite(
+ 		const QString &uri,
+ 		QVariant context) {
+-	if (!Controller::IsGoodTonSiteUrl(uri)) {
++	if (const auto gateway = Tele::TonSiteGatewayUrl(uri)
++		; !gateway.isEmpty()) {
++		File::OpenUrl(gateway);
++		return;
++	} else if (!Controller::IsGoodTonSiteUrl(uri)) {
+ 		Ui::Toast::Show(tr::lng_iv_not_supported(tr::now));
+ 		return;
+ 	} else if (Platform::IsMac()) {
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index e44614bef8a7f19226b63c450e78e39ed0cfcb3d..60c54bed01e791209924e6561973a1e7b0cf3c8f 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -4001,6 +4001,23 @@ void FillMessages(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionSettingsLinkPreviews,
+ 		{ u"tg://settings"_q, u"card"_q, u"highlight"_q, u"version"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionTonSitesInBrowser,
++		{ u"ton"_q, u"tonsite"_q, u"magic.org"_q, u"ton.run"_q });
++	AddButtonChoice(
++		builder,
++		::Tele::kOptionTonAddressExplorer,
++		::Tele::TonAddressExplorer,
++		::Tele::SetTonAddressExplorer,
++		::Tele::TonAddressExplorerValue,
++		{
++			{ QString(), u"Money"_q },
++			{ u"tonviewer"_q, u"Tonviewer"_q },
++			{ u"tonscan"_q, u"Tonscan"_q },
++			{ u"gram"_q, u"gram.org"_q },
++		},
++		{ u"wallet"_q, u"address"_q, u"explorer"_q, u"ton"_q });
+ 	AddAppLinks(builder);
+ 	AddLinkRewrites(builder);
+ 	AddSkip(builder);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 4d8deafaa5d60d142aec523e817f66c73c993cf5..040efac07e79a4c13dc4d3d239e4b013c812be09 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -121,6 +121,8 @@ const char kOptionSnow[] = "tele-snow";
+ const char kOptionSettingsLinkPreviews[] = "tele-settings-link-previews";
+ const char kOptionRichMessageLength[] = "tele-rich-message-length";
+ const char kOptionRichShowMore[] = "tele-rich-show-more";
++const char kOptionTonSitesInBrowser[] = "tele-ton-sites-in-browser";
++const char kOptionTonAddressExplorer[] = "tele-ton-address-explorer";
+ const char kOptionChatListPlaceholder[] = "tele-placeholder-chats";
+ const char kOptionFoldersPlaceholder[] = "tele-placeholder-folders";
+ const char kOptionPackPlaceholders[] = "tele-placeholder-packs";
+@@ -993,6 +995,18 @@ base::options::option<QString> RichMessageLengthOption({
+ 	.name = "Rich message length",
+ });
+ 
++base::options::toggle TonSitesInBrowserOption({
++	.id = kOptionTonSitesInBrowser,
++	.name = "Open .ton sites via ton.run",
++	.description = "In your browser instead of Telegram's.",
++});
++
++base::options::option<QString> TonAddressExplorerOption({
++	.id = kOptionTonAddressExplorer,
++	.name = "Open wallet addresses in",
++	.description = "gram.org can't open .ton names, so they open in Tonviewer.",
++});
++
+ base::options::option<QString> RichShowMoreOption({
+ 	.id = kOptionRichShowMore,
+ 	.name = "Show more opens",
+@@ -3981,6 +3995,40 @@ rpl::producer<QString> RichMessageLengthValue() {
+ 	});
+ }
+ 
++bool TonSitesInBrowser() {
++	return TonSitesInBrowserOption.value();
++}
++
++namespace {
++
++[[nodiscard]] QString NormalizedTonAddressExplorer(const QString &value) {
++	return (value == u"tonviewer"_q
++		|| value == u"tonscan"_q
++		|| value == u"gram"_q)
++		? value
++		: QString();
++}
++
++}
++
++QString TonAddressExplorer() {
++	return NormalizedTonAddressExplorer(TonAddressExplorerOption.value());
++}
++
++void SetTonAddressExplorer(const QString &value) {
++	TonAddressExplorerOption.set(NormalizedTonAddressExplorer(value));
++}
++
++rpl::producer<QString> TonAddressExplorerValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		TonAddressExplorerOption.changes()
++	) | rpl::map([] {
++		return TonAddressExplorer();
++	});
++}
++
+ QString RichShowMore() {
+ 	return NormalizedRichShowMore(RichShowMoreOption.value());
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 3146979fe4f27436224139cc2d8eba780927d9c3..33a2c76c84c09b3db1071bbf2d2ae4e77984a293 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -118,6 +118,8 @@ extern const char kOptionSnow[];
+ extern const char kOptionSettingsLinkPreviews[];
+ extern const char kOptionRichMessageLength[];
+ extern const char kOptionRichShowMore[];
++extern const char kOptionTonSitesInBrowser[];
++extern const char kOptionTonAddressExplorer[];
+ extern const char kOptionChatListPlaceholder[];
+ extern const char kOptionFoldersPlaceholder[];
+ extern const char kOptionPackPlaceholders[];
+@@ -586,6 +588,10 @@ void SetRichMessageLength(const QString &value);
+ [[nodiscard]] QString RichShowMore();
+ void SetRichShowMore(const QString &value);
+ [[nodiscard]] rpl::producer<QString> RichShowMoreValue();
++[[nodiscard]] bool TonSitesInBrowser();
++[[nodiscard]] QString TonAddressExplorer();
++void SetTonAddressExplorer(const QString &value);
++[[nodiscard]] rpl::producer<QString> TonAddressExplorerValue();
+ [[nodiscard]] bool ChatListPlaceholder();
+ [[nodiscard]] bool FoldersPlaceholder();
+ [[nodiscard]] bool PackPlaceholders();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 8e200377ae47c8000cbfe437be8046ea26654130..78fde48e1a242ed44fa28a28fd2085604aa7d04c 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -204,6 +204,10 @@ struct Spec {
+ 			.normalize = NormalizeRichMessageLength,
+ 		},
+ 		Choice(kOptionRichShowMore, { QString(), u"chat"_q }),
++		Toggle(kOptionTonSitesInBrowser),
++		Choice(
++			kOptionTonAddressExplorer,
++			{ QString(), u"tonviewer"_q, u"tonscan"_q, u"gram"_q }),
+ 		Toggle(kOptionChatListPlaceholder),
+ 		Toggle(kOptionFoldersPlaceholder),
+ 		Toggle(kOptionPackPlaceholders),
+diff --git a/Telegram/SourceFiles/tele/tele_ton_links.cpp b/Telegram/SourceFiles/tele/tele_ton_links.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..fe830122aee16f83a7e34c5b8acdab6509625a89
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_ton_links.cpp
+@@ -0,0 +1,87 @@
++#include "tele/tele_ton_links.h"
++
++#include "core/file_utilities.h"
++#include "tele/tele_launch_flags.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
++#include "ui/basic_click_handlers.h"
++#include "ui/widgets/popup_menu.h"
++#include "styles/style_menu_icons.h"
++
++#include <QtCore/QRegularExpression>
++#include <QtCore/QUrl>
++
++namespace Tele {
++
++namespace {
++
++[[nodiscard]] const QRegularExpression &TonUrlExpression() {
++	static const auto result = QRegularExpression(
++		u"^(?:(?:https?|tonsite)://)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+ton)(:\\d+)?([/?#].*)?$"_q,
++		QRegularExpression::CaseInsensitiveOption);
++	return result;
++}
++
++}
++
++QString TonSiteGatewayUrl(const QString &url) {
++	if (OfflineForLaunch() || !TonSitesInBrowser()) {
++		return QString();
++	}
++	const auto match = TonUrlExpression().match(url.trimmed());
++	if (!match.hasMatch()) {
++		return QString();
++	}
++	const auto rest = match.captured(3);
++	return u"https://"_q
++		+ match.captured(1).toLower()
++		+ u".run"_q
++		+ (rest.isEmpty() ? u"/"_q : rest);
++}
++
++bool OpenTonAddressInExplorer(const QString &address) {
++	auto explorer = TonAddressExplorer();
++	if (OfflineForLaunch() || explorer.isEmpty()) {
++		return false;
++	}
++	const auto value = address.trimmed();
++	if (value.isEmpty()) {
++		return false;
++	}
++	const auto name = value.endsWith(u".ton"_q, Qt::CaseInsensitive);
++	if (explorer == u"gram"_q && name) {
++		explorer = u"tonviewer"_q;
++	}
++	const auto encoded = QString::fromLatin1(QUrl::toPercentEncoding(value));
++	const auto url = (explorer == u"tonscan"_q)
++		? (u"https://tonscan.org/address/"_q + encoded)
++		: (explorer == u"gram"_q)
++		? (u"https://gram.org/address/"_q + encoded)
++		: (u"https://tonviewer.com/"_q + encoded);
++	File::OpenUrl(url);
++	return true;
++}
++
++void AddTonExplorerAction(
++		not_null<Ui::PopupMenu*> menu,
++		const std::shared_ptr<ClickHandler> &link) {
++	const auto explorer = TonAddressExplorer();
++	if (!link || OfflineForLaunch() || explorer.isEmpty()) {
++		return;
++	}
++	const auto match = TonUrlExpression().match(
++		link->copyToClipboardText().trimmed());
++	if (!match.hasMatch()) {
++		return;
++	}
++	const auto name = match.captured(1).toLower();
++	const auto title = (explorer == u"tonscan"_q)
++		? u"Tonscan"_q
++		: u"Tonviewer"_q;
++	menu->addAction(
++		Tr(u"Open in %1"_q).arg(title),
++		[=] { [[maybe_unused]] const auto opened = OpenTonAddressInExplorer(name); },
++		&st::menuIconIpAddress);
++}
++
++}
+diff --git a/Telegram/SourceFiles/tele/tele_ton_links.h b/Telegram/SourceFiles/tele/tele_ton_links.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..d0a2806a124c3dce0563123f85cf830ad41fa941
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_ton_links.h
+@@ -0,0 +1,17 @@
++#pragma once
++
++class ClickHandler;
++
++namespace Ui {
++class PopupMenu;
++}
++
++namespace Tele {
++
++[[nodiscard]] QString TonSiteGatewayUrl(const QString &url);
++[[nodiscard]] bool OpenTonAddressInExplorer(const QString &address);
++void AddTonExplorerAction(
++	not_null<Ui::PopupMenu*> menu,
++	const std::shared_ptr<ClickHandler> &link);
++
++}

@@ -9,10 +9,10 @@ Subject: [PATCH] fix: land the send animation where the message really is
  2 files changed, 14 insertions(+), 19 deletions(-)
 
 diff --git a/Telegram/SourceFiles/ui/effects/message_sending_animation_controller.cpp b/Telegram/SourceFiles/ui/effects/message_sending_animation_controller.cpp
-index 7f5e07617bab421dd19530bcac33ecb138a2620c..4b46dc4b1f710da150064fd4080866899bbd8f62 100644
+index d1ea39983a473099cc33f1e50169a964725f5105..72890b16bc5dcde50120cff3f16e3d806f5dab1a 100644
 --- a/Telegram/SourceFiles/ui/effects/message_sending_animation_controller.cpp
 +++ b/Telegram/SourceFiles/ui/effects/message_sending_animation_controller.cpp
-@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "ui/power_saving.h"
  #include "ui/rect.h"
  #include "ui/rp_widget.h"
@@ -20,7 +20,7 @@ index 7f5e07617bab421dd19530bcac33ecb138a2620c..4b46dc4b1f710da150064fd408086689
  #include "window/window_session_controller.h"
  
  #include "styles/style_chat.h"
-@@ -109,17 +110,6 @@ Content::Content(
+@@ -110,17 +111,6 @@ Content::Content(
  	setAttribute(Qt::WA_TransparentForMouseEvents);
  	raise();
  
@@ -38,7 +38,7 @@ index 7f5e07617bab421dd19530bcac33ecb138a2620c..4b46dc4b1f710da150064fd408086689
  	_controller->session().downloaderTaskFinished(
  	) | rpl::on_next([=] {
  		update();
-@@ -130,6 +120,12 @@ Content::Content(
+@@ -131,6 +121,12 @@ Content::Content(
  	const auto innerGeometry = maybeView()->innerGeometry();
  
  	auto animationCallback = [=](float64 value) {
@@ -51,7 +51,7 @@ index 7f5e07617bab421dd19530bcac33ecb138a2620c..4b46dc4b1f710da150064fd408086689
  		auto resultFrom = rect();
  		if (_isText) {
  			resultFrom.moveTo(
-@@ -195,7 +191,11 @@ Content::Content(
+@@ -196,7 +192,11 @@ Content::Content(
  	};
  	animationCallback(0.);
  	_animation.start(
@@ -64,7 +64,7 @@ index 7f5e07617bab421dd19530bcac33ecb138a2620c..4b46dc4b1f710da150064fd408086689
  		0.,
  		1.,
  		st::itemRevealDuration,
-@@ -423,11 +423,6 @@ void Content::createBubble() {
+@@ -424,11 +424,6 @@ void Content::createBubble() {
  [[nodiscard]] MessageSendingAnimationController::SendingInfoTo TrackTarget(
  		MessageSendingAnimationController::SendingTarget &&target) {
  	const auto globalTopLeft = std::move(target.globalTopLeft);
@@ -76,7 +76,7 @@ index 7f5e07617bab421dd19530bcac33ecb138a2620c..4b46dc4b1f710da150064fd408086689
  	auto globalLiveTopLeft = rpl::merge(
  		std::move(target.changes),
  		std::move(target.revealChanges)
-@@ -435,7 +430,7 @@ void Content::createBubble() {
+@@ -436,7 +431,7 @@ void Content::createBubble() {
  		return globalTopLeft(true);
  	});
  	return {

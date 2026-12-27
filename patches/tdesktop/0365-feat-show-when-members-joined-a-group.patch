@@ -18,10 +18,10 @@ Subject: [PATCH] feat: show when members joined a group
  create mode 100644 Telegram/SourceFiles/tele/tele_member_dates.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index d1605694251b3efc41da3998fb73bfe4798f3846..0444b8051ca73e1d43d973f3b2d63aa662723961 100644
+index 08741992d54ed8cbc4bfc4e1ca145e120b6bcef1..ec2852fcbd5f9c89de0ac60bdc868f7c27bd5df3 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3269,6 +3269,8 @@ PRIVATE
+@@ -3361,6 +3361,8 @@ PRIVATE
      tele/tele_lowercase.h
      tele/tele_maps.cpp
      tele/tele_maps.h
@@ -46,10 +46,10 @@ index 78520093a0560ab85b361eff351fe306db5e6661..f9efdc70dbe0eb449db8b20ba043db2f
    "Accounts left out of the app's unread count.": "Непрочитанные сообщения этих аккаунтов не учитываются на значке приложения.",
    "Accounts, sessions, drafts and cached tele server data are never exported.": "Аккаунты, сеансы, черновики и кеш данных сервера mad не экспортируются.",
 diff --git a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
-index 583a5807c33a9c5a5fff0a552e2de1bb7fc1cbaf..d3c52d1151a68970b61d982740fe9fbb7c72725f 100644
+index 38b684d6e78216a87b9d3649e64d28157fbd6e32..c37a7bdeff7f01079d0006d04bb033eb53ac87c9 100644
 --- a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
 +++ b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
-@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "main/main_session.h"
  #include "menu/menu_antispam_validator.h"
  #include "mtproto/mtproto_config.h"
@@ -57,7 +57,7 @@ index 583a5807c33a9c5a5fff0a552e2de1bb7fc1cbaf..d3c52d1151a68970b61d982740fe9fbb
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_style.h"
-@@ -914,6 +915,7 @@ PeerData *ParticipantsAdditionalData::applyParticipant(
+@@ -910,6 +911,7 @@ PeerData *ParticipantsAdditionalData::applyParticipant(
  			_memberRanks.remove(user);
  		}
  	}
@@ -65,7 +65,7 @@ index 583a5807c33a9c5a5fff0a552e2de1bb7fc1cbaf..d3c52d1151a68970b61d982740fe9fbb
  	return result;
  }
  
-@@ -2049,6 +2051,11 @@ base::unique_qptr<Ui::PopupMenu> ParticipantsBoxController::rowContextMenu(
+@@ -2045,6 +2047,11 @@ base::unique_qptr<Ui::PopupMenu> ParticipantsBoxController::rowContextMenu(
  				}
  			}
  		}
@@ -215,7 +215,7 @@ index 0000000000000000000000000000000000000000..4904bcaf3ca90eb65cff0f59c0a25916
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 3649be6ca99d491a40e58bc2f65b057f087f3cd2..19f2e22f164f68a763d02b8fd48d204ed5a0a738 100644
+index 9227ada51220758b4473d663e0db6e78567bebca..c015b861e35efb8aa84a82a7227497f426388b42 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -111,6 +111,7 @@ const char kOptionStickerSetOwner[] = "tele-sticker-set-owner";
@@ -239,7 +239,7 @@ index 3649be6ca99d491a40e58bc2f65b057f087f3cd2..19f2e22f164f68a763d02b8fd48d204e
  base::options::toggle MergeIdDcOption({
  	.id = kOptionMergeIdDc,
  	.name = "ID and DC in one row",
-@@ -2748,6 +2755,10 @@ rpl::producer<bool> ChatJoinDateValue() {
+@@ -2747,6 +2754,10 @@ rpl::producer<bool> ChatJoinDateValue() {
  	});
  }
  

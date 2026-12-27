@@ -23,10 +23,10 @@ Subject: [PATCH] feat: show seconds in last seen
  create mode 100644 Telegram/SourceFiles/tele/tele_last_seen_seconds.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 6f03732e70759b371cb75ad31a3b69d8362e7506..5702f0782a9f7d28a49e9a5578412d7da6b0a5cc 100644
+index 920076276bbd500707054fe068972f54632e3e62..68def2ef5f985cf7ac6669c6cd17e300511f914a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3247,6 +3247,8 @@ PRIVATE
+@@ -3339,6 +3339,8 @@ PRIVATE
      tele/tele_kept_chats.h
      tele/tele_kept_store.cpp
      tele/tele_kept_store.h
@@ -48,18 +48,18 @@ index 3f23356473b2ad7f625b111abe41f3a237699763..342f3c76d6f6fd4a0d8797531a357a2b
    "In the media viewer, when it differs from the message date.": "В просмотре медиа, если дата файла отличается от даты сообщения.",
    "In your sets and the panel's search.": "В твоих наборах и в поиске панели.",
 diff --git a/Telegram/SourceFiles/data/data_peer_values.cpp b/Telegram/SourceFiles/data/data_peer_values.cpp
-index 9fbf210d106e51857da5cda8270bbc464768cb00..d94f19754adc123f18997dbde234df4fa1891d53 100644
+index 9509fb845fbf7881904c392f26831ef493795b6f..94c20ac78a8fbab032d06fe37013a6e09ec33c22 100644
 --- a/Telegram/SourceFiles/data/data_peer_values.cpp
 +++ b/Telegram/SourceFiles/data/data_peer_values.cpp
-@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_badges.h"
  #include "tele/tele_changelog_chat.h"
 +#include "tele/tele_last_seen_seconds.h"
- #include "ui/image/image_prepare.h"
  
  namespace Data {
-@@ -540,6 +541,9 @@ QString OnlineTextFull(not_null<UserData*> user, TimeId now) {
+ namespace {
+@@ -538,6 +539,9 @@ QString OnlineTextFull(not_null<UserData*> user, TimeId now) {
  		return *common;
  	}
  	const auto till = user->lastseen().onlineTill();
@@ -70,10 +70,10 @@ index 9fbf210d106e51857da5cda8270bbc464768cb00..d94f19754adc123f18997dbde234df4f
  	const auto nowFull = base::unixtime::parse(now);
  	const auto locale = QLocale();
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
-index 787aff3bc9d69111b125f912bcf031c7049415ea..a1eb83b58566dd86567210844c7de9818bc68415 100644
+index 97ee9a2e6c62b5b16f11f22f5552f18c262a4ec3..1ed616b790ad5f73b1635ab6784823c17da6d907 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
-@@ -144,7 +144,8 @@ void StatusLabel::refresh() {
+@@ -142,7 +142,8 @@ void StatusLabel::refresh() {
  			const auto result = Tele::WithObservedActivity(
  				user,
  				Data::OnlineTextFull(user, currentTime),
@@ -281,7 +281,7 @@ index ab40d4f71dbf49fb9d8b629d251c2b2cf261fb14..963ad7ad7a912637e9f2bd3b7e3409a2
  
  } // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index f89f490081a4080c43a527b6d7c99c2a8f36fd70..32be71cacd1738bcae2d59c6f47a21cc4e4b8793 100644
+index 4e686bf00255637ce5a9e6e4d118add45580739a..833bca5e067b09f013fb656587e34898b44ba4c9 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -118,6 +118,7 @@ const char kOptionIgnoreInMenu[] = "tele-ignore-in-menu";
@@ -304,7 +304,7 @@ index f89f490081a4080c43a527b6d7c99c2a8f36fd70..32be71cacd1738bcae2d59c6f47a21cc
  base::options::toggle EditHistoryOption({
  	.id = kOptionEditHistory,
  	.name = "Keep edit history",
-@@ -2790,6 +2796,20 @@ rpl::producer<bool> MessageSecondsValue() {
+@@ -2789,6 +2795,20 @@ rpl::producer<bool> MessageSecondsValue() {
  	});
  }
  

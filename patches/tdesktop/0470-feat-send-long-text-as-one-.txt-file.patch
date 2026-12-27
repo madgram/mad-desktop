@@ -18,10 +18,10 @@ Subject: [PATCH] feat: send long text as one .txt file
  create mode 100644 Telegram/SourceFiles/tele/tele_long_text.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 0f4639914987c1face368ecaef7cbddfc3af863a..53f066b1fe17b0605782de78c18ed02ba8e7cc0a 100644
+index 0fd2fc9ee32cf76bcf5d9ba40836a312899dac6d..5e9624028f07c196b7b88ed4002351095713edf8 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3558,6 +3558,8 @@ PRIVATE
+@@ -3650,6 +3650,8 @@ PRIVATE
      tele/tele_sleep_timer.h
      tele/tele_extract_audio.cpp
      tele/tele_extract_audio.h
@@ -44,10 +44,10 @@ index 5c2eaf3b76a15a0c404d66699f4a07721a88498f..b70055e52da5034f521294442fd03ec7
 +  "Only text over the message length limit.": "Только текст длиннее лимита сообщения."
  }
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index 84d36425be2110b778504dea077ad5f772a68880..3c182539dc5a9498509b164c7d45e7c761403b3c 100644
+index e3e3b13718ff10e3e19d8d4a0617cb5d8b5abc4a..84db8aa01286f136cfbff0b8b7cd4d37a9d6903b 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -117,6 +117,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_kept_chats.h"
  #include "tele/tele_links.h"
  #include "tele/tele_local_drafts.h"
@@ -55,7 +55,7 @@ index 84d36425be2110b778504dea077ad5f772a68880..3c182539dc5a9498509b164c7d45e7c7
  #include "tele/tele_options.h"
  #include "tele/tele_protected.h"
  #include "tele/tele_recent_emoji.h"
-@@ -5030,6 +5031,8 @@ void ApiWrap::sendMessage(
+@@ -5207,6 +5208,8 @@ void ApiWrap::sendMessage(
  			finished(true);
  		}
  		return;
@@ -149,7 +149,7 @@ index 0000000000000000000000000000000000000000..5d7ab8b6be4def3f73f4e8eb3b0c050d
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index a3055163280895734fd20fc7d6af585e335da6d0..a42c15c125f47638297b61913ad597e2cb2069ac 100644
+index a4425fc83f22c8ad7851dab789c99f32e6f04aed..6790b8a400bc2955104844b864b0e0a41733abc8 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -215,6 +215,7 @@ const char kOptionCalcmula[] = "tele-calcmula";
@@ -173,7 +173,7 @@ index a3055163280895734fd20fc7d6af585e335da6d0..a42c15c125f47638297b61913ad597e2
  base::options::toggle TranslateOutOption({
  	.id = kOptionTranslateOut,
  	.name = "Translate before sending",
-@@ -4239,6 +4246,10 @@ bool CalcmulaInline() {
+@@ -4238,6 +4245,10 @@ bool CalcmulaInline() {
  	return CalcmulaInlineOption.value();
  }
  

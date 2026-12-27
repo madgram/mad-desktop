@@ -15,7 +15,7 @@ Subject: [PATCH] feat: choose what shots show
  8 files changed, 381 insertions(+), 69 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
-index b42951bdfaffe3fcb363f26f3e0b9ed3a9f0d10d..ce92eb288ba9400c5f0b0a38a263f3156cc91239 100644
+index 5f5edf2fc50d2fdc036ae3803932a65629a9c951..1f6a6c18687f641852c90476589912479f3b7f0a 100644
 --- a/Telegram/SourceFiles/history/history_item.cpp
 +++ b/Telegram/SourceFiles/history/history_item.cpp
 @@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -38,10 +38,10 @@ index b42951bdfaffe3fcb363f26f3e0b9ed3a9f0d10d..ce92eb288ba9400c5f0b0a38a263f315
  			return markup;
  		}
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index fc809ba50ad89028030d9d6931a69681ad945e0a..8f6f53886d5158e701af96acc4821d700e564e21 100644
+index 8224d3169bda0909f81fc4d539a704588aded8bc..c6ca64249f85862050cf935649bc38df89ec2fbd 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -1618,7 +1618,7 @@ bool Element::hidesBottomInfo() const {
+@@ -1616,7 +1616,7 @@ bool Element::hidesBottomInfo() const {
  	return data()->isWelcomeTemplate()
  		|| (data()->isFakeHistoryItem()
  			&& context() == Context::MediaEditor)
@@ -50,7 +50,7 @@ index fc809ba50ad89028030d9d6931a69681ad945e0a..8f6f53886d5158e701af96acc4821d70
  }
  
  ReplyKeyboard *Element::inlineReplyKeyboard() const {
-@@ -1769,7 +1769,10 @@ void Element::refreshMedia(Element *replacing) {
+@@ -1767,7 +1767,10 @@ void Element::refreshMedia(Element *replacing) {
  				return;
  			}
  		}
@@ -62,7 +62,7 @@ index fc809ba50ad89028030d9d6931a69681ad945e0a..8f6f53886d5158e701af96acc4821d70
  	} else if (item->Has<HistoryServiceGramTransfer>()) {
  		_media = CreateGramTransferMedia(this, replacing);
  	} else if (item->showSimilarChannels()) {
-@@ -3014,7 +3017,8 @@ void Element::refreshReactions() {
+@@ -3018,7 +3021,8 @@ void Element::refreshReactions() {
  	using namespace Reactions;
  	auto reactionsData = InlineListDataFromMessage(this);
  	if (reactionsData.reactions.empty()
@@ -73,10 +73,10 @@ index fc809ba50ad89028030d9d6931a69681ad945e0a..8f6f53886d5158e701af96acc4821d70
  		return;
  	}
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index 0a33614453a699352fca7c9a9f471fdda7209102..95fe9a016c0996ba5e79b07b76c5e9090dc4daa0 100644
+index 5dcff45f6348f597773e5148ae6fd9df64ea88f4..da51c589c5348af23863473fd0c9e9b033cead08 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -3950,7 +3950,7 @@ void Message::unloadHeavyPart() {
+@@ -4029,7 +4029,7 @@ bool Message::hasTextLayout() const {
  }
  
  bool Message::hasFromPhoto() const {
@@ -85,7 +85,7 @@ index 0a33614453a699352fca7c9a9f471fdda7209102..95fe9a016c0996ba5e79b07b76c5e909
  		return false;
  	}
  	switch (context()) {
-@@ -5912,13 +5912,19 @@ bool Message::hasFromName() const {
+@@ -5993,13 +5993,19 @@ bool Message::hasFromName() const {
  }
  
  bool Message::displayFromName() const {

@@ -1,0 +1,317 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "hello, i am forgotten" <me@thisisforgotten.com>
+Date: Sun, 27 Dec 2026 04:07:43 +0300
+Subject: [PATCH] fix: translate the new settings and script controls into
+ russian
+
+---
+ Telegram/Resources/langs/mad_ru.json          | 256 +++++++++++++++++-
+ Telegram/SourceFiles/tele/tele_lowercase.h    |   4 +
+ .../SourceFiles/tele/tele_translations.cpp    |   7 +-
+ 3 files changed, 265 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
+index fbe0618cc030eeab75a2578e936d40b6278295a3..ca4eff59355d98c09a6de1cc7606a911af5aa718 100644
+--- a/Telegram/Resources/langs/mad_ru.json
++++ b/Telegram/Resources/langs/mad_ru.json
+@@ -2762,5 +2762,259 @@
+   "Offer it when connecting takes 15 seconds": "Предлагать, если подключение висит 15 секунд",
+   "WebSocket server": "Сервер WebSocket",
+   "%1 becomes the DC number. Your own Cloudflare worker domain goes here.": "%1 заменяется номером DC. Сюда можно вписать свой домен Cloudflare worker.",
+-  "Connecting takes too long. Try to connect through Telegram Web's WebSocket servers?": "Подключение идёт слишком долго. Попробовать через WebSocket-серверы Telegram Web?"
++  "Connecting takes too long. Try to connect through Telegram Web's WebSocket servers?": "Подключение идёт слишком долго. Попробовать через WebSocket-серверы Telegram Web?",
++  "Turn off widgets": "Отключить виджеты",
++  "Widgets are turned off.": "Виджеты отключены.",
++  "Ctrl+Shift+M on whole lines goes from monospace to a code block, then back to plain text.": "Если выделить строки целиком, Ctrl+Shift+M переключает их между моноширинным текстом, блоком кода и обычным текстом.",
++  "Cycle code formatting": "Переключать форматирование кода",
++  "1 minute": "1 минута",
++  "10 minutes": "10 минут",
++  "2 minutes": "2 минуты",
++  "30 seconds": "30 секунд",
++  "5 minutes": "5 минут",
++  "A new message is added to your last one by editing it, so it doesn't notify.": "Новый текст добавляется в последнее сообщение без повторного уведомления.",
++  "Blank line": "Пустая строка",
++  "Counted from the last added part.": "Время отсчитывается с последнего дополнения.",
++  "Custom separator": "Свой разделитель",
++  "Merge consecutive messages": "Объединять сообщения, отправленные подряд",
++  "Merge within": "Интервал объединения",
++  "New line": "Новая строка",
++  "Send as new message": "Отправить новым сообщением",
++  "Space": "Пробел",
++  "%1 (before topics)": "%1 (до появления тем)",
++  "Apply media settings to stories": "Применять настройки медиа к историям",
++  "Limit total media size": "Ограничить общий размер медиа",
++  "Total limit: %1": "Общий лимит: %1",
++  "Classic Open Sans": "Классический Open Sans",
++  "The interface font as it was before Telegram 7.4.6.": "Шрифт интерфейса из версий Telegram до 7.4.6.",
++  "Turn off News": "Отключить новости",
++  "Staking Grams": "Стейкинг Gram",
++  "Sending Grams": "Отправка Gram",
++  "Don't send post reading statistics": "Не отправлять статистику чтения постов",
++  "Statistics": "Статистика",
++  "Telegram records how long you look at each channel post, forwarded ones included.": "Telegram учитывает время просмотра каждой публикации канала, включая пересланные посты.",
++  "Ads": "Реклама",
++  "Also ads in channel videos, News and sponsored search results.": "Скрывает также рекламу в видео каналов, в новостях и результатах поиска.",
++  "Badge": "Метка",
++  "Badge text": "Текст метки",
++  "Badge…": "Метка…",
++  "Custom button": "Своя кнопка",
++  "Custom button…": "Своя кнопка…",
++  "Edit…": "Изменить…",
++  "Hex color": "Цвет в формате HEX",
++  "Icon name, emoji or custom emoji": "Название значка, обычный или пользовательский эмодзи",
++  "Link or @username": "Ссылка или @имя",
++  "Menu bots": "Боты в меню",
++  "Notification sound": "Звук уведомлений",
++  "Script items": "Пункты скриптов",
++  "Settings page": "Раздел настроек",
++  "Telegram option": "Настройка Telegram",
++  "Tray menu": "Меню в трее",
++  "Rounded window corners β": "Скруглённые углы окна β",
++  "Picking an icon turns off the monochrome tray icon.": "При выборе значка отключается монохромный значок в трее.",
++  "Alt+click selects chats instead of previewing them.": "Щелчок с Alt выделяет чат без предпросмотра.",
++  " contains tele's install folder": " содержит папку установки mad",
++  " contains the scripts folder": " содержит папку скриптов",
++  " is a network path, only a grant that names its share covers it": " — сетевой путь, нужно разрешение именно для этого общего ресурса",
++  " is another Telegram app's data": " — данные другого приложения Telegram",
++  " is in tele's install folder": " — в папке установки mad",
++  " is in the scripts folder": " — в папке скриптов",
++  "' isn't a tele icon name, one emoji, an <svg> or an image file, showing the experimental icon": "' — не имя значка mad, не один эмодзи, не <svg> и не файл изображения, показан экспериментальный значок",
++  ": icon '": ": значок '",
++  "The link must use https.": "Ссылка должна начинаться с https://.",
++  "This script can read your data and send it to the internet.": "Скрипт сможет читать твои данные и отправлять их в интернет.",
++  "Act as you: send, edit, delete and forward messages, react, read chats, type, change drafts and notification settings, post stories and vote in polls (not your gifts: they need their own grant).": "Действовать от твоего имени, включая отправку, правку, удаление и пересылку сообщений, реакции, чтение чатов, показ статуса набора текста, изменение черновиков и настроек уведомлений, публикацию историй и голосование в опросах. Для подарков нужно отдельное разрешение.",
++  "Handle Telegram's AI features: see the texts and voice messages you translate, summarize, rewrite or transcribe.": "Обрабатывать запросы к ИИ Telegram и видеть тексты и голосовые сообщения, которые ты переводишь, сокращаешь, переформулируешь или расшифровываешь.",
++  "It runs for the whole app and can use every account with these grants.": "Скрипт работает во всём приложении и может использовать эти разрешения в любом аккаунте.",
++  "Money is locked": "Раздел «Деньги» заблокирован",
++  "Money is off": "Раздел «Деньги» выключен",
++  "Needs tele %1 or newer.": "Нужна версия mad %1 или новее.",
++  "See your Money balance, wallet address and incoming transfers.": "Видеть баланс в разделе «Деньги», адрес кошелька и входящие переводы.",
++  "app scripts can't use custom emoji icons": "скрипты приложения не могут использовать значки из пользовательских эмодзи",
++  "app scripts use tg.account(id) for this": "скрипты приложения используют для этого tg.account(id)",
++  "for the whole app": "для всего приложения",
++  "scope is 'account' or 'app'": "scope должен быть 'account' или 'app'",
++  "scope isn't 'app' any more, reload the script": "scope больше не 'app', перезагрузите скрипт",
++  "this isn't a video tele can read": "mad не может прочитать это видео",
++  "vote in polls and check off checklists": "голосовать в опросах и отмечать пункты списков задач",
++  "write scope: 'app' as a string in defineScript({ ... })": "укажите scope: 'app' строкой в defineScript({ ... })",
++  "Slowest: %1 %2 (max), %3 total in %4 call": "Медленнее всего: %1 — %2 (макс.), всего %3 за %4 вызов",
++  "%1 ms": "%1 мс",
++  "A direct link to a .ts or .js file or a .zip package. It goes into the scripts folder and stays off until you turn it on. tele checks the link for new versions.": "Прямая ссылка на файл .ts, .js или архив .zip. Скрипт сохраняется в папку скриптов и остаётся выключенным, пока ты его не включишь. mad проверяет эту ссылку на обновления.",
++  "A direct link to the newest version of this script's .zip package. tele checks it when you open the Scripts manager and every 6 hours, and offers an update when its version is newer. Leave it empty to stop checking.": "Прямая ссылка на актуальный ZIP-архив скрипта. mad проверяет её при открытии менеджера скриптов и каждые 6 часов. Если версия новее, предлагает обновление. Пустое поле отключает проверку.",
++  "A script is a .ts or .js file or a .zip package.": "Выбери файл .ts, .js или архив .zip со скриптом.",
++  "Can't read the .zip.": "Не удалось прочитать ZIP-архив.",
++  "Can't use %1 as a script folder name.": "%1 не подходит как имя папки скрипта.",
++  "Scripts (*.ts *.js *.zip)": "Скрипты (*.ts *.js *.zip)",
++  "Slowest: %1 %2 (max), %3 total in %4 calls": [
++    "Медленнее всего: %1 — %2 (макс.), всего %3 за %4 вызов",
++    "Медленнее всего: %1 — %2 (макс.), всего %3 за %4 вызова",
++    "Медленнее всего: %1 — %2 (макс.), всего %3 за %4 вызовов"
++  ],
++  "The .zip has an unsafe entry: %1": "Небезопасный путь в ZIP-архиве — %1",
++  "The .zip has no index.ts or index.js.": "В ZIP-архиве нет index.ts или index.js.",
++  "The .zip installs into the folder %1, which is already in the scripts folder. Replace it?": "В каталоге скриптов уже есть папка %1. Заменить её содержимым ZIP-архива?",
++  "The .zip is too big: at most %1 files and %2 MB unpacked.": "Архив слишком большой. Допускается до %1 файлов и до %2 МБ после распаковки.",
++  "The update link points to a different kind of script.": "Ссылка обновления ведёт на скрипт другого типа.",
++  "Time spent": "Затраченное время",
++  "Update %1 from %2 to %3? Its folder is replaced and the old one goes to the recycle bin.": "Обновить %1 с версии %2 до %3? Папка скрипта будет заменена, а старая отправится в корзину.",
++  "Update %1? Its folder is replaced and the old one goes to the recycle bin.": "Обновить %1? Папка скрипта будет заменена, а старая отправится в корзину.",
++  "tele is locked": "mad заблокирован",
++  "the account logged out": "аккаунт вышел из системы",
++  "Avatar shape": "Форма аватарок",
++  "Avatars": "Аватарки",
++  "Circle": "Круг",
++  "Rounded square": "Скруглённый квадрат",
++  "Square": "Квадрат",
++  "Telegram settings": "Настройки Telegram",
++  "Telegram settings are skipped, they can't be read.": "Настройки Telegram пропущены: их не удалось прочитать.",
++  "Telegram settings are skipped, they're from a newer Telegram.": "Настройки Telegram пропущены: они из более новой версии Telegram.",
++  "Telegram settings will change after a restart.": "Настройки Telegram изменятся после перезапуска.",
++  "Without this computer's audio devices, camera, download folder, proxy and window positions.": "Без настроек аудиоустройств, камеры, папки загрузок, прокси и положения окон на этом компьютере.",
++  "Your audio devices, camera, download folder, proxy and window positions stay.": "Настройки аудиоустройств, камеры, папки загрузок, прокси и положения окон сохранятся.",
++  "Downloading... %1%": "Скачивание... %1%",
++  "Snow": "Снег",
++  "Cyrillic queries also look up their Latin spelling on Telegram's servers.": "Для запросов на кириллице в Telegram отправляется и вариант на латинице.",
++  "Global search in Latin too": "Искать по всему Telegram и на латинице",
++  "Hide the chat list placeholder at startup": "Скрыть заглушку списка чатов при запуске",
++  "Hide the folders sidebar placeholder at startup": "Скрыть заглушку панели папок при запуске",
++  "Hide the shine on link previews": "Скрыть блик на превью ссылок",
++  "Loading placeholders": "Заглушки при загрузке",
++  "Hide placeholders in people lists": "Скрыть заглушки в списках пользователей",
++  "Hide placeholders in search, AI and translation": "Скрыть заглушки в поиске, ИИ и переводе",
++  "Hide placeholders in sticker and emoji packs": "Скрыть заглушки в наборах стикеров и эмодзи",
++  "Open settings links directly": "Открывать ссылки на настройки без предпросмотра",
++  "%1 blocks": [
++    "%1 блок",
++    "%1 блока",
++    "%1 блоков"
++  ],
++  "Blocks": "Блоков",
++  "In a window": "В окне",
++  "In the chat": "В чате",
++  "No limit": "Без ограничений",
++  "Rich message length": "Длина сообщений с расширенным форматированием",
++  "Rich messages": "Сообщения с расширенным форматированием",
++  "Show more opens": "Что открывает кнопка «Показать ещё»",
++  "%1 block": "%1 блок",
++  "Ordinary spaces, line breaks and tabs stay as they are.": "Обычные пробелы, переносы строк и табуляции остаются как есть.",
++  "Remember where shorter media stopped": "Запоминать позицию в коротких записях",
++  "Videos, music and voice messages over 10 seconds resume where you left off.": "Видео, музыка и голосовые сообщения длиннее 10 секунд продолжают воспроизводиться с места остановки.",
++  "Show the edit time on edited messages": "Показывать время правки сообщений",
++  "Show when forwarded posts were first sent": "Показывать исходное время публикации пересланных постов",
++  "+%1 d": "+%1 д",
++  "+%1 h": "+%1 ч",
++  "+%1 min": "+%1 мин",
++  "+%1 s": "+%1 с",
++  "Changes": "Изменения",
++  "Current version, edited %1 (%2)": "Текущая версия, правка %1 (%2)",
++  "Edit back to this": "Вернуть эту версию",
++  "Edited %1 (%2)": "Изменено %1 (%2)",
++  "Full text": "Полный текст",
++  "caption changed": "подпись изменена",
++  "formatting changed": "форматирование изменено",
++  "media added": "медиа добавлено",
++  "media removed": "медиа удалено",
++  "media replaced": "медиа заменено",
++  "photo replaced": "фото заменено",
++  "too long to compare, full text shown": "слишком длинный текст для сравнения, показан целиком",
++  "Return after jumps": "Возвращаться к месту чтения",
++  "The down button also returns after the pinned bar, search results and the calendar.": "Кнопка «Вниз» возвращает к месту чтения после перехода к закреплённому сообщению, результату поиска или дате в календаре.",
++  "First message": "Первое сообщение",
++  "Go to the first message": "Перейти к первому сообщению",
++  "Go to the first message from the calendar": "Перейти к первому сообщению из календаря",
++  "Click a variable to insert it, right-click it for other forms. A / makes a subfolder of the download folder. Without an extension the file's own one is added. [ … ] hides its part when a variable inside is empty, doubled brackets are literal. Size is in bytes.": "Нажми на переменную, чтобы вставить её. Правый клик покажет другие варианты. Символ / создаёт подпапку. Если не указать расширение, сохранится исходное. Часть в [ … ] скрывается, если переменная внутри пуста. Удвой скобки, чтобы вставить их как текст. Размер указан в байтах.",
++  "Document": "Документ",
++  "File name template": "Шаблон имени файла",
++  "Names and sorts downloaded files, empty keeps Telegram's names.": "Задаёт имена и папки для загруженных файлов. Пустой шаблон сохраняет имена Telegram.",
++  "Photo": "Фото",
++  "Telegram's name": "имя файла из Telegram",
++  "Telegram's own names": "Имена файлов из Telegram",
++  "%1 files weren't downloaded": [
++    "%1 файл не скачан",
++    "%1 файла не скачано",
++    "%1 файлов не скачано"
++  ],
++  "A GIF can only hide or show each pixel.": "В GIF пиксель может быть только полностью прозрачным или непрозрачным.",
++  "Animated GIF": "Анимированный GIF",
++  "Click a variable to insert it, right-click it for other forms. The extension is added automatically. [ … ] hides its part when a variable inside is empty, doubled brackets are literal.": "Нажми на переменную, чтобы вставить её. Правый клик покажет другие варианты. Расширение добавится автоматически. Часть в [ … ] скрывается, если переменная внутри пуста. Удвой скобки, чтобы вставить их как текст.",
++  "Colour": "Цвет",
++  "Couldn't download the stickers.": "Не удалось скачать стикеры.",
++  "Download": "Скачать",
++  "Download as ZIP": "Скачать в ZIP",
++  "Download as ZIP…": "Скачать в ZIP…",
++  "File names": "Имена файлов",
++  "Include": "Добавить в архив",
++  "Include emoji.json": "Добавить emoji.json",
++  "Original files (.webp, .tgs, .webm)": "Исходные файлы (.webp, .tgs, .webm)",
++  "PNG, first frame": "PNG, первый кадр",
++  "Saved %1": "Сохранено: %1",
++  "Set": "Набор",
++  "Sticker ZIP settings": "Настройки ZIP-архива со стикерами",
++  "Stop downloading the stickers?": "Остановить скачивание стикеров?",
++  "This set has no stickers yet.": "В этом наборе пока нет стикеров.",
++  "%1 file wasn't downloaded": "%1 файл не скачан",
++  "In your browser instead of Telegram's.": "Ссылки открываются во внешнем браузере.",
++  "Money": "«Деньги»",
++  "Open .ton sites via ton.run": "Открывать сайты .ton через ton.run",
++  "Open in %1": "Открыть в %1",
++  "Open wallet addresses in": "Где открывать адреса кошельков",
++  "gram.org can't open .ton names, so they open in Tonviewer.": "gram.org не открывает имена .ton, поэтому они открываются в Tonviewer.",
++  "Translate selection…": "Перевести выделенное…",
++  "Change icon…": "Изменить значок…",
++  "Customize menu…": "Настроить меню…",
++  "Edit side menu items with right-click": "Менять пункты бокового меню правым кликом",
++  "Rename…": "Переименовать…",
++  "Download sticker and emoji sets as ZIP and save single stickers from their menu.": "В меню набора можно скачать все стикеры и эмодзи в ZIP, а в меню стикера — сохранить его отдельно.",
++  "Save as…": "Сохранить как…",
++  "Sticker downloads": "Скачивание стикеров",
++  "Hide the staking offer": "Скрывать предложение стейкинга",
++  "The Earn per year card in Money, while you have nothing staked.": "Карточка доходности в разделе «Деньги», пока в стейкинге нет средств.",
++  "1 month": "1 месяц",
++  "1 week": "1 неделя",
++  "2 GB": "2 ГБ",
++  "2 weeks": "2 недели",
++  "3 months": "3 месяца",
++  "Delete old downloads": "Удалять старые загрузки",
++  "Downloads size limit": "Лимит папки загрузок",
++  "Never": "Никогда",
++  "%1 files weren't saved": [
++    "%1 файл не сохранён",
++    "%1 файла не сохранено",
++    "%1 файлов не сохранено"
++  ],
++  "A Save button in the selection bar puts the files in a folder or one ZIP.": "Кнопка «Сохранить» на панели выделения сохраняет файлы в папку или в один ZIP-архив.",
++  "Couldn't rename the archive, it was kept as %1": "Не удалось переименовать архив, он сохранён как %1",
++  "Couldn't save the files.": "Не удалось сохранить файлы.",
++  "Save %1 files as ZIP…": [
++    "Сохранить %1 файл в ZIP…",
++    "Сохранить %1 файла в ZIP…",
++    "Сохранить %1 файлов в ZIP…"
++  ],
++  "Save %1 files to folder…": [
++    "Сохранить %1 файл в папку…",
++    "Сохранить %1 файла в папку…",
++    "Сохранить %1 файлов в папку…"
++  ],
++  "Save as ZIP": "Сохранить в ZIP",
++  "Save selected media": "Сохранять выбранные медиафайлы",
++  "Save selected media folder": "Папка для выбранных медиафайлов",
++  "Saved %1 files to %2": [
++    "%1 файл сохранён в %2",
++    "%1 файла сохранено в %2",
++    "%1 файлов сохранено в %2"
++  ],
++  "Stop saving the files?": "Остановить сохранение файлов?",
++  "Save %1 file to folder…": "Сохранить %1 файл в папку…",
++  "Save %1 file as ZIP…": "Сохранить %1 файл в ZIP…",
++  "Saved %1 file to %2": "%1 файл сохранён в %2",
++  "%1 file wasn't saved": "%1 файл не сохранён",
++  "1 day": "1 день",
++  "off": "выключено",
++  "Topic %1": "Тема %1",
++  "ZIP archive (*.zip)": "ZIP-архив (*.zip)",
++  "mad option": "Настройка mad",
++  "mad option…": "Настройка mad…",
++  "Only unchanged files mad downloaded there by itself while a limit was on are deleted, oldest first and permanently.": "mad безвозвратно удаляет только файлы, которые сам загрузил при включённом лимите и которые с тех пор не менялись. Первыми удаляются самые старые.",
++  "Lottie JSON (.tgs)": "Lottie JSON (.tgs)"
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_lowercase.h b/Telegram/SourceFiles/tele/tele_lowercase.h
+index c67be50c69425d9a7e8c06927417ecb501a0f562..c2a7c422255f730678b443b6c41692b098eb3d01 100644
+--- a/Telegram/SourceFiles/tele/tele_lowercase.h
++++ b/Telegram/SourceFiles/tele/tele_lowercase.h
+@@ -5,6 +5,10 @@ namespace Tele {
+ [[nodiscard]] QString Lower(QString text);
+ [[nodiscard]] QString Tr(QString text);
+ [[nodiscard]] QByteArray WebTranslationsScript();
++[[nodiscard]] QString Plural(
++	const QString &one,
++	const QString &many,
++	int64 count);
+ [[nodiscard]] QString TrCount(qint64 count, QString one, QString many);
+ 
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_translations.cpp b/Telegram/SourceFiles/tele/tele_translations.cpp
+index ee1388fbf110fc0ad5e8a0c0ad2446a655e642e0..68c0f482bc1d765005070cdcc5a1499b1058f669 100644
+--- a/Telegram/SourceFiles/tele/tele_translations.cpp
++++ b/Telegram/SourceFiles/tele/tele_translations.cpp
+@@ -96,7 +96,7 @@ QByteArray WebTranslationsScript() {
+ 		+ json + ");";
+ }
+ 
+-QString TrCount(qint64 count, QString one, QString many) {
++QString Plural(const QString &one, const QString &many, int64 count) {
+ 	auto text = count == 1 ? one : many;
+ 	if (Russian()) {
+ 		const auto forms = Translations().value(many).toArray();
+@@ -106,6 +106,11 @@ QString TrCount(qint64 count, QString one, QString many) {
+ 			: last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? 1 : 2;
+ 		text = forms.size() == 3 ? forms[index].toString() : Tr(text);
+ 	}
++	return text;
++}
++
++QString TrCount(qint64 count, QString one, QString many) {
++	auto text = Plural(one, many, count);
+ 	return Lower(text.contains(u"%1"_q) ? text.arg(count) : text);
+ }
+ 

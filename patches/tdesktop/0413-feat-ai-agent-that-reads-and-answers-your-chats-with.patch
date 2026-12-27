@@ -44,10 +44,10 @@ Subject: [PATCH] feat: ai agent that reads and answers your chats with your
  create mode 100644 Telegram/SourceFiles/tele/agent/agent_tools.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 4e1aa1d88f943c70c53747d95a7656f7f25787d6..401bd5750eb5ecbd72c1e3c8d418298ad4b83f38 100644
+index 691b47571f3ea31b3d8f9be6a7a694065d6f3895..c2443ddbc00d40dba2f215b37cb01de8c5b50cde 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2948,6 +2948,18 @@ PRIVATE
+@@ -3040,6 +3040,18 @@ PRIVATE
      tele/tele_linked_accounts.h
      tele/tele_linked_accounts_data.cpp
      tele/tele_linked_accounts_data.h
@@ -3539,7 +3539,7 @@ index 3e4d79de2005b16e8a7ce06c7db828179fbe5c52..406fefc4edf5dc4172ed24c5a2fb1cd8
  		const auto clicked = context.value<ClickHandlerContext>().sessionWindow.get();
  		const auto window = Core::App().activeWindow();
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 2f3f8aa8d9bfac771f2898ff6308421378eb3b46..45591e5652183c3314871ed5232d67dbeef65574 100644
+index 7c5a0f6fc056b6d715c56f92ba8ea6b57dd1da7b..8ebcd5eae9840cda22c23eef9e4d849fcec85d5b 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -13,6 +13,15 @@ const char kOptionHideMadSettingsMenu[] = "tele-hide-mad-settings-menu";
@@ -3625,7 +3625,7 @@ index 2f3f8aa8d9bfac771f2898ff6308421378eb3b46..45591e5652183c3314871ed5232d67db
  base::options::toggle SmoothScrollOption({
  	.id = kOptionSmoothScroll,
  	.name = "Smooth wheel scrolling",
-@@ -2789,6 +2858,24 @@ void SetSpotifyClientId(const QString &value) {
+@@ -2788,6 +2857,24 @@ void SetSpotifyClientId(const QString &value) {
  	SpotifyClientIdOption.set(value);
  }
  
@@ -3810,18 +3810,18 @@ index f5f567bb810bb8e5bdc9d7617c11feb92fe571a3..6c6b6f11a6e9882fd1748e6d704632cc
  	return 0;
  }
 diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
-index 601019ea8ec771952741e81189705e3792c6ac63..b8d6abf3395e5f1dd1650814a29501ed7f4a7200 100644
+index 5ed25d616f67068d238f017e9adeb856bf1c3bb8..a6bbb69d690bde21f05f7ea0b85b33649ad9c20a 100644
 --- a/Telegram/SourceFiles/window/window_main_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_main_menu.cpp
-@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/localstorage.h"
+ #include "storage/storage_account.h"
  #include "support/support_templates.h"
- #include "tde2e/tde2e_api.h"
- #include "tde2e/tde2e_integration.h"
 +#include "tele/agent/agent_panel.h"
- #include "tele/scripting/tele_script_menus_ui.h"
- #include "tele/tele_account_badges.h"
- #include "tele/tele_build.h"
-@@ -866,6 +867,7 @@ void MainMenu::setupMenu() {
+ #include "tele/tele_lowercase.h"
+ #include "tele/tele_settings_widgets.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -879,6 +880,7 @@ void MainMenu::setupMenu() {
  
  	Tele::AddMainMenuItems(_menu, controller);
  	Tele::Scripting::AddScriptMainMenuItems(_menu, [=] { closeLayer(); });

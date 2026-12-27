@@ -21,10 +21,10 @@ Subject: [PATCH] feat: show the last activity next to a hidden last seen
  create mode 100644 Telegram/SourceFiles/tele/tele_observed_activity.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 119e8bd2ac9275a609d202de8a44b804940f03c6..26e289e8750e5dfc3c91e94fc20bbda0dcbb6b90 100644
+index f6ebeaf5ff6dec2e12879de7c3c568b89d8bb76e..874eae5fda82e685a23bc898ca37354ead6bc202 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3281,6 +3281,8 @@ PRIVATE
+@@ -3373,6 +3373,8 @@ PRIVATE
      tele/tele_notices_mentions.h
      tele/tele_notices_section.cpp
      tele/tele_notices_section.h
@@ -34,10 +34,10 @@ index 119e8bd2ac9275a609d202de8a44b804940f03c6..26e289e8750e5dfc3c91e94fc20bbda0
      tele/tele_online_notify.h
      tele/tele_onlines.cpp
 diff --git a/Telegram/SourceFiles/data/data_message_reactions.cpp b/Telegram/SourceFiles/data/data_message_reactions.cpp
-index 24fe0787c58112abfc9c0b917a9d41b53df8dcd3..ded2d436db067070a25e8eb3aa3b8d588796c46f 100644
+index 496ccf326eaf8fac37069930e266d920bae22f84..60594ce65471bb37c9b6ee1baee541fe71648f7e 100644
 --- a/Telegram/SourceFiles/data/data_message_reactions.cpp
 +++ b/Telegram/SourceFiles/data/data_message_reactions.cpp
-@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "mtproto/mtproto_config.h"
  #include "storage/localimageloader.h"
  #include "tele/tele_ghost.h"
@@ -45,7 +45,7 @@ index 24fe0787c58112abfc9c0b917a9d41b53df8dcd3..ded2d436db067070a25e8eb3aa3b8d58
  #include "tele/tele_who_reacted.h"
  #include "ui/image/image_location_factory.h"
  #include "ui/animated_icon.h"
-@@ -2236,6 +2237,10 @@ bool MessageReactions::change(
+@@ -2234,6 +2235,10 @@ bool MessageReactions::change(
  	auto parsed = base::flat_map<ReactionId, std::vector<RecentReaction>>();
  	for (const auto &reaction : recent) {
  		reaction.match([&](const MTPDmessagePeerReaction &data) {
@@ -57,7 +57,7 @@ index 24fe0787c58112abfc9c0b917a9d41b53df8dcd3..ded2d436db067070a25e8eb3aa3b8d58
  			const auto i = ranges::find(_list, id, &MessageReaction::id);
  			if (i == end(_list)) {
 diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
-index d9f350362134961267041b6adc2a2264d82bb476..75741133cbc5c42d3c8e082aa8e15dda490262a3 100644
+index 21c297dcb35a65e398f50128d4d52de98628c9aa..a901dc1c35738caac05ac90703020e59ac5a9c26 100644
 --- a/Telegram/SourceFiles/data/data_user.cpp
 +++ b/Telegram/SourceFiles/data/data_user.cpp
 @@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -68,7 +68,7 @@ index d9f350362134961267041b6adc2a2264d82bb476..75741133cbc5c42d3c8e082aa8e15dda
  #include "wallet/wallet_own_card.h"
  #include "wallet/wallet_session.h"
  #include "window/notifications_manager.h"
-@@ -627,6 +628,7 @@ void UserData::madeAction(TimeId when) {
+@@ -614,6 +615,7 @@ void UserData::madeAction(TimeId when) {
  	if (isBot() || isServiceUser() || when <= 0) {
  		return;
  	}
@@ -77,10 +77,10 @@ index d9f350362134961267041b6adc2a2264d82bb476..75741133cbc5c42d3c8e082aa8e15dda
  	if (till < when + 1
  		&& updateLastseen(
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 0e14177a301154ec5ee52d278b7a17c348654889..0e6beb15d070a73efe9f120179f24d7f672f3448 100644
+index 1d7b2b767af537548e0f71a726b948529def3c2a..b3c5124d983627cf0ecc1d6986c6b0496350a512 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/scripting/tele_script_buttons.h"
  #include "tele/tele_calls.h"
  #include "tele/tele_invisible.h"
@@ -88,7 +88,7 @@ index 0e14177a301154ec5ee52d278b7a17c348654889..0e6beb15d070a73efe9f120179f24d7f
  #include "tele/tele_onlines.h"
  #include "tele/tele_peek.h"
  #include "tele/tele_phones.h"
-@@ -1984,7 +1985,10 @@ void TopBarWidget::updateOnlineDisplay() {
+@@ -1996,7 +1997,10 @@ void TopBarWidget::updateOnlineDisplay() {
  		} else {
  			text = Tele::WithPeekedStatus(
  				user,
@@ -101,10 +101,10 @@ index 0e14177a301154ec5ee52d278b7a17c348654889..0e6beb15d070a73efe9f120179f24d7f
  			titlePeerTextOnline = Data::OnlineTextActive(user, now);
  		}
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
-index b85e4a8ddf2ce7ef7d491c474ad62d0af573ab25..787aff3bc9d69111b125f912bcf031c7049415ea 100644
+index d0ebd4e333c8aadc187c1a80277c4203f409b74d..97ee9a2e6c62b5b16f11f22f5552f18c262a4ec3 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
-@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "lang/lang_keys.h"
  #include "main/main_session.h"
  #include "tele/tele_communities.h"
@@ -112,7 +112,7 @@ index b85e4a8ddf2ce7ef7d491c474ad62d0af573ab25..787aff3bc9d69111b125f912bcf031c7
  #include "tele/tele_onlines.h"
  #include "ui/text/text_utilities.h"
  #include "ui/widgets/labels.h"
-@@ -140,7 +141,10 @@ void StatusLabel::refresh() {
+@@ -138,7 +139,10 @@ void StatusLabel::refresh() {
  		using namespace Ui::Text;
  		auto currentTime = base::unixtime::now();
  		if (auto user = _peer->asUser()) {
@@ -497,7 +497,7 @@ index 0000000000000000000000000000000000000000..ab40d4f71dbf49fb9d8b629d251c2b2c
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 44cb5cd7cc453746c999535f0340dffa7474e750..1f9c80e6a3034e5448688098cae63787ed7ef6e1 100644
+index 8235fe2f223bd82def3acabfb9e114cc2cbacb62..89ce4d5af2f5fd87b1977b149cd324d8fd4197e6 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -174,6 +174,7 @@ const char kOptionSilentByDefault[] = "tele-silent-by-default";
@@ -522,7 +522,7 @@ index 44cb5cd7cc453746c999535f0340dffa7474e750..1f9c80e6a3034e5448688098cae63787
  base::options::toggle NoticesOption({
  	.id = kOptionNotices,
  	.name = "Notification centre",
-@@ -3178,6 +3186,20 @@ bool PeekLastSeen() {
+@@ -3177,6 +3185,20 @@ bool PeekLastSeen() {
  	return PeekLastSeenOption.value();
  }
  

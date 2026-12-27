@@ -14,7 +14,7 @@ Subject: [PATCH] feat: hide phone numbers in profiles
  7 files changed, 38 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index 5bb75428b9a59107f11920c527146c6c4ee5deb8..643744a8f887129cc8855faf3e7ef82522969d95 100644
+index 23903ae36186a55623f0ac9db3f909efa93cd4f6..fa4a00103b425bdb693fecc225e1d56dd5740e95 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 @@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -25,7 +25,7 @@ index 5bb75428b9a59107f11920c527146c6c4ee5deb8..643744a8f887129cc8855faf3e7ef825
  #include "tele/tele_username_aliases.h"
  #include "tele/tele_verify_details.h"
  #include "ui/boxes/peer_qr_box.h"
-@@ -1653,7 +1654,8 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1652,7 +1653,8 @@ BlockPart DetailsFiller::makeInfo() {
  
  		const auto phoneLine = addInfoOneLine(
  			tr::lng_info_mobile_label(),
@@ -51,7 +51,7 @@ index 0e065ac92168d9fc3a6351980f0ed4942af72477..246e89f4da260a6f12956b3b6df0c04c
  	AddLocalNames(builder);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 575986ec2aed5faef88019ea2ce89322e952a55b..0557fb2711bf906480c76af254a3bee5d4fc65e9 100644
+index 8817839eb4c317c35a46cb3de87dc634636bd01a..8d9fbe4a6d97c576042bcbb62afd9e915e4b0213 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -165,6 +165,7 @@ const char kOptionCounterAccounts[] = "tele-counter-accounts";
@@ -62,7 +62,7 @@ index 575986ec2aed5faef88019ea2ce89322e952a55b..0557fb2711bf906480c76af254a3bee5
  
  namespace {
  
-@@ -1132,6 +1133,11 @@ base::options::option<QString> TranslateOutToOption({
+@@ -1131,6 +1132,11 @@ base::options::option<QString> TranslateOutToOption({
  	.name = "Translate your message to",
  });
  
@@ -74,7 +74,7 @@ index 575986ec2aed5faef88019ea2ce89322e952a55b..0557fb2711bf906480c76af254a3bee5
  void MigrateHideCalls() {
  	if (!HideCallsOption.value()) {
  		return;
-@@ -2381,4 +2387,14 @@ void SetTranslateOutTo(const QString &value) {
+@@ -2380,4 +2386,14 @@ void SetTranslateOutTo(const QString &value) {
  	TranslateOutToOption.set(value);
  }
  

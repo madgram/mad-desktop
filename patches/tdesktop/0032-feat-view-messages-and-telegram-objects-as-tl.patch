@@ -25,10 +25,10 @@ Subject: [PATCH] feat: view messages and telegram objects as tl
  create mode 100644 Telegram/SourceFiles/tele/tele_view_tl.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 9744e5981c51d353f99715d70b0722d49e6ac20d..3abe69ca24f57d36b12c03a2ec9e96dcb25ef254 100644
+index b5f9ab39d194a645c0a5eb0c37abcec6b89f9697..1bdfdbe050cb5a8e5f6be2dc351d637ccbfbf462 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2949,6 +2949,8 @@ PRIVATE
+@@ -3041,6 +3041,8 @@ PRIVATE
      tele/tele_title.h
      tele/tele_updater.cpp
      tele/tele_updater.h
@@ -38,18 +38,18 @@ index 9744e5981c51d353f99715d70b0722d49e6ac20d..3abe69ca24f57d36b12c03a2ec9e96dc
  set_source_files_properties(${src_loc}/tele/tele_build.cpp
  PROPERTIES
 diff --git a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
-index 6fb61a95627b9ae37bcdf2c0f23595ea8be41a7f..c1864bfc72905b7102e5bc715aa644fa5a1089fd 100644
+index 33cd62b1490794dcb8c0b9ae616113dc4cd3ee2a..55caa2b7f8c2b9ac33b0089c2f04c2fa5a166dfd 100644
 --- a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
 +++ b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
-@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "main/main_session.h"
  #include "menu/menu_antispam_validator.h"
  #include "mtproto/mtproto_config.h"
 +#include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_style.h"
- #include "ui/effects/outline_segments.h"
-@@ -2063,6 +2064,10 @@ base::unique_qptr<Ui::PopupMenu> ParticipantsBoxController::rowContextMenu(
+ #include "ui/layers/generic_box.h"
+@@ -2059,6 +2060,10 @@ base::unique_qptr<Ui::PopupMenu> ParticipantsBoxController::rowContextMenu(
  			(participant->isUser()
  				? &st::menuIconProfile
  				: &st::menuIconInfo));
@@ -61,18 +61,18 @@ index 6fb61a95627b9ae37bcdf2c0f23595ea8be41a7f..c1864bfc72905b7102e5bc715aa644fa
  	if (user && SupportsMemberTags(_peer)) {
  		const auto isSelf = user->isSelf();
 diff --git a/Telegram/SourceFiles/boxes/sticker_set_box.cpp b/Telegram/SourceFiles/boxes/sticker_set_box.cpp
-index fecaa641e82ba510778edb24c5befdf613b82d24..5585b844e827d122fcf4458d1d80c3a7601b3101 100644
+index 897d9ca2943447c90dc3ac36d23cdd36fb99c523..2cf1db4e46f087df7f14116d577d5cae1797b2cf 100644
 --- a/Telegram/SourceFiles/boxes/sticker_set_box.cpp
 +++ b/Telegram/SourceFiles/boxes/sticker_set_box.cpp
-@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "mtproto/sender.h"
- #include "settings/sections/settings_premium.h"
- #include "storage/storage_account.h"
+@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/rect.h"
+ #include "ui/vertical_list.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_view_tl.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/effects/animation_value_f.h"
- #include "ui/effects/path_shift_gradient.h"
-@@ -1094,6 +1095,7 @@ void StickerSetBox::updateButtons() {
+ 
+ #include "styles/style_chat.h"
+ #include "styles/style_chat_helpers.h"
+@@ -1091,6 +1092,7 @@ void StickerSetBox::updateButtons() {
  					tr::lng_context_copy_link(tr::now),
  					copyLink,
  					&st::menuIconCopy);
@@ -80,27 +80,27 @@ index fecaa641e82ba510778edb24c5befdf613b82d24..5585b844e827d122fcf4458d1d80c3a7
  				if (fillSetCreatorMenu) {
  					fillSetCreatorMenu(raw);
  				}
-@@ -1756,6 +1758,7 @@ void StickerSetBox::Inner::contextMenuEvent(QContextMenuEvent *e) {
- 		this,
- 		st::popupMenuWithIcons);
- 	const auto details = _show->sendMenuDetails();
+@@ -1786,6 +1788,7 @@ void StickerSetBox::Inner::contextMenuEvent(QContextMenuEvent *e) {
+ 			&st::menuIconPhoto)->setEnabled(
+ 				emoji || useBytes || useTgs || !frame.isNull());
+ 	}
 +	Tele::AddViewTlAction(_menu.get(), _show, chosenDocument);
  	if (setType() == Data::StickersType::Emoji) {
  		EmojiStatusMenu::AddSetAsStatusAction(
  			Ui::Menu::CreateAddActionCallback(_menu.get()),
 diff --git a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
-index a31ddc134388eecbce1ac2f9943f979b563222ef..0563ae6c5e7e8e73b905ca43c62c25324db22b93 100644
+index 1277dc6c3c1319eaa5e478eb48fb92d69f150d6d..7e3b480dc8fdd81b71671d88921ed3f170d3727a 100644
 --- a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
-@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "mainwidget.h"
- #include "menu/menu_emoji_status.h"
- #include "settings/sections/settings_premium.h"
+@@ -56,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/ui_utility.h"
+ #include "window/window_media_preview.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_view_tl.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/controls/tabbed_search.h"
- #include "ui/effects/animations.h"
-@@ -2036,6 +2037,7 @@ base::unique_qptr<Ui::PopupMenu> EmojiListWidget::fillContextMenu(
+ 
+ #include "styles/style_chat_helpers.h"
+ #include "styles/style_menu_icons.h"
+@@ -2068,6 +2069,7 @@ base::unique_qptr<Ui::PopupMenu> EmojiListWidget::fillContextMenu(
  	} else if (_mode == Mode::EmojiStatus || _mode == Mode::ChannelStatus) {
  		fillEmojiStatusMenu(menu, section, index);
  	}
@@ -109,18 +109,18 @@ index a31ddc134388eecbce1ac2f9943f979b563222ef..0563ae6c5e7e8e73b905ca43c62c2532
  		return nullptr;
  	}
 diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-index 309e32d0e6af5c3fe40ac7097bdbf6ada6e394c3..118950a5f7790f300b863763a55b9d029e1cea30 100644
+index 0a6a19deca53cbf6ee11058516fa82bca4d8ba09..08277833ab26095d7a5d8fd4f9367c6170d32807 100644
 --- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "media/clip/media_clip_reader.h"
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_send.h" // SendMenu::FillSendMenu
+ #include "settings/sections/settings_stickers.h"
  #include "storage/storage_account.h"
 +#include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/tabbed_search.h"
  #include "ui/effects/animations.h"
-@@ -3130,6 +3131,7 @@ base::unique_qptr<Ui::PopupMenu> StickersListWidget::fillContextMenu(
+@@ -3149,6 +3150,7 @@ base::unique_qptr<Ui::PopupMenu> StickersListWidget::fillContextMenu(
  				false);
  		}, &icons->menuRecentRemove);
  	}
@@ -128,7 +128,7 @@ index 309e32d0e6af5c3fe40ac7097bdbf6ada6e394c3..118950a5f7790f300b863763a55b9d02
  
  	SendMenu::AttachSendMenuEffect(
  		menu,
-@@ -3235,6 +3237,7 @@ base::unique_qptr<Ui::PopupMenu> FillStickerSetContextMenu(
+@@ -3254,6 +3256,7 @@ base::unique_qptr<Ui::PopupMenu> FillStickerSetContextMenu(
  			});
  		},
  		&icons.menuSetCopyLink);
@@ -137,10 +137,10 @@ index 309e32d0e6af5c3fe40ac7097bdbf6ada6e394c3..118950a5f7790f300b863763a55b9d02
  		menu->addSeparator();
  		menu->addAction(
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index 31f3ad5c80509abc4a2293661eb32209a357ce91..5a31bffd05b9315774aafa654c3258958f2007ef 100644
+index a5abb29af9ef90d229f1b1d1a39105e1e35a9756..ea98f63cbb28c3c587034adffd3bcb878b283700 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -87,6 +87,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "tele/tele_options.h"
  #include "tele/tele_secret_media.h"
@@ -148,7 +148,7 @@ index 31f3ad5c80509abc4a2293661eb32209a357ce91..5a31bffd05b9315774aafa654c325895
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_style.h"
  #include "ui/controls/swipe_handler.h"
-@@ -2680,6 +2681,7 @@ void OverlayWidget::fillContextMenuActions(
+@@ -2701,6 +2702,7 @@ void OverlayWidget::fillContextMenuActions(
  			_stories->reportRequested();
  		}, &st::mediaMenuIconReport);
  	}
@@ -157,18 +157,18 @@ index 31f3ad5c80509abc4a2293661eb32209a357ce91..5a31bffd05b9315774aafa654c325895
  
  auto OverlayWidget::computeOverviewType() const
 diff --git a/Telegram/SourceFiles/settings/settings_credits_graphics.cpp b/Telegram/SourceFiles/settings/settings_credits_graphics.cpp
-index 56faaca38ed12d531d26dc647d03fddd9267093f..29ed977a55030f949327a48a698d9e83fc874de5 100644
+index 7786046940ed812cb37ff65966bcc74b85294181..af8d15c98f6da9728292eac8fe9e205252855615 100644
 --- a/Telegram/SourceFiles/settings/settings_credits_graphics.cpp
 +++ b/Telegram/SourceFiles/settings/settings_credits_graphics.cpp
-@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "settings/sections/settings_credits.h"
- #include "settings/settings_common_session.h"
- #include "statistics/widgets/chart_header_widget.h"
+@@ -98,6 +98,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/vertical_list.h"
+ #include "wallet/wallet_move_to_gifts.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_view_tl.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/controls/button_labels.h"
- #include "ui/controls/ton_common.h"
-@@ -1186,6 +1187,7 @@ void FillUniqueGiftMenu(
+ 
+ #include "styles/style_boxes.h"
+ #include "styles/style_calls.h"
+@@ -1178,6 +1179,7 @@ void FillUniqueGiftMenu(
  		&& !e.converted;
  
  	const auto unique = e.uniqueGift;
@@ -819,7 +819,7 @@ index 0000000000000000000000000000000000000000..ab44954f6eac2c32f390c44bc8a9cea7
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
-index 94311f085811509881b9bfb6b5a71dab24e90396..b85fb103e84bf6401189cc653c67906b78edef3c 100644
+index bb4df156a584ff3e25ee2f91ebb91715d556ac01..a488ce6df96bad9075b2bbe2c7202a1f47f8e09e 100644
 --- a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
 +++ b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
 @@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -830,7 +830,7 @@ index 94311f085811509881b9bfb6b5a71dab24e90396..b85fb103e84bf6401189cc653c67906b
  #include "ui/widgets/menu/menu_action.h"
  #include "ui/widgets/menu/menu_add_action_callback_factory.h"
  #include "ui/widgets/chat_filters_tabs_slider_reorder.h"
-@@ -131,6 +132,7 @@ void ShowMenu(
+@@ -132,6 +133,7 @@ void ShowMenu(
  			[=] { return session->data().chatsList(); },
  			addAction);
  	}
@@ -839,18 +839,18 @@ index 94311f085811509881b9bfb6b5a71dab24e90396..b85fb103e84bf6401189cc653c67906b
  		state->menu = nullptr;
  		return;
 diff --git a/Telegram/SourceFiles/window/window_filters_menu.cpp b/Telegram/SourceFiles/window/window_filters_menu.cpp
-index 8c84f9365faf6e1137643515be48be01abe64d54..482bb896e5f7857deb685ad66a8061b022d670fd 100644
+index fb7fd88ccafff8d697bc07ddf25870ccd1e81234..fe43b1cafb2424c91ac2a0feb273d6bee1cd7b01 100644
 --- a/Telegram/SourceFiles/window/window_filters_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_filters_menu.cpp
-@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_folders.h"
  #include "storage/storage_media_prepare.h"
  #include "tele/tele_folders.h"
 +#include "tele/tele_view_tl.h"
- #include "ui/boxes/confirm_box.h"
  #include "ui/widgets/menu/menu_add_action_callback_factory.h"
  #include "ui/widgets/popup_menu.h"
-@@ -814,6 +815,7 @@ void FiltersMenu::showMenu(QPoint position, FilterId id) {
+ #include "ui/wrap/slide_wrap.h"
+@@ -837,6 +838,7 @@ void FiltersMenu::showMenu(QPoint position, FilterId id) {
  			[=] { return _session->session().data().chatsList(); },
  			addAction);
  	}
@@ -859,10 +859,10 @@ index 8c84f9365faf6e1137643515be48be01abe64d54..482bb896e5f7857deb685ad66a8061b0
  		_popupMenu = nullptr;
  		return;
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 2926771f3667f588a1ce5b0ccda242d6f2c560b5..f9385d421d15d4db13f3b4c76ba6448a985eae37 100644
+index 9c276b869470dd268b300f34e816d302b76613c8..cad4d60824479094f5e78b216aac33b22e476197 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ghost.h"
  #include "tele/tele_ignored.h"
  #include "tele/tele_jump_to_first.h"
@@ -870,15 +870,15 @@ index 2926771f3667f588a1ce5b0ccda242d6f2c560b5..f9385d421d15d4db13f3b4c76ba6448a
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/feature_list.h"
  #include "ui/controls/userpic_button.h"
-@@ -4363,6 +4364,7 @@ void FillDialogsEntryMenu(
- 		const PeerMenuCallback &callback,
- 		Fn<void()> restartBot) {
- 	Filler(controller, request, callback, std::move(restartBot)).fill();
+@@ -4393,6 +4394,7 @@ void FillDialogsEntryMenu(
+ 		callback,
+ 		std::move(restartBot));
+ 	filler.fill(std::move(selectChat));
 +	Tele::AddViewTlAction(callback, controller->uiShow(), request);
  }
  
  bool FillVideoChatMenu(
-@@ -4513,6 +4515,7 @@ void FillSenderUserpicMenu(
+@@ -4543,6 +4545,7 @@ void FillSenderUserpicMenu(
  		}
  	}
  	Tele::AddIgnoreAction(peer, addAction);

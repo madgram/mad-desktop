@@ -18,18 +18,18 @@ Subject: [PATCH] feat: fill the whole profile with the blurred photo's colour
  11 files changed, 535 insertions(+), 6 deletions(-)
 
 diff --git a/Telegram/SourceFiles/info/info_layer_widget.cpp b/Telegram/SourceFiles/info/info_layer_widget.cpp
-index b61954d38db1c841d5638092d519225903776532..63fdb3b3bd3c16749cfb9d8042f2038dce1b7c7a 100644
+index 63597dd8a9b7c0baea24c9b099dac01cdd6857df..b65cb937adafabfdcda4f3f41c9a96b6a79515ba 100644
 --- a/Telegram/SourceFiles/info/info_layer_widget.cpp
 +++ b/Telegram/SourceFiles/info/info_layer_widget.cpp
-@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "info/info_content_widget.h"
  #include "info/info_memento.h"
- #include "info/info_top_bar.h"
  #include "main/main_session.h"
 +#include "tele/tele_profile_photo_bg.h"
  #include "ui/widgets/buttons.h"
  #include "ui/cached_round_corners.h"
  #include "ui/focus_persister.h"
-@@ -375,7 +376,7 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
+@@ -374,7 +375,7 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
  		if (clip.intersects(bottom)) {
  			if (const auto rounding = _contentWrap->bottomSkipRounding()) {
  				rounding->paint(p, rect(), RectPart::FullBottom);
@@ -38,7 +38,7 @@ index b61954d38db1c841d5638092d519225903776532..63fdb3b3bd3c16749cfb9d8042f2038d
  				Ui::FillRoundRect(p, bottom, st::boxBg, {
  					.p = { QPixmap(), QPixmap(), corners.p[2], corners.p[3] }
  				});
-@@ -385,6 +386,13 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
+@@ -384,6 +385,13 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
  		const auto rounding = _contentWrap->bottomSkipRounding();
  		const auto &color = rounding ? rounding->color() : st::boxBg;
  		p.fillRect(0, height() - radius, width(), radius, color);
@@ -53,10 +53,10 @@ index b61954d38db1c841d5638092d519225903776532..63fdb3b3bd3c16749cfb9d8042f2038d
  	if (_contentWrap->animatingShow()) {
  		const auto top = QRect{ 0, 0, width(), radius };
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 0d410c7fb623b6da93a6f16f8a1a62e5ae2f6db0..cc78e392974cdad0d3e9ae55c2ab2b83b417259b 100644
+index 4fe45d78f9f47ae6b49534a961aad79bfaa580b9..a0f6a33e2e0ab55df5376aaf5b2a4e412f059f41 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -501,6 +501,10 @@ TopBar::TopBar(
+@@ -502,6 +502,10 @@ TopBar::TopBar(
  	_photoBg = Tele::MakeProfilePhotoBg(
  		_peer,
  		!_topic && !_savedMessages && _source != Source::Preview);
@@ -67,7 +67,7 @@ index 0d410c7fb623b6da93a6f16f8a1a62e5ae2f6db0..cc78e392974cdad0d3e9ae55c2ab2b83
  
  	if (_peer->isMegagroup() || _peer->isChat()) {
  		_statusLabel->setMembersLinkCallback([=, peer = _peer] {
-@@ -3176,6 +3180,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
+@@ -3182,6 +3186,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
  		} else {
  			p.drawImage(x, y, _cachedGradient);
  		}
@@ -117,7 +117,7 @@ index 19009435b5fe0987e5dce406702bddd02e092fa2..3f1c925fcbacd18a2d7761b9c606a794
  	AddGroupTitle(builder, u"Gifts"_q);
  	AddOptionToggle(builder, ::Tele::kOptionShowGiftIds);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index bfaae7af93941f8d0ffe77247cdeb4f26653e672..54092d4f6e361e736e3f5858da987a1bf5afc44d 100644
+index 006189ca36e4dfb818bc7dc899ab05ec38e4c5b7..cdacb0074fdfab436e7002046efc508aa4b231ed 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -250,6 +250,7 @@ const char kOptionInvisibleNamesPhrase[] = "tele-invisible-names-phrase";
@@ -128,7 +128,7 @@ index bfaae7af93941f8d0ffe77247cdeb4f26653e672..54092d4f6e361e736e3f5858da987a1b
  const char kOptionRemoveMyMessages[] = "tele-remove-my-messages";
  
  namespace {
-@@ -1753,6 +1754,11 @@ base::options::toggle ProfilePhotoBgOption({
+@@ -1752,6 +1753,11 @@ base::options::toggle ProfilePhotoBgOption({
  	.name = "Blurred photo as profile background",
  });
  
@@ -140,7 +140,7 @@ index bfaae7af93941f8d0ffe77247cdeb4f26653e672..54092d4f6e361e736e3f5858da987a1b
  base::options::toggle RemoveMyMessagesOption({
  	.id = kOptionRemoveMyMessages,
  	.name = "Remove my messages",
-@@ -3605,6 +3611,14 @@ rpl::producer<> ProfilePhotoBackgroundChanges() {
+@@ -3604,6 +3610,14 @@ rpl::producer<> ProfilePhotoBackgroundChanges() {
  	return ProfilePhotoBgOption.changes();
  }
  

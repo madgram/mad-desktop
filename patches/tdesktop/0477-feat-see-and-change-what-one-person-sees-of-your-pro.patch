@@ -18,10 +18,10 @@ Subject: [PATCH] feat: see and change what one person sees of your profile
  create mode 100644 Telegram/SourceFiles/tele/tele_person_privacy.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 9b44594cb1ef48400e89d7646b25db1e6f5d62cc..de01f2e95b68f75d042d0e48a28e4c90be2c6783 100644
+index ed57920aa48f2f1e094c46e28fc548c628e55aa0..517c8e8402bfaf94c9b36ff31853bab0a0683dff 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3570,6 +3570,8 @@ PRIVATE
+@@ -3662,6 +3662,8 @@ PRIVATE
      tele/tele_panic_code.h
      tele/tele_chat_locks.cpp
      tele/tele_chat_locks.h
@@ -80,7 +80,7 @@ index 67cd4c3f8d71fa17aae8f27093bbd2a4829226de..5912c13e41201bc76579ee25c49e541d
  	AddPanicCode(builder);
  	AddGroupDivider(builder);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index b6ff7cb601eba3fb9b42185ee41cedfb699d45c7..d4723854b265153e9680369e98a7d333598426b2 100644
+index 5666bf5a2ce3f0ebcbf8a50f69164fc327ea484b..955cd8e23a03ed956a04f2d2875f48ac98791b35 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -384,6 +384,7 @@ const char kOptionLocalPasswordDeleteChats[] = "tele-local-password-delete-chats
@@ -91,7 +91,7 @@ index b6ff7cb601eba3fb9b42185ee41cedfb699d45c7..d4723854b265153e9680369e98a7d333
  const char kOptionLockedChats[] = "tele-locked-chats";
  const char kOptionInvisibleNames[] = "tele-invisible-names";
  const char kOptionInvisibleNamesFallback[] = "tele-invisible-names-fallback";
-@@ -2759,6 +2760,13 @@ base::options::toggle ChatLocksOption({
+@@ -2758,6 +2759,13 @@ base::options::toggle ChatLocksOption({
  		"and hides its name and text in notifications.",
  });
  
@@ -105,7 +105,7 @@ index b6ff7cb601eba3fb9b42185ee41cedfb699d45c7..d4723854b265153e9680369e98a7d333
  base::options::option<QString> LockedChatsOption({
  	.id = kOptionLockedChats,
  	.name = "Locked chats",
-@@ -5456,6 +5464,10 @@ void SetLocalPasswordRelock(const QString &value) {
+@@ -5455,6 +5463,10 @@ void SetLocalPasswordRelock(const QString &value) {
  	LocalPasswordRelockOption.set(value);
  }
  
@@ -391,10 +391,10 @@ index 6805a31e4afbe30903b792d4efce54ad28b2e660..4678a00a162ec2cfabefb3330dc37f42
  	};
  	return result;
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 9b48bf416a19e98e4a145bd297167619bce224ca..7e11facb141c431d27d84b608bac211dc970d54c 100644
+index 0dc9953b226c20bd693cd986da0f2c3fc9888e05..d69a90d79831fe295e85b754204a0c7f3a3b0be8 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_changelog_chat.h"
  #include "tele/tele_chat_backgrounds.h"
  #include "tele/tele_chat_locks.h"
@@ -402,7 +402,7 @@ index 9b48bf416a19e98e4a145bd297167619bce224ca..7e11facb141c431d27d84b608bac211d
  #include "tele/tele_local_password.h"
  #include "tele/tele_deleted_section.h"
  #include "tele/tele_kept_chats.h"
-@@ -2036,6 +2037,7 @@ void Filler::fillHistoryActions() {
+@@ -2044,6 +2045,7 @@ void Filler::fillHistoryActions() {
  	Tele::AddOnlineNotifyAction(_peer, _addAction);
  	Tele::AddPeekLastSeenAction(_peer, _addAction);
  	Tele::AddChatLockAction(_controller, _peer, _addAction);
@@ -410,7 +410,7 @@ index 9b48bf416a19e98e4a145bd297167619bce224ca..7e11facb141c431d27d84b608bac211d
  	addCreateTopic();
  	addInfo();
  	Tele::Secret::AddStartAction(_controller, _peer, _addAction);
-@@ -2086,6 +2088,7 @@ void Filler::fillProfileActions() {
+@@ -2094,6 +2096,7 @@ void Filler::fillProfileActions() {
  	Tele::AddDownloadFolderAction(_controller, _peer, _addAction);
  	Tele::AddOnlineNotifyAction(_peer, _addAction);
  	Tele::AddPeekLastSeenAction(_peer, _addAction);

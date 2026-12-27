@@ -1,0 +1,103 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 24 Nov 2026 19:32:30 +0300
+Subject: [PATCH] feat: let ctrl+shift+m cycle code formatting
+
+---
+ ui/integration.cpp                |  4 ++++
+ ui/integration.h                  |  1 +
+ ui/widgets/fields/input_field.cpp | 33 +++++++++++++++++++++++++++++++
+ ui/widgets/fields/input_field.h   |  2 ++
+ 4 files changed, 40 insertions(+)
+
+diff --git a/ui/integration.cpp b/ui/integration.cpp
+index 90169bd56231f6f1fa14f9cfc23612f20b1fccfb..732990df41a987eed80053e24c13c68128cf3ddb 100644
+--- a/ui/integration.cpp
++++ b/ui/integration.cpp
+@@ -95,6 +95,10 @@ bool Integration::skipLinkOnCopy(
+ 	return false;
+ }
+ 
++bool Integration::cycleCodeFormatting() {
++	return false;
++}
++
+ const Emoji::One *Integration::defaultEmojiVariant(const Emoji::One *emoji) {
+ 	return emoji;
+ }
+diff --git a/ui/integration.h b/ui/integration.h
+index 432001f7957ada3ce95c518052d3acf61397a664..d32c720d9d0b223076735acd11371088cb9a99de 100644
+--- a/ui/integration.h
++++ b/ui/integration.h
+@@ -68,6 +68,7 @@ public:
+ 		const TextWithEntities &text,
+ 		int offset,
+ 		int length);
++	[[nodiscard]] virtual bool cycleCodeFormatting();
+ 	[[nodiscard]] virtual const Emoji::One *defaultEmojiVariant(
+ 		const Emoji::One *emoji);
+ 	// [[nodiscard]] virtual bool allowClickHandlerActivation(
+diff --git a/ui/widgets/fields/input_field.cpp b/ui/widgets/fields/input_field.cpp
+index e0b0911b79f3c08e7944dccc424f2fdfc0195f7e..a02279b361f57a93838735b4ab546f45eec99422 100644
+--- a/ui/widgets/fields/input_field.cpp
++++ b/ui/widgets/fields/input_field.cpp
+@@ -5986,6 +5986,10 @@ void InputField::toggleSelectionMarkdown(const QString &tag) {
+ 		const auto useTag = selectionMarkdownTagForToggle(tag);
+ 		if (useTag.isEmpty()) {
+ 			return;
++		} else if (tag == kTagCode
++			&& Integration::Instance().cycleCodeFormatting()
++			&& selectionCoversWholeLines(from, till)) {
++			range = cycleSelectionCode(range);
+ 		} else if (HasFullTextTag(getTextWithTagsSelected(), useTag)) {
+ 			removeMarkdownTag(range, useTag);
+ 		} else {
+@@ -6001,6 +6005,35 @@ void InputField::toggleSelectionMarkdown(const QString &tag) {
+ 	setTextCursor(restorePosition);
+ }
+ 
++bool InputField::selectionCoversWholeLines(int from, int till) const {
++	const auto newlineAround = [&](int position) {
++		const auto text = getTextWithTagsPart(
++			position - 1,
++			position + 1
++		).text;
++		return text.isEmpty()
++			|| IsNewline(text[0])
++			|| IsNewline(text[text.size() - 1]);
++	};
++	auto end = textCursor();
++	end.movePosition(QTextCursor::End);
++	return (from < till)
++		&& (from <= 0 || newlineAround(from))
++		&& (till >= end.position() || newlineAround(till));
++}
++
++auto InputField::cycleSelectionCode(TextRange range) -> TextRange {
++	const auto selected = getTextWithTagsSelected();
++	if (HasFullTextTag(selected, kTagPre)) {
++		removeMarkdownTag(range, kTagPre);
++		return range;
++	} else if (!HasFullTextTag(selected, kTagCode)) {
++		return addMarkdownTag(range, kTagCode);
++	}
++	removeMarkdownTag(range, kTagCode);
++	return addMarkdownTag(range, kTagPre);
++}
++
+ void InputField::clearSelectionMarkdown() {
+ 	toggleSelectionMarkdown(QString());
+ }
+diff --git a/ui/widgets/fields/input_field.h b/ui/widgets/fields/input_field.h
+index 9156c174c62b96f3e2d8811b50f0351f5bff4be8..d41c2097fd03a713707133c0a3c3491894f28853 100644
+--- a/ui/widgets/fields/input_field.h
++++ b/ui/widgets/fields/input_field.h
+@@ -622,6 +622,8 @@ private:
+ 		const QString &link,
+ 		const TextWithTags &label);
+ 	void toggleSelectionMarkdown(const QString &tag);
++	[[nodiscard]] bool selectionCoversWholeLines(int from, int till) const;
++	[[nodiscard]] TextRange cycleSelectionCode(TextRange range);
+ 	void clearSelectionMarkdown();
+ 
+ 	bool revertFormatReplace();

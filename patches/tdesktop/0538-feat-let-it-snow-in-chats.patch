@@ -1,0 +1,644 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 8 Dec 2026 01:10:27 +0300
+Subject: [PATCH] feat: let it snow in chats
+
+---
+ Telegram/CMakeLists.txt                       |   2 +
+ .../SourceFiles/history/history_widget.cpp    |  11 +
+ .../view/history_view_chat_section.cpp        |   9 +
+ .../SourceFiles/settings/settings_tele.cpp    |   4 +
+ Telegram/SourceFiles/tele/tele_options.cpp    |  16 +
+ Telegram/SourceFiles/tele/tele_options.h      |   2 +
+ .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
+ Telegram/SourceFiles/tele/tele_snow.cpp       | 423 ++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_snow.h         |  19 +
+ 9 files changed, 487 insertions(+)
+ create mode 100644 Telegram/SourceFiles/tele/tele_snow.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_snow.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 98b2adb0af39fe327ba6b041d78ca4d03ed786da..761674e9a1f6564452232a11eaee8af90ab9398e 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3646,6 +3646,8 @@ PRIVATE
+     tele/tele_smooth_typing.h
+     tele/tele_toast_history.cpp
+     tele/tele_toast_history.h
++    tele/tele_snow.cpp
++    tele/tele_snow.h
+     tele/tele_spoilers.cpp
+     tele/tele_spoilers.h
+     tele/tele_stars_tools.cpp
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 14ccf9d8bad2f35e175ae3f5f6d83f93f7567479..b5772457f6b7e27e43759668330e9c90b47d2cff 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -221,6 +221,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_username_aliases.h"
+ #include "tgw/tgw_scroll.h"
+ #include "ui/boxes/confirm_box.h"
++#include "tele/tele_snow.h"
+ #include "ui/boxes/report_box_graphics.h"
+ #include "ui/chat/attach/attach_prepare.h"
+ #include "ui/chat/attach/attach_send_files_way.h"
+@@ -865,6 +866,15 @@ HistoryWidget::HistoryWidget(
+ 		return false;
+ 	});
+ 	Tele::SetupLiveQuotes(_field);
++	Tele::SetupSnow({
++		.widget = this,
++		.area = [=] {
++			return (_list && !_scroll->isHidden())
++				? _scroll->geometry()
++				: QRect();
++		},
++		.theme = [=] { return controller->currentChatTheme().get(); },
++	});
+ 	InitMessageFieldFade(_field, st::historyComposeField.textBg);
+ 
+ 	setupFastButtonMode();
+@@ -12858,6 +12868,7 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
+ 		controller()->currentChatTheme(),
+ 		this,
+ 		e->rect());
++	Tele::PaintSnow(this, e->rect());
+ 
+ 	auto p = QPainter(this);
+ 	const auto clip = e->rect();
+diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+index 8f11f6be82e3a9d3f8d5b507a1e5d83618ef2d32..e11d72c6550fdb1a93e89b82a528c5b50f70d37c 100644
+--- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
+@@ -144,6 +144,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_session_controller.h"
+ 
+ #include "styles/style_boxes.h"
++#include "tele/tele_snow.h"
+ #include "styles/style_chat.h"
+ #include "styles/style_chat_helpers.h"
+ #include "styles/style_info.h"
+@@ -606,6 +607,13 @@ ChatWidget::ChatWidget(
+ 	_scroll->move(0, _topBar->height());
+ 	_scroll->show();
+ 	_scroll->setOverscrollBg(QColor(0, 0, 0, 0));
++	Tele::SetupSnow({
++		.widget = this,
++		.area = [=] {
++			return _scroll->isHidden() ? QRect() : _scroll->geometry();
++		},
++		.theme = [=] { return _theme.get(); },
++	});
+ 	_scroll->setOverscrollEdges([=] {
+ 		return _inner->loadedAtTopKnown() && _inner->loadedAtTop();
+ 	}, [=] {
+@@ -5130,6 +5138,7 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
+ 	const auto bg = e->rect().intersected(
+ 		QRect(0, aboveHeight, width(), height() - aboveHeight));
+ 	SectionWidget::PaintBackground(controller(), _theme.get(), this, bg);
++	Tele::PaintSnow(this, bg);
+ 
+ 	const auto bar = suggestOptionsBarRect();
+ 	if (!bar.isEmpty()) {
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index efa472beb764a48e5021e7ebde62b824d3ec63a6..279efdd308f6a9bc35910282613bd64dd974e408 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3045,6 +3045,10 @@ void FillInterface(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionChatCompanion,
+ 		{ u"duck"_q, u"companion"_q, u"mascot"_q, u"утка"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionSnow,
++		{ u"winter"_q, u"snowflakes"_q, u"christmas"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Text"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionLowercase);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 677ec1ce1db43a3bcabd67293c921bf5f2d6503e..2b919af28d055a7c46afa5b8aea7b43e8d4810f2 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -114,6 +114,7 @@ const char kOptionHideListPreviews[] = "tele-hide-list-previews";
+ const char kOptionChatListNoReorderAnimation[] = "tele-chat-list-no-reorder-animation";
+ const char kOptionReduceMotion[] = "tele-reduce-motion";
+ const char kOptionReduceMotionSaved[] = "tele-reduce-motion-saved";
++const char kOptionSnow[] = "tele-snow";
+ const char kOptionListKeys[] = "tele-list-keys";
+ const char kOptionSmoothScroll[] = "tele-smooth-scroll";
+ const char kOptionSmoothJumps[] = "tele-smooth-jumps";
+@@ -947,6 +948,11 @@ base::options::option<QString> ReduceMotionSavedOption({
+ 		"turned off.",
+ });
+ 
++base::options::toggle SnowOption({
++	.id = kOptionSnow,
++	.name = "Snow",
++});
++
+ base::options::toggle ListKeysOption({
+ 	.id = kOptionListKeys,
+ 	.name = "Easier scrolling in lists",
+@@ -3778,6 +3784,16 @@ void SetReduceMotionSaved(const QString &value) {
+ 	ReduceMotionSavedOption.set(value);
+ }
+ 
++rpl::producer<bool> SnowValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		SnowOption.changes() | rpl::to_empty
++	) | rpl::map([] {
++		return SnowOption.value();
++	});
++}
++
+ rpl::producer<bool> ListKeysValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index a86694899d961ea953aa763fb4e1885603135af3..5410cae61cf68c60a92fdc393e740acc1f47bca3 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -111,6 +111,7 @@ extern const char kOptionAnimateIncoming[];
+ extern const char kOptionChatCrossfade[];
+ extern const char kOptionViewerAnimations[];
+ extern const char kOptionReduceMotionSaved[];
++extern const char kOptionSnow[];
+ extern const char kOptionListKeys[];
+ extern const char kOptionSmoothScroll[];
+ extern const char kOptionSmoothTyping[];
+@@ -554,6 +555,7 @@ void SetAgentNavigation(const QString &value);
+ [[nodiscard]] rpl::producer<> ReduceMotionChanges();
+ [[nodiscard]] QString ReduceMotionSaved();
+ void SetReduceMotionSaved(const QString &value);
++[[nodiscard]] rpl::producer<bool> SnowValue();
+ [[nodiscard]] rpl::producer<bool> ListKeysValue();
+ [[nodiscard]] rpl::producer<bool> SmoothScrollValue();
+ [[nodiscard]] rpl::producer<bool> SmoothTypingValue();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index c95376e33f7e11438d7ebdd9ea4658b1294cc3e4..ea7813c951dc510122ccc9f8b2d4c28139faec6f 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -191,6 +191,7 @@ struct Spec {
+ 		Toggle(kOptionHideListPreviews),
+ 		Toggle(kOptionChatListNoReorderAnimation),
+ 		Toggle(kOptionReduceMotion),
++		Toggle(kOptionSnow),
+ 		Toggle(kOptionListKeys),
+ 		Toggle(kOptionSmoothScroll),
+ 		Toggle(kOptionSmoothTyping),
+diff --git a/Telegram/SourceFiles/tele/tele_snow.cpp b/Telegram/SourceFiles/tele/tele_snow.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c9b4926a2d95e64a9cb585720e15696dcf680d1
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_snow.cpp
+@@ -0,0 +1,423 @@
++#include "tele/tele_snow.h"
++
++#include "base/random.h"
++#include "base/timer.h"
++#include "tele/tele_options.h"
++#include "ui/chat/chat_theme.h"
++#include "ui/painter.h"
++#include "ui/power_saving.h"
++#include "ui/rp_widget.h"
++#include "window/themes/window_theme.h"
++
++#include <QtGui/QWindow>
++
++#include <random>
++
++namespace Tele {
++namespace {
++
++constexpr auto kFrameDelay = crl::time(33);
++constexpr auto kMaxStep = crl::time(100);
++constexpr auto kAreaPerFlake = 110;
++constexpr auto kMinFlakes = 12;
++constexpr auto kMaxFlakes = 64;
++constexpr auto kSizesPerLayer = 2;
++constexpr auto kRotations = 3;
++constexpr auto kBranchesFrom = 8;
++
++struct Layer {
++	int sizes[kSizesPerLayer] = { 0 };
++	float64 opacity = 0.;
++	float64 speedMin = 0.;
++	float64 speedMax = 0.;
++	float64 sway = 0.;
++	float64 share = 0.;
++};
++
++constexpr Layer kLayers[] = {
++	{ { 4, 5 }, 0.45, 14., 22., 4., 0.40 },
++	{ { 6, 8 }, 0.70, 24., 34., 7., 0.35 },
++	{ { 10, 12 }, 0.90, 36., 50., 10., 0.25 },
++};
++constexpr auto kLayerCount = int(std::size(kLayers));
++constexpr auto kSpriteCount = kLayerCount * kSizesPerLayer * kRotations;
++
++struct Sprites {
++	std::array<std::vector<QImage>, 2> images;
++	std::vector<int> sides;
++	int scale = 0;
++	int ratio = 0;
++};
++
++[[nodiscard]] int SpriteLayer(int sprite) {
++	return sprite / (kSizesPerLayer * kRotations);
++}
++
++[[nodiscard]] int SpriteBaseSize(int sprite) {
++	const auto layer = SpriteLayer(sprite);
++	const auto size = (sprite / kRotations) % kSizesPerLayer;
++	return kLayers[layer].sizes[size];
++}
++
++[[nodiscard]] float64 StrokeWidth(int size) {
++	return std::max(size / 13., 0.8);
++}
++
++[[nodiscard]] int Padding(int size) {
++	return int(std::ceil(StrokeWidth(size))) + 1;
++}
++
++[[nodiscard]] QImage RenderFlake(
++		int base,
++		float64 rotation,
++		QColor color) {
++	const auto ratio = style::DevicePixelRatio();
++	const auto size = style::ConvertScale(base);
++	const auto pad = Padding(size);
++	const auto side = size + 2 * pad;
++	auto result = QImage(
++		QSize(side, side) * ratio,
++		QImage::Format_ARGB32_Premultiplied);
++	result.setDevicePixelRatio(ratio);
++	result.fill(Qt::transparent);
++
++	const auto radius = size / 2.;
++	auto path = QPainterPath();
++	for (auto i = 0; i != 6; ++i) {
++		const auto angle = i * M_PI / 3.;
++		const auto dx = std::cos(angle);
++		const auto dy = std::sin(angle);
++		path.moveTo(0., 0.);
++		path.lineTo(dx * radius, dy * radius);
++		if (base < kBranchesFrom) {
++			continue;
++		}
++		const auto at = radius * 0.6;
++		const auto length = radius * 0.3;
++		for (const auto direction : { -1., 1. }) {
++			const auto branch = angle + direction * M_PI / 3.;
++			path.moveTo(dx * at, dy * at);
++			path.lineTo(
++				dx * at + std::cos(branch) * length,
++				dy * at + std::sin(branch) * length);
++		}
++	}
++
++	auto p = QPainter(&result);
++	auto hq = PainterHighQualityEnabler(p);
++	p.translate(side / 2., side / 2.);
++	p.rotate(rotation);
++	const auto width = StrokeWidth(size);
++	auto glow = color;
++	glow.setAlphaF(color.alphaF() * 0.25);
++	p.strokePath(path, QPen(glow, width * 2., Qt::SolidLine, Qt::RoundCap));
++	p.strokePath(path, QPen(color, width, Qt::SolidLine, Qt::RoundCap));
++	return result;
++}
++
++Sprites &CachedSprites() {
++	static auto result = Sprites();
++	const auto scale = style::Scale();
++	const auto ratio = style::DevicePixelRatio();
++	if (result.scale != scale || result.ratio != ratio) {
++		result = Sprites{ .scale = scale, .ratio = ratio };
++		result.sides.reserve(kSpriteCount);
++		for (auto i = 0; i != kSpriteCount; ++i) {
++			const auto size = style::ConvertScale(SpriteBaseSize(i));
++			result.sides.push_back(size + 2 * Padding(size));
++		}
++	}
++	return result;
++}
++
++const std::vector<QImage> &SpriteImages(bool dark) {
++	auto &sprites = CachedSprites();
++	auto &images = sprites.images[dark ? 1 : 0];
++	if (images.empty()) {
++		images.reserve(kSpriteCount);
++		for (auto i = 0; i != kSpriteCount; ++i) {
++			auto color = dark ? QColor(255, 255, 255) : QColor(135, 160, 192);
++			const auto opacity = kLayers[SpriteLayer(i)].opacity;
++			color.setAlphaF(dark ? opacity : std::min(opacity * 1.3, 1.));
++			const auto rotation = (i % kRotations) * 60. / kRotations;
++			images.push_back(RenderFlake(SpriteBaseSize(i), rotation, color));
++		}
++	}
++	return images;
++}
++
++[[nodiscard]] bool IsDarkColor(QColor color) {
++	return (color.red() * 299 + color.green() * 587 + color.blue() * 114)
++		< 128 * 1000;
++}
++
++[[nodiscard]] std::optional<bool> IsDarkBackground(
++		const Ui::ChatThemeBackground &background) {
++	if (background.colorForFill) {
++		return IsDarkColor(*background.colorForFill);
++	} else if (background.isPattern && background.patternOpacity < 0.) {
++		return true;
++	} else if (!background.colors.empty()) {
++		return IsDarkColor(Ui::CountAverageColor(background.colors));
++	} else if (!background.prepared.isNull()) {
++		return IsDarkColor(Ui::CountAverageColor(background.prepared));
++	}
++	return std::nullopt;
++}
++
++[[nodiscard]] bool SavingPower() {
++	return PowerSaving::On(PowerSaving::kChatBackground)
++		|| PowerSaving::On(PowerSaving::kAnimations);
++}
++
++class Snow final {
++public:
++	Snow(
++		not_null<Ui::RpWidget*> widget,
++		Fn<QRect()> area,
++		Fn<Ui::ChatTheme*()> theme);
++	~Snow();
++
++	void paint(QRect clip);
++
++private:
++	struct Flake {
++		float64 x = 0.;
++		float64 y = 0.;
++		float64 speed = 0.;
++		float64 sway = 0.;
++		float64 swaySpeed = 0.;
++		float64 phase = 0.;
++		int sprite = 0;
++		QRect rect;
++	};
++
++	[[nodiscard]] bool canRun() const;
++	[[nodiscard]] bool darkBackground();
++	[[nodiscard]] float64 random(float64 from, float64 till);
++	[[nodiscard]] QRect flakeRect(const Flake &flake, QRect area) const;
++	void reset(QRect area);
++	void respawn(Flake &flake, QRect area, bool anywhere);
++	void tick();
++
++	const not_null<Ui::RpWidget*> _widget;
++	const Fn<QRect()> _area;
++	const Fn<Ui::ChatTheme*()> _theme;
++	std::vector<Flake> _flakes;
++	std::mt19937 _random;
++	base::Timer _timer;
++	QRect _lastArea;
++	crl::time _lastTick = 0;
++	float64 _time = 0.;
++	Ui::ChatTheme *_darkTheme = nullptr;
++	QString _darkKey;
++	qint64 _darkImage = 0;
++	std::vector<QColor> _darkColors;
++	bool _dark = false;
++	rpl::lifetime _lifetime;
++
++};
++
++base::flat_map<not_null<QWidget*>, not_null<Snow*>> Active;
++
++Snow::Snow(
++	not_null<Ui::RpWidget*> widget,
++	Fn<QRect()> area,
++	Fn<Ui::ChatTheme*()> theme)
++: _widget(widget)
++, _area(std::move(area))
++, _theme(std::move(theme))
++, _random(base::RandomValue<uint32>())
++, _timer([=] { tick(); }) {
++	Active.emplace(_widget, this);
++	PowerSaving::Changes() | rpl::on_next([=] {
++		_widget->update(_area());
++	}, _lifetime);
++}
++
++Snow::~Snow() {
++	Active.remove(_widget);
++}
++
++bool Snow::canRun() const {
++	if (SavingPower() || !_widget->isVisible()) {
++		return false;
++	}
++	const auto handle = _widget->window()->windowHandle();
++	return handle
++		&& handle->isExposed()
++		&& !(handle->windowStates() & Qt::WindowMinimized);
++}
++
++bool Snow::darkBackground() {
++	const auto theme = _theme ? _theme() : nullptr;
++	if (!theme) {
++		return Window::Theme::IsNightMode();
++	}
++	const auto &background = theme->background();
++	const auto image = background.prepared.cacheKey();
++	if (_darkTheme == theme
++		&& _darkKey == background.key
++		&& _darkImage == image
++		&& _darkColors == background.colors) {
++		return _dark;
++	}
++	const auto dark = IsDarkBackground(background);
++	if (!dark) {
++		return Window::Theme::IsNightMode();
++	}
++	_darkTheme = theme;
++	_darkKey = background.key;
++	_darkImage = image;
++	_darkColors = background.colors;
++	_dark = *dark;
++	return _dark;
++}
++
++float64 Snow::random(float64 from, float64 till) {
++	return std::uniform_real_distribution<float64>(from, till)(_random);
++}
++
++QRect Snow::flakeRect(const Flake &flake, QRect area) const {
++	const auto side = CachedSprites().sides[flake.sprite];
++	const auto x = flake.x * area.width()
++		+ std::sin(flake.phase + _time * flake.swaySpeed) * flake.sway;
++	return QRect(
++		area.x() + int(std::floor(x - side / 2.)),
++		area.y() + int(std::floor(flake.y - side / 2.)),
++		side,
++		side);
++}
++
++void Snow::respawn(Flake &flake, QRect area, bool anywhere) {
++	const auto &layer = kLayers[SpriteLayer(flake.sprite)];
++	const auto scale = style::Scale() / 100.;
++	const auto side = CachedSprites().sides[flake.sprite];
++	flake.x = random(0., 1.);
++	flake.y = anywhere ? random(-side, area.height() + side) : -side;
++	flake.speed = random(layer.speedMin, layer.speedMax) * scale;
++	flake.sway = layer.sway * random(0.6, 1.2) * scale;
++	flake.swaySpeed = random(0.5, 1.1);
++	flake.phase = random(0., 2 * M_PI);
++}
++
++void Snow::reset(QRect area) {
++	const auto step = style::ConvertScale(kAreaPerFlake);
++	const auto count = std::clamp(
++		(area.width() * area.height()) / (step * step),
++		kMinFlakes,
++		kMaxFlakes);
++	if (int(_flakes.size()) != count) {
++		_flakes.resize(count);
++		auto index = 0;
++		for (auto layer = 0; layer != kLayerCount; ++layer) {
++			const auto till = (layer + 1 == kLayerCount)
++				? count
++				: index + int(std::round(count * kLayers[layer].share));
++			for (; index < std::min(till, count); ++index) {
++				const auto size = int(random(0., kSizesPerLayer))
++					% kSizesPerLayer;
++				const auto rotation = int(random(0., kRotations))
++					% kRotations;
++				auto &flake = _flakes[index];
++				flake.sprite = (layer * kSizesPerLayer + size) * kRotations
++					+ rotation;
++				respawn(flake, area, true);
++			}
++		}
++	}
++	for (auto &flake : _flakes) {
++		if (flake.y > area.height() + flake.rect.height()) {
++			respawn(flake, area, true);
++		}
++		flake.rect = flakeRect(flake, area);
++	}
++	_lastArea = area;
++}
++
++void Snow::tick() {
++	const auto area = _area();
++	if (!canRun() || area.isEmpty()) {
++		_timer.cancel();
++		return;
++	}
++	const auto now = crl::now();
++	const auto step = std::min(now - _lastTick, kMaxStep) / 1000.;
++	_lastTick = now;
++	_time += step;
++	if (area != _lastArea) {
++		reset(area);
++		_widget->update(area);
++		return;
++	}
++	const auto &sides = CachedSprites().sides;
++	for (auto &flake : _flakes) {
++		const auto side = sides[flake.sprite];
++		flake.y += flake.speed * step;
++		if (flake.y - side / 2. > area.height()) {
++			respawn(flake, area, false);
++		}
++		const auto was = flake.rect;
++		flake.rect = flakeRect(flake, area);
++		if (flake.rect != was) {
++			_widget->update(was.united(flake.rect));
++		}
++	}
++}
++
++void Snow::paint(QRect clip) {
++	if (SavingPower()) {
++		return;
++	}
++	const auto area = _area();
++	if (area.isEmpty()) {
++		return;
++	}
++	if (!_timer.isActive() && canRun()) {
++		_lastTick = crl::now();
++		_timer.callEach(kFrameDelay);
++	}
++	if (area != _lastArea) {
++		reset(area);
++	}
++	const auto visible = clip.intersected(area);
++	if (visible.isEmpty()) {
++		return;
++	}
++	const auto &images = SpriteImages(darkBackground());
++	auto p = QPainter(_widget);
++	p.setClipRect(visible);
++	for (const auto &flake : _flakes) {
++		if (flake.rect.intersects(visible)) {
++			p.drawImage(flake.rect.topLeft(), images[flake.sprite]);
++		}
++	}
++}
++
++}
++
++void SetupSnow(SnowDescriptor &&descriptor) {
++	const auto widget = descriptor.widget;
++	const auto area = std::move(descriptor.area);
++	const auto theme = std::move(descriptor.theme);
++	const auto state = widget->lifetime().make_state<std::unique_ptr<Snow>>();
++	SnowValue() | rpl::on_next([=](bool on) {
++		if (on == (*state != nullptr)) {
++			return;
++		}
++		*state = on ? std::make_unique<Snow>(widget, area, theme) : nullptr;
++		widget->update(area());
++	}, widget->lifetime());
++}
++
++void PaintSnow(not_null<QWidget*> widget, QRect clip) {
++	if (Active.empty()) {
++		return;
++	}
++	const auto i = Active.find(widget);
++	if (i != end(Active)) {
++		i->second->paint(clip);
++	}
++}
++
++}
+diff --git a/Telegram/SourceFiles/tele/tele_snow.h b/Telegram/SourceFiles/tele/tele_snow.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc13a172c133bdba5feace5eeb42db2593a7a666
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_snow.h
+@@ -0,0 +1,19 @@
++#pragma once
++
++namespace Ui {
++class RpWidget;
++class ChatTheme;
++}
++
++namespace Tele {
++
++struct SnowDescriptor {
++	not_null<Ui::RpWidget*> widget;
++	Fn<QRect()> area;
++	Fn<Ui::ChatTheme*()> theme;
++};
++
++void SetupSnow(SnowDescriptor &&descriptor);
++void PaintSnow(not_null<QWidget*> widget, QRect clip);
++
++}

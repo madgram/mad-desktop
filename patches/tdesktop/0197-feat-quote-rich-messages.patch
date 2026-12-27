@@ -6,7 +6,7 @@ Subject: [PATCH] feat: quote rich messages
 ---
  Telegram/CMakeLists.txt                       |   2 +
  .../history/history_inner_widget.cpp          |   8 +-
- .../SourceFiles/history/history_widget.cpp    |   7 +
+ .../SourceFiles/history/history_widget.cpp    |   8 +
  .../history_view_compose_controls.cpp         |   7 +
  .../view/history_view_context_menu.cpp        |   5 +-
  Telegram/SourceFiles/iv/iv_rich_page.cpp      |   2 +-
@@ -16,15 +16,15 @@ Subject: [PATCH] feat: quote rich messages
  Telegram/SourceFiles/tele/tele_rich_quote.cpp | 269 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_rich_quote.h   |  42 +++
  .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
- 12 files changed, 359 insertions(+), 3 deletions(-)
+ 12 files changed, 360 insertions(+), 3 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_rich_quote.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_rich_quote.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 74b1b31e698593b45982222a8f40ecdedaa949f0..2544e29f49d143cae8c3cd4a4f77ab2c1def41bc 100644
+index 89427ad55078a364642a0314232c6c961eb079f9..53d2d312e086a1fc120a133ef29a3ad0c3844717 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3133,6 +3133,8 @@ PRIVATE
+@@ -3225,6 +3225,8 @@ PRIVATE
      tele/tele_reduce_motion.h
      tele/tele_regex_search.cpp
      tele/tele_regex_search.h
@@ -34,7 +34,7 @@ index 74b1b31e698593b45982222a8f40ecdedaa949f0..2544e29f49d143cae8c3cd4a4f77ab2c
      tele/tele_rich_timestamps.h
      tele/tele_rmb_beside_bubble.cpp
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index db0f955e7b490b719ef304fbd3529bbaf85a1d0b..15bc886c41cae57b280b40784f33251234470b3a 100644
+index 746b9e05785e921907bbeaef870a8ca71651705d..551a5c52a53d512fd524724b237736cbb6f16313 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -116,6 +116,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -45,7 +45,7 @@ index db0f955e7b490b719ef304fbd3529bbaf85a1d0b..15bc886c41cae57b280b40784f332512
  #include "tele/tele_rmb_beside_bubble.h"
  #include "tele/tele_secret_media.h"
  #include "tele/tele_shot.h"
-@@ -3401,7 +3402,11 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3416,7 +3417,11 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  		const auto canReply = canSendReply || item->allowsForward();
  		if (canReply) {
  			const auto selected = selectedQuote(item);
@@ -58,7 +58,7 @@ index db0f955e7b490b719ef304fbd3529bbaf85a1d0b..15bc886c41cae57b280b40784f332512
  				? tr::lng_context_quote_and_reply
  				: todoListTaskId
  				? tr::lng_context_reply_to_task
-@@ -3411,6 +3416,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3426,6 +3431,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  			const auto replyToItem = selected.item ? selected.item : item;
  			const auto itemId = replyToItem->fullId();
  			_menu->addAction(std::move(text), [=] {
@@ -67,10 +67,10 @@ index db0f955e7b490b719ef304fbd3529bbaf85a1d0b..15bc886c41cae57b280b40784f332512
  					.messageId = itemId,
  					.quote = selected.highlight.quote,
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 05e3bece22d491dc0812ed3cb4b2fccf8780ef58..8cbaefe937b671eb26a876d35cd4ea37f8bb93cb 100644
+index 9232d3e450b9b7f88ab50dcd9c603d2708968152..0c9b09fcac469d78416328954b9195a32710e8a1 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -185,6 +185,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -190,6 +190,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_inline_text.h"
  #include "tele/tele_link_previews.h"
  #include "tele/tele_options.h"
@@ -78,24 +78,29 @@ index 05e3bece22d491dc0812ed3cb4b2fccf8780ef58..8cbaefe937b671eb26a876d35cd4ea37
  #include "tele/tele_send_order.h"
  #include "tele/tele_shortcuts.h"
  #include "tele/tele_silent.h"
-@@ -11130,6 +11131,12 @@ void HistoryWidget::setReplyFieldsFromProcessing() {
- 
- 	saveDraftWithTextNow();
- 	setInnerFocus();
-+	Tele::ApplyRichQuote(_history, id, editingMessage(), {
-+		.rich = [=](std::shared_ptr<QMimeData> data) {
-+			showRichEditorWithPaste(std::move(data));
-+		},
-+		.field = _field.data(),
-+	});
+@@ -11462,10 +11463,17 @@ void HistoryWidget::processReply(bool passive) {
+ 	if (!passive && _composeSearch) {
+ 		_composeSearch->hideAnimated();
+ 	}
++	const auto replyForQuote = _processingReplyTo;
+ 	setReplyFieldsFromProcessing();
+ 	if (!passive) {
+ 		saveDraftWithTextNow();
+ 		setInnerFocus();
++		Tele::ApplyRichQuote(_history, replyForQuote, editingMessage(), {
++			.rich = [=](std::shared_ptr<QMimeData> data) {
++				showRichEditorWithPaste(std::move(data));
++			},
++			.field = _field.data(),
++		});
+ 	}
  }
  
- void HistoryWidget::editMessage(
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 4e51640dc2b7888d3ef346ac4fe7bfc4525340ea..23b1ec6105b2ebb845e4b87dda38726bc4db441f 100644
+index 70a49ad4a34344c85c0b6ce30dcc5313a2d096cc..c7655b70179a33916d7784a62acbe303c3fe8a66 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -116,6 +116,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -117,6 +117,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_link_previews.h"
  #include "tele/tele_translate_out.h"
  #include "tele/tele_deleted_reply.h"
@@ -103,7 +108,7 @@ index 4e51640dc2b7888d3ef346ac4fe7bfc4525340ea..23b1ec6105b2ebb845e4b87dda38726b
  #include "tele/tele_confirm_send.h"
  #include "tele/tele_drafts_compose.h"
  #include "tele/tele_docked_media.h"
-@@ -6401,6 +6402,12 @@ void ComposeControls::replyToMessage(FullReplyTo id) {
+@@ -6766,6 +6767,12 @@ void ComposeControls::replyToMessage(FullReplyTo id) {
  		_header->replyToMessage(id);
  	}
  	saveDraftWithTextNow();
@@ -117,18 +122,18 @@ index 4e51640dc2b7888d3ef346ac4fe7bfc4525340ea..23b1ec6105b2ebb845e4b87dda38726b
  
  void ComposeControls::replyToMessageExternal(FullReplyTo id) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 576824ca7867debfa5aa08f9ab1f880a54bfa7b0..b2517fc02e26b6771874aca70c8b16e788fe9e3d 100644
+index 67df13765b4c84298e197c9b06a075765af81062..d85c3a422b768b877f6f475cbe943f734c4d274d 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -97,6 +97,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "tele/tele_message_menu.h"
+@@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_premium.h"
  #include "tele/tele_protected.h"
  #include "tele/tele_read_log.h"
 +#include "tele/tele_rich_quote.h"
  #include "tele/tele_secret_media.h"
  #include "tele/tele_shot.h"
  #include "tgw/tgw_log_box.h"
-@@ -858,14 +859,16 @@ bool AddReplyToMessageAction(
+@@ -861,14 +862,16 @@ bool AddReplyToMessageAction(
  		? request.link->property(kTodoListItemIdProperty).toInt()
  		: 0;
  	const auto &quote = request.quote;
@@ -175,7 +180,7 @@ index e2e4ebe9f76903de44e1fbbf455eb50c38223977..28492e60224e2968568cb102ce5c91bb
  	AddGroupTitle(builder, u"Bookmarks"_q);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index c0cf402358e14b5f1e69c1a1bb9d794d787fcff5..c3f2811e3c3c261a9d6af5d1def91e5fba88885e 100644
+index ff71a961c3efe2aa51fbd4c7124a15f40af0130d..f7fd08fcf57214975fb16e466c44a7741474d9d9 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -97,6 +97,7 @@ const char kOptionSavedHistoryPeriod[] = "tele-saved-history-period";
@@ -201,7 +206,7 @@ index c0cf402358e14b5f1e69c1a1bb9d794d787fcff5..c3f2811e3c3c261a9d6af5d1def91e5f
  base::options::toggle KeepSecretMediaOption({
  	.id = kOptionKeepSecretMedia,
  	.name = "Open disappearing media without burning it",
-@@ -2071,6 +2080,10 @@ bool CopyProtected() {
+@@ -2070,6 +2079,10 @@ bool CopyProtected() {
  	return CopyProtectedOption.value();
  }
  

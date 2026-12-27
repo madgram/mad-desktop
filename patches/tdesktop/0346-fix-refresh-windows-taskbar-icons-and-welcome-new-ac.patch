@@ -17,10 +17,10 @@ Subject: [PATCH] fix: refresh windows taskbar icons and welcome new accounts
  create mode 100644 Telegram/SourceFiles/tele/tele_welcome.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 2c631cbe5103cb66d1f6e854e9d7ced1cdefc2a8..832096a8e019852f36383558ba3d68384059b9f2 100644
+index 89ac6f9dbdb4b092b5e158d2cb787eabb167abde..9043c5aad5b8da72b3b4c592fadd15227f795ee9 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3439,6 +3439,8 @@ PRIVATE
+@@ -3531,6 +3531,8 @@ PRIVATE
      tele/tele_tgs_rules.h
      tele/tele_quick_modes.cpp
      tele/tele_quick_modes.h
@@ -42,7 +42,7 @@ index ded150db3455df3aa376ae5af03f83871c8d1ca3..0aa84970e8aa5345556f0c14e9b4a2f3
 +  "Welcome to mad!\n\nClient options are in Settings → mad settings. Ghost mode and streamer mode are also available in the side menu and tray.\n\nEncrypted history sync is off by default. Enable it separately if you want to use it.\n\nThis is a local message from mad, visible only on this device.": "добро пожаловать в mad!\n\nфункции клиента находятся в настройках → настройки mad. гостмод и режим стримера также доступны в боковом меню и трее.\n\nзашифрованная синхронизация истории по умолчанию выключена. при необходимости включи её отдельно.\n\nэто локальное сообщение от mad, которое видно только на этом устройстве."
  }
 diff --git a/Telegram/SourceFiles/platform/win/main_window_win.cpp b/Telegram/SourceFiles/platform/win/main_window_win.cpp
-index baceb0e57d55c434997b77e9c0472c5e86641631..a014d1ec9f14d5d3bab9c0718ff5dd22f19ba900 100644
+index 2c949b18289dc67dc84f10d04424f3b9e8958ecc..7364115d9c9766c7d8a03070aa6266ba9cc5251f 100644
 --- a/Telegram/SourceFiles/platform/win/main_window_win.cpp
 +++ b/Telegram/SourceFiles/platform/win/main_window_win.cpp
 @@ -6,6 +6,7 @@ For license and copyright information please follow this link:
@@ -52,8 +52,8 @@ index baceb0e57d55c434997b77e9c0472c5e86641631..a014d1ec9f14d5d3bab9c0718ff5dd22
 +#include "tele/tele_app_icons.h"
  
  #include "platform/platform_specific.h"
- #include "platform/platform_notifications_manager.h"
-@@ -585,6 +586,7 @@ bool MainWindow::nativeEvent(
+ #include "platform/win/tray_win.h"
+@@ -578,6 +579,7 @@ bool MainWindow::nativeEvent(
  
  void MainWindow::updateWindowIcon() {
  	updateTaskbarAndIconCounters();

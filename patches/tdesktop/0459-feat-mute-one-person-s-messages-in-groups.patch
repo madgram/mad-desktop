@@ -18,10 +18,10 @@ Subject: [PATCH] feat: mute one person's messages in groups
  create mode 100644 Telegram/SourceFiles/tele/tele_muted_senders.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 6348b91239c26b49d3ae62b2ef854f0ca18f059d..cc3ed8f3b92a547dc78f95e2631cae29aa888b40 100644
+index d569d23802e2dc01d1ab1bec5e7c07fec71a9345..4a7d62cc68b542b0cb24e094ae492316a965fc32 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3374,6 +3374,8 @@ PRIVATE
+@@ -3466,6 +3466,8 @@ PRIVATE
      tele/tele_mtp_log.h
      tele/tele_mute.cpp
      tele/tele_mute.h
@@ -306,7 +306,7 @@ index 0000000000000000000000000000000000000000..b63e32d052145284e3972845159bd07b
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index dd090d15ebd3eed0beac513df5a378fca6d5bbe0..45a6de29929f0dd1322d39eb580f925b7c4ffe71 100644
+index 5274680a1eee4c9b1a678e23d2b2dcb8e4906a20..23454db52c9d4ee90fd8f72804749412d5455dac 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -178,6 +178,7 @@ const char kOptionDeletedOutOfLists[] = "tele-deleted-out-of-lists";
@@ -331,7 +331,7 @@ index dd090d15ebd3eed0beac513df5a378fca6d5bbe0..45a6de29929f0dd1322d39eb580f925b
  base::options::toggle ButtonPayloadsOption({
  	.id = kOptionButtonPayloads,
  	.name = "Show bot button payloads",
-@@ -2661,6 +2669,24 @@ rpl::producer<QString> DeletedExcludedListValue() {
+@@ -2660,6 +2668,24 @@ rpl::producer<QString> DeletedExcludedListValue() {
  	});
  }
  

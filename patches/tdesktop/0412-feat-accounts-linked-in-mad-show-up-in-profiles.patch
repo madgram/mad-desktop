@@ -27,10 +27,10 @@ Subject: [PATCH] feat: accounts linked in mad show up in profiles
  create mode 100644 Telegram/SourceFiles/tele/tele_linked_accounts_data.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 7633df37587ecdc0ae205d916419b5bbd889cd4a..4e1aa1d88f943c70c53747d95a7656f7f25787d6 100644
+index 2942be397fdc0e7f78aaa029fbb1c33def5c250d..691b47571f3ea31b3d8f9be6a7a694065d6f3895 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2944,6 +2944,10 @@ PRIVATE
+@@ -3036,6 +3036,10 @@ PRIVATE
      tele/tele_incoming_fade.h
      tele/tele_crossfade.cpp
      tele/tele_crossfade.h
@@ -70,7 +70,7 @@ index 8e75c275554235d9b012a66a7c7e9311cbbaa6ee..054e309644b6e3ca834b8740b4bebde6
 +  "Could not link the account.": "Не получилось привязать аккаунт."
  }
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index f49daa071c3c2b34a648486606f999dfc856ac05..cf64f779864fe5ddfb23251b7aa564958ed10228 100644
+index ca4aa5036f9c6a9ac831a2bc4781d2fc47f30aee..8109119376b734f844cc8bf10e8a0ca4d4d91fc0 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 @@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -81,7 +81,7 @@ index f49daa071c3c2b34a648486606f999dfc856ac05..cf64f779864fe5ddfb23251b7aa56495
  #include "tele/tele_mutual_contact.h"
  #include "tele/tele_birthdays.h"
  #include "tele/tele_chat_dates.h"
-@@ -1917,6 +1918,9 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1916,6 +1917,9 @@ BlockPart DetailsFiller::makeInfo() {
  			Tele::Tr(u"Contact"_q),
  			Tele::MutualContactTextValue(_peer),
  			QString());
@@ -1060,7 +1060,7 @@ index 187ef08dde861990b616f20d2faf9bca5f4fac39..3e4d79de2005b16e8a7ce06c7db82817
  	if (!local.isEmpty()) {
  		return Core::App().openLocalUrl(local, context);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index d22ad97ac75820739a23691a92e33f1c8853e9f5..2f3f8aa8d9bfac771f2898ff6308421378eb3b46 100644
+index 63ed799524db1feef8fac94175a064c95c0af2c6..7c5a0f6fc056b6d715c56f92ba8ea6b57dd1da7b 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -11,6 +11,8 @@ const char kOptionHistorySyncAccounts[] = "tele-history-sync-accounts";
@@ -1092,7 +1092,7 @@ index d22ad97ac75820739a23691a92e33f1c8853e9f5..2f3f8aa8d9bfac771f2898ff63084213
  base::options::toggle SmoothScrollOption({
  	.id = kOptionSmoothScroll,
  	.name = "Smooth wheel scrolling",
-@@ -2756,6 +2771,24 @@ bool ViewerAnimations() {
+@@ -2755,6 +2770,24 @@ bool ViewerAnimations() {
  		&& !anim::Disabled();
  }
  

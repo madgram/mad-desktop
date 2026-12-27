@@ -18,10 +18,10 @@ Subject: [PATCH] feat: open the message menu next to the bubble
  create mode 100644 Telegram/SourceFiles/tele/tele_rmb_beside_bubble.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 7f2ce7208fcbc29668d8e89cfb8e8e7886ba5900..aff8cef802eea8a46053b85911245183217db287 100644
+index c21948820bc84ec242fac0fca7366b0c5223b33f..948fd61ec3777b0ca842885ac6773185ff4c8dcb 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3059,6 +3059,8 @@ PRIVATE
+@@ -3151,6 +3151,8 @@ PRIVATE
      tele/tele_recent_emoji.h
      tele/tele_rich_timestamps.cpp
      tele/tele_rich_timestamps.h
@@ -31,7 +31,7 @@ index 7f2ce7208fcbc29668d8e89cfb8e8e7886ba5900..aff8cef802eea8a46053b85911245183
      tele/tele_screen_capture.h
      tele/tele_secret_media.cpp
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index a08565ac2704b2a072bfe09621ad36a0212ac52a..0dff432790ab7bb2430182763bc07cf73e1bb2a6 100644
+index e4b7e8b38d7052ea74adf58a7ba857f7770a6a7b..55936e533d27082d9cf3fc29ba60ab66261acd66 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -116,6 +116,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -42,7 +42,7 @@ index a08565ac2704b2a072bfe09621ad36a0212ac52a..0dff432790ab7bb2430182763bc07cf7
  #include "tele/tele_secret_media.h"
  #include "tele/tele_shot.h"
  #include "tgw/tgw_log_box.h"
-@@ -2914,6 +2915,11 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -2929,6 +2930,11 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  			return;
  		}
  	}
@@ -54,7 +54,7 @@ index a08565ac2704b2a072bfe09621ad36a0212ac52a..0dff432790ab7bb2430182763bc07cf7
  	auto selectedState = getSelectionState();
  
  	// -2 - has full selected items, but not over, -1 - has selection, but no over, 0 - no selection, 1 - over text, 2 - over full selected items
-@@ -3613,8 +3619,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3634,8 +3640,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  				&& _dragStateItem) {
  				return groupLeaderOrSelf(_dragStateItem);
  			}
@@ -65,7 +65,7 @@ index a08565ac2704b2a072bfe09621ad36a0212ac52a..0dff432790ab7bb2430182763bc07cf7
  				: Element::HoveredLink()
  				? Element::HoveredLink()->data().get()
  				: nullptr;
-@@ -4021,8 +4027,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -4051,8 +4057,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  	}
  	using namespace HistoryView::Reactions;
  	const auto desiredPosition = e->globalPos();
@@ -77,7 +77,7 @@ index a08565ac2704b2a072bfe09621ad36a0212ac52a..0dff432790ab7bb2430182763bc07cf7
  	const auto attached = reactItem
  		? AttachSelectorToMenu(
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 3e32bc0e57f53ecae8f65177f53bfa30ae47685d..e8bee56388a93c57e8bb04fcd028748028c33e5f 100644
+index 0fd72dcde4cf52fe274e3d0154696084caf359a5..a25ea6e369f64313503925dc92869085251e7b00 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -88,28 +88,28 @@ index 3e32bc0e57f53ecae8f65177f53bfa30ae47685d..e8bee56388a93c57e8bb04fcd0287480
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
  #include "tgw/tgw_touch.h"
-@@ -4692,7 +4693,11 @@ void ListWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
- 	request.link = link;
- 	request.view = _overElement;
- 	request.item = overItem;
--	request.pointState = _overState.pointState;
-+	request.pointState = Tele::MenuPointState(
-+		_overElement,
-+		_overState.point,
-+		_overState.pointState,
-+		(link != nullptr));
- 	request.point = _overState.point;
- 	request.quote = (_overElement
- 		&& _selectedTextItem == _overElement->data())
-@@ -4718,7 +4723,7 @@ void ListWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -4768,7 +4769,11 @@ void ListWidget::showContextMenu(
+ 		request.link = link;
+ 		request.view = _overElement;
+ 		request.item = overItem;
+-		request.pointState = _overState.pointState;
++		request.pointState = Tele::MenuPointState(
++			_overElement,
++			_overState.point,
++			_overState.pointState,
++			(link != nullptr));
+ 		request.point = _overState.point;
+ 		request.quote = (_overElement
+ 			&& _selectedTextItem == _overElement->data())
+@@ -4792,7 +4797,7 @@ void ListWidget::showContextMenu(
  	using namespace HistoryView::Reactions;
  	const auto desiredPosition = e->globalPos();
- 	const auto reactItem = (_overElement
+ 	const auto reactItem = highlighted ? overItem : (_overElement
 -		&& _overState.pointState != PointState::Outside)
 +		&& request.pointState != PointState::Outside)
  		? _overElement->data().get()
  		: nullptr;
- 	const auto attached = reactItem
+ 	auto reactionTop = std::optional<int>();
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index 461da97add897e22658adce43915fb9c9a7e8739..0c02009a6a15b2b84ca29c706abb47ee1b92c661 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
@@ -126,7 +126,7 @@ index 461da97add897e22658adce43915fb9c9a7e8739..0c02009a6a15b2b84ca29c706abb47ee
  	AddGroupDivider(builder);
  	AddGroupTitle(builder, u"Chats"_q);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 2afb900de8bcbc39f30b61193188a3fa8afc5909..8e3a922ff8bd894a899aa674833981b855a254cf 100644
+index 4d8a6e5ac3b1c0c23bc6ec9337524d985e76e039..0dc3f66dafb0167ab1ef696f78169bd3aa7bd4cf 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -79,6 +79,7 @@ const char kOptionCalcmula[] = "tele-calcmula";
@@ -149,7 +149,7 @@ index 2afb900de8bcbc39f30b61193188a3fa8afc5909..8e3a922ff8bd894a899aa674833981b8
  base::options::toggle ShotOption({
  	.id = kOptionShot,
  	.name = "Shot in the message menu",
-@@ -1422,6 +1428,10 @@ bool CopyMarkdown() {
+@@ -1421,6 +1427,10 @@ bool CopyMarkdown() {
  	return CopyMarkdownOption.value();
  }
  

@@ -16,10 +16,10 @@ Subject: [PATCH] feat: hide the mentions and reactions buttons
  create mode 100644 Telegram/SourceFiles/tele/tele_corner_buttons.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 21f6923bbe809cee1da62c03087964b017bf3108..aee234a2e0c737172f0db94a3f2a0a05b6dbd1cb 100644
+index c46b749d7ab671680e6b155189d4d8b0551fdb5b..2755c5a884170c4bd5e0c547f7b13d7c76f3888b 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2927,6 +2927,8 @@ PRIVATE
+@@ -3019,6 +3019,8 @@ PRIVATE
      tele/tele_changelog.h
      tele/tele_chat_backgrounds.cpp
      tele/tele_chat_backgrounds.h
@@ -29,7 +29,7 @@ index 21f6923bbe809cee1da62c03087964b017bf3108..aee234a2e0c737172f0db94a3f2a0a05
      tele/tele_crash.h
      tele/tele_deleted.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp b/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
-index 82315830b3be59ddf467bcc0b1b6551192f1459d..37b067f6f077d9047b37c22bcc5af0c8a4164502 100644
+index b747f3ca2dbd5e0eb454862c0907343b887d19a2..3528eab19eea640183557fed9d3ebc65eb95449c 100644
 --- a/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
 @@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -40,7 +40,7 @@ index 82315830b3be59ddf467bcc0b1b6551192f1459d..37b067f6f077d9047b37c22bcc5af0c8
  #include "ui/chat/chat_style.h"
  #include "ui/controls/jump_down_button.h"
  #include "ui/toast/toast.h"
-@@ -276,6 +277,10 @@ CornerButtons::CornerButtons(
+@@ -282,6 +283,10 @@ CornerButtons::CornerButtons(
  	SendMenu::SetupUnreadPollVotesMenu(_pollVotes.widget.data(), [=] {
  		return _delegate->cornerButtonsThread();
  	});
@@ -51,7 +51,7 @@ index 82315830b3be59ddf467bcc0b1b6551192f1459d..37b067f6f077d9047b37c22bcc5af0c8
  }
  
  void CornerButtons::updateAccessibleDescription(CornerButton &button) {
-@@ -474,7 +479,9 @@ void CornerButtons::updateUnreadThingsVisibility() {
+@@ -480,7 +485,9 @@ void CornerButtons::updateUnreadThingsVisibility() {
  	const auto updateWithCount = [&](Type type, int count) {
  		updateVisibility(
  			type,

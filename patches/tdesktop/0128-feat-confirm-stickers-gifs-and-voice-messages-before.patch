@@ -24,10 +24,10 @@ Subject: [PATCH] feat: confirm stickers, gifs and voice messages before
  create mode 100644 Telegram/SourceFiles/tele/tele_confirm_send.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index bcf440a96399d6157ffe1817066448bca9d53988..b6655348e528d729b4fbfe184290a69a85ee37b8 100644
+index d30a937fe1b23d1c3a9f830ac84d43131b8ae2d0..9eb2781e3da786d4e94b01371659c007b9acd51c 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2943,6 +2943,8 @@ PRIVATE
+@@ -3035,6 +3035,8 @@ PRIVATE
      tele/tele_chat_backgrounds.h
      tele/tele_collectible_price.cpp
      tele/tele_collectible_price.h
@@ -37,10 +37,10 @@ index bcf440a96399d6157ffe1817066448bca9d53988..b6655348e528d729b4fbfe184290a69a
      tele/tele_communities.h
      tele/tele_corner_buttons.cpp
 diff --git a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
-index 278ca738e32db2c9cc90230962e0a5edc2f9877d..0a6f6be6279334b1c38b25944edb0e4eb12bf272 100644
+index b2cadb169472f6a7763b8a8651d72c8c6c8d7157..1ef64d848817b49a2a450a169172a48dd838bdcb 100644
 --- a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
-@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "media/clip/media_clip_reader.h"
  #include "menu/menu_send.h" // SendMenu::FillSendMenu
  #include "storage/storage_account.h"
@@ -48,7 +48,7 @@ index 278ca738e32db2c9cc90230962e0a5edc2f9877d..0a6f6be6279334b1c38b25944edb0e4e
  #include "tele/tele_shortcuts.h"
  #include "tele/tele_username_aliases.h"
  #include "ui/effects/message_sending_animation_common.h"
-@@ -1215,6 +1216,11 @@ void FieldAutocomplete::Inner::paintStickers(Painter &p, QRect clip) {
+@@ -1216,6 +1217,11 @@ void FieldAutocomplete::Inner::paintStickers(QPainter &p, QRect clip) {
  			if (_sel == index) {
  				_overBg.paint(p, myrtlrect(QRect(position, single)));
  			}
@@ -60,7 +60,7 @@ index 278ca738e32db2c9cc90230962e0a5edc2f9877d..0a6f6be6279334b1c38b25944edb0e4e
  
  			media->checkStickerSmall();
  			const auto size = ComputeStickerSize(
-@@ -1743,6 +1749,9 @@ void FieldAutocomplete::Inner::mouseReleaseEvent(QMouseEvent *e) {
+@@ -1744,6 +1750,9 @@ void FieldAutocomplete::Inner::mouseReleaseEvent(QMouseEvent *e) {
  		return;
  	} else if (_sel < 0 || _sel != pressed || _srows->empty()) {
  		return;
@@ -71,18 +71,18 @@ index 278ca738e32db2c9cc90230962e0a5edc2f9877d..0a6f6be6279334b1c38b25944edb0e4e
  	chooseSelected(FieldAutocomplete::ChooseMethod::ByClick);
  }
 diff --git a/Telegram/SourceFiles/chat_helpers/gifs_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/gifs_list_widget.cpp
-index 8e09c06a0e3c147b3d5acaae51eb942551d42a96..d7c104e91f5c6022588db6809ebfd9ebe58edc13 100644
+index bf8410cf3d3dca5ae10ddb2206e93978559fe6d6..c75bbff21d523f02b593df132630061124111deb 100644
 --- a/Telegram/SourceFiles/chat_helpers/gifs_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/gifs_list_widget.cpp
-@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "menu/menu_send.h" // SendMenu::FillSendMenu
  #include "mtproto/mtproto_config.h"
- #include "storage/localstorage.h"
  #include "storage/storage_account.h" // Account::writeSavedGifs
 +#include "tele/tele_confirm_send.h"
  #include "tele/tele_gif_video.h"
  #include "ui/controls/tabbed_search.h"
- #include "ui/effects/ripple_animation.h"
-@@ -375,6 +376,11 @@ void GifsListWidget::paintInlineItems(Painter &p, QRect clip) {
+ #include "ui/widgets/fields/input_field.h"
+@@ -368,6 +369,11 @@ void GifsListWidget::paintInlineItems(QPainter &p, QRect clip) {
  			p,
  			clip.translated(-point),
  			&context);
@@ -94,7 +94,7 @@ index 8e09c06a0e3c147b3d5acaae51eb942551d42a96..d7c104e91f5c6022588db6809ebfd9eb
  		p.translate(-point.x(), -point.y());
  	};
  	_mosaic.paint(std::move(paintItem), clip);
-@@ -478,6 +484,11 @@ void GifsListWidget::mouseReleaseEvent(QMouseEvent *e) {
+@@ -471,6 +477,11 @@ void GifsListWidget::mouseReleaseEvent(QMouseEvent *e) {
  
  	if (_selected < 0 || _selected != pressed || !activated) {
  		return;
@@ -107,18 +107,18 @@ index 8e09c06a0e3c147b3d5acaae51eb942551d42a96..d7c104e91f5c6022588db6809ebfd9eb
  
  	if (dynamic_cast<InlineBots::Layout::SendClickHandler*>(activated.get())) {
 diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-index 17e8e4e818f3bacfc09525cf12c57f99697636c3..ab4a555ce8c9c1f3b2a1703429c2e8ae6c638e5b 100644
+index 669b89094ea59d187e96833211edcbe91a6a18fe..8650aba34677d1b4c13676f8c653816bf4289e4f 100644
 --- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "menu/menu_send.h" // SendMenu::FillSendMenu
+@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_stickers.h"
  #include "storage/storage_account.h"
  #include "tele/tele_pin_sets.h"
 +#include "tele/tele_confirm_send.h"
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/tabbed_search.h"
-@@ -2676,6 +2677,11 @@ void StickersListWidget::paintSticker(
+@@ -2693,6 +2694,11 @@ void StickersListWidget::paintSticker(
  		}
  		_overBg.paint(p, QRect(tl, _singleSize));
  	}
@@ -130,7 +130,7 @@ index 17e8e4e818f3bacfc09525cf12c57f99697636c3..ab4a555ce8c9c1f3b2a1703429c2e8ae
  
  	media->checkStickerSmall();
  
-@@ -3337,7 +3343,7 @@ void StickersListWidget::mouseReleaseEvent(QMouseEvent *e) {
+@@ -3356,7 +3362,7 @@ void StickersListWidget::mouseReleaseEvent(QMouseEvent *e) {
  			if (_features.openStickerSets
  				&& (e->modifiers() & Qt::ControlModifier)) {
  				showStickerSetBox(document, set.id);
@@ -138,12 +138,12 @@ index 17e8e4e818f3bacfc09525cf12c57f99697636c3..ab4a555ce8c9c1f3b2a1703429c2e8ae
 +			} else if (Tele::PanelStickerClickConfirmed(this, document)) {
  				_chosen.fire({
  					.document = document,
- 					.messageSendingFrom = messageSentAnimationInfo(
+ 					.options = { .fromStickerSet = (set.set != nullptr) },
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index c19fe04919f87e5d3fd20660761ff16d85e3e2ab..8cc1232b31ee2105a1ac4cee2b188f0138dd3386 100644
+index cd67085edd8ea54d9a80a45adcc052579207796d..431f3b145c79d3d4f5691ebeba5b6c2c790215ae 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -173,6 +173,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -178,6 +178,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_preload.h"
  #include "tele/tele_calcmula_preview.h"
  #include "tele/tele_calls.h"
@@ -151,7 +151,7 @@ index c19fe04919f87e5d3fd20660761ff16d85e3e2ab..8cc1232b31ee2105a1ac4cee2b188f01
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_docked_media.h"
  #include "tele/tele_drafts_compose.h"
-@@ -1839,6 +1840,7 @@ void HistoryWidget::initTabbedSelector() {
+@@ -1871,6 +1872,7 @@ void HistoryWidget::initTabbedSelector() {
  	});
  
  	const auto selector = controller()->tabbedSelector();
@@ -160,10 +160,10 @@ index c19fe04919f87e5d3fd20660761ff16d85e3e2ab..8cc1232b31ee2105a1ac4cee2b188f01
  	base::install_event_filter(this, selector, [=](not_null<QEvent*> e) {
  		if (_tabbedPanel && e->type() == QEvent::ParentChange) {
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 243306acf8f6b0313d69b57435ea65ae706b399c..81d3828161d501f921c933d6b4e29927849f88d7 100644
+index f1f55e0163d3ff2dde2fef5d98f49ff81f359b1b..406b57ecebf1ac1d1fcc304b67a604398c6b22f1 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -114,6 +114,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -115,6 +115,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_calcmula_preview.h"
  #include "tele/tele_link_previews.h"
  #include "tele/tele_deleted_reply.h"
@@ -171,7 +171,7 @@ index 243306acf8f6b0313d69b57435ea65ae706b399c..81d3828161d501f921c933d6b4e29927
  #include "tele/tele_drafts_compose.h"
  #include "tele/tele_docked_media.h"
  #include "tele/tele_emoji_panel.h"
-@@ -4233,6 +4234,7 @@ void ComposeControls::initTabbedSelector() {
+@@ -4500,6 +4501,7 @@ void ComposeControls::initTabbedSelector() {
  		return base::EventFilterResult::Continue;
  	});
  
@@ -180,10 +180,10 @@ index 243306acf8f6b0313d69b57435ea65ae706b399c..81d3828161d501f921c933d6b4e29927
  	) | rpl::on_next([=](ChatHelpers::EmojiChosen data) {
  		Ui::InsertEmojiAtCursor(_field->textCursor(), data.emoji);
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp b/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
-index c4c85e0c3a4b6c45c2b126276f817057ffd7b0ba..8a8e120d9e6ae7caff6ae83dc70c84368e2a0560 100644
+index 353e3e366198ce2d78a3bf67226b75471b61b0f9..879774a5ce31dc434c34af975c119260ff5036ee 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp
-@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "speech/speech_recognizer.h"
  #include "speech/speech_settings.h"
  #include "storage/storage_account.h"
@@ -191,17 +191,17 @@ index c4c85e0c3a4b6c45c2b126276f817057ffd7b0ba..8a8e120d9e6ae7caff6ae83dc70c8436
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/send_button.h"
  #include "ui/effects/animation_value.h"
-@@ -3336,7 +3337,7 @@ void VoiceRecordBar::stop(bool send) {
+@@ -3420,7 +3421,7 @@ void VoiceRecordBar::stop(bool send) {
+ 			stop(false);
+ 		}
  		return;
- 	} else if (refused && _recordingSamples < kMaxSamples) {
+-	} else if (send && _pauseInsteadSend) {
++	} else if (send && (_pauseInsteadSend || Tele::ConfirmVoice())) {
+ 		pauseFullRecord();
  		return;
--	} else if (send && (refused || _pauseInsteadSend)) {
-+	} else if (send && (refused || _pauseInsteadSend || Tele::ConfirmVoice())) {
- 		_fullRecord = true;
- 		stopRecording(StopType::Listen);
- 		_lockShowing = false;
+ 	}
 diff --git a/Telegram/SourceFiles/inline_bots/inline_results_inner.cpp b/Telegram/SourceFiles/inline_bots/inline_results_inner.cpp
-index e4e63ce276111f3b2b5115823669119585b3fda4..8d66dbaff33a3a3ca4280ba9cfd23c13c83a130d 100644
+index 50956280017b47f6cb589424fbbd3998d71ecca4..2b1888eae3a5b2f31beb1cfdc9ea48ee619a7b87 100644
 --- a/Telegram/SourceFiles/inline_bots/inline_results_inner.cpp
 +++ b/Telegram/SourceFiles/inline_bots/inline_results_inner.cpp
 @@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -210,9 +210,9 @@ index e4e63ce276111f3b2b5115823669119585b3fda4..8d66dbaff33a3a3ca4280ba9cfd23c13
  #include "menu/menu_send.h" // SendMenu::FillSendMenu
 +#include "tele/tele_confirm_send.h"
  #include "ui/effects/path_shift_gradient.h"
- #include "ui/text/text_utilities.h"
  #include "ui/widgets/buttons.h"
-@@ -245,6 +246,11 @@ void Inner::paintInlineItems(Painter &p, const QRect &r) {
+ #include "ui/widgets/labels.h"
+@@ -244,6 +245,11 @@ void Inner::paintInlineItems(QPainter &p, const QRect &r) {
  			p,
  			r.translated(-point),
  			&context);
@@ -224,7 +224,7 @@ index e4e63ce276111f3b2b5115823669119585b3fda4..8d66dbaff33a3a3ca4280ba9cfd23c13
  		p.translate(-point.x(), -point.y());
  	};
  	_mosaic.paint(std::move(paintItem), r);
-@@ -278,6 +284,11 @@ void Inner::mouseReleaseEvent(QMouseEvent *e) {
+@@ -277,6 +283,11 @@ void Inner::mouseReleaseEvent(QMouseEvent *e) {
  
  	if (_selected < 0 || _selected != pressed || !activated) {
  		return;

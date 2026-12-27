@@ -20,10 +20,10 @@ Subject: [PATCH] feat: log in with a bot token and move sessions in encrypted
  create mode 100644 Telegram/SourceFiles/tele/tele_session_transfer.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index e564a9b0232edccafb8cd9417b8fd769c90a7c9b..5cfab900eb834d6cb4ca6d739fb24fc5c7fcf314 100644
+index 25863148a6e86e8ac6b2ff1eb223981a5f363619..2be8d0ffec2e4bd38a69f966d8e6c9b4f34bb34a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3578,6 +3578,8 @@ PRIVATE
+@@ -3670,6 +3670,8 @@ PRIVATE
      tele/tele_name_history.h
      tele/tele_local_chat_names.cpp
      tele/tele_local_chat_names.h
@@ -63,18 +63,18 @@ index f8570cab50117f60eb2b54ee98e1c6d44643a98c..09210f0c120309ecd850d684206a1deb
 +  "Import a session file": "Импортировать файл сессии"
  }
 diff --git a/Telegram/SourceFiles/intro/intro_start.cpp b/Telegram/SourceFiles/intro/intro_start.cpp
-index 5006dd2bf99cd7bac06bb9b37d124ea88934adb8..8b7d14b8f0e3f1fdd797e966412e1ed2afc70196 100644
+index bd228dba4c0349501731401fbb8ffef1d12970a8..aef1e7781c8d47dee7836e275a1c90c7cef187fc 100644
 --- a/Telegram/SourceFiles/intro/intro_start.cpp
 +++ b/Telegram/SourceFiles/intro/intro_start.cpp
-@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_lowercase.h"
  #include "main/main_account.h"
  #include "main/main_app_config.h"
- #include "tele/tele_lowercase.h"
 +#include "tele/tele_session_transfer.h"
- #include "ui/widgets/buttons.h"
- #include "ui/widgets/labels.h"
  
-@@ -28,6 +29,10 @@ StartWidget::StartWidget(
+ namespace Intro {
+ namespace details {
+@@ -25,6 +26,10 @@ StartWidget::StartWidget(
  	setTitleText(rpl::single(u"mad"_q));
  	setDescriptionText(rpl::single(
  		Tele::Tr(u"Welcome to mad, a Telegram Desktop fork.\nIt's fast and secure."_q)));
@@ -86,18 +86,18 @@ index 5006dd2bf99cd7bac06bb9b37d124ea88934adb8..8b7d14b8f0e3f1fdd797e966412e1ed2
  }
  
 diff --git a/Telegram/SourceFiles/main/main_domain.cpp b/Telegram/SourceFiles/main/main_domain.cpp
-index 4623c2ee5808f18481824a591d5477f5d1a53dd4..faff85f7ca6ed71b0f6624dc1f753a108bf0c3a1 100644
+index 67fc36f600750760c04421cea033e97c3e7276dc..6444c825061e01ffbe38b2f197d5f0802db34b1f 100644
 --- a/Telegram/SourceFiles/main/main_domain.cpp
 +++ b/Telegram/SourceFiles/main/main_domain.cpp
 @@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "storage/storage_domain.h"
- #include "tele/tele_counters.h"
+ #include "test/test_session_end.h"
 +#include "tele/tele_session_transfer.h"
  #include "wallet/wallet_unlock.h"
  #include "wallet/wallet_vault.h"
  #include "window/notifications_manager.h"
-@@ -377,6 +378,7 @@ not_null<Main::Account*> Domain::add(MTP::Environment environment) {
+@@ -378,6 +379,7 @@ not_null<Main::Account*> Domain::add(MTP::Environment environment) {
  	});
  	const auto account = _accounts.back().account.get();
  	account->setMtpMainDcId(mainDcId);
@@ -164,7 +164,7 @@ index a7b7e27b0cd311c69512ea67a72a55748ee56380..0e0cb30909b901d77b89a06c6f711c8e
  		builder,
  		::Tele::kOptionBigExport,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 12219adb1d89fc46484b5f4426d55890414b3cec..44f4d644e024f24b7e295655825888fc8925950d 100644
+index 610092594e5c5f3cb66b5fb67f3487488d7dad91..a5d137cb71bc829ab79c797a51811f559e3a719d 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -14,6 +14,7 @@ const char kOptionReadAllMenu[] = "tele-read-all-menu";
@@ -188,7 +188,7 @@ index 12219adb1d89fc46484b5f4426d55890414b3cec..44f4d644e024f24b7e295655825888fc
  base::options::toggle LinkedActivityOption({
  	.id = kOptionLinkedActivity,
  	.name = "What people listen to and play",
-@@ -3485,6 +3492,10 @@ rpl::producer<bool> LinkedAccountsValue() {
+@@ -3484,6 +3491,10 @@ rpl::producer<bool> LinkedAccountsValue() {
  	});
  }
  

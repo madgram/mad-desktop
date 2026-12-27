@@ -19,10 +19,10 @@ Subject: [PATCH] feat: bigger, faster chat export
  create mode 100644 Telegram/SourceFiles/tele/tele_export.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index a32b2dbe6b029c23c40dcbb4863fad3390dcaaea..87152a4787b328aad196bffbd195c65db055357e 100644
+index 74efa0abcc82221cbe5906941efd983622f12ba0..e6b35b01843a79b03b658cd25843147f4eb4e325 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3003,6 +3003,8 @@ PRIVATE
+@@ -3095,6 +3095,8 @@ PRIVATE
      tele/tele_editor_eyedropper.h
      tele/tele_emoji_panel.cpp
      tele/tele_emoji_panel.h
@@ -32,7 +32,7 @@ index a32b2dbe6b029c23c40dcbb4863fad3390dcaaea..87152a4787b328aad196bffbd195c65d
      tele/tele_edit_history_section.h
      tele/tele_failed_sends.cpp
 diff --git a/Telegram/SourceFiles/export/export_api_wrap.cpp b/Telegram/SourceFiles/export/export_api_wrap.cpp
-index eb36ea6323a8329e49ae2d4f9a669b0362e50c77..8cc7776083e5873575ab90768d39f4371253bdd2 100644
+index eea3ff5e2bb243b403fe9f63bbd543f4daabd37d..d22b17295c8c306bff68551158bd2c1d84807dfd 100644
 --- a/Telegram/SourceFiles/export/export_api_wrap.cpp
 +++ b/Telegram/SourceFiles/export/export_api_wrap.cpp
 @@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -60,7 +60,7 @@ index eb36ea6323a8329e49ae2d4f9a669b0362e50c77..8cc7776083e5873575ab90768d39f437
  	)).fail([=](const MTP::Error &result) {
  		_fileProcess->requestId = 0;
  		if (result.type() == u"TAKEOUT_FILE_EMPTY"_q
-@@ -3527,7 +3529,7 @@ void ApiWrap::loadFilePart() {
+@@ -3524,7 +3526,7 @@ void ApiWrap::loadFilePart() {
  		_fileProcess->requestId = 0;
  		filePartDone(offset, result);
  	}).send();
@@ -70,7 +70,7 @@ index eb36ea6323a8329e49ae2d4f9a669b0362e50c77..8cc7776083e5873575ab90768d39f437
  	if (_fileProcess->size > 0
  		&& _fileProcess->requests.size() < kFileRequestsCount) {
 diff --git a/Telegram/SourceFiles/export/output/export_output_html.cpp b/Telegram/SourceFiles/export/output/export_output_html.cpp
-index 8758dafccbe2d80b7c8b78d69af4406b6b8028b6..63e20f3b2f55acb6925e10f9db895474c48c17cf 100644
+index f03211bdfb593aed539be25017ef8cf13237b077..6584ccf201157c0fffacbe960d937576197b588d 100644
 --- a/Telegram/SourceFiles/export/output/export_output_html.cpp
 +++ b/Telegram/SourceFiles/export/output/export_output_html.cpp
 @@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -176,7 +176,7 @@ index 0000000000000000000000000000000000000000..9fcb7c9fb64241f46543f5087a88fc16
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 12be01d2b05a4ddbdf2dbbf60c227287764a38f6..049b36cd4931ebd9c03ec15ffd43db45c1f0e8a0 100644
+index 82d90ee89d59fd1b4a1cf9d1824398ea7ca7100a..6c27f00aaad65cf74b51eeac16238c84873eb229 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -203,6 +203,7 @@ const char kOptionHideFolderCounters[] = "tele-hide-folder-counters";
@@ -187,7 +187,7 @@ index 12be01d2b05a4ddbdf2dbbf60c227287764a38f6..049b36cd4931ebd9c03ec15ffd43db45
  const char kOptionUncountedAccounts[] = "tele-uncounted-accounts";
  const char kOptionViewerLoop[] = "tele-viewer-loop";
  const char kOptionTranslateOutTo[] = "tele-translate-out-to";
-@@ -1441,6 +1442,13 @@ base::options::toggle CounterAccountsOption({
+@@ -1440,6 +1441,13 @@ base::options::toggle CounterAccountsOption({
  	.defaultValue = true,
  });
  
@@ -201,7 +201,7 @@ index 12be01d2b05a4ddbdf2dbbf60c227287764a38f6..049b36cd4931ebd9c03ec15ffd43db45
  base::options::option<QString> UncountedAccountsOption({
  	.id = kOptionUncountedAccounts,
  	.name = "Uncounted accounts",
-@@ -3098,6 +3106,10 @@ bool CounterAccounts() {
+@@ -3097,6 +3105,10 @@ bool CounterAccounts() {
  	return CounterAccountsOption.value();
  }
  

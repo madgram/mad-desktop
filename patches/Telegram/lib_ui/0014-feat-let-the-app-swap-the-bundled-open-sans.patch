@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Wed, 25 Nov 2026 07:42:34 +0300
+Subject: [PATCH] feat: let the app swap the bundled open sans
+
+---
+ ui/style/style_core_font.cpp | 14 ++++++++++++++
+ ui/style/style_core_font.h   |  1 +
+ 2 files changed, 15 insertions(+)
+
+diff --git a/ui/style/style_core_font.cpp b/ui/style/style_core_font.cpp
+index b91cbce1c71ddc8eb0f15d65163d3e87eee7d1e1..079ef2ad458e0aab4cb98a3fef8184ca3164c3e9 100644
+--- a/ui/style/style_core_font.cpp
++++ b/ui/style/style_core_font.cpp
+@@ -51,6 +51,7 @@ constexpr auto kSubSuperMultiplier = 0.75;
+ 
+ QString Custom;
+ bool CustomFix = false;
++QString OpenSansFolder;
+ 
+ } // namespace
+ 
+@@ -67,6 +68,10 @@ void SetCustomFontFix(bool enabled) {
+ 	CustomFix = enabled;
+ }
+ 
++void SetOpenSansFolder(const QString &folder) {
++	OpenSansFolder = folder;
++}
++
+ namespace internal {
+ 
+ struct ResolvedFont {
+@@ -410,8 +415,17 @@ void StartFonts() {
+ 	const auto name = u"Open Sans"_q;
+ 
+ 	for (const auto &file : QDir(u":/gui/fonts/"_q).entryInfoList()) {
++		if (!OpenSansFolder.isEmpty()
++			&& file.fileName().startsWith(u"OpenSans-"_q)) {
++			continue;
++		}
+ 		LoadCustomFont(Ui::Text::FontPath(file.canonicalFilePath()));
+ 	}
++	if (!OpenSansFolder.isEmpty()) {
++		for (const auto &file : QDir(OpenSansFolder).entryInfoList()) {
++			LoadCustomFont(Ui::Text::FontPath(file.canonicalFilePath()));
++		}
++	}
+ 
+ 	if (!QFontInfo(name).family().trimmed().startsWith(
+ 			name,
+diff --git a/ui/style/style_core_font.h b/ui/style/style_core_font.h
+index 7048286171a8df4d7ff58213c85a8f7aef728918..2d044d8deee61306025be8be2554ede5477b06d2 100644
+--- a/ui/style/style_core_font.h
++++ b/ui/style/style_core_font.h
+@@ -22,6 +22,7 @@ namespace style {
+ [[nodiscard]] const QString &SystemFontTag();
+ void SetCustomFont(const QString &font);
+ void SetCustomFontFix(bool enabled);
++void SetOpenSansFolder(const QString &folder);
+ 
+ enum class FontFlag : uchar {
+ 	Bold       = 0x01,

@@ -20,10 +20,10 @@ Subject: [PATCH] feat: hide messages by keyword or regex
  create mode 100644 Telegram/SourceFiles/tele/tele_hidden_words.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 5dcfa68efabb2784ae18231229060b6eabaf01fa..c0a33099487881f18550ce1a3c732363c32d9dd1 100644
+index 74c2352875624d90cfebd7f7ac0acb9e718f1ada..3468fda6f19bf78d1b963e125b60ebf08c8d7666 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3005,6 +3005,8 @@ PRIVATE
+@@ -3097,6 +3097,8 @@ PRIVATE
      tele/tele_gifts.h
      tele/tele_ghost.cpp
      tele/tele_ghost.h
@@ -33,10 +33,10 @@ index 5dcfa68efabb2784ae18231229060b6eabaf01fa..c0a33099487881f18550ce1a3c732363
      tele/tele_ignored.h
      tele/tele_inline_text.cpp
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index 75333fab99e9c3076e23be1fdcebbd8c0ec73e28..162cf33f06e578931dfbd452813fa977688d34b8 100644
+index 8371362f05a644025a1435ae14e63784f3d224f4..bd505d0dd78f6463a535768365811d42dcf6032c 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_chats_selection.h"
  #include "tele/tele_communities.h"
  #include "tele/tele_corner_buttons.h"
@@ -44,7 +44,7 @@ index 75333fab99e9c3076e23be1fdcebbd8c0ec73e28..162cf33f06e578931dfbd452813fa977
  #include "tele/tele_list_previews.h"
  #include "tele/tele_local_pins.h"
  #include "tele/tele_options.h"
-@@ -376,6 +377,11 @@ InnerWidget::InnerWidget(
+@@ -423,6 +424,11 @@ InnerWidget::InnerWidget(
  		update();
  	}, lifetime());
  
@@ -57,18 +57,18 @@ index 75333fab99e9c3076e23be1fdcebbd8c0ec73e28..162cf33f06e578931dfbd452813fa977
  	) | rpl::on_next([=] {
  		_topicJumpCache = nullptr;
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-index 84b6c0db3842fd6dbe590ad195c71fbe658df37e..aeb9c3e84c619174a687911a7be2737a204699e3 100644
+index 61f3ce86464c3ec83940419d39f7c0ab06d000ce..12eda88c51ac8d1aa91e4f8928e7314edba3f538 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_helper.h"
  #include "tele/tele_corner_buttons.h"
  #include "tele/tele_docked_media.h"
 +#include "tele/tele_hidden_words.h"
  #include "tele/tele_list_previews.h"
  #include "tele/tele_local_pins.h"
- #include "ui/text/format_values.h"
-@@ -1302,7 +1303,7 @@ void RowPainter::Paint(
+ #include "ui/text/text_options.h"
+@@ -1306,7 +1307,7 @@ void RowPainter::Paint(
  			: thread
  			? &thread->lastItemDialogsView()
  			: nullptr;
@@ -694,7 +694,7 @@ index 54c10a8bf2c995ab680bd99d8a3431988e285b20..6fcc88d5ba9efd86707039731a7c1e58
  	const auto from = item->from();
  	return from->isUser()
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 4f161b3cc9d1fe24b88e6a8015945435cab20d75..f8168dca1531611ab74830a28933dbf413b148ba 100644
+index d6a932235bb5745f9de5efbea74944684975516d..19d9842800039414e0040f34fb44340bd499861a 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -67,6 +67,7 @@ const char kOptionMergeIdDc[] = "tele-merge-id-dc";
@@ -717,7 +717,7 @@ index 4f161b3cc9d1fe24b88e6a8015945435cab20d75..f8168dca1531611ab74830a28933dbf4
  base::options::toggle MessageSecondsOption({
  	.id = kOptionMessageSeconds,
  	.name = "Show seconds in message times",
-@@ -1468,6 +1474,24 @@ rpl::producer<QString> IgnoredListValue() {
+@@ -1467,6 +1473,24 @@ rpl::producer<QString> IgnoredListValue() {
  	});
  }
  
@@ -819,10 +819,10 @@ index fd4cad014e5a8fbc18849651a4b0c40915cb6b24..f90d2e23b45c1493b691068a033452f8
  		} else if (spec.kind == Kind::Backgrounds) {
  			value = NormalizeChatBackgrounds(value, HasFile({}));
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 66596e2c224b700a573090c74963b952582a7d0c..9c81340a3b44801c6fa83d68b2397cc6367a9184 100644
+index 2fd6d0bd0976174d9eeae18909d03aa08d871719..4300b9abdf5c273791f7c3b5738ecd14f150f1f6 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_deleted_section.h"
  #include "tele/tele_download_folders.h"
  #include "tele/tele_ghost.h"
@@ -830,7 +830,7 @@ index 66596e2c224b700a573090c74963b952582a7d0c..9c81340a3b44801c6fa83d68b2397cc6
  #include "tele/tele_ignored.h"
  #include "tele/tele_jump_to_first.h"
  #include "tele/tele_local_names.h"
-@@ -2029,6 +2030,7 @@ void Filler::fillHistoryActions() {
+@@ -2037,6 +2038,7 @@ void Filler::fillHistoryActions() {
  	Tele::AddPinnedBarAction(_controller, _thread, _addAction);
  	Tele::AddUsernameAliasAction(_controller, _peer, _addAction);
  	Tele::AddLocalNameAction(_controller, _peer, _addAction);

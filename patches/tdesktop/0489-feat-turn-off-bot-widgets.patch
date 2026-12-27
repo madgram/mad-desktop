@@ -1,0 +1,225 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 7 Nov 2026 22:29:19 +0300
+Subject: [PATCH] feat: turn off bot widgets
+
+---
+ .../media/history_view_unsupported_widget.cpp | 19 ++++++++++++++-----
+ .../inline_bots/inline_results_widget.cpp     |  8 ++++++++
+ .../SourceFiles/settings/settings_tele.cpp    |  4 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 11 +++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  2 ++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ Telegram/SourceFiles/tgw/tgw_media.cpp        |  4 ++++
+ .../ui/chat/unsupported_notice.cpp            | 16 +++++++++++-----
+ 8 files changed, 55 insertions(+), 10 deletions(-)
+
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_unsupported_widget.cpp b/Telegram/SourceFiles/history/view/media/history_view_unsupported_widget.cpp
+index e60a6d0b5abfc67a0a645448baef34aae0a7a1b1..aa7658a8e78a5f2b82a53c1a32ddf24c66f2535b 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_unsupported_widget.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_unsupported_widget.cpp
+@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/history_view_cursor_state.h"
+ #include "history/view/history_view_element.h"
+ #include "lang/lang_keys.h"
++#include "tele/tele_lowercase.h"
++#include "tele/tele_options.h"
+ 
+ #include "styles/style_chat.h"
+ 
+@@ -19,10 +21,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ namespace HistoryView {
+ 
+ UnsupportedWidget::UnsupportedWidget(not_null<Element*> parent)
+-: Media(parent)
+-, _link(std::make_shared<LambdaClickHandler>([] {
+-	Core::UpdateApplication();
+-})) {
++: Media(parent) {
++	if (Tele::NoWidgets()) {
++		_card.setTexts(
++			tr::lng_in_dlg_widget(tr::now),
++			Tele::Tr(u"Widgets are turned off."_q),
++			QString());
++		return;
++	}
++	_link = std::make_shared<LambdaClickHandler>([] {
++		Core::UpdateApplication();
++	});
+ 	_card.setTexts(
+ 		tr::lng_unsupported_message_title(tr::now),
+ 		tr::lng_unsupported_message_text(tr::now),
+@@ -75,7 +84,7 @@ bool UnsupportedWidget::dragItemByHandler(const ClickHandlerPtr &p) const {
+ void UnsupportedWidget::clickHandlerPressedChanged(
+ 		const ClickHandlerPtr &handler,
+ 		bool pressed) {
+-	if (handler == _link) {
++	if (_link && handler == _link) {
+ 		_card.buttonPressedChanged(
+ 			_ripple,
+ 			pressed,
+diff --git a/Telegram/SourceFiles/inline_bots/inline_results_widget.cpp b/Telegram/SourceFiles/inline_bots/inline_results_widget.cpp
+index 0b0c96ca11fd925ee43bb109c43aa45ec80e3c34..e385b5c15bd303ce8e6c67a9844df96f8d6f22dc 100644
+--- a/Telegram/SourceFiles/inline_bots/inline_results_widget.cpp
++++ b/Telegram/SourceFiles/inline_bots/inline_results_widget.cpp
+@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/cached_round_corners.h"
+ #include "ui/ui_utility.h"
+ #include "window/window_session_controller.h"
++#include "tele/tele_options.h"
+ 
+ #include "styles/style_chat_helpers.h"
+ 
+@@ -403,6 +404,13 @@ void Widget::inlineResultsDone(const MTPmessages_BotResults &result) {
+ 		}
+ 		auto added = 0;
+ 		for (const auto &res : v) {
++			const auto widget = res.match([](const auto &data) {
++				return (data.vsend_message().type()
++					== mtpc_botInlineMessageWidget);
++			});
++			if (widget && Tele::NoWidgets()) {
++				continue;
++			}
+ 			auto result = InlineBots::Result::Create(
+ 				&_controller->session(),
+ 				queryId,
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 1bf32297e1f57b86e4b9f28b4be3d14014f6dd9a..1fb1a8f6a6159ab9b550e1d761f2ced1969747d4 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3291,6 +3291,10 @@ void FillChats(SectionBuilder &builder) {
+ 		::Tele::kOptionIncomingTransfersBadge,
+ 		{ u"wallet"_q, u"grams"_q, u"received"_q, u"counter"_q },
+ 		{ Off(::Tele::kOptionNoMoney) });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNoWidgets,
++		{ u"html"_q, u"widget"_q, u"bot"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionGroupQuickReplies);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 21040f0547759c5315d4366d66141b7c8f2fed4a..b39f52c3fd4bc655606c9fa7d4a29124ffd8f9d1 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -128,6 +128,7 @@ const char kOptionReactionsStripCount[] = "tele-reactions-strip-count";
+ const char kOptionReactionsOrder[] = "tele-reactions-order";
+ const char kOptionNoAi[] = "tele-no-ai";
+ const char kOptionNoMoney[] = "tele-no-money";
++const char kOptionNoWidgets[] = "tele-no-widgets";
+ const char kOptionMoneyHideBalances[] = "tele-money-hide-balances";
+ const char kOptionIncomingTransfersNotify[] = "tele-money-incoming-notify";
+ const char kOptionIncomingTransfersBadge[] = "tele-money-incoming-badge";
+@@ -1207,6 +1208,12 @@ base::options::toggle IncomingTransfersBadgeOption({
+ 		"open it.",
+ });
+ 
++base::options::toggle NoWidgetsOption({
++	.id = kOptionNoWidgets,
++	.name = "Turn off widgets",
++	.restartRequired = true,
++});
++
+ base::options::toggle MoneyHideBalancesOption({
+ 	.id = kOptionMoneyHideBalances,
+ 	.name = "Hide other balances",
+@@ -3780,6 +3787,10 @@ bool NoMoney() {
+ 	return NoMoneyOption.value();
+ }
+ 
++bool NoWidgets() {
++	return NoWidgetsOption.value();
++}
++
+ rpl::producer<bool> MoneyHideBalancesValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 7e624502d07425490275885ca5721b193607b8b2..4617f9af7c51ecf368d661212953f654e6c58c6e 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -124,6 +124,7 @@ extern const char kOptionReactionsStripCount[];
+ extern const char kOptionReactionsOrder[];
+ extern const char kOptionNoAi[];
+ extern const char kOptionNoMoney[];
++extern const char kOptionNoWidgets[];
+ extern const char kOptionMoneyHideBalances[];
+ extern const char kOptionIncomingTransfersNotify[];
+ extern const char kOptionIncomingTransfersBadge[];
+@@ -561,6 +562,7 @@ void SetReactionsOrder(const QString &value);
+ [[nodiscard]] bool IncomingTransfersNotify();
+ [[nodiscard]] bool IncomingTransfersBadge();
+ [[nodiscard]] rpl::producer<> MoneyIncomingChanges();
++[[nodiscard]] bool NoWidgets();
+ [[nodiscard]] rpl::producer<bool> MoneyHideBalancesValue();
+ void SetMoneyHideBalances(bool hidden);
+ [[nodiscard]] rpl::producer<bool> MoneyBalanceRowShown(
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 13d1bf928a6130d750993abc64a0644c1303b9e3..c96b7734c5af824fca8105fe1f6d20fdc5205c87 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -198,6 +198,7 @@ struct Spec {
+ 		Toggle(kOptionHideReactionsButton),
+ 		Toggle(kOptionNoAi),
+ 		Toggle(kOptionNoMoney),
++		Toggle(kOptionNoWidgets),
+ 		Toggle(kOptionMoneyHideBalances),
+ 		Toggle(kOptionIncomingTransfersNotify),
+ 		Toggle(kOptionIncomingTransfersBadge),
+diff --git a/Telegram/SourceFiles/tgw/tgw_media.cpp b/Telegram/SourceFiles/tgw/tgw_media.cpp
+index 4b63175eee5bd0ce5b6817ed6db72b7c0d816aad..48d4491913f29e89d50a6906677204a228d188a9 100644
+--- a/Telegram/SourceFiles/tgw/tgw_media.cpp
++++ b/Telegram/SourceFiles/tgw/tgw_media.cpp
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "lang/lang_keys.h"
++#include "tele/tele_options.h"
+ #include "tgw/tgw_state.h"
+ #include "ui/text/text_utilities.h"
+ #include "wallet/wallet_panel.h"
+@@ -248,6 +249,9 @@ std::unique_ptr<HistoryView::Media> WidgetMedia::createView(
+ 		not_null<HistoryView::Element*> message,
+ 		not_null<HistoryItem*> realParent,
+ 		HistoryView::Element *replacing) {
++	if (Tele::NoWidgets()) {
++		return std::make_unique<HistoryView::UnsupportedWidget>(message);
++	}
+ 	const auto &html = this->html();
+ 	if (!html.isEmpty()) {
+ 		return std::make_unique<HistoryView::HtmlWidget>(
+diff --git a/Telegram/SourceFiles/ui/chat/unsupported_notice.cpp b/Telegram/SourceFiles/ui/chat/unsupported_notice.cpp
+index c46e82e65dc41f34bae7f71ef40684ea248cca0c..e71a8e6db433f514c18493aa42201f7e5dd1d137 100644
+--- a/Telegram/SourceFiles/ui/chat/unsupported_notice.cpp
++++ b/Telegram/SourceFiles/ui/chat/unsupported_notice.cpp
+@@ -54,11 +54,13 @@ void UnsupportedNoticeCard::setTexts(
+ 		kDefaultTextOptions,
+ 		st::msgMinWidth);
+ 	_button = Text::String(st::semiboldTextStyle, button);
+-	_buttonSize = QSize(
+-		(_button.maxWidth()
+-			+ st::unsupportedNoticeButtonPadding.left()
+-			+ st::unsupportedNoticeButtonPadding.right()),
+-		st::unsupportedNoticeButtonHeight);
++	_buttonSize = button.isEmpty()
++		? QSize(0, 0)
++		: QSize(
++			(_button.maxWidth()
++				+ st::unsupportedNoticeButtonPadding.left()
++				+ st::unsupportedNoticeButtonPadding.right()),
++			st::unsupportedNoticeButtonHeight);
+ }
+ 
+ int UnsupportedNoticeCard::resizeGetHeight(int availableWidth) {
+@@ -178,6 +180,10 @@ void UnsupportedNoticeCard::paintColored(
+ 			});
+ 	}
+ 
++	if (_buttonSize.isEmpty()) {
++		return;
++	}
++
+ 	const auto button = buttonRect().translated(cardRect.topLeft());
+ 	const auto buttonRadius = button.height() / 2.;
+ 	p.setPen(Qt::NoPen);

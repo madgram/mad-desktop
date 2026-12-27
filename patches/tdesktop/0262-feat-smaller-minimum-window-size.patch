@@ -17,10 +17,10 @@ Subject: [PATCH] feat: smaller minimum window size
  create mode 100644 Telegram/SourceFiles/tele/tele_window_size.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 87152a4787b328aad196bffbd195c65db055357e..226bd0951fbc40eba677023d6d3dcc17e1f670e0 100644
+index e6b35b01843a79b03b658cd25843147f4eb4e325..65fad8fa75735b519db0b882973af6a4d9257330 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3283,6 +3283,8 @@ PRIVATE
+@@ -3375,6 +3375,8 @@ PRIVATE
      tele/tele_who_reacted.h
      tele/tele_who_read.cpp
      tele/tele_who_read.h
@@ -45,7 +45,7 @@ index 051a37dd61226409d0bde2436d680da2264808b3..0c357a7a747f0685d9ab9419df11c8d1
  	AddGroupTitle(builder, u"Animations"_q);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 049b36cd4931ebd9c03ec15ffd43db45c1f0e8a0..6f6f113abeae1a763709b55ddc4e5a9c5fa45825 100644
+index 6c27f00aaad65cf74b51eeac16238c84873eb229..70e45708158faca388558efcd69171d77407d539 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -33,6 +33,7 @@ const char kOptionCallButton[] = "tele-call-button";
@@ -69,7 +69,7 @@ index 049b36cd4931ebd9c03ec15ffd43db45c1f0e8a0..6f6f113abeae1a763709b55ddc4e5a9c
  base::options::toggle HideCallsOption({
  	.id = kOptionHideCalls,
  });
-@@ -1778,6 +1785,14 @@ bool ScaleOnePercent() {
+@@ -1777,6 +1784,14 @@ bool ScaleOnePercent() {
  	return ScaleOnePercentOption.value();
  }
  
@@ -163,10 +163,10 @@ index 0000000000000000000000000000000000000000..43bb40079cd077f011ca6ecf75df577d
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/window/main_window.cpp b/Telegram/SourceFiles/window/main_window.cpp
-index 2cca6d82cf7fe27d95ecd57daa646c2f44e0d844..e31646e0fdb9b1366d96aa30fe1e0db796b82c8c 100644
+index f10b9ae826696aa6cc32dc6a7c88e4fbd82a140c..3fd8ecf20b8aef7fb890a1008b7d7f81ba3cbf0e 100644
 --- a/Telegram/SourceFiles/window/main_window.cpp
 +++ b/Telegram/SourceFiles/window/main_window.cpp
-@@ -31,7 +31,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -30,7 +30,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "platform/platform_window_title.h"
  #include "storage/localstorage.h"
  #include "tele/tele_app_icons.h"
@@ -176,7 +176,7 @@ index 2cca6d82cf7fe27d95ecd57daa646c2f44e0d844..e31646e0fdb9b1366d96aa30fe1e0db7
  #include "tray.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/title_sub_widget.h"
-@@ -603,6 +605,10 @@ void MainWindow::init() {
+@@ -605,6 +607,10 @@ void MainWindow::init() {
  	) | rpl::skip(1) | rpl::on_next([=] {
  		updateTitle();
  	}, lifetime());
@@ -187,7 +187,7 @@ index 2cca6d82cf7fe27d95ecd57daa646c2f44e0d844..e31646e0fdb9b1366d96aa30fe1e0db7
  
  	updateTitle();
  	updateWindowIcon();
-@@ -706,7 +712,7 @@ void MainWindow::updatePalette() {
+@@ -710,7 +716,7 @@ void MainWindow::updatePalette() {
  }
  
  int MainWindow::computeMinWidth() const {
@@ -196,7 +196,7 @@ index 2cca6d82cf7fe27d95ecd57daa646c2f44e0d844..e31646e0fdb9b1366d96aa30fe1e0db7
  	if (_rightColumn) {
  		result += _rightColumn->width();
  	}
-@@ -728,7 +734,9 @@ int MainWindow::computeMinHeight() const {
+@@ -732,7 +738,9 @@ int MainWindow::computeMinHeight() const {
  		_screenReaderBar->resizeToWidth(st::windowMinWidth);
  		return _screenReaderBar->height();
  	}();
@@ -207,7 +207,7 @@ index 2cca6d82cf7fe27d95ecd57daa646c2f44e0d844..e31646e0fdb9b1366d96aa30fe1e0db7
  }
  
  void MainWindow::refreshTitleWidget() {
-@@ -1094,8 +1102,8 @@ void MainWindow::savePositionToSettings() {
+@@ -1098,8 +1106,8 @@ void MainWindow::savePositionToSettings() {
  		recoverOwnGeometry();
  	}
  	if (!Core::App().isWindowInSettings(&controller())

@@ -1,0 +1,300 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 5 Dec 2026 17:03:51 +0300
+Subject: [PATCH] fix: ghost mode goes offline right after every read and send
+
+---
+ Telegram/SourceFiles/api/api_updates.cpp      |   1 -
+ Telegram/SourceFiles/mtproto/mtp_instance.cpp |   6 +
+ Telegram/SourceFiles/tele/tele_ghost.cpp      | 135 +++++++++++++-----
+ Telegram/SourceFiles/tele/tele_ghost.h        |  10 +-
+ .../SourceFiles/tele/tele_ghost_pending.cpp   |   1 -
+ 5 files changed, 111 insertions(+), 42 deletions(-)
+
+diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
+index 36b9581ede987448e3bfa4d0b1871ec733ccf6a6..d18fc0b18e06e9d9e9ddd2769632811980d82b88 100644
+--- a/Telegram/SourceFiles/api/api_updates.cpp
++++ b/Telegram/SourceFiles/api/api_updates.cpp
+@@ -1876,7 +1876,6 @@ void Updates::feedUpdate(const MTPUpdate &update) {
+ 					// registerMessageSentData.
+ 					return;
+ 				} else {
+-					Tele::OfflineAfterSend(&session());
+ 					const auto existing = session().data().message(
+ 						id.peer,
+ 						newId);
+diff --git a/Telegram/SourceFiles/mtproto/mtp_instance.cpp b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
+index 830f718a0d98e2fc0e31be03e55c8190bc12daa9..867c1554d2287f9515fb4dc401a93facd15a3a97 100644
+--- a/Telegram/SourceFiles/mtproto/mtp_instance.cpp
++++ b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
+@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/network_reachability.h"
+ #include "test/test_rpc_retry.h"
+ #include "tele/scripting/tele_script_hooks.h"
++#include "tele/tele_ghost.h"
+ 
+ namespace MTP {
+ namespace {
+@@ -1156,6 +1157,11 @@ void Instance::Private::sendRequest(
+ 	if (held) {
+ 		return;
+ 	}
++	Tele::OfflineAfterActivity(
++		_instance,
++		requestId,
++		mtpTypeId(request->constData()[SerializedRequest::kMessageBodyPosition]),
++		toMainDc);
+ 
+ 	if (afterRequestId) {
+ 		request->after = getRequest(afterRequestId);
+diff --git a/Telegram/SourceFiles/tele/tele_ghost.cpp b/Telegram/SourceFiles/tele/tele_ghost.cpp
+index 1ed54e10d5a05ddbbbfa24f3fce6a0aab72070e5..5761f54be1575ff3a4cb775b2ae6b8bdd0dd45fb 100644
+--- a/Telegram/SourceFiles/tele/tele_ghost.cpp
++++ b/Telegram/SourceFiles/tele/tele_ghost.cpp
+@@ -22,6 +22,7 @@
+ #include "main/main_account.h"
+ #include "main/main_domain.h"
+ #include "main/main_session.h"
++#include "mtproto/mtp_instance.h"
+ #include "settings/settings_common.h"
+ #include "tele/tele_ghost_pending.h"
+ #include "tele/tele_lowercase.h"
+@@ -53,11 +54,12 @@ void EnumerateSessions(Callback &&callback) {
+ 	}
+ }
+ 
++constexpr auto kLateOfflineDelay = crl::time(700);
++constexpr auto kLastOfflineDelay = crl::time(2000);
+ constexpr auto kTestBit = BareId(1) << 63;
+ constexpr auto kChannelShift = int64(1000000000000LL);
+ constexpr auto kScheduleDelay = TimeId(12);
+ constexpr auto kScheduleProxyDelay = TimeId(15);
+-constexpr auto kOfflineAfterSendDelay = crl::time(200);
+ 
+ using Key = BareId;
+ 
+@@ -192,31 +194,24 @@ void SendRead(
+ 			peer->input(),
+ 			MTP_int(rootId),
+ 			MTP_int(tillId)
+-		)).done([=] {
+-			OfflineAfterSend(session);
+-		}).send();
++		)).send();
+ 	} else if (sublistPeer) {
+ 		api.request(MTPmessages_ReadSavedHistory(
+ 			peer->input(),
+ 			sublistPeer->input(),
+ 			MTP_int(tillId)
+-		)).done([=] {
+-			OfflineAfterSend(session);
+-		}).send();
++		)).send();
+ 	} else if (const auto channel = peer->asChannel()) {
+ 		api.request(MTPchannels_ReadHistory(
+ 			channel->inputChannel(),
+ 			MTP_int(tillId)
+-		)).done([=] {
+-			OfflineAfterSend(session);
+-		}).send();
++		)).send();
+ 	} else {
+ 		api.request(MTPmessages_ReadHistory(
+ 			peer->input(),
+ 			MTP_int(tillId)
+ 		)).done([=](const MTPmessages_AffectedMessages &result) {
+ 			session->api().applyAffectedMessages(peer, result);
+-			OfflineAfterSend(session);
+ 		}).send();
+ 	}
+ }
+@@ -280,10 +275,6 @@ void MarkReadTill(not_null<HistoryItem*> item) {
+ 			caption);
+ }
+ 
+-using OfflineTimerMap = base::flat_map<
+-	not_null<Main::Session*>,
+-	std::unique_ptr<base::Timer>>;
+-
+ using ReadReaction = std::pair<PeerId, Data::ReactionId>;
+ using ReadReactions = base::flat_map<
+ 	FullMsgId,
+@@ -324,18 +315,46 @@ void RememberReadReactions(not_null<HistoryItem*> item) {
+ 	}
+ }
+ 
+-[[nodiscard]] OfflineTimerMap &OfflineTimers() {
+-	static auto result = OfflineTimerMap();
+-	return result;
+-}
+-
+-void SendOffline(not_null<Main::Session*> session) {
+-	if (!HideOnline()) {
++[[nodiscard]] bool CountsAsActivity(mtpTypeId type) {
++	switch (type) {
++	case mtpc_messages_readHistory:
++	case mtpc_channels_readHistory:
++	case mtpc_messages_readDiscussion:
++	case mtpc_messages_readSavedHistory:
++	case mtpc_messages_readMessageContents:
++	case mtpc_channels_readMessageContents:
++	case mtpc_messages_readMentions:
++	case mtpc_messages_readReactions:
++	case mtpc_messages_readPollVotes:
++	case mtpc_messages_readEncryptedHistory:
++	case mtpc_stories_readStories:
++	case mtpc_messages_sendMessage:
++	case mtpc_messages_sendMedia:
++	case mtpc_messages_sendMultiMedia:
++	case mtpc_messages_sendInlineBotResult:
++	case mtpc_messages_forwardMessages:
++	case mtpc_messages_sendScheduledMessages:
++	case mtpc_messages_sendQuickReplyMessages:
++	case mtpc_messages_sendScreenshotNotification:
++	case mtpc_messages_sendEncrypted:
++	case mtpc_messages_sendEncryptedFile:
++	case mtpc_messages_sendEncryptedService:
++	case mtpc_messages_startBot:
++		return true;
++	}
++	return false;
++}
++
++void ShowSelfOffline(not_null<MTP::Instance*> instance) {
++	auto session = (Main::Session*)nullptr;
++	EnumerateSessions([&](not_null<Main::Session*> each) {
++		if (&each->account().mtp() == instance.get()) {
++			session = each;
++		}
++	});
++	if (!session) {
+ 		return;
+ 	}
+-	session->api().request(MTPaccount_UpdateStatus(
+-		MTP_bool(true)
+-	)).send();
+ 	const auto self = session->user();
+ 	self->updateLastseen(Data::LastseenStatus::OnlineTill(
+ 		base::unixtime::now() - 1));
+@@ -344,6 +363,39 @@ void SendOffline(not_null<Main::Session*> session) {
+ 		Data::PeerUpdate::Flag::OnlineStatus);
+ }
+ 
++void SendLateOffline(not_null<MTP::Instance*> instance) {
++	if (!HideOnline()) {
++		return;
++	}
++	instance->send(MTPaccount_UpdateStatus(MTP_bool(true)));
++	ShowSelfOffline(instance);
++}
++
++struct LateOfflineTimers {
++	base::Timer late;
++	base::Timer last;
++};
++
++void ScheduleLateOffline(not_null<MTP::Instance*> instance) {
++	static auto timers = base::flat_map<
++		not_null<MTP::Instance*>,
++		std::unique_ptr<LateOfflineTimers>>();
++	auto i = timers.find(instance);
++	if (i == end(timers)) {
++		const auto send = [=] { SendLateOffline(instance); };
++		i = timers.emplace(
++			instance,
++			std::make_unique<LateOfflineTimers>()).first;
++		i->second->late.setCallback(send);
++		i->second->last.setCallback(send);
++		QObject::connect(instance.get(), &QObject::destroyed, [=] {
++			timers.remove(instance);
++		});
++	}
++	i->second->late.callOnce(kLateOfflineDelay);
++	i->second->last.callOnce(kLastOfflineDelay);
++}
++
+ } // namespace
+ 
+ bool HideRead(not_null<PeerData*> peer) {
+@@ -467,22 +519,27 @@ void ReadOnServer(not_null<History*> history) {
+ 	}
+ }
+ 
+-void OfflineAfterSend(not_null<Main::Session*> session) {
+-	if (!HideOnline()) {
++void OfflineAfterActivity(
++		not_null<MTP::Instance*> instance,
++		mtpRequestId requestId,
++		mtpTypeId type,
++		bool toMainDc) {
++	if (!toMainDc || !CountsAsActivity(type) || !HideOnline()) {
+ 		return;
+ 	}
+-	auto &timers = OfflineTimers();
+-	auto i = timers.find(session);
+-	if (i == end(timers)) {
+-		i = timers.emplace(
+-			session,
+-			std::make_unique<base::Timer>([=] { SendOffline(session); })
+-		).first;
+-		session->lifetime().add([=] {
+-			OfflineTimers().remove(session);
+-		});
+-	}
+-	i->second->callOnce(kOfflineAfterSendDelay);
++	crl::on_main(instance.get(), [=] {
++		if (!HideOnline()) {
++			return;
++		}
++		instance->send(
++			MTPaccount_UpdateStatus(MTP_bool(true)),
++			MTP::ResponseHandler(),
++			0,
++			0,
++			requestId);
++		ShowSelfOffline(instance);
++		ScheduleLateOffline(instance);
++	});
+ }
+ 
+ void ApplyGhostSchedule(Api::SendAction &action, const QString &caption) {
+diff --git a/Telegram/SourceFiles/tele/tele_ghost.h b/Telegram/SourceFiles/tele/tele_ghost.h
+index 9e2f5f4dfa0f91bad32a72edbef70a23fbd4f080..93bd2a3977a8fda1848c8ce7736806b5e039a750 100644
+--- a/Telegram/SourceFiles/tele/tele_ghost.h
++++ b/Telegram/SourceFiles/tele/tele_ghost.h
+@@ -18,6 +18,10 @@ namespace Main {
+ class Session;
+ } // namespace Main
+ 
++namespace MTP {
++class Instance;
++}
++
+ namespace Ui {
+ class PopupMenu;
+ class VerticalLayout;
+@@ -55,7 +59,11 @@ void ApplyLocalReactionsRead(
+ 	bool min);
+ void ReadOnSend(const Api::SendAction &action);
+ void ReadOnServer(not_null<History*> history);
+-void OfflineAfterSend(not_null<Main::Session*> session);
++void OfflineAfterActivity(
++	not_null<MTP::Instance*> instance,
++	mtpRequestId requestId,
++	mtpTypeId type,
++	bool toMainDc);
+ 
+ void ApplyGhostSchedule(
+ 	Api::SendAction &action,
+diff --git a/Telegram/SourceFiles/tele/tele_ghost_pending.cpp b/Telegram/SourceFiles/tele/tele_ghost_pending.cpp
+index 1461a0f4708ec281c273f5e9bb6ab2a8dd6a97f3..73472cff6eefebf9929634479c059522ca463861 100644
+--- a/Telegram/SourceFiles/tele/tele_ghost_pending.cpp
++++ b/Telegram/SourceFiles/tele/tele_ghost_pending.cpp
+@@ -533,7 +533,6 @@ void Pending::sendNow(FullMsgId fake) {
+ 		MTP_vector<MTPint>(ids)
+ 	)).done([=](const MTPUpdates &result) {
+ 		session->api().applyUpdates(result);
+-		OfflineAfterSend(session);
+ 	}).fail([=](const MTP::Error &error) {
+ 		session->api().sendMessageFail(error, peer);
+ 	}).send();

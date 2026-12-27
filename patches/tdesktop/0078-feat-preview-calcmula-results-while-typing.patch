@@ -19,10 +19,10 @@ Subject: [PATCH] feat: preview calcmula results while typing
  create mode 100644 Telegram/SourceFiles/tele/tele_calcmula_preview.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 4cb1bbd19869c5805293518f230467f00db36af2..65d21c54c91608185b6d32dad30622fd6e39c46e 100644
+index 3bf4802ed29ad417aef497a182f86690eafa8fa9..3da3ed8d4c7b4ddc0581ed68f60307479ef6f934 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2921,6 +2921,8 @@ PRIVATE
+@@ -3013,6 +3013,8 @@ PRIVATE
      tele/tele_button_payload.h
      tele/tele_calcmula.cpp
      tele/tele_calcmula.h
@@ -32,10 +32,10 @@ index 4cb1bbd19869c5805293518f230467f00db36af2..65d21c54c91608185b6d32dad30622fd
      tele/tele_calls.h
      tele/tele_changelog.cpp
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index cb1430f28612868b61af92dc066c8be6a7a1a1ca..f67e0aba8339eb241517a2c61e33129fb7ad6322 100644
+index 19eee47e008d9a7d299b9e89c208a4c65eb6d896..6389c2163dd0dbcae3c383b8bd2a35295dd4f678 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -171,6 +171,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -176,6 +176,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_common.h"
  #include "support/support_helper.h"
  #include "support/support_preload.h"
@@ -43,8 +43,8 @@ index cb1430f28612868b61af92dc066c8be6a7a1a1ca..f67e0aba8339eb241517a2c61e33129f
  #include "tele/tele_calls.h"
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_emoji_panel.h"
-@@ -539,6 +540,24 @@ HistoryWidget::HistoryWidget(
- 	) | rpl::on_next([=] {
+@@ -556,6 +557,24 @@ HistoryWidget::HistoryWidget(
+ 		_aiRewrite->clearAppliedFromEditor();
  		fieldChanged();
  	}, _field->lifetime());
 +	Tele::SetupCalcmulaPreview({
@@ -69,10 +69,10 @@ index cb1430f28612868b61af92dc066c8be6a7a1a1ca..f67e0aba8339eb241517a2c61e33129f
  		checkCharsLimitation();
  		updateAiButtonVisibility();
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 5b34199bb096df461fdd0705ac1d4b6c06c43ffd..6444df850126e860b7571efc9a243eb27322f35a 100644
+index 3f2d72fc804bbb754b2b35b451591d116ace7a67..c9f458af99ebee71da703056590df1e4e774e5ba 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_premium.h"
  #include "storage/storage_account.h"
  #include "support/support_common.h"
@@ -80,7 +80,7 @@ index 5b34199bb096df461fdd0705ac1d4b6c06c43ffd..6444df850126e860b7571efc9a243eb2
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_emoji_panel.h"
  #include "support/support_helper.h"
-@@ -3319,6 +3320,22 @@ void ComposeControls::initField() {
+@@ -3480,6 +3481,22 @@ void ComposeControls::initField() {
  		updateSendAsFileVisibility();
  		updateExpandButtonVisibility();
  	}, _field->lifetime());

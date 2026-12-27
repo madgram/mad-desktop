@@ -13,7 +13,7 @@ Subject: [PATCH] feat: see and release messages queued behind an upload
  6 files changed, 172 insertions(+), 7 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index c701a2b4a0c32714997c873bbea2ff296a10cd3b..4c40d91cb7c6606434bca29c3d492e15a1a7563b 100644
+index 59328fb1e411a1ee0d0de97f9d0069f358975df2..377beaf243375896176f5d2c2c9e194cc59db786 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -121,6 +121,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -24,7 +24,7 @@ index c701a2b4a0c32714997c873bbea2ff296a10cd3b..4c40d91cb7c6606434bca29c3d492e15
  #include "tele/tele_shot.h"
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_scroll.h"
-@@ -3993,6 +3994,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -4023,6 +4024,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  		_menu.get(),
  		controller,
  		(isUponSelected != -2) ? _dragStateItem : nullptr);
@@ -35,10 +35,10 @@ index c701a2b4a0c32714997c873bbea2ff296a10cd3b..4c40d91cb7c6606434bca29c3d492e15
  		_menu.get(),
  		controller->uiShow(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index dd79b7551707491310ecf25f4c4d2094d083de3f..cc4646d48e656b5145442e8d25c7de53aa71862f 100644
+index d513dd79f0b3448603776fde639422c8908f125f..74440bf424a1caf647fbb790fb25d429b71c0952 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -100,6 +100,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_read_log.h"
  #include "tele/tele_rich_quote.h"
  #include "tele/tele_secret_media.h"
@@ -46,7 +46,7 @@ index dd79b7551707491310ecf25f4c4d2094d083de3f..cc4646d48e656b5145442e8d25c7de53
  #include "tele/tele_shot.h"
  #include "tgw/tgw_log_box.h"
  #include "tgw/tgw_selection.h"
-@@ -2045,6 +2046,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
+@@ -2125,6 +2126,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
  	Tele::AddShotAction(result.get(), list, request);
  	Tele::AddRetryFailedActions(result.get(), item);
  	Tele::AddResendAsGifAction(result.get(), list->controller(), item);
@@ -55,7 +55,7 @@ index dd79b7551707491310ecf25f4c4d2094d083de3f..cc4646d48e656b5145442e8d25c7de53
  		result.get(),
  		list->controller()->uiShow(),
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index f1f65263de3aec2d59d502a606cbefa6780b9449..2dc2d518fa4ecc870b032d5e7957432a9a905417 100644
+index d59e41b656305ca05a1819614d379d014ea21a06..96a4e92e3abfd2732c3ca98df98371023a27a1f6 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
 @@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -66,7 +66,7 @@ index f1f65263de3aec2d59d502a606cbefa6780b9449..2dc2d518fa4ecc870b032d5e7957432a
  #include "tele/tele_shot.h"
  #include "tele/tele_shot_sharp.h"
  #include "tele/tele_time.h"
-@@ -785,6 +786,9 @@ QString DateTooltipText(not_null<Element*> view) {
+@@ -790,6 +791,9 @@ QString DateTooltipText(not_null<Element*> view) {
  	if (const auto stars = item->out() ? item->starsPaid() : 0) {
  		dateText += '\n' + tr::lng_you_paid_stars(tr::now, lt_count, stars);
  	}

@@ -5,7 +5,7 @@ Subject: [PATCH] feat: clean tracking parameters from links
 
 ---
  Telegram/CMakeLists.txt                       |   2 +
- Telegram/SourceFiles/api/api_sending.cpp      |   6 +
+ Telegram/SourceFiles/api/api_sending.cpp      |   8 +-
  Telegram/SourceFiles/apiwrap.cpp              |   2 +
  .../SourceFiles/core/click_handler_types.cpp  |   2 +
  Telegram/SourceFiles/core/ui_integration.cpp  |   3 +-
@@ -15,15 +15,15 @@ Subject: [PATCH] feat: clean tracking parameters from links
  Telegram/SourceFiles/tele/tele_links.h        |  19 +
  Telegram/SourceFiles/tele/tele_options.cpp    |  26 +
  Telegram/SourceFiles/tele/tele_options.h      |   4 +
- 11 files changed, 614 insertions(+), 3 deletions(-)
+ 11 files changed, 615 insertions(+), 4 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_links.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_links.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index aab315d91fa38a2c71586d4f9db62599aa356856..99acb3ba0153ad48a1c347128f027a0118651e0e 100644
+index 4f964b7a4de3b766b533594ea2df5c539074a1c6..903b7d392f0d41f4363960672f00a8c89e8cbd54 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2945,6 +2945,8 @@ PRIVATE
+@@ -3037,6 +3037,8 @@ PRIVATE
      tele/tele_message_menu.h
      tele/tele_jump_to_first.cpp
      tele/tele_jump_to_first.h
@@ -33,10 +33,10 @@ index aab315d91fa38a2c71586d4f9db62599aa356856..99acb3ba0153ad48a1c347128f027a01
      tele/tele_options.h
      tele/tele_peer_id.cpp
 diff --git a/Telegram/SourceFiles/api/api_sending.cpp b/Telegram/SourceFiles/api/api_sending.cpp
-index b9e294d86ff33ccccf6764fd309112819de4a01a..b1bb6ab0faf56e87670f198b0a5dca7cfd053bb3 100644
+index 75abb2f0db3a7f63aecf40d61312946612665104..8d2c0e0f8e3d4761b923db656bf76c7477f37b6e 100644
 --- a/Telegram/SourceFiles/api/api_sending.cpp
 +++ b/Telegram/SourceFiles/api/api_sending.cpp
-@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/localimageloader.h"
  #include "tele/tele_calcmula.h"
  #include "tele/tele_ghost.h"
@@ -44,15 +44,17 @@ index b9e294d86ff33ccccf6764fd309112819de4a01a..b1bb6ab0faf56e87670f198b0a5dca7c
  #include "ui/chat/attach/attach_prepare.h"
  #include "ui/text/text_entity.h" // TextWithEntities.
  #include "ui/item_text_options.h" // Ui::ItemTextOptions.
-@@ -271,6 +272,7 @@ void SendExistingMedia(
- 		TextUtilities::ConvertTextTagsToEntities(message.textWithTags.tags)
- 	};
- 	TextUtilities::Trim(caption);
+@@ -248,7 +249,8 @@ void SendExistingMedia(
+ 		? uint64(0)
+ 		: base::RandomValue<uint64>();
+ 	auto &action = message.action;
+-	const auto caption = PrepareExistingMediaCaption(message.textWithTags);
++	auto caption = PrepareExistingMediaCaption(message.textWithTags);
 +	Tele::PrepareSentLinks(caption);
- 	auto sentEntities = EntitiesToMTP(
- 		session,
- 		caption.entities,
-@@ -742,6 +744,7 @@ void SendMusicSelection(
+ 	const auto group = peer->isChat() || peer->isMegagroup();
+ 
+ 	auto flags = NewMessageFlags(peer);
+@@ -787,6 +789,7 @@ void SendMusicSelection(
  		TextUtilities::ConvertTextTagsToEntities(message.textWithTags.tags)
  	};
  	TextUtilities::Trim(caption);
@@ -60,10 +62,10 @@ index b9e294d86ff33ccccf6764fd309112819de4a01a..b1bb6ab0faf56e87670f198b0a5dca7c
  
  	const auto api = &message.action.history->session().api();
  
-@@ -1227,6 +1230,9 @@ struct ConfirmedLocalFile {
+@@ -1275,6 +1278,9 @@ struct ConfirmedLocalFile {
  	action.replaceMediaOf = file->to.replaceMediaOf;
  
- 	auto caption = PrepareConfirmedFileCaption(history, session, file);
+ 	auto caption = PrepareConfirmedFileCaption(history, file->caption);
 +	if (!isEditing) {
 +		Tele::PrepareSentLinks(caption);
 +	}
@@ -71,10 +73,10 @@ index b9e294d86ff33ccccf6764fd309112819de4a01a..b1bb6ab0faf56e87670f198b0a5dca7c
  		session,
  		action,
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index f57196457c483b8959fbb0b3f76b8f7520d91891..a0e78d4aae6247e95d7acc87cf7daf5a0aced0bc 100644
+index ccddb87707679209d6c98e8fd89fa28ff81b9ed9..ab775b9abc1b14ad24c448de7676fe525cc20580 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_helper.h"
  #include "tele/tele_calcmula.h"
  #include "tele/tele_ghost.h"
@@ -82,7 +84,7 @@ index f57196457c483b8959fbb0b3f76b8f7520d91891..a0e78d4aae6247e95d7acc87cf7daf5a
  #include "tele/tele_secret_media.h"
  #include "tgw/tgw_storage.h"
  #include "ui/boxes/confirm_box.h"
-@@ -5017,6 +5018,7 @@ void ApiWrap::sendMessage(
+@@ -5179,6 +5180,7 @@ void ApiWrap::sendMessage(
  		history,
  		_session->user()).flags;
  	TextUtilities::PrepareForSending(left, prepareFlags);
@@ -111,10 +113,10 @@ index 361a01888b1e7b750305f40fb2a55343211a409a..cd53f405ddc48faf555884bc30f5a457
  		return;
  	}
 diff --git a/Telegram/SourceFiles/core/ui_integration.cpp b/Telegram/SourceFiles/core/ui_integration.cpp
-index 3fcc29e07e36de1c059b6e1a668d77de74543fd0..f6c77e62ff487867550bec372899bb1c98fb9380 100644
+index bba312fd10d6b0fef97f70bc2970b6bd5ae4d857..2ce4350fe6b11b254fd28570427ba384d9ed39d4 100644
 --- a/Telegram/SourceFiles/core/ui_integration.cpp
 +++ b/Telegram/SourceFiles/core/ui_integration.cpp
-@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "mainwindow.h"
  #include "base/unixtime.h"
  #include "tele/tele_app_links.h"
@@ -122,7 +124,7 @@ index 3fcc29e07e36de1c059b6e1a668d77de74543fd0..f6c77e62ff487867550bec372899bb1c
  #include "styles/style_chat_helpers.h"
  
  #include <QtCore/QDateTime>
-@@ -466,7 +467,7 @@ bool UiIntegration::handleUrlClick(
+@@ -465,7 +466,7 @@ bool UiIntegration::handleUrlClick(
  	// unless the url itself was given to us by the server for this login.
  	const auto url = context.value<ClickHandlerContext>().keepWebAuthTokens
  		? original

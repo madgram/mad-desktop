@@ -11,7 +11,7 @@ Subject: [PATCH] feat: copy the callback data of bot buttons
  4 files changed, 102 insertions(+), 3 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index cd25611a0c8b682ccdd95c6051d72cb810a55f5b..abed4386a7596d7d2fa4bac6e71a088808b2c87d 100644
+index 54ea857bb9c9a0ae9e7b89b5132f62b17b26d218..2566a52896b656cf818c542effded7fa7edffcdb 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -105,6 +105,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -22,7 +22,7 @@ index cd25611a0c8b682ccdd95c6051d72cb810a55f5b..abed4386a7596d7d2fa4bac6e71a0888
  #include "tele/tele_deleted.h"
  #include "tele/tele_edit_history.h"
  #include "tele/tele_ignored.h"
-@@ -3793,6 +3794,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3823,6 +3824,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  				HistoryView::CopyPostLink(controller, itemId, HistoryView::Context::History);
  			}, &st::menuIconLink);
  		}
@@ -34,18 +34,18 @@ index cd25611a0c8b682ccdd95c6051d72cb810a55f5b..abed4386a7596d7d2fa4bac6e71a0888
  			const auto about = tr::lng_sponsored_menu_revenued_about(tr::now);
  			const auto hasAbout = ranges::contains(
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 16441063c8ccda80b37ab6520129d4a84285acbe..772db488fdc1f3729e5ae377f6801eba2daa6863 100644
+index 4cf78899fbea3bd35bb3b96fefc685c849c7b385..ccc3ad83882d6b254dbd86caf5d41850cc78d9fd 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -84,6 +84,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "menu/menu_timecode_action.h"
- #include "settings/sections/settings_premium.h"
- #include "spellcheck/spellcheck_types.h"
+@@ -116,6 +116,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_peer_menu.h"
+ #include "window/window_peer_menu_contact.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_button_payload.h"
  #include "tele/tele_deleted.h"
  #include "tele/tele_edit_history.h"
  #include "tele/tele_secret_media.h"
-@@ -1957,6 +1958,10 @@ void FillContextMenuItems(
+@@ -2035,6 +2036,10 @@ void FillContextMenuItems(
  	}
  
  	AddCopyLinkAction(result, link);

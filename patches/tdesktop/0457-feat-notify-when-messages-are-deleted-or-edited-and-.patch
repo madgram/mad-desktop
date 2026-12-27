@@ -23,10 +23,10 @@ Subject: [PATCH] feat: notify when messages are deleted or edited and when
  create mode 100644 Telegram/SourceFiles/tele/tele_archive_notify.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 645877918314b19991cfa1d2bbf900d84e4afa53..3fefefd3b8789c9c81669ac0298d654e8b3c92fd 100644
+index 3aac6dd58fc0e0f4c1822621334083ce48cb8050..b0e57e7785730044a14503f8d82a666e8aae19da 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3099,6 +3099,8 @@ PRIVATE
+@@ -3191,6 +3191,8 @@ PRIVATE
      tele/tele_app_links.h
      tele/tele_app_links_box.cpp
      tele/tele_app_links_box.h
@@ -441,7 +441,7 @@ index ef671cadd5a3e3a3c41fb9b6fdee6e8b41233c5d..2d30d0365d0b056f5519a04ea27cdf92
  void KeptChatsItemsDeleted(const std::vector<not_null<HistoryItem*>> &items);
  
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 65b9fcbf3b701a731c7e609827a2e8ea999cd7a2..dd090d15ebd3eed0beac513df5a378fca6d5bbe0 100644
+index 32093c7648987b6936e66efe23684d6de8a12006..5274680a1eee4c9b1a678e23d2b2dcb8e4906a20 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -251,6 +251,9 @@ const char kOptionSilentByDefault[] = "tele-silent-by-default";
@@ -478,7 +478,7 @@ index 65b9fcbf3b701a731c7e609827a2e8ea999cd7a2..dd090d15ebd3eed0beac513df5a378fc
  base::options::toggle PeekLastSeenOption({
  	.id = kOptionPeekLastSeen,
  	.name = "Peek at hidden last seen",
-@@ -4310,6 +4330,18 @@ bool OfflineNotify() {
+@@ -4309,6 +4329,18 @@ bool OfflineNotify() {
  	return OfflineNotifyOption.value();
  }
  

@@ -21,6 +21,7 @@ PAGES = {
     "bots": "боты",
     "debug": "отладка",
     "server": "сервер",
+    "backup": "резервные копии",
     "updates": "обновления",
     "mad badges": "бейджи mad",
 }

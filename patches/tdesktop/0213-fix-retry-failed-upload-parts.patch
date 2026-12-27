@@ -5,18 +5,18 @@ Subject: [PATCH] fix: retry failed upload parts
 
 ---
  Telegram/CMakeLists.txt                       |  2 +
- Telegram/SourceFiles/storage/file_upload.cpp  | 37 +++++++-
+ Telegram/SourceFiles/storage/file_upload.cpp  | 79 ++++++++++++++++-
  .../SourceFiles/tele/tele_upload_retry.cpp    | 56 +++++++++++++
  Telegram/SourceFiles/tele/tele_upload_retry.h | 84 +++++++++++++++++++
- 4 files changed, 177 insertions(+), 2 deletions(-)
+ 4 files changed, 219 insertions(+), 2 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_upload_retry.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_upload_retry.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 92b3909e3aacfaeb083f3d2531defc66348ee08f..1e6ac6cc7f05b1a5db3533c4cf7fade7bc48e193 100644
+index a1bf3c7ce50728487401a786676edfe4c0a3d604..af5f0a9abb4412c266afe691923bf6735f8a636c 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3222,6 +3222,8 @@ PRIVATE
+@@ -3314,6 +3314,8 @@ PRIVATE
      tele/tele_unsorted_folder.h
      tele/tele_updater.cpp
      tele/tele_updater.h
@@ -26,34 +26,107 @@ index 92b3909e3aacfaeb083f3d2531defc66348ee08f..1e6ac6cc7f05b1a5db3533c4cf7fade7
      tele/tele_username_aliases.cpp
      tele/tele_username_aliases.h
 diff --git a/Telegram/SourceFiles/storage/file_upload.cpp b/Telegram/SourceFiles/storage/file_upload.cpp
-index ca4b0d9c9acc61fd9bf58c10b3bd47526b93d925..4d9b2e5f89b686346fedc1e90d96494529646648 100644
+index 8718447c6fef9823fee82463a1ee06d731386f08..16f9875ac93095c8eaf03f875d6371244391606c 100644
 --- a/Telegram/SourceFiles/storage/file_upload.cpp
 +++ b/Telegram/SourceFiles/storage/file_upload.cpp
-@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "api/api_editing.h"
- #include "api/api_send_progress.h"
- #include "apiwrap.h"
-+#include "base/call_delayed.h"
- #include "boxes/abstract_box.h"
- #include "boxes/premium_limits_box.h"
- #include "core/application.h"
-@@ -29,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "storage/storage_account.h"
+@@ -30,7 +30,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_folder_archive.h"
+ #include "ui/image/image_location_factory.h"
+ #include "ui/toast/toast.h"
++#include "base/call_delayed.h"
  #include "tele/tele_download_folders.h"
 +#include "tele/tele_upload_retry.h"
  #include "tele/tele_uploads.h"
- #include "ui/chat/attach/attach_prepare.h"
- #include "ui/image/image_location_factory.h"
-@@ -122,6 +124,7 @@ struct Uploader::Request {
+ 
+ #include <QtCore/QFileInfo>
+@@ -118,8 +120,11 @@ struct Uploader::Request {
+ 	int queued = 0;
+ 	uchar dcIndex = 0;
  	bool docPart = false;
- 	bool bigPart = false;
++	ushort part = 0;
++	bool bigPart = false;
  	bool nonPremiumDelayed = false;
+ 	bool floodDelayed = false;
 +	uchar retries = 0;
  };
  
  Uploader::Entry::Entry(
-@@ -1249,8 +1252,38 @@ void Uploader::finishFront() {
+@@ -750,6 +755,12 @@ std::optional<uchar> Uploader::chooseDcIndexForNextRequest(
+ }
+ 
+ Uploader::Entry *Uploader::chooseEntryForNextRequest() {
++	if (!_teleRetryParts.empty()) {
++		const auto itemId = _teleRetryParts.front().itemId;
++		const auto i = ranges::find(_queue, itemId, &Entry::itemId);
++		Assert(i != end(_queue));
++		return &*i;
++	}
+ 	if (::Tele::ParallelUploads()) {
+ 		return ::Tele::ChooseParallelUpload(_queue, _requests);
+ 	}
+@@ -768,6 +779,32 @@ Uploader::Entry *Uploader::chooseEntryForNextRequest() {
+ 
+ auto Uploader::sendPart(not_null<Entry*> entry, uchar dcIndex)
+ -> SendResult {
++	if (!_teleRetryParts.empty()
++		&& _teleRetryParts.front().itemId == entry->itemId) {
++		auto request = std::move(_teleRetryParts.front());
++		_teleRetryParts.erase(begin(_teleRetryParts));
++		const auto part = request.part;
++		const auto bytes = request.bytes;
++		request.dcIndex = dcIndex;
++		if (request.bigPart) {
++			sendPreparedRequest(MTPupload_SaveBigFilePart(
++				MTP_long(entry->file->id),
++				MTP_int(part),
++				MTP_int(entry->docPartsCount),
++				MTP_bytes(bytes)
++			), std::move(request));
++		} else {
++			const auto id = request.docPart
++				? entry->file->id
++				: entry->partsOfId;
++			sendPreparedRequest(MTPupload_SaveFilePart(
++				MTP_long(id),
++				MTP_int(part),
++				MTP_bytes(bytes)
++			), std::move(request));
++		}
++		return SendResult::Success;
++	}
+ 	return (entry->partsSent < entry->parts->size())
+ 		? sendSlicedPart(entry, dcIndex)
+ 		: sendDocPart(entry, dcIndex);
+@@ -817,6 +854,8 @@ auto Uploader::sendDocPart(not_null<Entry*> entry, uchar dcIndex)
+ 			.bytes = partBytes,
+ 			.dcIndex = dcIndex,
+ 			.docPart = true,
++			.part = ushort(part),
++			.bigPart = (entry->docSize > kUseBigFilesFrom),
+ 		});
+ 	};
+ 	if (entry->docSize > kUseBigFilesFrom) {
+@@ -856,6 +895,7 @@ auto Uploader::sendSlicedPart(not_null<Entry*> entry, uchar dcIndex)
+ 		.itemId = itemId,
+ 		.bytes = partBytes,
+ 		.dcIndex = dcIndex,
++		.part = ushort(index),
+ 	});
+ 	return SendResult::Success;
+ }
+@@ -938,6 +978,11 @@ void Uploader::cancelRequests(FullMsgId itemId) {
+ 		_api->request(requestId).cancel();
+ 		finishRequest(requestId);
+ 	}
++	_teleRetryParts.erase(ranges::remove(
++		_teleRetryParts,
++		itemId,
++		&Request::itemId
++	), end(_teleRetryParts));
+ }
+ 
+ void Uploader::cancelAllRequests() {
+@@ -1230,8 +1275,38 @@ void Uploader::finishFront() {
  }
  
  void Uploader::partFailed(const MTP::Error &error, mtpRequestId requestId) {
@@ -66,14 +139,14 @@ index ca4b0d9c9acc61fd9bf58c10b3bd47526b93d925..4d9b2e5f89b686346fedc1e90d964945
 +		const auto file = std::weak_ptr(i->file);
 +		const auto requeue = [&](Request &&request, crl::time delay) {
 +			if (!delay) {
-+				_pendingFromRemovedDcIndices.push_back(std::move(request));
++				_teleRetryParts.push_back(std::move(request));
 +				return;
 +			}
 +			base::call_delayed(delay, this, [=, request = std::move(request)](
 +					) mutable {
 +				const auto i = ranges::find(_queue, itemId, &Entry::itemId);
 +				if (i != end(_queue) && i->file == file.lock()) {
-+					_pendingFromRemovedDcIndices.push_back(std::move(request));
++					_teleRetryParts.push_back(std::move(request));
 +					maybeSend();
 +				}
 +			});
@@ -83,7 +156,7 @@ index ca4b0d9c9acc61fd9bf58c10b3bd47526b93d925..4d9b2e5f89b686346fedc1e90d964945
 +				std::move(request),
 +				error,
 +				_requests,
-+				_pendingFromRemovedDcIndices,
++				_teleRetryParts,
 +				requeue)) {
 +			maybeSend();
 +			return;

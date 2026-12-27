@@ -29,10 +29,10 @@ index bbf81a5a6c343f1776b9bc902ddf3fe2d4620265..e43acddc1a6d0556c03b594216d5e1c5
  		builder,
  		::Tele::kOptionGifVideo,
 diff --git a/Telegram/SourceFiles/storage/localimageloader.cpp b/Telegram/SourceFiles/storage/localimageloader.cpp
-index 18b0d1ca10b7755ac1f858ac35141a8d97ad12d7..a8689a62d2b723bfd6f4258ae9781470d1d3a316 100644
+index bf5f761729f080bc1a24a3d18bbf625d7974fa3d..93f6bb10773b368a81495e51e1a5bcb147702042 100644
 --- a/Telegram/SourceFiles/storage/localimageloader.cpp
 +++ b/Telegram/SourceFiles/storage/localimageloader.cpp
-@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_folder_archive.h"
  #include "storage/storage_media_prepare.h"
  #include "tele/tele_gif_video.h"
@@ -40,7 +40,7 @@ index 18b0d1ca10b7755ac1f858ac35141a8d97ad12d7..a8689a62d2b723bfd6f4258ae9781470
  #include "tele/tele_sticker_truth.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/attach/attach_prepare.h"
-@@ -202,7 +203,7 @@ struct PreparedFileThumbnail {
+@@ -186,7 +187,7 @@ struct PreparedFileThumbnail {
  	auto result = QByteArray();
  	QBuffer buffer(&result);
  	QImageWriter writer(&buffer, "JPEG");
@@ -50,7 +50,7 @@ index 18b0d1ca10b7755ac1f858ac35141a8d97ad12d7..a8689a62d2b723bfd6f4258ae9781470
  	writer.write(full);
  	buffer.close();
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 7dcf0039b95bc3fb388a2470b8251e9250f6c503..ab8793eef8801768085b0802faa1fcb8cab4dec9 100644
+index 2f98d8c9a9769fcf07c4a4a43988e3f8698498ef..e9f645a635abb306f3a98b26f867e66faee92c06 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -162,6 +162,7 @@ const char kOptionConfirmGifs[] = "tele-confirm-gifs";
@@ -61,7 +61,7 @@ index 7dcf0039b95bc3fb388a2470b8251e9250f6c503..ab8793eef8801768085b0802faa1fcb8
  const char kOptionGifVideo[] = "tele-gif-video";
  const char kOptionSilentVideoAs[] = "tele-silent-video-as";
  const char kOptionAudioVoice[] = "tele-audio-voice";
-@@ -1192,6 +1193,12 @@ base::options::toggle HdPhotosOption({
+@@ -1191,6 +1192,12 @@ base::options::toggle HdPhotosOption({
  	.defaultValue = true,
  });
  
@@ -74,7 +74,7 @@ index 7dcf0039b95bc3fb388a2470b8251e9250f6c503..ab8793eef8801768085b0802faa1fcb8
  base::options::toggle GifVideoOption({
  	.id = kOptionGifVideo,
  	.name = "Send GIFs as videos and videos as GIFs",
-@@ -2742,6 +2749,10 @@ bool HdPhotos() {
+@@ -2741,6 +2748,10 @@ bool HdPhotos() {
  	return HdPhotosOption.value();
  }
  

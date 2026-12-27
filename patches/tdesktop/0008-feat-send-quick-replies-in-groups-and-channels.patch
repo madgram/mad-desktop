@@ -18,10 +18,10 @@ Subject: [PATCH] feat: send quick replies in groups and channels
  create mode 100644 Telegram/SourceFiles/tele/tele_shortcuts.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index e4d1fbbeb0582f9241a86a35ea8576765d15789a..ab758a0e9c0676b785ed90b940df325f54bf461a 100644
+index 9cb377e113938274c6b291c8000d8d24b5c5ae70..19f4a76189973832ba18856b687cfa2b4e2c6801 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2911,6 +2911,8 @@ PRIVATE
+@@ -3003,6 +3003,8 @@ PRIVATE
      tele/tele_button_payload.h
      tele/tele_options.cpp
      tele/tele_options.h
@@ -31,10 +31,10 @@ index e4d1fbbeb0582f9241a86a35ea8576765d15789a..ab758a0e9c0676b785ed90b940df325f
      tele/tele_updater.h
  )
 diff --git a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
-index bff60a6ecece0b235e657770105cbd176de2fef5..367e5d466240cb2ad38fd26878509fb41268f67f 100644
+index eb642c0ab4f201d72b09c6317e32dc7a4e8cecff..fd5b017cc62772ed1d0b3fc585b72a571b9ddeaa 100644
 --- a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
-@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "media/clip/media_clip_reader.h"
  #include "menu/menu_send.h" // SendMenu::FillSendMenu
  #include "storage/storage_account.h"
@@ -42,7 +42,7 @@ index bff60a6ecece0b235e657770105cbd176de2fef5..367e5d466240cb2ad38fd26878509fb4
  #include "ui/effects/message_sending_animation_common.h"
  #include "ui/effects/path_shift_gradient.h"
  #include "ui/image/image.h"
-@@ -774,11 +775,18 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
+@@ -775,11 +776,18 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
  				}
  			}
  		}
@@ -65,7 +65,7 @@ index bff60a6ecece0b235e657770105cbd176de2fef5..367e5d466240cb2ad38fd26878509fb4
  			for (const auto &[id, shortcut] : shortcuts) {
  				const auto &name = shortcut.name;
  				if (shortcut.count < 1
-@@ -796,8 +804,8 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
+@@ -797,8 +805,8 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
  					.userpic = self->activeUserpicView(),
  				});
  			}
@@ -76,7 +76,7 @@ index bff60a6ecece0b235e657770105cbd176de2fef5..367e5d466240cb2ad38fd26878509fb4
  			}
  		}
  	}
-@@ -1401,7 +1409,7 @@ void FieldAutocomplete::Inner::paintRows(Painter &p, QRect clip) {
+@@ -1402,7 +1410,7 @@ void FieldAutocomplete::Inner::paintRows(QPainter &p, QRect clip) {
  			}
  
  			auto toHighlight = row.command;
@@ -85,7 +85,7 @@ index bff60a6ecece0b235e657770105cbd176de2fef5..367e5d466240cb2ad38fd26878509fb4
  				toHighlight += '@' + PrimaryUsername(user);
  			}
  			user->loadUserpic();
-@@ -1621,7 +1629,7 @@ bool FieldAutocomplete::Inner::chooseAtIndex(
+@@ -1622,7 +1630,7 @@ bool FieldAutocomplete::Inner::chooseAtIndex(
  			const auto &command = _brows->at(index).command;
  			const auto commandString = u"/%1%2"_q.arg(
  				command,
@@ -94,7 +94,7 @@ index bff60a6ecece0b235e657770105cbd176de2fef5..367e5d466240cb2ad38fd26878509fb4
  					? ('@' + PrimaryUsername(user))
  					: QString());
  			_botCommandChosen.fire({ user, commandString, method });
-@@ -2059,6 +2067,9 @@ void InitFieldAutocomplete(
+@@ -2060,6 +2068,9 @@ void InitFieldAutocomplete(
  	const auto shortcutMessages = (processShortcut != nullptr)
  		? &peer->owner().shortcutMessages()
  		: nullptr;
@@ -105,10 +105,10 @@ index bff60a6ecece0b235e657770105cbd176de2fef5..367e5d466240cb2ad38fd26878509fb4
  	) | rpl::on_next([=](FieldAutocomplete::BotCommandChosen data) {
  		if (!features().autocompleteCommands) {
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 67ec550766429556531a40ecb08edeceb9fde393..7b0d1a46412e932b6bcc731c8bb7a243e45bd6b6 100644
+index 65cc6aa3db03a95af8136f9bbcda686ae5c94d75..384cd66df61cfbc36cad438118d53cb7f82b48dd 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -171,6 +171,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -176,6 +176,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_common.h"
  #include "support/support_helper.h"
  #include "support/support_preload.h"
@@ -116,7 +116,7 @@ index 67ec550766429556531a40ecb08edeceb9fde393..7b0d1a46412e932b6bcc731c8bb7a243
  #include "tgw/tgw_scroll.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/report_box_graphics.h"
-@@ -2115,7 +2116,12 @@ void HistoryWidget::initFieldAutocomplete() {
+@@ -2147,7 +2148,12 @@ void HistoryWidget::initFieldAutocomplete() {
  				controller(),
  				PremiumFeature::QuickReplies);
  		} else if (shortcutId) {
@@ -131,10 +131,10 @@ index 67ec550766429556531a40ecb08edeceb9fde393..7b0d1a46412e932b6bcc731c8bb7a243
  			setFieldText(_field->getTextWithTagsPart(
  				_field->textCursor().position()));
 diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-index 7d2d1f5b612e51ab6647f53cf97d7ba7f5d6f01d..bcb71dfe2d599a008dd9e734b605ea9298c8e911 100644
+index c099a7a161bba238e04d41c0ae7d6e820dd32068..123394ad9a8db7e2ae91ea36e827b3c2bee6894e 100644
 --- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_autocomplete.h"
  #include "support/support_common.h"
  #include "support/support_preload.h"
@@ -142,7 +142,7 @@ index 7d2d1f5b612e51ab6647f53cf97d7ba7f5d6f01d..bcb71dfe2d599a008dd9e734b605ea92
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_style.h"
  #include "ui/chat/choose_theme_controller.h"
-@@ -417,7 +418,12 @@ ChatWidget::ChatWidget(
+@@ -404,7 +405,12 @@ ChatWidget::ChatWidget(
  					controller,
  					PremiumFeature::QuickReplies);
  			} else if (shortcutId) {

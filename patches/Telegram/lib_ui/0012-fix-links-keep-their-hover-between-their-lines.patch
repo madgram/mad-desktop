@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 24 Nov 2026 19:30:03 +0300
+Subject: [PATCH] fix: links keep their hover between their lines
+
+---
+ ui/text/text.cpp | 41 ++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 38 insertions(+), 3 deletions(-)
+
+diff --git a/ui/text/text.cpp b/ui/text/text.cpp
+index 6e3630603552081a03ed4894ad568099300da9cb..f821ab69aa31c065e80f6392387a1a74068cf449 100644
+--- a/ui/text/text.cpp
++++ b/ui/text/text.cpp
+@@ -114,6 +114,40 @@ bool IsParagraphSeparator(QChar ch) {
+ 		&& (lineStartBlockHint == int(blocks.size()) - 1);
+ }
+ 
++[[nodiscard]] StateResult StateBridgingLineGaps(
++		const String &text,
++		QPoint point,
++		const GeometryDescriptor &geometry,
++		StateRequest request) {
++	auto result = Renderer(text).getState(point, geometry, request);
++	if (result.link
++		|| !(request.flags & StateRequest::Flag::LookupLink)) {
++		return result;
++	}
++	const auto half = text.lineHeight() / 2;
++	if (half <= 0 || point.y() < half) {
++		return result;
++	}
++	auto linkOnly = request;
++	linkOnly.flags = StateRequest::Flag::LookupLink
++		| (request.flags & StateRequest::Flag::BreakEverywhere);
++	const auto above = Renderer(text).getState(
++		point - QPoint(0, half),
++		geometry,
++		linkOnly).link;
++	if (!above) {
++		return result;
++	}
++	const auto below = Renderer(text).getState(
++		point + QPoint(0, half),
++		geometry,
++		linkOnly).link;
++	if (below == above) {
++		result.link = above;
++	}
++	return result;
++}
++
+ } // namespace
+ } // namespace Ui::Text
+ 
+@@ -1135,7 +1169,7 @@ StateResult String::getState(
+ 		QPoint point,
+ 		GeometryDescriptor geometry,
+ 		StateRequest request) const {
+-	return Renderer(*this).getState(point, std::move(geometry), request);
++	return StateBridgingLineGaps(*this, point, geometry, request);
+ }
+ 
+ std::vector<QRect> String::countHighlightRects(
+@@ -1289,7 +1323,8 @@ StateResult String::getState(QPoint point, int width, StateRequest request) cons
+ 	if (isEmpty()) {
+ 		return {};
+ 	}
+-	return Renderer(*this).getState(
++	return StateBridgingLineGaps(
++		*this,
+ 		point,
+ 		SimpleGeometry(width, 0, 0, false),
+ 		request);
+@@ -1303,7 +1338,7 @@ StateResult String::getStateElided(QPoint point, int width, StateRequestElided r
+ 	if (isEmpty()) {
+ 		return {};
+ 	}
+-	return Renderer(*this).getState(point, SimpleGeometry(
++	return StateBridgingLineGaps(*this, point, SimpleGeometry(
+ 		width,
+ 		request.lines,
+ 		request.removeFromEnd,

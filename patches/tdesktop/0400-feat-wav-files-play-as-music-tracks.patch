@@ -22,10 +22,10 @@ Subject: [PATCH] feat: wav files play as music tracks
  create mode 100644 Telegram/SourceFiles/tele/tele_wav_music.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 1a3f6eaa93791ef4c434d5dbb119810b83a55bf9..8f825fa28dcb393f8c2abcdd4d23a32d113587cd 100644
+index 38e25d0e6918da2afb51651a349c605d73f6a7ae..2c660b8aee54f655fd0af02bd8a9731836d6471f 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2930,6 +2930,8 @@ PRIVATE
+@@ -3022,6 +3022,8 @@ PRIVATE
      tele/tele_mad_badge_card.h
      tele/tele_single_paths.cpp
      tele/tele_single_paths.h
@@ -48,10 +48,10 @@ index 014ef0576102358b17ec8274662a84ecbb8751ce..a83ea3a1ca959e79e32686fcef288025
 +  "WAV files are sent and shown as tracks in the player. Files already loaded change after a restart.": "WAV-файлы отправляются и показываются треками в плеере. Уже загруженные файлы поменяются после перезапуска."
  }
 diff --git a/Telegram/SourceFiles/data/data_document.cpp b/Telegram/SourceFiles/data/data_document.cpp
-index e9007ff3018b4c6e7fcd99d57f502b9a6c96da8c..5a36beb559cfe84faa9fb9ccfe00d417908ca1e2 100644
+index 5dff439d981ad3dba795b7c1276fceab1361e020..f72387cda846b63df2c7aa0770736c39314d4919 100644
 --- a/Telegram/SourceFiles/data/data_document.cpp
 +++ b/Telegram/SourceFiles/data/data_document.cpp
-@@ -42,7 +42,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -41,7 +41,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_download_folders.h"
  #include "tele/tele_download_paths.h"
  #include "tele/secret/secret_chats.h"
@@ -61,7 +61,7 @@ index e9007ff3018b4c6e7fcd99d57f502b9a6c96da8c..5a36beb559cfe84faa9fb9ccfe00d417
  #include "test/test_transfer.h"
  #include "ui/boxes/confirm_box.h"
  #include "window/window_session_controller.h"
-@@ -535,6 +537,13 @@ void DocumentData::setattributes(
+@@ -539,6 +541,13 @@ void DocumentData::setattributes(
  		_additional = nullptr;
  	}
  
@@ -76,10 +76,10 @@ index e9007ff3018b4c6e7fcd99d57f502b9a6c96da8c..5a36beb559cfe84faa9fb9ccfe00d417
  		using Type = Core::NameType;
  		if (type == VideoDocument
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_document.cpp b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
-index 2f103dbb588d308853a4079d62a4747f61e523a4..49b45dd1381a61001eaacc8a338598b3198302de 100644
+index 85e56b7a1a2bd4a8a4a521965f44cda21edfae9b..4acbd6030d077d090a0ed42c56b51e4e6bf94895 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_document.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_document.cpp
-@@ -1656,7 +1656,7 @@ int Document::thumbedLinkMaxWidth() const {
+@@ -1737,7 +1737,7 @@ int Document::thumbedLinkMaxWidth() const {
  }
  
  void Document::setStatusSize(int64 newSize, TimeId realDuration) const {
@@ -104,10 +104,10 @@ index 23be7bf018c028347d22ebc48ec7c2f36d9e9cf4..01dbee7961d2c660ecf64f6d50d9fcef
  	AddGroupTitle(builder, u"Sponsored"_q);
  	AddOptionToggle(builder, ::Tele::kOptionHideSponsored);
 diff --git a/Telegram/SourceFiles/storage/localimageloader.cpp b/Telegram/SourceFiles/storage/localimageloader.cpp
-index 66bc88d5f62c8f6a852f1bf11ee48e06ff589c67..c44c66afcf9eb97bef382a7cad0deeaf41abfa82 100644
+index e333c734f5434b2ba5129e4d20c7ab50e9e7920c..2d94292ec411647b4833c409dc07d73165425972 100644
 --- a/Telegram/SourceFiles/storage/localimageloader.cpp
 +++ b/Telegram/SourceFiles/storage/localimageloader.cpp
-@@ -39,9 +39,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -36,9 +36,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_folder_archive.h"
  #include "storage/storage_media_prepare.h"
  #include "tele/tele_gif_video.h"
@@ -119,7 +119,7 @@ index 66bc88d5f62c8f6a852f1bf11ee48e06ff589c67..c44c66afcf9eb97bef382a7cad0deeaf
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/attach/attach_prepare.h"
  #include "ui/image/image_prepare.h"
-@@ -612,7 +614,9 @@ bool FileLoadTask::CheckForSong(
+@@ -613,7 +615,9 @@ bool FileLoadTask::CheckForSong(
  			filepath,
  			result->filemime,
  			mimes,
@@ -131,7 +131,7 @@ index 66bc88d5f62c8f6a852f1bf11ee48e06ff589c67..c44c66afcf9eb97bef382a7cad0deeaf
  	}
  
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 29ee76e2625b58b293cfb065ca88cd6d9f12e73c..e3b3abaad0e46089b4156bb4bc0be1fe7b433bdc 100644
+index 64d96b2a6963db1e5c40fd7dcd752444200e308f..3b8fc1de09aafef9136cb2a80da73a8e2439567b 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -143,6 +143,7 @@ const char kOptionDeletedReply[] = "tele-deleted-reply";
@@ -157,7 +157,7 @@ index 29ee76e2625b58b293cfb065ca88cd6d9f12e73c..e3b3abaad0e46089b4156bb4bc0be1fe
  base::options::toggle RevealSpoilersPrivateOption({
  	.id = kOptionRevealSpoilersPrivate,
  	.name = "In private chats",
-@@ -3193,6 +3202,10 @@ bool RevealSpoilers() {
+@@ -3192,6 +3201,10 @@ bool RevealSpoilers() {
  	return RevealSpoilersOption.value();
  }
  

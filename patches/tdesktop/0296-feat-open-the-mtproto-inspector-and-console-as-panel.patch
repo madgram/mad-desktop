@@ -11,7 +11,7 @@ Subject: [PATCH] feat: open the mtproto inspector and console as panels
  4 files changed, 182 insertions(+), 135 deletions(-)
 
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index 82356f4429794f3b423ad2122164af132576bfa9..15e25c30e1cc79c63d3f57d3d11462a5c2afcb1f 100644
+index 2c4c504c83d7d1cfe61db8e5f6b83909862dfba0..ba95dadd10eaeb865f2fe08dfadff8551d196070 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
 @@ -117,6 +117,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -22,7 +22,7 @@ index 82356f4429794f3b423ad2122164af132576bfa9..15e25c30e1cc79c63d3f57d3d11462a5
  #include "tele/tele_counters.h"
  #include "tele/tele_bubble_padding.h"
  #include "tele/tele_freeze_watchdog.h"
-@@ -1998,7 +1999,8 @@ bool Application::closeActiveWindow() {
+@@ -2023,7 +2024,8 @@ bool Application::closeActiveWindow() {
  		|| Iv::Editor::CloseActiveWindow()
  		|| calls().closeCurrentActiveCall()
  		|| (_savedWindows && _savedWindows->closeActiveShell())
@@ -32,7 +32,7 @@ index 82356f4429794f3b423ad2122164af132576bfa9..15e25c30e1cc79c63d3f57d3d11462a5
  		return true;
  	} else if (const auto window = activeWindow()) {
  		if (window->widget()->isActive()) {
-@@ -2016,7 +2018,8 @@ bool Application::minimizeActiveWindow() {
+@@ -2041,7 +2043,8 @@ bool Application::minimizeActiveWindow() {
  	} else if (_iv->minimizeActive()
  		|| Iv::Editor::MinimizeActiveWindow()
  		|| calls().minimizeCurrentActiveCall()

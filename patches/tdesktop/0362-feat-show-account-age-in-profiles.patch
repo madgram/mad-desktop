@@ -18,10 +18,10 @@ Subject: [PATCH] feat: show account age in profiles
  create mode 100644 Telegram/SourceFiles/tele/tele_account_age.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 5702f0782a9f7d28a49e9a5578412d7da6b0a5cc..f608a30e71a3c03eaa07dd451128428f8e37acbd 100644
+index 68def2ef5f985cf7ac6669c6cd17e300511f914a..0ff151394df75c0a665651d892530c7f68639b9c 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3030,6 +3030,8 @@ PRIVATE
+@@ -3122,6 +3122,8 @@ PRIVATE
      tele/secret/secret_vault.h
      tele/secret/secret_viewer.cpp
      tele/secret/secret_viewer.h
@@ -45,7 +45,7 @@ index 342f3c76d6f6fd4a0d8797531a357a2b93c74b4e..8f0da45956ed6fc95193611a3434a42c
    "Accounts, sessions, drafts and cached tele server data are never exported.": "Аккаунты, сеансы, черновики и кеш данных сервера mad не экспортируются.",
    "Act as you: %1.": "Действовать от твоего имени: %1.",
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index eaf2db0988495af984eb898c84231899eeab333a..5d2d5eeac79194a6ce388fad58c1434ba8ca1c59 100644
+index 4642783e4e58be9aff55bbea1048424354e289c4..cfc1871d7690070b97862c0f54d70f1a0a6f04cf 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 @@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -56,7 +56,7 @@ index eaf2db0988495af984eb898c84231899eeab333a..5d2d5eeac79194a6ce388fad58c1434b
  #include "tele/tele_birthdays.h"
  #include "tele/tele_communities.h"
  #include "tele/tele_local_names.h"
-@@ -1902,6 +1903,10 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1901,6 +1902,10 @@ BlockPart DetailsFiller::makeInfo() {
  				QString()).text,
  			_peer,
  			controller);
@@ -184,7 +184,7 @@ index 0000000000000000000000000000000000000000..722d50f1c962b9a8d2cb82790c947eb4
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 32be71cacd1738bcae2d59c6f47a21cc4e4b8793..2c4a18def67c6eb16eda30570c2b7b439b2082e7 100644
+index 833bca5e067b09f013fb656587e34898b44ba4c9..d8efbf3e26d55a4baa35f454ffe198928e0ecd02 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -109,6 +109,7 @@ const char kOptionPeerIdsWithoutSpaces[] = "tele-peer-ids-without-spaces";
@@ -208,7 +208,7 @@ index 32be71cacd1738bcae2d59c6f47a21cc4e4b8793..2c4a18def67c6eb16eda30570c2b7b43
  base::options::toggle MergeIdDcOption({
  	.id = kOptionMergeIdDc,
  	.name = "ID and DC in one row",
-@@ -2714,6 +2721,16 @@ rpl::producer<bool> ShowDcValue() {
+@@ -2713,6 +2720,16 @@ rpl::producer<bool> ShowDcValue() {
  	});
  }
  

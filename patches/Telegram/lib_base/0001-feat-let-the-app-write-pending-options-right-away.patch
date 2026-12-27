@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 6 Dec 2026 02:47:40 +0300
+Subject: [PATCH] feat: let the app write pending options right away
+
+---
+ base/options.cpp | 4 ++++
+ base/options.h   | 1 +
+ 2 files changed, 5 insertions(+)
+
+diff --git a/base/options.cpp b/base/options.cpp
+index 83a8a91d83e8c07f5a8911dda2a9e6faa387e1b4..a4da3f61739a834698196def371b936eb03c9cc2 100644
+--- a/base/options.cpp
++++ b/base/options.cpp
+@@ -328,4 +328,8 @@ void init(const QString &path) {
+ 	}
+ }
+ 
++void flush() {
++	details::Write();
++}
++
+ } // namespace base::options
+diff --git a/base/options.h b/base/options.h
+index 1a24e1eeca6d0cc67dffaf2ef7aeb91304999698..138c3a89df121b9b5cd5e7430a6192f63859f681 100644
+--- a/base/options.h
++++ b/base/options.h
+@@ -143,5 +143,6 @@ template <typename Type>
+ [[nodiscard]] bool deserialize(const QString &json);
+ void reset();
+ void init(const QString &path);
++void flush();
+ 
+ } // namespace base::options

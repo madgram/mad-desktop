@@ -20,10 +20,10 @@ Subject: [PATCH] feat: names only you see for groups and channels
  create mode 100644 Telegram/SourceFiles/tele/tele_local_chat_names.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index d79d201abb8402b90c6642aea5284f99b4256119..e564a9b0232edccafb8cd9417b8fd769c90a7c9b 100644
+index 7a9819b52ab822d6438718f939cbf97f1aec18c8..25863148a6e86e8ac6b2ff1eb223981a5f363619 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3576,6 +3576,8 @@ PRIVATE
+@@ -3668,6 +3668,8 @@ PRIVATE
      tele/tele_linked_activity.h
      tele/tele_name_history.cpp
      tele/tele_name_history.h
@@ -47,7 +47,7 @@ index 6304286d5edfa28eb02e2b0c3e5b68efc2203fe3..f8570cab50117f60eb2b54ee98e1c6d4
 +  "Not for chats where you can edit the info.": "Кроме чатов, где вы можете менять информацию."
  }
 diff --git a/Telegram/SourceFiles/data/data_channel.cpp b/Telegram/SourceFiles/data/data_channel.cpp
-index c542f25d27b590715344771be2ad18d148c0d5bc..f8c6dd4340b0f0796b929791360da4967bc23dd5 100644
+index 96e619adb57204a51c2ed670f862d28afe62265e..ffc6dade091f57e4fd197396ac7e252a58bf2f27 100644
 --- a/Telegram/SourceFiles/data/data_channel.cpp
 +++ b/Telegram/SourceFiles/data/data_channel.cpp
 @@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -467,7 +467,7 @@ index afb1171dfaaa232f3f0371d500b6012d955340d3..c9273a656da825d934175f9e2fa230f0
  	if (!user || user->isSelf() || !LocalNameMenu()) {
  		return;
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index e935d366839dd8dc0e7c00e3b0c51f1411135ad9..12219adb1d89fc46484b5f4426d55890414b3cec 100644
+index 0be44d4144d8702a5609fa415ddf36536c8aef55..610092594e5c5f3cb66b5fb67f3487488d7dad91 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -328,6 +328,8 @@ const char kOptionLinkRewrites[] = "tele-link-rewrites";
@@ -479,7 +479,7 @@ index e935d366839dd8dc0e7c00e3b0c51f1411135ad9..12219adb1d89fc46484b5f4426d55890
  const char kOptionAppIcon[] = "tele-app-icon";
  const char kOptionTrayIcon[] = "tele-tray-icon";
  const char kOptionLocalDrafts[] = "tele-local-drafts";
-@@ -2427,6 +2429,17 @@ base::options::option<QString> LocalNamesOption({
+@@ -2426,6 +2428,17 @@ base::options::option<QString> LocalNamesOption({
  	.description = "Only you see them, set in a user's menu.",
  });
  
@@ -497,7 +497,7 @@ index e935d366839dd8dc0e7c00e3b0c51f1411135ad9..12219adb1d89fc46484b5f4426d55890
  base::options::toggle LocalNameMenuOption({
  	.id = kOptionLocalNameMenu,
  	.name = "Name item in chat menus",
-@@ -5111,6 +5124,24 @@ rpl::producer<QString> LocalNamesValue() {
+@@ -5110,6 +5123,24 @@ rpl::producer<QString> LocalNamesValue() {
  	});
  }
  

@@ -13,10 +13,10 @@ Subject: [PATCH] fix: say why a download couldn't be saved
  6 files changed, 126 insertions(+), 17 deletions(-)
 
 diff --git a/Telegram/SourceFiles/data/data_document.cpp b/Telegram/SourceFiles/data/data_document.cpp
-index d980a1c8ccf4df2941c4ece110dc9d9d4da3b781..7a1126db7e4824b9b8d7c788f52d06b6c1228cff 100644
+index 9baba6c6d1493c34bc0b72ebf8c483ad59e660c4..c3890369a576c27bece9250e824eb5e90f7f7fe5 100644
 --- a/Telegram/SourceFiles/data/data_document.cpp
 +++ b/Telegram/SourceFiles/data/data_document.cpp
-@@ -1367,7 +1367,9 @@ void DocumentData::handleLoaderUpdates() {
+@@ -1366,7 +1366,9 @@ void DocumentData::handleLoaderUpdates() {
  		_owner->documentLoadProgress(this);
  	}, [=](FileLoader::Error error) {
  		using FailureReason = FileLoader::FailureReason;
@@ -27,7 +27,7 @@ index d980a1c8ccf4df2941c4ece110dc9d9d4da3b781..7a1126db7e4824b9b8d7c788f52d06b6
  			const auto origin = _loader->fileOrigin();
  			const auto failedFileName = _loader->fileName();
  			const auto retry = [=] {
-@@ -1378,22 +1380,6 @@ void DocumentData::handleLoaderUpdates() {
+@@ -1377,22 +1379,6 @@ void DocumentData::handleLoaderUpdates() {
  				tr::lng_download_finish_failed(),
  				crl::guard(&session(), retry)
  			}));
@@ -51,10 +51,10 @@ index d980a1c8ccf4df2941c4ece110dc9d9d4da3b781..7a1126db7e4824b9b8d7c788f52d06b6
  		finishLoad();
  		status = FileDownloadFailed;
 diff --git a/Telegram/SourceFiles/storage/file_download.cpp b/Telegram/SourceFiles/storage/file_download.cpp
-index 7749d1953251830ccc57d44fc747439e7f634461..df4ceabd77bb60eea5cf5a41d54104ab8aec5fd0 100644
+index d1a2042a8541af04a76a0ef174d9d9df18ca1f99..6099ee9537187aed7d88c53b36162ab579e2b63b 100644
 --- a/Telegram/SourceFiles/storage/file_download.cpp
 +++ b/Telegram/SourceFiles/storage/file_download.cpp
-@@ -349,6 +349,9 @@ void FileLoader::cancel() {
+@@ -391,6 +391,9 @@ void FileLoader::cancel() {
  }
  
  void FileLoader::cancel(FailureReason fail) {

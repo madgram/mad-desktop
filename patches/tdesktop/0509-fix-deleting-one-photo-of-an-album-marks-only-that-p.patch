@@ -1,0 +1,246 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 5 Dec 2026 22:48:53 +0300
+Subject: [PATCH] fix: deleting one photo of an album marks only that photo as
+ deleted
+
+---
+ .../view/media/history_view_media_grouped.cpp |   6 ++
+ Telegram/SourceFiles/tele/tele_deleted.cpp    | 100 ++++++++++++++++--
+ Telegram/SourceFiles/tele/tele_deleted.h      |  18 ++++
+ 3 files changed, 113 insertions(+), 11 deletions(-)
+
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_grouped.cpp b/Telegram/SourceFiles/history/view/media/history_view_media_grouped.cpp
+index e1085a2a9248191dfffa48ef125a204680976adc..a3ca542f313942acbe63efe05d4c3aa7af5f03f6 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_media_grouped.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_media_grouped.cpp
+@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "layout/layout_selection.h"
+ #include "media/streaming/media_streaming_utility.h"
+ #include "storage/storage_shared_media.h"
++#include "tele/tele_deleted.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/chat/message_bubble.h"
+ #include "ui/grouped_layout.h"
+@@ -440,6 +441,7 @@ void GroupedMedia::draw(QPainter &p, const PaintContext &context) const {
+ 		if (!part.cache.isNull()) {
+ 			wasCache = true;
+ 		}
++		const auto deleted = Tele::DeletedPartFade(p, part.item);
+ 		part.content->drawGrouped(
+ 			p,
+ 			partContext,
+@@ -449,6 +451,10 @@ void GroupedMedia::draw(QPainter &p, const PaintContext &context) const {
+ 			highlightOpacity,
+ 			&part.cacheKey,
+ 			&part.cache);
++		Tele::PaintDeletedPartIcon(
++			p,
++			part.item,
++			part.geometry.translated(0, groupPadding.top()));
+ 		if (!part.cache.isNull()) {
+ 			nowCache = true;
+ 		}
+diff --git a/Telegram/SourceFiles/tele/tele_deleted.cpp b/Telegram/SourceFiles/tele/tele_deleted.cpp
+index 7a2d038d01c36d768c06644cbeb86da1c84e94cd..1f235d9e6c9672d41f209e62777a57591b5af641 100644
+--- a/Telegram/SourceFiles/tele/tele_deleted.cpp
++++ b/Telegram/SourceFiles/tele/tele_deleted.cpp
+@@ -4,6 +4,7 @@
+ #include "data/data_histories.h"
+ #include "data/data_forum.h"
+ #include "data/data_forum_topic.h"
++#include "data/data_groups.h"
+ #include "data/data_media_types.h"
+ #include "data/data_session.h"
+ #include "data/data_user.h"
+@@ -59,11 +60,27 @@ struct State {
+ 	return state;
+ }
+ 
++[[nodiscard]] const Data::Group *FindGroup(
++		not_null<const HistoryItem*> item) {
++	return item->history()->owner().groups().find(item);
++}
++
++void RefreshViews(not_null<const HistoryItem*> item) {
++	const auto owner = &item->history()->owner();
++	owner->requestItemViewRefresh(item);
++	if (const auto group = FindGroup(item)) {
++		const auto leader = group->items.front();
++		if (leader != item) {
++			owner->requestItemViewRefresh(leader);
++		}
++	}
++}
++
+ void RefreshAll() {
+ 	for (const auto &[session, histories] : Get().sessions) {
+ 		for (const auto &[history, items] : histories) {
+ 			for (const auto &[id, item] : items) {
+-				session->data().requestItemViewRefresh(item);
++				RefreshViews(item);
+ 			}
+ 		}
+ 	}
+@@ -240,6 +257,23 @@ void Forget(
+ 	return KeptWithChat(item) && InKeptThread(item);
+ }
+ 
++[[nodiscard]] bool MarkedDeleted(not_null<const HistoryItem*> item) {
++	return IsKeptDeleted(item) && !HidesDeletedMark(item);
++}
++
++[[nodiscard]] bool WholeDeleted(not_null<const HistoryItem*> item) {
++	if (const auto group = FindGroup(item)) {
++		return ranges::all_of(group->items, [](not_null<HistoryItem*> part) {
++			return MarkedDeleted(part);
++		});
++	}
++	return MarkedDeleted(item);
++}
++
++[[nodiscard]] bool PartDeleted(not_null<const HistoryItem*> item) {
++	return MarkedDeleted(item) && !WholeDeleted(item);
++}
++
+ [[nodiscard]] bool Keepable(not_null<HistoryItem*> item) {
+ 	const auto media = item->media();
+ 	return item->isRegular()
+@@ -321,7 +355,7 @@ void Keep(
+ 		if (item->isPinned()) {
+ 			item->setIsPinned(false);
+ 		}
+-		item->history()->owner().requestItemViewRefresh(item);
++		RefreshViews(item);
+ 		histories.emplace(item->history());
+ 	}
+ 	for (const auto &history : histories) {
+@@ -398,7 +432,7 @@ void MarkKeptWithChat(
+ 	for (const auto &item : marked) {
+ 		set.emplace(item->id);
+ 		MarkKeptDeletedWithChat(session, item->fullId());
+-		history->owner().requestItemViewRefresh(item);
++		RefreshViews(item);
+ 	}
+ 	Get().changes.fire_copy(history);
+ }
+@@ -428,7 +462,7 @@ void UnkeepDeleted(not_null<HistoryItem*> item) {
+ 		return;
+ 	}
+ 	Forget(&item->history()->session(), item);
+-	item->history()->owner().requestItemViewRefresh(item);
++	RefreshViews(item);
+ }
+ 
+ bool IsKeptDeleted(not_null<const HistoryItem*> item) {
+@@ -483,9 +517,7 @@ std::optional<HistoryItem*> LastListedMessage(
+ }
+ 
+ bool DeletedIconShown(not_null<const HistoryItem*> item) {
+-	return DeletedTrashIcon()
+-		&& IsKeptDeleted(item)
+-		&& !HidesDeletedMark(item);
++	return DeletedTrashIcon() && WholeDeleted(item);
+ }
+ 
+ int DeletedIconWidth() {
+@@ -697,7 +729,7 @@ void RefreshKeptWithChat(not_null<History*> history) {
+ 		}
+ 	}
+ 	for (const auto &item : items) {
+-		history->owner().requestItemViewRefresh(item);
++		RefreshViews(item);
+ 	}
+ }
+ 
+@@ -709,9 +741,7 @@ DeletedFade::DeletedFade(
+ 		QPainter &p,
+ 		not_null<const HistoryView::Element*> view) {
+ 	const auto item = view->data();
+-	if ((!DeletedTrashIcon()
+-			&& IsKeptDeleted(item)
+-			&& !HidesDeletedMark(item))
++	if ((!DeletedTrashIcon() && WholeDeleted(item))
+ 		|| IsFadedDraftItem(item)) {
+ 		_painter = &p;
+ 		_opacity = p.opacity();
+@@ -725,4 +755,52 @@ DeletedFade::~DeletedFade() {
+ 	}
+ }
+ 
++DeletedPartFade::DeletedPartFade(
++		QPainter &p,
++		not_null<const HistoryItem*> item) {
++	if (!DeletedTrashIcon() && PartDeleted(item)) {
++		_painter = &p;
++		_opacity = p.opacity();
++		p.setOpacity(_opacity * kFadeOpacity);
++	}
++}
++
++DeletedPartFade::~DeletedPartFade() {
++	if (_painter) {
++		_painter->setOpacity(_opacity);
++	}
++}
++
++void PaintDeletedPartIcon(
++		QPainter &p,
++		not_null<const HistoryItem*> item,
++		QRect geometry) {
++	if (!DeletedTrashIcon() || !PartDeleted(item)) {
++		return;
++	}
++	const auto padding = st::msgDateImgPadding;
++	const auto size = IconSize();
++	const auto badge = QRect(
++		(geometry.x()
++			+ geometry.width()
++			- st::msgDateImgDelta
++			- size
++			- padding.x() * 2),
++		geometry.y() + st::msgDateImgDelta,
++		size + padding.x() * 2,
++		st::msgDateFont->height + padding.y() * 2);
++	{
++		auto hq = PainterHighQualityEnabler(p);
++		p.setPen(Qt::NoPen);
++		p.setBrush(st::msgDateImgBg);
++		const auto radius = badge.height() / 2.;
++		p.drawRoundedRect(badge, radius, radius);
++	}
++	p.setPen(st::msgDateImgFg);
++	PaintDeletedIcon(
++		p,
++		badge.x() + padding.x() + DeletedIconWidth(),
++		badge.y() + padding.y());
++}
++
+ } // namespace Tele
+diff --git a/Telegram/SourceFiles/tele/tele_deleted.h b/Telegram/SourceFiles/tele/tele_deleted.h
+index bcc9b2886dc5078e9e4c2bd4bb12ac021024bfe2..786884399874194b930f99fe668790de26afd5b2 100644
+--- a/Telegram/SourceFiles/tele/tele_deleted.h
++++ b/Telegram/SourceFiles/tele/tele_deleted.h
+@@ -71,4 +71,22 @@ private:
+ 
+ };
+ 
++class DeletedPartFade final {
++public:
++	DeletedPartFade(QPainter &p, not_null<const HistoryItem*> item);
++	DeletedPartFade(const DeletedPartFade &) = delete;
++	DeletedPartFade &operator=(const DeletedPartFade &) = delete;
++	~DeletedPartFade();
++
++private:
++	QPainter *_painter = nullptr;
++	float64 _opacity = 1.;
++
++};
++
++void PaintDeletedPartIcon(
++	QPainter &p,
++	not_null<const HistoryItem*> item,
++	QRect geometry);
++
+ } // namespace Tele

@@ -9,10 +9,10 @@ Subject: [PATCH] fix: show member ranks without scrolling
  2 files changed, 12 insertions(+), 23 deletions(-)
 
 diff --git a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
-index d3c52d1151a68970b61d982740fe9fbb7c72725f..550d829d318eb9eee5f893e3f3d628004831e662 100644
+index c37a7bdeff7f01079d0006d04bb033eb53ac87c9..847c7fd9a8cc684c65e0d6031d3e47feedacf0a5 100644
 --- a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
 +++ b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
-@@ -753,6 +753,9 @@ void ParticipantsAdditionalData::fillFromChannel(
+@@ -749,6 +749,9 @@ void ParticipantsAdditionalData::fillFromChannel(
  		const auto admin = information->lastAdmins.find(user);
  		const auto rank = information->memberRanks.find(peerToUser(user->id));
  		const auto restricted = information->lastRestricted.find(user);
@@ -22,7 +22,7 @@ index d3c52d1151a68970b61d982740fe9fbb7c72725f..550d829d318eb9eee5f893e3f3d62800
  		if (admin != information->lastAdmins.cend()) {
  			_restrictedRights.erase(user);
  			_kicked.erase(user);
-@@ -763,10 +766,6 @@ void ParticipantsAdditionalData::fillFromChannel(
+@@ -759,10 +762,6 @@ void ParticipantsAdditionalData::fillFromChannel(
  				_adminCanEdit.erase(user);
  			}
  			_adminRights.emplace(user, admin->second.rights);
@@ -33,7 +33,7 @@ index d3c52d1151a68970b61d982740fe9fbb7c72725f..550d829d318eb9eee5f893e3f3d62800
  		} else if (restricted != information->lastRestricted.cend()) {
  			_adminRights.erase(user);
  			_adminCanEdit.erase(user);
-@@ -1782,8 +1781,9 @@ void ParticipantsBoxController::loadMoreRows() {
+@@ -1778,8 +1777,9 @@ void ParticipantsBoxController::loadMoreRows() {
  	}
  
  	const auto channel = _peer->asChannel();
@@ -45,7 +45,7 @@ index d3c52d1151a68970b61d982740fe9fbb7c72725f..550d829d318eb9eee5f893e3f3d62800
  	}
  
  	const auto filter = [&] {
-@@ -1872,14 +1872,14 @@ void ParticipantsBoxController::refreshDescription() {
+@@ -1868,14 +1868,14 @@ void ParticipantsBoxController::refreshDescription() {
  		: tr::lng_blocked_list_not_found(tr::now));
  }
  
@@ -63,7 +63,7 @@ index d3c52d1151a68970b61d982740fe9fbb7c72725f..550d829d318eb9eee5f893e3f3d62800
  	}
  	const auto info = megagroup->mgInfo.get();
  	//
-@@ -1895,25 +1895,14 @@ bool ParticipantsBoxController::feedMegagroupLastParticipants() {
+@@ -1891,25 +1891,14 @@ bool ParticipantsBoxController::feedMegagroupLastParticipants() {
  	//	return false;
  	//}
  	if (info->lastParticipants.empty()) {

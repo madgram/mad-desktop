@@ -17,10 +17,10 @@ Subject: [PATCH] feat: page keys in lists and safer box edges
  create mode 100644 Telegram/SourceFiles/tele/tele_list_keys.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 037774ff6a0ce199bfe5365485f116d9b840d849..1b014c96da61b9cf451cb2ba1e06101e1a5a9769 100644
+index c8b22b1bfd1142bbc43dc59f9ea32fb73cc142d1..9f25a1cc5925311e9ffe961501cf3ddf822b3eec 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3025,6 +3025,8 @@ PRIVATE
+@@ -3117,6 +3117,8 @@ PRIVATE
      tele/tele_inline_via.h
      tele/tele_kept_store.cpp
      tele/tele_kept_store.h
@@ -30,7 +30,7 @@ index 037774ff6a0ce199bfe5365485f116d9b840d849..1b014c96da61b9cf451cb2ba1e06101e
      tele/tele_local_drafts.h
      tele/tele_local_folders.cpp
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index 105889352be0de0ace9517dc3a736c57efb1db04..75d23f8db9eddeb7261f0781011d616b3727289f 100644
+index 2b6bc3f6a7b83e3f4ceec2b1f125881509abb79f..108837e970d1caac897866ea51371cd4316af6f0 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
 @@ -115,6 +115,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -41,7 +41,7 @@ index 105889352be0de0ace9517dc3a736c57efb1db04..75d23f8db9eddeb7261f0781011d616b
  #include "tele/tele_counters.h"
  
  #include <QtCore/QStandardPaths>
-@@ -376,6 +377,7 @@ void Application::run() {
+@@ -381,6 +382,7 @@ void Application::run() {
  	Tele::StartChangelog();
  	Tele::StartBadges();
  	Tele::StartReduceMotion();
@@ -293,7 +293,7 @@ index 0000000000000000000000000000000000000000..effab9f7d9c7d7fd0ff045ec3ac4c491
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 67e85861ab10e9c3a95b709683853ea95b334da4..b0bd656d06695fe3dffc08e787a195ad58b95fde 100644
+index 030d181cd4497aab0070aac62efd3de79002b678..0401455b3d82e3b90f19c9c6fcf578967ffa4bed 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -51,6 +51,7 @@ const char kOptionHideListPreviews[] = "tele-hide-list-previews";
@@ -318,7 +318,7 @@ index 67e85861ab10e9c3a95b709683853ea95b334da4..b0bd656d06695fe3dffc08e787a195ad
  base::options::toggle StaticUserpicsChatsOption({
  	.id = kOptionStaticUserpicsChats,
  	.name = "Static userpics in chats and profiles",
-@@ -1653,6 +1661,16 @@ void SetReduceMotionSaved(const QString &value) {
+@@ -1652,6 +1660,16 @@ void SetReduceMotionSaved(const QString &value) {
  	ReduceMotionSavedOption.set(value);
  }
  

@@ -27,7 +27,7 @@ index 02e28c04da1dcd946e12dc033cf45674ad11d198..cb52392388783f26120caf32b3f2dff8
 +  "In shared media of profiles": "В медиа профилей"
  }
 diff --git a/Telegram/SourceFiles/info/media/info_media_provider.cpp b/Telegram/SourceFiles/info/media/info_media_provider.cpp
-index 8ef3a2aae77f1dfe0f8f1fb1dad9aa4984b6de3c..9e8a1bf98e0048a3a56b5c6232e3a67fc31d06e3 100644
+index 930d6f139882e487fad42cc8168843dc195de7d1..8f6729346018df20b078347d7b4d7c4be7c2d1df 100644
 --- a/Telegram/SourceFiles/info/media/info_media_provider.cpp
 +++ b/Telegram/SourceFiles/info/media/info_media_provider.cpp
 @@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -36,9 +36,9 @@ index 8ef3a2aae77f1dfe0f8f1fb1dad9aa4984b6de3c..9e8a1bf98e0048a3a56b5c6232e3a67f
  #include "tele/tele_protected.h"
 +#include "tele/tele_spoilers.h"
  
+ #include "styles/style_chat_helpers.h"
  #include "styles/style_overview.h"
- 
-@@ -522,7 +523,11 @@ std::unique_ptr<BaseLayout> CreateLayout(
+@@ -599,7 +600,11 @@ std::unique_ptr<BaseLayout> CreateLayout(
  	using namespace Overview::Layout;
  	const auto options = [&] {
  		const auto media = item->media();
@@ -64,7 +64,7 @@ index 3637e932a9a196dd9ccb68773aafaf8208f7cc10..cd26ffdf8bb5cb6f6bcb9d9c3e0c5f5e
  			AddOptionToggle(
  				builder,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index a50dde3bbada954068497150462deeeb98e1fc27..d3e4451682cc2c9665633017ee276faf63f33199 100644
+index 0a2f20f852297dbafaec8fcec6adae3aa0096c19..39f417014653c650af40fd9cd3487824e012589e 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -191,6 +191,7 @@ const char kOptionRevealSpoilersPrivate[] = "tele-reveal-spoilers-private";
@@ -87,7 +87,7 @@ index a50dde3bbada954068497150462deeeb98e1fc27..d3e4451682cc2c9665633017ee276faf
  base::options::toggle CodeLineNumbersOption({
  	.id = kOptionCodeLineNumbers,
  	.name = "Line numbers in code blocks",
-@@ -4014,13 +4020,18 @@ bool RevealSpoilersSaved() {
+@@ -4013,13 +4019,18 @@ bool RevealSpoilersSaved() {
  	return RevealSpoilersSavedOption.value();
  }
  

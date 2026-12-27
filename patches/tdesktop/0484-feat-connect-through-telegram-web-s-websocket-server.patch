@@ -19,10 +19,10 @@ Subject: [PATCH] feat: connect through telegram web's websocket servers when
  create mode 100644 Telegram/SourceFiles/tele/tele_ws_proxy.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 46ac12f5ee5881445a5a8e2c758c1facd9bc3c87..3291b52e31998ffbf04e5c89dc2f1a5bcb7b1e5c 100644
+index ff311ffb7b66960dc47da089197c3eb9d9fd4ccd..5d507ad1a0389c570043b18e03801cbe35113e2f 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3584,6 +3584,8 @@ PRIVATE
+@@ -3676,6 +3676,8 @@ PRIVATE
      tele/tele_preview_format.h
      tele/tele_changelog_toggles.cpp
      tele/tele_changelog_toggles.h
@@ -50,7 +50,7 @@ index 691cbd92124092c83d9ba8e9e7ca5e13a986ba15..3746fa8488092f6c5af71a4a4978d6e8
 +  "Connecting takes too long. Try to connect through Telegram Web's WebSocket servers?": "Подключение идёт слишком долго. Попробовать через WebSocket-серверы Telegram Web?"
  }
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index 876f348d2ef09cb768b0a3fc2d6bb6ae154ab73a..81e34b7debc13960844d5c6b98083cf523358ac8 100644
+index ccd436141abd6a6de1e5412825ae20ead88e7d88..00f2f49bce7f0b45ab2eddff45eac6c90167bc10 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
 @@ -129,6 +129,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -61,7 +61,7 @@ index 876f348d2ef09cb768b0a3fc2d6bb6ae154ab73a..81e34b7debc13960844d5c6b98083cf5
  
  #include <QtCore/QStandardPaths>
  #include <QtCore/QMimeDatabase>
-@@ -391,6 +392,7 @@ void Application::run() {
+@@ -396,6 +397,7 @@ void Application::run() {
  	Webview::ClearStaleTemporaryStorage();
  	Tele::StartUpdater();
  	Tele::StartChangelog();
@@ -96,7 +96,7 @@ index ee5506b64df17bbe863de59a6023a1268e2ccb91..1ef0e9bdd9ad81aeab2ae92d249f54d0
  
  void AddSessionTransfer(SectionBuilder &builder) {
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index e0dd8f3a2f1197a23255a837afcc5d4a5d163c1b..e56c148d3a5e227bcdf8ab50b44dd625bc88a789 100644
+index d45a2e9ceecf7a64fdfe8e63db591c8262bab386..2ffb9600e91e5155ca325097046370b16c277272 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -16,6 +16,9 @@ const char kOptionMadBadges[] = "tele-mad-badges";
@@ -136,7 +136,7 @@ index e0dd8f3a2f1197a23255a837afcc5d4a5d163c1b..e56c148d3a5e227bcdf8ab50b44dd625
  base::options::toggle IntroExtraLoginOption({
  	.id = kOptionIntroExtraLogin,
  	.name = "Bot token and session file on the login screen",
-@@ -3517,6 +3540,32 @@ rpl::producer<bool> LinkedAccountsValue() {
+@@ -3516,6 +3539,32 @@ rpl::producer<bool> LinkedAccountsValue() {
  	});
  }
  

@@ -26,10 +26,10 @@ Subject: [PATCH] feat: sticker captions
  create mode 100644 Telegram/SourceFiles/tele/tele_sticker_captions.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 3e1cf611465603907f020c70fa200455ada77bb5..31dda90c94393ee02cfd5afc34585fb69525454f 100644
+index f70ff1589da33143ce6df3970f6acb9d75d3cc1c..3b3668bb3f670d50cddbbe875d23fbf059b7d91e 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3115,6 +3115,8 @@ PRIVATE
+@@ -3207,6 +3207,8 @@ PRIVATE
      tele/tele_silent.h
      tele/tele_spoilers.cpp
      tele/tele_spoilers.h
@@ -39,10 +39,10 @@ index 3e1cf611465603907f020c70fa200455ada77bb5..31dda90c94393ee02cfd5afc34585fb6
      tele/tele_streamer_mode.h
      tele/tele_streaming_audio.cpp
 diff --git a/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp b/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
-index 126bf55566c446569567ab6983adab24332d3842..2d983480cdccf80a5a5d1f3fbd7a356525108f5d 100644
+index 4ca5ea3823b14cd8a13f1d1435c45813e064398f..4d750fb72bd5e440ef795c36f7afa872e1f2430e 100644
 --- a/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
 +++ b/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
-@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_send.h"
  #include "storage/localimageloader.h"
  #include "storage/storage_media_prepare.h"
@@ -50,7 +50,7 @@ index 126bf55566c446569567ab6983adab24332d3842..2d983480cdccf80a5a5d1f3fbd7a3565
  #include "ui/chat/attach/attach_controls.h"
  #include "ui/chat/attach/attach_prepare.h"
  #include "ui/controls/compose_ai_button_factory.h"
-@@ -690,7 +691,9 @@ void SendGifWithCaption(
+@@ -698,7 +699,9 @@ void SendGifWithCaption(
  		const SendMenu::Details &details,
  		Fn<void(Api::SendOptions, TextWithTags, Ui::PreparedList&&)> send) {
  	show->show(Box(
@@ -62,10 +62,10 @@ index 126bf55566c446569567ab6983adab24332d3842..2d983480cdccf80a5a5d1f3fbd7a3565
  		peer,
  		details,
 diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-index e9ee796478f8806bb7e3df5821d166dfc36a4f6b..60e6b6ecb576e8f57b92ce22bab1ad30720816b6 100644
+index 8ee6ccbdcbff8f6e66fcf15ef1ea78ee91f3d720..bac6a9eaf8414d05c833bc3ca22fbe060c32f1a3 100644
 --- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_past_limit.h"
  #include "tele/tele_pin_sets.h"
  #include "tele/tele_confirm_send.h"
@@ -73,7 +73,7 @@ index e9ee796478f8806bb7e3df5821d166dfc36a4f6b..60e6b6ecb576e8f57b92ce22bab1ad30
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/tabbed_search.h"
-@@ -3109,6 +3110,13 @@ base::unique_qptr<Ui::PopupMenu> StickersListWidget::fillContextMenu(
+@@ -3128,6 +3129,13 @@ base::unique_qptr<Ui::PopupMenu> StickersListWidget::fillContextMenu(
  		details,
  		SendMenu::DefaultCallback(_show, send),
  		icons);
@@ -88,10 +88,10 @@ index e9ee796478f8806bb7e3df5821d166dfc36a4f6b..60e6b6ecb576e8f57b92ce22bab1ad30
  	const auto show = _show;
  	const auto toggleFavedSticker = [=] {
 diff --git a/Telegram/SourceFiles/data/data_media_types.cpp b/Telegram/SourceFiles/data/data_media_types.cpp
-index f9f0b4b1ef56e419f47615fafd065f34042489a2..7d7a78839c1caac11ab4183b791a6cf7c13dc60e 100644
+index c398391dc5ef8166d04806756ddacc3a78f07583..31a3f7baea09314baa1369b8de101711bc3000ad 100644
 --- a/Telegram/SourceFiles/data/data_media_types.cpp
 +++ b/Telegram/SourceFiles/data/data_media_types.cpp
-@@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_shared_media.h"
  #include "tele/tele_options.h"
  #include "tele/tele_spoilers.h"
@@ -130,10 +130,10 @@ index f9f0b4b1ef56e419f47615fafd065f34042489a2..7d7a78839c1caac11ab4183b791a6cf7
  
  bool MediaFile::allowsEditMedia() const {
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 97ff26102425ea09945a24fefac2454de08bc36b..73b2084591d60585a7de806502dea1968ef6f780 100644
+index 7fda0bffb5edffb053f17e1076609febeb9bd705..970abbc923642ce486238174cbe663b91bf269a7 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -187,6 +187,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -192,6 +192,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_send_order.h"
  #include "tele/tele_shortcuts.h"
  #include "tele/tele_silent.h"
@@ -141,7 +141,7 @@ index 97ff26102425ea09945a24fefac2454de08bc36b..73b2084591d60585a7de806502dea196
  #include "tele/tele_translate_out.h"
  #include "tele/tele_username_aliases.h"
  #include "tgw/tgw_scroll.h"
-@@ -10734,12 +10735,22 @@ bool HistoryWidget::sendExistingDocument(
+@@ -11055,12 +11056,22 @@ bool HistoryWidget::sendExistingDocument(
  		}
  	}
  
@@ -166,10 +166,10 @@ index 97ff26102425ea09945a24fefac2454de08bc36b..73b2084591d60585a7de806502dea196
  		//saveDraftWithTextNow();
  
 diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-index d1c5c11d5bfc338709c2345b00352406f3bd9e9d..ff784c19ad4d739af1a8f75cf9e9b5a229766d66 100644
+index 51a824d40468e18e6e00edb6c374544b465f1deb..d67caccb19837dc3da05c0eb3908c886a9d0e501 100644
 --- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_options.h"
  #include "tele/tele_shortcuts.h"
  #include "tele/tele_silent.h"
@@ -177,7 +177,7 @@ index d1c5c11d5bfc338709c2345b00352406f3bd9e9d..ff784c19ad4d739af1a8f75cf9e9b5a2
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_style.h"
  #include "ui/chat/choose_theme_controller.h"
-@@ -3381,12 +3382,24 @@ bool ChatWidget::sendExistingDocument(
+@@ -3529,12 +3530,24 @@ bool ChatWidget::sendExistingDocument(
  		}
  	}
  
@@ -203,10 +203,10 @@ index d1c5c11d5bfc338709c2345b00352406f3bd9e9d..ff784c19ad4d739af1a8f75cf9e9b5a2
  	_composeControls->cancelReplyMessage();
  	finishSending(options);
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index 970e1937ea6792417cbb7f0bd127b41f48caaf41..60b1bb9d2916d2982dffafbc97ce753f8cd4961c 100644
+index 33976e16c7ff3b6311137fe3137132463f52c426..f6e6a345a2ba4ae6d23557fc14a965b59327d128 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -2298,10 +2298,16 @@ void Message::draw(Painter &p, const PaintContext &context) const {
+@@ -2312,10 +2312,16 @@ void Message::draw(QPainter &p, PaintContext context) const {
  		}
  	} else if (media && media->isDisplayed()) {
  		_lastMediaPosition = g.topLeft();
@@ -224,18 +224,18 @@ index 970e1937ea6792417cbb7f0bd127b41f48caaf41..60b1bb9d2916d2982dffafbc97ce753f
  			const auto add = QPoint(0, g.height());
  			context.reactionInfo->position = g.topLeft() + add;
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp b/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp
-index 75e145866e8215e05a1df94b16024d4c78ba675c..3fee5b550351e79fbe2172842d2d22f69d68fdb4 100644
+index bca2abe79e94a5ea36c099af4a4c2a0990007d6a..760d6d30520e8d5f86bc67aa8d3adb3ff601e77f 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp
-@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history.h"
  #include "history/history_item.h"
  #include "history/history_item_components.h"
- #include "lottie/lottie_single_player.h"
 +#include "tele/tele_sticker_captions.h"
  #include "ui/chat/chat_style.h"
  #include "ui/cached_round_corners.h"
  #include "ui/painter.h"
-@@ -48,6 +49,51 @@ UnwrappedMedia::UnwrappedMedia(
+@@ -47,6 +48,51 @@ UnwrappedMedia::UnwrappedMedia(
  , _content(std::move(content)) {
  }
  
@@ -287,7 +287,7 @@ index 75e145866e8215e05a1df94b16024d4c78ba675c..3fee5b550351e79fbe2172842d2d22f6
  QSize UnwrappedMedia::countOptimalSize() {
  	_content->refreshLink();
  	const auto optimal = _content->countOptimalSize();
-@@ -71,6 +117,12 @@ QSize UnwrappedMedia::countOptimalSize() {
+@@ -70,6 +116,12 @@ QSize UnwrappedMedia::countOptimalSize() {
  				minHeight,
  				st::historyFastShareBottom + size->height());
  		}
@@ -300,7 +300,7 @@ index 75e145866e8215e05a1df94b16024d4c78ba675c..3fee5b550351e79fbe2172842d2d22f6
  	}
  	return { maxWidth, minHeight };
  }
-@@ -141,7 +193,9 @@ QSize UnwrappedMedia::countCurrentSize(int newWidth) {
+@@ -140,7 +192,9 @@ QSize UnwrappedMedia::countCurrentSize(int newWidth) {
  			via->resize(availw);
  		}
  	}
@@ -310,8 +310,8 @@ index 75e145866e8215e05a1df94b16024d4c78ba675c..3fee5b550351e79fbe2172842d2d22f6
 +		{ newWidth, newHeight });
  }
  
- void UnwrappedMedia::draw(Painter &p, const PaintContext &context) const {
-@@ -180,6 +234,9 @@ void UnwrappedMedia::draw(Painter &p, const PaintContext &context) const {
+ void UnwrappedMedia::draw(QPainter &p, const PaintContext &context) const {
+@@ -179,6 +233,9 @@ void UnwrappedMedia::draw(QPainter &p, const PaintContext &context) const {
  		const auto topic = inWebPage ? nullptr : _parent->displayedTopicButton();
  		const auto forwarded = inWebPage ? nullptr : getDisplayedForwardedInfo();
  		drawSurrounding(p, inner, context, topic, reply, via, forwarded);
@@ -321,7 +321,7 @@ index 75e145866e8215e05a1df94b16024d4c78ba675c..3fee5b550351e79fbe2172842d2d22f6
  	}
  }
  
-@@ -409,6 +466,8 @@ void UnwrappedMedia::drawSurrounding(
+@@ -427,6 +484,8 @@ void UnwrappedMedia::drawSurrounding(
  PointState UnwrappedMedia::pointState(QPoint point) const {
  	if (width() < st::msgPadding.left() + st::msgPadding.right() + 1) {
  		return PointState::Outside;
@@ -330,7 +330,7 @@ index 75e145866e8215e05a1df94b16024d4c78ba675c..3fee5b550351e79fbe2172842d2d22f6
  	}
  
  	const auto rightAligned = _parent->hasRightLayout();
-@@ -443,6 +502,8 @@ TextState UnwrappedMedia::textState(QPoint point, StateRequest request) const {
+@@ -461,6 +520,8 @@ TextState UnwrappedMedia::textState(QPoint point, StateRequest request) const {
  	auto result = TextState(_parent);
  	if (width() < st::msgPadding.left() + st::msgPadding.right() + 1) {
  		return result;
@@ -339,7 +339,7 @@ index 75e145866e8215e05a1df94b16024d4c78ba675c..3fee5b550351e79fbe2172842d2d22f6
  	}
  
  	const auto rightAligned = _parent->hasRightLayout();
-@@ -620,7 +681,7 @@ TextState UnwrappedMedia::textState(QPoint point, StateRequest request) const {
+@@ -638,7 +699,7 @@ TextState UnwrappedMedia::textState(QPoint point, StateRequest request) const {
  }
  
  bool UnwrappedMedia::hasTextForCopy() const {
@@ -349,10 +349,10 @@ index 75e145866e8215e05a1df94b16024d4c78ba675c..3fee5b550351e79fbe2172842d2d22f6
  
  bool UnwrappedMedia::dragItemByHandler(const ClickHandlerPtr &p) const {
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.h b/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.h
-index 473ea5e15af726188f5fe05e59ab5532cabc00d5..fd99a7c3938056b9cf1a638a350d9e48b5766e8c 100644
+index 7011b9557cd9a1cce7578ca76d68f26a4958a9a9..320fd77eaf5770a9ec64fba6cbd822175f86418e 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.h
 +++ b/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.h
-@@ -16,6 +16,10 @@ struct HistoryMessageVia;
+@@ -18,6 +18,10 @@ struct HistoryMessageVia;
  struct HistoryMessageReply;
  struct HistoryMessageForwarded;
  
@@ -363,13 +363,13 @@ index 473ea5e15af726188f5fe05e59ab5532cabc00d5..fd99a7c3938056b9cf1a638a350d9e48
  namespace HistoryView {
  
  class Reply;
-@@ -71,12 +75,22 @@ public:
+@@ -74,12 +78,22 @@ public:
  	UnwrappedMedia(
  		not_null<Element*> parent,
  		std::unique_ptr<Content> content);
 +	~UnwrappedMedia();
  
- 	void draw(Painter &p, const PaintContext &context) const override;
+ 	void draw(QPainter &p, const PaintContext &context) const override;
  	PointState pointState(QPoint point) const override;
  	TextState textState(QPoint point, StateRequest request) const override;
  
@@ -386,7 +386,7 @@ index 473ea5e15af726188f5fe05e59ab5532cabc00d5..fd99a7c3938056b9cf1a638a350d9e48
  
  	bool toggleSelectionByHandlerClick(const ClickHandlerPtr &p) const override {
  		return true;
-@@ -174,8 +188,10 @@ private:
+@@ -177,8 +191,10 @@ private:
  		QSize size) const;
  
  	const HistoryMessageForwarded *getDisplayedForwardedInfo() const;
@@ -424,7 +424,7 @@ index a855eaa2f5f85a8c72e08f70a1eb562e1c235f81..2501664ba4524bab2d823c2e62d1c714
  	AddGroupTitle(builder, u"Confirmations"_q);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 2c41d9c3f0ce9d83bae2978371527a6511960ca9..ea34a244c8359f7475e59f16a92a8bb538038097 100644
+index 77ffd95096978b09e5a36f41417737129b05cedb..0f2e4819c2821adfd221d4f6a145eaa8b3779abd 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -167,6 +167,8 @@ const char kOptionUncountedAccounts[] = "tele-uncounted-accounts";
@@ -436,7 +436,7 @@ index 2c41d9c3f0ce9d83bae2978371527a6511960ca9..ea34a244c8359f7475e59f16a92a8bb5
  
  namespace {
  
-@@ -1144,6 +1146,19 @@ base::options::toggle HidePhoneInProfileOption({
+@@ -1143,6 +1145,19 @@ base::options::toggle HidePhoneInProfileOption({
  	.name = "Hide phone numbers in profiles",
  });
  
@@ -456,7 +456,7 @@ index 2c41d9c3f0ce9d83bae2978371527a6511960ca9..ea34a244c8359f7475e59f16a92a8bb5
  void MigrateHideCalls() {
  	if (!HideCallsOption.value()) {
  		return;
-@@ -2421,4 +2436,16 @@ rpl::producer<bool> HidePhoneInProfileValue() {
+@@ -2420,4 +2435,16 @@ rpl::producer<bool> HidePhoneInProfileValue() {
  	});
  }
  

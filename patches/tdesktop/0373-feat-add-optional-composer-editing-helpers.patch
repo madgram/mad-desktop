@@ -22,10 +22,10 @@ Subject: [PATCH] feat: add optional composer editing helpers
  create mode 100644 Telegram/SourceFiles/tele/tele_composer_editing.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index a92160334c41c0f1061f8ab51f4cc9caec7cd89c..6181fe61d8edb6ad2f5766dc44a7d5530652b72a 100644
+index ad63b12b28efb057a9b8d3e2f6669e63a8253c62..0044556fdf5bf4b703d0618269acec78c0f1f33e 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3341,6 +3341,8 @@ PRIVATE
+@@ -3433,6 +3433,8 @@ PRIVATE
      tele/tele_name_badges.h
      tele/tele_options.cpp
      tele/tele_options.h
@@ -50,7 +50,7 @@ index fadaa3430e7faad49a683e4755079f295ab3058c..a37f2f0ac76e6b7ade9728b0476db185
    "Message field menu": "Меню поля ввода",
    "Message menu": "Меню сообщений",
 diff --git a/Telegram/SourceFiles/boxes/edit_caption_box.cpp b/Telegram/SourceFiles/boxes/edit_caption_box.cpp
-index 86efefc3d8933eebf776d78c88dec35fdef8af38..15523d8459b01aeac5520779298f0171158642bc 100644
+index 84802f4618f4181bb6ef6d2e669fccfddc43609e..14a6ff923accef88ee0bc04983edbfad8616cd85 100644
 --- a/Telegram/SourceFiles/boxes/edit_caption_box.cpp
 +++ b/Telegram/SourceFiles/boxes/edit_caption_box.cpp
 @@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -70,7 +70,7 @@ index 86efefc3d8933eebf776d78c88dec35fdef8af38..15523d8459b01aeac5520779298f0171
  	const auto allow = [=](not_null<DocumentData*> emoji) {
  		return Data::AllowEmojiWithoutPremium(peer, emoji);
 diff --git a/Telegram/SourceFiles/boxes/music_attach_box.cpp b/Telegram/SourceFiles/boxes/music_attach_box.cpp
-index ff99054afbc38d3fcfd79c3494a573722c7fd9f8..ea86056622306677da6fa723c9313506eb0ac928 100644
+index c34f70d27cf1d2732ccbc399c021b49520a396fe..e7025fd79aef26b115df225de2b909a47447ad14 100644
 --- a/Telegram/SourceFiles/boxes/music_attach_box.cpp
 +++ b/Telegram/SourceFiles/boxes/music_attach_box.cpp
 @@ -51,6 +51,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -90,18 +90,18 @@ index ff99054afbc38d3fcfd79c3494a573722c7fd9f8..ea86056622306677da6fa723c9313506
  		InitMessageFieldHandlers({
  			.session = &controller->session(),
 diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
-index d3a8baecccc716a940bbed59161fa244c7e81743..89fd925be2c31a4f237273f0bf81fd80b63cdeea 100644
+index 5416b5e8364c42febec8ef8d76040372731f9b67..8aaa16c37f7247728aeb3298d819ebe69625a46d 100644
 --- a/Telegram/SourceFiles/boxes/send_files_box.cpp
 +++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
 @@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "storage/localstorage.h"
+ #include "storage/localimageloader.h"
  #include "storage/storage_folder_archive.h"
  #include "storage/storage_media_prepare.h"
 +#include "tele/tele_composer_editing.h"
  #include "tele/tele_docked_media.h"
  #include "tele/tele_gif_video.h"
  #include "tele/tele_live_markdown.h"
-@@ -2352,6 +2353,7 @@ void SendFilesBox::updateSendWayControls() {
+@@ -2421,6 +2422,7 @@ void SendFilesBox::updateSendWayControls() {
  }
  
  void SendFilesBox::setupCaption() {
@@ -110,10 +110,10 @@ index d3a8baecccc716a940bbed59161fa244c7e81743..89fd925be2c31a4f237273f0bf81fd80
  		return Data::AllowEmojiWithoutPremium(_toPeer, emoji);
  	};
 diff --git a/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp b/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
-index b28e11c6ebf31f021f26a328e90e145b06a6cbc8..9c825886e9cb98ca68a13581a4e305fd41f46a48 100644
+index 19e552bacfd0c321bebd0a01aeaba92379f3426b..da3d03a256b0a452d6db99618429ae697ded096e 100644
 --- a/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
 +++ b/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
-@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_send.h"
  #include "storage/localimageloader.h"
  #include "storage/storage_media_prepare.h"
@@ -121,7 +121,7 @@ index b28e11c6ebf31f021f26a328e90e145b06a6cbc8..9c825886e9cb98ca68a13581a4e305fd
  #include "tele/tele_gif_video.h"
  #include "tele/tele_sticker_captions.h"
  #include "ui/chat/attach/attach_controls.h"
-@@ -75,6 +76,7 @@ void SetupCaptionFieldInBox(
+@@ -77,6 +78,7 @@ void SetupCaptionFieldInBox(
  		PeerData *panelPeer,
  		Fn<bool(not_null<DocumentData*>)> allowWithoutPremium,
  		PremiumFeature premiumFeature) {
@@ -130,10 +130,10 @@ index b28e11c6ebf31f021f26a328e90e145b06a6cbc8..9c825886e9cb98ca68a13581a4e305fd
  	struct State final {
  		base::unique_qptr<ChatHelpers::TabbedPanel> emojiPanel;
 diff --git a/Telegram/SourceFiles/chat_helpers/message_field.cpp b/Telegram/SourceFiles/chat_helpers/message_field.cpp
-index af2866ef431d41ed8089e737ac105a4dccd818cd..5cad1b9137451c388af21327e19232300af88d00 100644
+index fecb64c82e14b6508c7f3c120b4e48d86ac96005..c67cdee6907d05b7677b7f91273436e5149e1a40 100644
 --- a/Telegram/SourceFiles/chat_helpers/message_field.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/message_field.cpp
-@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "mainwindow.h"
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_common.h"
@@ -141,7 +141,7 @@ index af2866ef431d41ed8089e737ac105a4dccd818cd..5cad1b9137451c388af21327e1923230
  #include "tele/tele_link_rewrites.h"
  #include "tele/tele_live_markdown.h"
  #include "tele/tele_username_aliases.h"
-@@ -732,6 +733,7 @@ std::shared_ptr<Ui::ChatStyle> InitMessageField(
+@@ -761,6 +762,7 @@ std::shared_ptr<Ui::ChatStyle> InitMessageField(
  		.allowPremiumEmoji = std::move(allowPremiumEmoji),
  	});
  	InitMessageFieldGeometry(field);
@@ -693,7 +693,7 @@ index 0000000000000000000000000000000000000000..c71b03400857168ec0de7081ce8ec15f
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 368460df234a3f59ad1b8d1b8af2bf0e7a24ea7f..d17c3142a5411e0a4263b6766863077cf253c07c 100644
+index c598e0db2d9d80c51f2e8487bf5ea1aac8672bb0..da0ab0f9053c6aa1f4818253e1f494629d829656 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -189,6 +189,9 @@ const char kOptionTrustedAppLinks[] = "tele-trusted-app-links";
@@ -728,7 +728,7 @@ index 368460df234a3f59ad1b8d1b8af2bf0e7a24ea7f..d17c3142a5411e0a4263b6766863077c
  base::options::toggle HideGiftButtonOption({
  	.id = kOptionHideGiftButton,
  	.name = "Hide the gift button in the message field",
-@@ -3402,6 +3420,18 @@ rpl::producer<bool> LiveMarkdownValue() {
+@@ -3401,6 +3419,18 @@ rpl::producer<bool> LiveMarkdownValue() {
  	});
  }
  

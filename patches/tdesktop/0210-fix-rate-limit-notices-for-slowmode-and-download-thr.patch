@@ -14,10 +14,10 @@ Subject: [PATCH] fix: rate limit notices for slowmode and download throttling
  7 files changed, 81 insertions(+), 22 deletions(-)
 
 diff --git a/Telegram/SourceFiles/mtproto/mtp_instance.cpp b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
-index 17ab2fa19b4c2179b8c529219558a8f35773f382..f21f81a535c74702a575127363ddbaa337808642 100644
+index 4359d8fc97c973d6ce2ee2c6038bee807f8a4391..e7b4372f7acab8064a2a771ffe4ae3ae32e3b3c6 100644
 --- a/Telegram/SourceFiles/mtproto/mtp_instance.cpp
 +++ b/Telegram/SourceFiles/mtproto/mtp_instance.cpp
-@@ -201,7 +201,11 @@ private:
+@@ -202,7 +202,11 @@ private:
  		const std::vector<mtpRequestId> &waiters,
  		const Error &error);
  	bool onErrorDefault(const Error &error, const Response &response);
@@ -30,7 +30,7 @@ index 17ab2fa19b4c2179b8c529219558a8f35773f382..f21f81a535c74702a575127363ddbaa3
  
  	void unpaused();
  
-@@ -588,7 +592,8 @@ rpl::producer<Tele::FloodWait> Instance::Private::teleFloodWaits() const {
+@@ -607,7 +611,8 @@ rpl::producer<Tele::FloodWait> Instance::Private::teleFloodWaits() const {
  void Instance::Private::teleFloodEvent(
  		mtpRequestId requestId,
  		int seconds,
@@ -40,7 +40,7 @@ index 17ab2fa19b4c2179b8c529219558a8f35773f382..f21f81a535c74702a575127363ddbaa3
  	if (!requestId || seconds < 0) {
  		return;
  	}
-@@ -609,6 +614,7 @@ void Instance::Private::teleFloodEvent(
+@@ -628,6 +633,7 @@ void Instance::Private::teleFloodEvent(
  		.request = request,
  		.seconds = seconds,
  		.resent = resent,
@@ -48,7 +48,7 @@ index 17ab2fa19b4c2179b8c529219558a8f35773f382..f21f81a535c74702a575127363ddbaa3
  	});
  }
  
-@@ -1304,7 +1310,8 @@ bool Instance::Private::rpcErrorOccured(
+@@ -1351,7 +1357,8 @@ bool Instance::Private::rpcErrorOccured(
  	teleFloodEvent(
  		response.requestId,
  		Tele::FloodWaitSeconds(error.type()),
@@ -99,7 +99,7 @@ index 3c0151706e60d19760b371726ad70ba0c26f0fcc..c7a69a8a262f4f26464230c69d8f56a8
  
  [[nodiscard]] int FloodWaitSeconds(const QString &error);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 01ab97025d3edb399815c0f018149e1e4de6181e..04e00df593eea6d5fb148706c253432146857a6e 100644
+index 7ec4c0e3255d9f0d8a544b8419d358722ecafd7f..33fa566a8573654eb395b4cc233086fa6a8a658d 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -136,6 +136,7 @@ const char kOptionSilentPerChat[] = "tele-silent-per-chat";
@@ -123,7 +123,7 @@ index 01ab97025d3edb399815c0f018149e1e4de6181e..04e00df593eea6d5fb148706c2534321
  base::options::toggle NoticesTeleToastsOption({
  	.id = kOptionNoticesTeleToasts,
  	.name = "Log tele toasts",
-@@ -2422,6 +2429,10 @@ bool NoticesLimits() {
+@@ -2421,6 +2428,10 @@ bool NoticesLimits() {
  	return NoticesLimitsOption.value();
  }
  

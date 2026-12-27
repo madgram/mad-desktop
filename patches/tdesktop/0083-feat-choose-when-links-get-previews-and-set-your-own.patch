@@ -20,10 +20,10 @@ Subject: [PATCH] feat: choose when links get previews and set your own
  create mode 100644 Telegram/SourceFiles/tele/tele_link_previews.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f0b69314042bdb7fbdc70b5b6f85706ace96337e..dd45ce26b9b5188c71929aee5ec88b07dc11e0ad 100644
+index 40f50adb7a298f8a30c449a22dbe998033500ed0..d7556dfd0900e7f4f9de8ec9853a4605edc83d0a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2975,6 +2975,8 @@ PRIVATE
+@@ -3067,6 +3067,8 @@ PRIVATE
      tele/tele_message_menu.h
      tele/tele_jump_to_first.cpp
      tele/tele_jump_to_first.h
@@ -33,10 +33,10 @@ index f0b69314042bdb7fbdc70b5b6f85706ace96337e..dd45ce26b9b5188c71929aee5ec88b07
      tele/tele_link_rewrites.h
      tele/tele_link_rewrites_box.cpp
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index f67e0aba8339eb241517a2c61e33129fb7ad6322..b62aa4977544c37e2285830c8ec4d8f1e5d22b1a 100644
+index 6389c2163dd0dbcae3c383b8bd2a35295dd4f678..8ef27cc6cc374f4f04e780941d7a26d402013434 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -176,6 +176,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -181,6 +181,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_emoji_panel.h"
  #include "tele/tele_ghost.h"
@@ -44,7 +44,7 @@ index f67e0aba8339eb241517a2c61e33129fb7ad6322..b62aa4977544c37e2285830c8ec4d8f1
  #include "tele/tele_shortcuts.h"
  #include "tgw/tgw_scroll.h"
  #include "ui/boxes/confirm_box.h"
-@@ -558,6 +559,16 @@ HistoryWidget::HistoryWidget(
+@@ -575,6 +576,16 @@ HistoryWidget::HistoryWidget(
  		},
  		.send = [=] { sendWithModifiers(Qt::KeyboardModifiers()); },
  	});
@@ -62,10 +62,10 @@ index f67e0aba8339eb241517a2c61e33129fb7ad6322..b62aa4977544c37e2285830c8ec4d8f1
  		checkCharsLimitation();
  		updateAiButtonVisibility();
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 6444df850126e860b7571efc9a243eb27322f35a..37c480677df81ec3c05b5249f95a4e6ae07c7151 100644
+index c9f458af99ebee71da703056590df1e4e774e5ba..18b14f0bc32f56e3bd5ca2ec6b0b26ce4892e453 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "support/support_common.h"
  #include "tele/tele_calcmula_preview.h"
@@ -73,7 +73,7 @@ index 6444df850126e860b7571efc9a243eb27322f35a..37c480677df81ec3c05b5249f95a4e6a
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_emoji_panel.h"
  #include "support/support_helper.h"
-@@ -3336,6 +3337,12 @@ void ComposeControls::initField() {
+@@ -3497,6 +3498,12 @@ void ComposeControls::initField() {
  		},
  		.send = [=] { _fieldSubmits.fire({}); },
  	});
@@ -87,18 +87,18 @@ index 6444df850126e860b7571efc9a243eb27322f35a..37c480677df81ec3c05b5249f95a4e6a
  		checkCharsLimitation();
  		updateAiButtonVisibility();
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_draft_options.cpp b/Telegram/SourceFiles/history/view/controls/history_view_draft_options.cpp
-index 673b88177f274ed3ccb0598a935e7326d6d48f95..12555bb72041243088aa8d9aa97c7608be86bb80 100644
+index 4297e83ea98b36faadfaf26996aec320750ea0ab..4a7ea2e8a90738969ca860d0988f656bffa3758d 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_draft_options.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_draft_options.cpp
-@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "main/main_session.h"
+@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_common.h"
+ #include "storage/storage_account.h"
 +#include "tele/tele_link_previews.h"
  #include "ui/chat/chat_style.h"
  #include "ui/chat/chat_theme.h"
  #include "ui/effects/path_shift_gradient.h"
-@@ -1217,6 +1218,20 @@ void DraftOptionsBox(
+@@ -1221,6 +1222,20 @@ void DraftOptionsBox(
  			});
  		}
  
@@ -120,7 +120,7 @@ index 673b88177f274ed3ccb0598a935e7326d6d48f95..12555bb72041243088aa8d9aa97c7608
  			bottom,
  			tr::lng_link_remove(),
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp b/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp
-index bf7f4e69288ad916259c7630b9ad373ff5cf27c1..b7f790d702df19c0f34ff4fb5fce616c17f93cdb 100644
+index 1b42ef6b2b2f11a8d6489a5eaf277f1fc8f639ce..0dd78e6df85a482f0b1c07774c962c4b2789ab2a 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp
 @@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -130,8 +130,8 @@ index bf7f4e69288ad916259c7630b9ad373ff5cf27c1..b7f790d702df19c0f34ff4fb5fce616c
 +#include "tele/tele_link_previews.h"
  
  namespace HistoryView::Controls {
- 
-@@ -206,6 +207,8 @@ WebpageProcessor::WebpageProcessor(
+ namespace {
+@@ -228,6 +229,8 @@ WebpageProcessor::WebpageProcessor(
  		_repaintRequests.fire({});
  	}, _lifetime);
  
@@ -140,7 +140,7 @@ index bf7f4e69288ad916259c7630b9ad373ff5cf27c1..b7f790d702df19c0f34ff4fb5fce616c
  	_history->owner().webPageUpdates(
  	) | rpl::filter([=](not_null<WebPageData*> page) {
  		return (_data == page.get());
-@@ -244,7 +247,7 @@ rpl::producer<> WebpageProcessor::repaintRequests() const {
+@@ -274,7 +277,7 @@ rpl::producer<> WebpageProcessor::repaintRequests() const {
  }
  
  Data::WebPageDraft WebpageProcessor::draft() const {
@@ -148,8 +148,8 @@ index bf7f4e69288ad916259c7630b9ad373ff5cf27c1..b7f790d702df19c0f34ff4fb5fce616c
 +	return Tele::LinkPreviewDraft(this, _draft);
  }
  
- bool WebpageProcessor::disabled() const {
-@@ -264,6 +267,7 @@ QString WebpageProcessor::link() const {
+ Data::WebPageDraft WebpageProcessor::draftForSend() {
+@@ -301,6 +304,7 @@ QString WebpageProcessor::link() const {
  }
  
  void WebpageProcessor::apply(Data::WebPageDraft draft, bool reparse) {
@@ -157,7 +157,7 @@ index bf7f4e69288ad916259c7630b9ad373ff5cf27c1..b7f790d702df19c0f34ff4fb5fce616c
  	const auto was = _link;
  	if (draft.removed) {
  		_draft = draft;
-@@ -367,7 +371,7 @@ void WebpageProcessor::checkPreview() {
+@@ -454,7 +458,7 @@ void WebpageProcessor::checkPreview() {
  		apply({ .removed = true });
  		_draft.removed = false;
  		return;

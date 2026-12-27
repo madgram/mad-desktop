@@ -1,0 +1,133 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Tue, 24 Nov 2026 19:32:30 +0300
+Subject: [PATCH] feat: cycle code formatting with ctrl+shift+m
+
+---
+ Telegram/SourceFiles/core/ui_integration.cpp    |  5 +++++
+ Telegram/SourceFiles/core/ui_integration.h      |  1 +
+ Telegram/SourceFiles/settings/settings_tele.cpp |  4 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp      | 12 ++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h        |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp  |  1 +
+ 6 files changed, 25 insertions(+)
+
+diff --git a/Telegram/SourceFiles/core/ui_integration.cpp b/Telegram/SourceFiles/core/ui_integration.cpp
+index d48cdd5e27556ced8484a5670b439a126d6e944b..7d55aab7b86168653d8dbb6a1858bd855a1c5ac0 100644
+--- a/Telegram/SourceFiles/core/ui_integration.cpp
++++ b/Telegram/SourceFiles/core/ui_integration.cpp
+@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_copy_links.h"
+ #include "tele/tele_invisible.h"
+ #include "tele/tele_links.h"
++#include "tele/tele_options.h"
+ #include "styles/style_chat_helpers.h"
+ 
+ #include <QtCore/QDateTime>
+@@ -588,6 +589,10 @@ bool UiIntegration::skipLinkOnCopy(
+ 	return Tele::SkipLinkOnCopy(text, offset, length);
+ }
+ 
++bool UiIntegration::cycleCodeFormatting() {
++	return Tele::CycleCodeFormatting();
++}
++
+ rpl::producer<> UiIntegration::forcePopupMenuHideRequests() {
+ 	return Core::App().passcodeLockChanges() | rpl::to_empty;
+ }
+diff --git a/Telegram/SourceFiles/core/ui_integration.h b/Telegram/SourceFiles/core/ui_integration.h
+index d82f69c449e63746f64e7a051c3a5536deee8f07..3a51a05a934612d80fccd2ce45dcf20e9cb14ece 100644
+--- a/Telegram/SourceFiles/core/ui_integration.h
++++ b/Telegram/SourceFiles/core/ui_integration.h
+@@ -67,6 +67,7 @@ public:
+ 		const TextWithEntities &text,
+ 		int offset,
+ 		int length) override;
++	bool cycleCodeFormatting() override;
+ 	rpl::producer<> forcePopupMenuHideRequests() override;
+ 	const Ui::Emoji::One *defaultEmojiVariant(
+ 		const Ui::Emoji::One *emoji) override;
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 1fb1a8f6a6159ab9b550e1d761f2ced1969747d4..c082c72b6238f932bbdf9e7defdc66bae067a8c3 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3710,6 +3710,10 @@ void FillMessages(SectionBuilder &builder) {
+ 				{ u"tab"_q, u"spaces"_q },
+ 				::Tele::kOptionIndentSelectedLines);
+ 		});
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionCycleCodeFormatting,
++		{ u"monospace"_q, u"pre"_q, u"ctrl+shift+m"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Spoilers"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionRevealSpoilers, {}, {}, [&] {
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index b39f52c3fd4bc655606c9fa7d4a29124ffd8f9d1..119211f482d4caff207d0604161d8b505a4cb2d3 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -263,6 +263,7 @@ const char kOptionAutoCloseBrackets[] = "tele-auto-close-brackets";
+ const char kOptionKeepIndentation[] = "tele-keep-indentation";
+ const char kOptionIndentSelectedLines[] = "tele-indent-selected-lines";
+ const char kOptionComposerIndentation[] = "tele-composer-indentation";
++const char kOptionCycleCodeFormatting[] = "tele-cycle-code-formatting";
+ const char kOptionHideGiftButton[] = "tele-hide-gift-button";
+ const char kOptionHideRecordButton[] = "tele-hide-record-button";
+ const char kOptionHideStarsRating[] = "tele-hide-stars-rating";
+@@ -2032,6 +2033,13 @@ base::options::option<QString> ComposerIndentationOption({
+ 	.defaultValue = u"4"_q,
+ });
+ 
++base::options::toggle CycleCodeFormattingOption({
++	.id = kOptionCycleCodeFormatting,
++	.name = "Cycle code formatting",
++	.description = "Ctrl+Shift+M on whole lines goes from monospace to a code "
++		"block, then back to plain text.",
++});
++
+ base::options::toggle HideGiftButtonOption({
+ 	.id = kOptionHideGiftButton,
+ 	.name = "Hide the gift button in the message field",
+@@ -4759,6 +4767,10 @@ bool IndentSelectedLines() {
+ 	return IndentSelectedLinesOption.value();
+ }
+ 
++bool CycleCodeFormatting() {
++	return CycleCodeFormattingOption.value();
++}
++
+ QString ComposerIndentation() {
+ 	const auto value = ComposerIndentationOption.value();
+ 	return (value == u"2"_q || value == u"tab"_q) ? value : u"4"_q;
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 4617f9af7c51ecf368d661212953f654e6c58c6e..5948736c0234af835a27b594e2f682adf71ce4ea 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -259,6 +259,7 @@ extern const char kOptionAutoCloseBrackets[];
+ extern const char kOptionKeepIndentation[];
+ extern const char kOptionIndentSelectedLines[];
+ extern const char kOptionComposerIndentation[];
++extern const char kOptionCycleCodeFormatting[];
+ extern const char kOptionHideGiftButton[];
+ extern const char kOptionHideRecordButton[];
+ extern const char kOptionHideStarsRating[];
+@@ -751,6 +752,7 @@ void ClearMessageMenuLegacy();
+ [[nodiscard]] bool AutoCloseBrackets();
+ [[nodiscard]] bool KeepIndentation();
+ [[nodiscard]] bool IndentSelectedLines();
++[[nodiscard]] bool CycleCodeFormatting();
+ [[nodiscard]] QString ComposerIndentation();
+ void SetComposerIndentation(const QString &value);
+ [[nodiscard]] rpl::producer<QString> ComposerIndentationValue();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index c96b7734c5af824fca8105fe1f6d20fdc5205c87..1f22a7d48834e90a86edaa4ce986d8868628f23b 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -319,6 +319,7 @@ struct Spec {
+ 		Toggle(kOptionKeepIndentation),
+ 		Toggle(kOptionIndentSelectedLines),
+ 		Choice(kOptionComposerIndentation, { u"2"_q, u"4"_q, u"tab"_q }),
++		Toggle(kOptionCycleCodeFormatting),
+ 		Toggle(kOptionHideGiftButton),
+ 		Toggle(kOptionHideRecordButton),
+ 		Toggle(kOptionHideStarsRating),

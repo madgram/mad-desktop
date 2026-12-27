@@ -20,10 +20,10 @@ Subject: [PATCH] feat: dim hidden gifts and select several
  create mode 100644 Telegram/SourceFiles/tele/tele_gift_list.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index fa9abf7b9a0c81d9ae3f4c34e941c357328c0123..6ba47e84edfdbd4a78ab08154947a8561201871e 100644
+index a4634dfe254550eca2516e1bc9d69d3e0e3963b1..8fe2ec9923886dad4666724ca6e0008765159e6a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3007,6 +3007,8 @@ PRIVATE
+@@ -3099,6 +3099,8 @@ PRIVATE
      tele/tele_gif_video.h
      tele/tele_gift_quantity.cpp
      tele/tele_gift_quantity.h
@@ -33,10 +33,10 @@ index fa9abf7b9a0c81d9ae3f4c34e941c357328c0123..6ba47e84edfdbd4a78ab08154947a856
      tele/tele_gifts.h
      tele/tele_ghost.cpp
 diff --git a/Telegram/SourceFiles/boxes/transfer_gift_box.cpp b/Telegram/SourceFiles/boxes/transfer_gift_box.cpp
-index 56f6ed9f9e838ae17fb80a20b2d54fb0a7a1f58f..df10dc92570711e6d815e386f02c99c16062f3a3 100644
+index 344ebf0ab11e314360a8d12838a71cd09040e900..6cc9b6cd14908d5216a951902cb1e5d28a1bda10 100644
 --- a/Telegram/SourceFiles/boxes/transfer_gift_box.cpp
 +++ b/Telegram/SourceFiles/boxes/transfer_gift_box.cpp
-@@ -1667,6 +1667,18 @@ void ShowTransferGiftBox(
+@@ -1675,6 +1675,18 @@ void ShowTransferGiftBox(
  		Ui::LayerOption::KeepOther);
  }
  
@@ -56,10 +56,10 @@ index 56f6ed9f9e838ae17fb80a20b2d54fb0a7a1f58f..df10dc92570711e6d815e386f02c99c1
  		not_null<Window::SessionController*> controller,
  		not_null<HistoryItem*> item,
 diff --git a/Telegram/SourceFiles/boxes/transfer_gift_box.h b/Telegram/SourceFiles/boxes/transfer_gift_box.h
-index 96a9c4fa8829b14c4b769e9f6866d29e5c94e6ef..8ce80686c6d147a01b8665266725d666acfe72de 100644
+index 7242599c14b314f8d8b1cfa5561f1ca85f0a45f8..f6bd201c6260f4db03206a8678944f38a6eb077c 100644
 --- a/Telegram/SourceFiles/boxes/transfer_gift_box.h
 +++ b/Telegram/SourceFiles/boxes/transfer_gift_box.h
-@@ -52,6 +52,12 @@ void ShowTransferGiftBox(
+@@ -56,6 +56,12 @@ void ShowTransferGiftBox(
  	std::shared_ptr<Data::UniqueGift> gift,
  	Data::SavedStarGiftId savedId,
  	bool shownOnProfile);
@@ -73,7 +73,7 @@ index 96a9c4fa8829b14c4b769e9f6866d29e5c94e6ef..8ce80686c6d147a01b8665266725d666
  void ShowGiftSaleAcceptBox(
  	not_null<Window::SessionController*> controller,
 diff --git a/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_common.cpp b/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_common.cpp
-index 4d2f74559909955165ee5868d79751dc3d4f1963..ab7ce6b91486cb681ed88f947c6c6c238b8f50f4 100644
+index 960348c0fd9bfe15100c1fde626c0d9c706b8874..c653fef7f6d6357b198483419b3198435e5af161 100644
 --- a/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_common.cpp
 +++ b/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_common.cpp
 @@ -27,6 +27,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -85,7 +85,7 @@ index 4d2f74559909955165ee5868d79751dc3d4f1963..ab7ce6b91486cb681ed88f947c6c6c23
  #include "settings/settings_credits_graphics.h"
  #include "ui/effects/premium_graphics.h"
  #include "ui/layers/generic_box.h"
-@@ -996,7 +998,14 @@ void GiftButton::paintEvent(QPaintEvent *e) {
+@@ -997,7 +999,14 @@ void GiftButton::paintEvent(QPaintEvent *e) {
  
  	auto p = QPainter(this);
  	if (!canCraftAt || base::unixtime::now() >= canCraftAt) {
@@ -101,7 +101,7 @@ index 4d2f74559909955165ee5868d79751dc3d4f1963..ab7ce6b91486cb681ed88f947c6c6c23
  		return;
  	}
  	const auto ratio = style::DevicePixelRatio();
-@@ -1199,7 +1208,7 @@ void GiftButton::paint(QPainter &p, float64 craftProgress) {
+@@ -1200,7 +1209,7 @@ void GiftButton::paint(QPainter &p, float64 craftProgress) {
  			: frame;
  		p.drawImage(target, image);
  	}
@@ -111,10 +111,10 @@ index 4d2f74559909955165ee5868d79751dc3d4f1963..ab7ce6b91486cb681ed88f947c6c6c23
  			(width - stickerSize().width()) / 2,
  			(small()
 diff --git a/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp b/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp
-index 667293f1801cdbc7a2f360b3bb5bfee104e6dc78..101fc350f0946aba03c176cf4ff4335b08895bdf 100644
+index 9ba931a1702ae8f6e5c4af3d55cf625b8f6aa887..6d74da94c8da1067297babdabb0a5bb9f96c5f50 100644
 --- a/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp
 +++ b/Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp
-@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "main/main_session.h"
  #include "mtproto/sender.h"
  #include "settings/settings_credits_graphics.h"
@@ -122,7 +122,7 @@ index 667293f1801cdbc7a2f360b3bb5bfee104e6dc78..101fc350f0946aba03c176cf4ff4335b
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/sub_tabs.h"
  #include "ui/effects/animations.h"
-@@ -359,6 +360,12 @@ InnerWidget::InnerWidget(
+@@ -358,6 +359,12 @@ InnerWidget::InnerWidget(
  , _api(&_peer->session().mtp())
  , _scrollAnimation([=] { updateScrollCallback(); }) {
  	_singleMin = _delegate.buttonSize();
@@ -135,7 +135,7 @@ index 667293f1801cdbc7a2f360b3bb5bfee104e6dc78..101fc350f0946aba03c176cf4ff4335b
  
  	if (peer->canManageGifts()) {
  		subscribeToUpdates();
-@@ -913,6 +920,7 @@ void InnerWidget::validateButtons() {
+@@ -912,6 +919,7 @@ void InnerWidget::validateButtons() {
  				anim::type::instant);
  		}
  		view.button->setDescriptor(descriptor, _mode);
@@ -143,7 +143,7 @@ index 667293f1801cdbc7a2f360b3bb5bfee104e6dc78..101fc350f0946aba03c176cf4ff4335b
  		return true;
  	};
  	for (auto j = fromRow; j != tillRow; ++j) {
-@@ -1269,6 +1277,9 @@ void InnerWidget::showMenuFor(not_null<GiftButton*> button, QPoint point) {
+@@ -1268,6 +1276,9 @@ void InnerWidget::showMenuFor(not_null<GiftButton*> button, QPoint point) {
  void InnerWidget::showGift(int index) {
  	Expects(index >= 0 && index < _list->size());
  
@@ -153,7 +153,7 @@ index 667293f1801cdbc7a2f360b3bb5bfee104e6dc78..101fc350f0946aba03c176cf4ff4335b
  	if (const auto id = _addingToCollectionId) {
  		const auto &gift = (*_list)[index].gift;
  		auto changes = _collectionChanges.current();
-@@ -1798,7 +1809,8 @@ int InnerWidget::resizeGetHeight(int width) {
+@@ -1797,7 +1808,8 @@ int InnerWidget::resizeGetHeight(int width) {
  		result += margin.top() + about->height() + margin.bottom();
  	}
  
@@ -163,7 +163,7 @@ index 667293f1801cdbc7a2f360b3bb5bfee104e6dc78..101fc350f0946aba03c176cf4ff4335b
  }
  
  void InnerWidget::saveState(not_null<Memento*> memento) {
-@@ -1813,6 +1825,7 @@ void InnerWidget::restoreState(not_null<Memento*> memento) {
+@@ -1812,6 +1824,7 @@ void InnerWidget::restoreState(not_null<Memento*> memento) {
  }
  
  void InnerWidget::fillMenu(const Ui::Menu::MenuCallback &addAction) {
@@ -171,7 +171,7 @@ index 667293f1801cdbc7a2f360b3bb5bfee104e6dc78..101fc350f0946aba03c176cf4ff4335b
  	const auto canManage = _peer->canManageGifts();
  	const auto descriptor = _descriptor.current();
  	const auto filter = descriptor.filter;
-@@ -1994,6 +2007,7 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
+@@ -1993,6 +2006,7 @@ void InnerWidget::mousePressEvent(QMouseEvent *e) {
  	_pressedIndex = index;
  	const auto collectionId = _descriptor.current().collectionId;
  	const auto canDrag = !_addingToCollectionId
@@ -1142,7 +1142,7 @@ index 0000000000000000000000000000000000000000..674a81b9a09f7450dc279949bc2290f9
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 463494e8286bc9ed45d31c3e9e2b5413476510ac..11d3d16d83b973e3cc8810b023471be65b748fea 100644
+index d4e938d95eada612b27bc1b7164924ccd658e9e0..ab221a3d006b3696aa99d1859b9c5273770d0990 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -64,6 +64,8 @@ const char kOptionShowRegularGiftIds[] = "tele-show-regular-gift-ids";
@@ -1172,7 +1172,7 @@ index 463494e8286bc9ed45d31c3e9e2b5413476510ac..11d3d16d83b973e3cc8810b023471be6
  base::options::toggle PeerIdsWithoutSpacesOption({
  	.id = kOptionPeerIdsWithoutSpaces,
  	.name = "IDs without spaces",
-@@ -1640,6 +1653,14 @@ bool NoCollectibleTooltip() {
+@@ -1639,6 +1652,14 @@ bool NoCollectibleTooltip() {
  	return NoCollectibleTooltipOption.value();
  }
  

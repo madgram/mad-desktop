@@ -4,23 +4,23 @@ Date: Wed, 30 Sep 2026 03:11:07 +0300
 Subject: [PATCH] feat: record voice without fading
 
 ---
- Telegram/CMakeLists.txt                         |  2 ++
- .../media/audio/media_audio_capture.cpp         | 17 ++++++++++++-----
- Telegram/SourceFiles/settings/settings_tele.cpp |  4 ++++
- Telegram/SourceFiles/tele/tele_options.cpp      | 11 +++++++++++
- Telegram/SourceFiles/tele/tele_options.h        |  2 ++
- Telegram/SourceFiles/tele/tele_settings_io.cpp  |  1 +
- Telegram/SourceFiles/tele/tele_voice_fade.cpp   | 11 +++++++++++
- Telegram/SourceFiles/tele/tele_voice_fade.h     |  7 +++++++
- 8 files changed, 50 insertions(+), 5 deletions(-)
+ Telegram/CMakeLists.txt                               |  2 ++
+ .../SourceFiles/media/audio/media_audio_capture.cpp   |  5 +++--
+ Telegram/SourceFiles/settings/settings_tele.cpp       |  4 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp            | 10 ++++++++++
+ Telegram/SourceFiles/tele/tele_options.h              |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp        |  1 +
+ Telegram/SourceFiles/tele/tele_voice_fade.cpp         | 11 +++++++++++
+ Telegram/SourceFiles/tele/tele_voice_fade.h           |  7 +++++++
+ 8 files changed, 40 insertions(+), 2 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_voice_fade.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_voice_fade.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index d7513c1cc7af9d1e81ff41c3a11ff90b771f083f..592d5f39f4159df649d9c104bfefba3e8e847aa8 100644
+index a52b44a0d5352d51d20d7c53909570dc54c27bea..e65ec628264480e2d5ade7a0c1a391a65a309744 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3092,6 +3092,8 @@ PRIVATE
+@@ -3184,6 +3184,8 @@ PRIVATE
      tele/tele_verify_details.h
      tele/tele_view_tl.cpp
      tele/tele_view_tl.h
@@ -30,7 +30,7 @@ index d7513c1cc7af9d1e81ff41c3a11ff90b771f083f..592d5f39f4159df649d9c104bfefba3e
      tele/tele_who_read.h
  )
 diff --git a/Telegram/SourceFiles/media/audio/media_audio_capture.cpp b/Telegram/SourceFiles/media/audio/media_audio_capture.cpp
-index 6a36409440bb28810c6820d09b1a5bece7f86c6e..aecc1778198571d2c599f3707a6b71032922175e 100644
+index 5948b2cb7d1a50827359e978dbf2b49e43ceeff1..29b134484e7291dcf582f7b396a8de0e34793156 100644
 --- a/Telegram/SourceFiles/media/audio/media_audio_capture.cpp
 +++ b/Telegram/SourceFiles/media/audio/media_audio_capture.cpp
 @@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -41,57 +41,24 @@ index 6a36409440bb28810c6820d09b1a5bece7f86c6e..aecc1778198571d2c599f3707a6b7103
  
  #include <al.h>
  #include <alc.h>
-@@ -120,6 +121,8 @@ private:
- 	QByteArray _captured;
- 
- 	bool _paused = false;
-+	int _fadeSamples = 0;
-+	int _skipSamples = 0;
- 
- };
- 
-@@ -326,6 +329,10 @@ void Instance::Inner::start(
- 	_tap = std::move(tap);
- 	_updated = std::move(updated);
- 	_error = std::move(error);
-+	_fadeSamples = Tele::VoiceFadeSamples(
-+		int(kCaptureFadeInDuration * kCaptureFrequency / 1000));
-+	_skipSamples = Tele::VoiceFadeSamples(
-+		int(kCaptureSkipDuration * kCaptureFrequency / 1000));
- 	if (_paused) {
- 		_paused = false;
+@@ -101,6 +102,7 @@ void CorrectStart(
+ 	if (count <= 0) {
+ 		return;
  	}
-@@ -578,7 +585,7 @@ void Instance::Inner::stop(Fn<void(Result&&)> callback) {
- 
- 	// Write what is left
- 	if (needResult && !_captured.isEmpty()) {
--		auto fadeSamples = kCaptureFadeInDuration * kCaptureFrequency / 1000;
-+		auto fadeSamples = _fadeSamples;
- 		auto capturedSamples = static_cast<int>(_captured.size() / sizeof(short));
- 		// fail() in the last process() took _error, _captured is unusable.
- 		if (!_error || (_captured.size() % sizeof(short)) || (d->fullSamples + capturedSamples < kCaptureFrequency) || (capturedSamples < fadeSamples)) {
-@@ -699,8 +706,8 @@ void Instance::Inner::process() {
- 		}
- 
- 		// Count new recording level and update view
--		auto skipSamples = kCaptureSkipDuration * kCaptureFrequency / 1000;
--		auto fadeSamples = kCaptureFadeInDuration * kCaptureFrequency / 1000;
-+		auto skipSamples = _skipSamples;
-+		auto fadeSamples = _fadeSamples;
- 		auto levelindex = d->fullSamples + static_cast<int>(s / sizeof(short));
- 		for (auto ptr = (const short*)(_captured.constData() + s), end = (const short*)(_captured.constData() + news); ptr < end; ++ptr, ++levelindex) {
- 			if (levelindex > skipSamples) {
-@@ -759,8 +766,8 @@ bool Instance::Inner::processFrame(int32 offset, int32 framesize) {
- 	auto srcSamplesData = &srcSamplesDataChannel;
- 
- 	//	memcpy(d->srcSamplesData[0], _captured.constData() + offset, framesize);
--	auto skipSamples = static_cast<int>(kCaptureSkipDuration * kCaptureFrequency / 1000);
--	auto fadeSamples = static_cast<int>(kCaptureFadeInDuration * kCaptureFrequency / 1000);
-+	auto skipSamples = _skipSamples;
-+	auto fadeSamples = _fadeSamples;
- 	if (d->fullSamples < skipSamples + fadeSamples) {
- 		int32 fadedCnt = std::min(
- 			samplesCnt,
++	const auto ramp = Tele::VoiceFadeSamples(kStartRampSamples);
+ 	const auto w = 2. * std::numbers::pi * kStartHighPassFrequency
+ 		/ kCaptureFrequency;
+ 	const auto cosine = std::cos(w);
+@@ -125,8 +127,7 @@ void CorrectStart(
+ 			- a2 * state.output2;
+ 		state.input2 = std::exchange(state.input1, input);
+ 		state.output2 = std::exchange(state.output1, output);
+-		const auto gain = std::min(index, kStartRampSamples)
+-			/ float64(kStartRampSamples);
++		const auto gain = ramp ? (std::min(index, ramp) / float64(ramp)) : 1.;
+ 		const auto blend = std::max(index - kStartFilterSamples, 0)
+ 			/ float64(kStartBlendSamples);
+ 		sample = int16(std::clamp(
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index 9b2ab3efbc11284c697e6845694ac843af33bdbe..e26404684ff2a11c46a6311bb61c9b08f27d910d 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
@@ -108,7 +75,7 @@ index 9b2ab3efbc11284c697e6845694ac843af33bdbe..e26404684ff2a11c46a6311bb61c9b08
  	AddOptionToggle(
  		builder,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 0fb9700254e174d86e9c45e886fd6f3e640c3296..c27d61a5658e7fc9d0643130ef6640ef381d2c96 100644
+index 0fb9700254e174d86e9c45e886fd6f3e640c3296..513ab7be6691df929ec62d323bd0227a10a408aa 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -91,6 +91,7 @@ const char kOptionNoRichPastePrompt[] = "tele-no-rich-paste-prompt";
@@ -119,20 +86,19 @@ index 0fb9700254e174d86e9c45e886fd6f3e640c3296..c27d61a5658e7fc9d0643130ef6640ef
  const char kOptionConfirmSend[] = "tele-confirm-send";
  const char kOptionConfirmStickers[] = "tele-confirm-stickers";
  const char kOptionConfirmGifs[] = "tele-confirm-gifs";
-@@ -651,6 +652,12 @@ base::options::toggle SilentPerChatOption({
+@@ -651,6 +652,11 @@ base::options::toggle SilentPerChatOption({
  	.description = "Adds \"Send silently\" to the chat menu.",
  });
  
 +base::options::toggle VoiceNoFadeOption({
 +	.id = kOptionVoiceNoFade,
 +	.name = "Record voice without fading",
-+	.description = "Also keeps the first 0.4 seconds, which are cut otherwise.",
 +});
 +
  base::options::toggle ConfirmSendOption({
  	.id = kOptionConfirmSend,
  	.name = "Confirm before sending",
-@@ -1503,6 +1510,10 @@ rpl::producer<> SilentPerChatChanges() {
+@@ -1503,6 +1509,10 @@ rpl::producer<> SilentPerChatChanges() {
  	return SilentPerChatOption.changes();
  }
  

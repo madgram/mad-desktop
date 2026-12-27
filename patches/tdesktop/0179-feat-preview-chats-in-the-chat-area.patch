@@ -18,10 +18,10 @@ Subject: [PATCH] feat: preview chats in the chat area
  create mode 100644 Telegram/SourceFiles/tele/tele_full_preview.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index df586b4abc42cc826225e0f4188c9496c4b1a7ba..0378a0359143db2389a8db753bc989a49492d5b2 100644
+index 602bcc6bc4b1fe1f057eacab20465595840705ae..df8fe16e04a31e0baf93db6cc8b0e3d24444b1ac 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3001,6 +3001,8 @@ PRIVATE
+@@ -3093,6 +3093,8 @@ PRIVATE
      tele/tele_field_resize.h
      tele/tele_folders.cpp
      tele/tele_folders.h
@@ -31,7 +31,7 @@ index df586b4abc42cc826225e0f4188c9496c4b1a7ba..0378a0359143db2389a8db753bc989a4
      tele/tele_gif_video.h
      tele/tele_gifts.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 9ace3ab653d5f06d7373ba94650175a14b1821d1..360e8d1fc1135c0abe9be28a24f5d1ffebb2f6af 100644
+index d53f5f4f8c762f520413b410ebc36aea3b5ce58f..e9f7b87dc9355806568ea1994755279b30516776 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -42,7 +42,7 @@ index 9ace3ab653d5f06d7373ba94650175a14b1821d1..360e8d1fc1135c0abe9be28a24f5d1ff
  #include "tele/tele_ignored.h"
  #include "tele/tele_message_menu.h"
  #include "tele/tele_options.h"
-@@ -4575,6 +4576,9 @@ void ListWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -4644,6 +4645,9 @@ void ListWidget::showContextMenu(
  			_overElement = view;
  		}
  	}
@@ -50,7 +50,7 @@ index 9ace3ab653d5f06d7373ba94650175a14b1821d1..360e8d1fc1135c0abe9be28a24f5d1ff
 +		return;
 +	}
  
- 	const auto link = ClickHandler::getActive();
+ 	const auto link = highlighted ? nullptr : ClickHandler::getActive();
  	if (controller()->showFrozenError()) {
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index f6677d4dafd6461c405c6dd9fdfa67bd41e72cf9..905fb108c5b48bdd031f806fd36b466cd578724a 100644
@@ -1127,7 +1127,7 @@ index 0000000000000000000000000000000000000000..8b4f659e68eb50cc98942538848b11b9
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index dddc2f71b76c5f8ddeda42488c0c885bb489775f..a1e126b06e2b64d2de1d65925f603f64729e595a 100644
+index 637ae107e72a318c3e2f6496f40891f8d06cdfad..9c3e9d2844fd1a118878dee8cb0f0b918635b8c8 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -154,6 +154,7 @@ const char kOptionFieldHeight[] = "tele-field-height";
@@ -1138,7 +1138,7 @@ index dddc2f71b76c5f8ddeda42488c0c885bb489775f..a1e126b06e2b64d2de1d65925f603f64
  const char kOptionBookmarks[] = "tele-bookmarks";
  const char kOptionReturnPoint[] = "tele-return-point";
  const char kOptionNoGestures[] = "tele-no-gestures";
-@@ -1077,6 +1078,13 @@ base::options::toggle SelectChatsOption({
+@@ -1076,6 +1077,13 @@ base::options::toggle SelectChatsOption({
  	.name = "Select several chats",
  });
  
@@ -1152,7 +1152,7 @@ index dddc2f71b76c5f8ddeda42488c0c885bb489775f..a1e126b06e2b64d2de1d65925f603f64
  base::options::toggle BookmarksOption({
  	.id = kOptionBookmarks,
  	.name = "Message bookmarks",
-@@ -2347,6 +2355,10 @@ rpl::producer<bool> SelectChatsValue() {
+@@ -2346,6 +2354,10 @@ rpl::producer<bool> SelectChatsValue() {
  	});
  }
  

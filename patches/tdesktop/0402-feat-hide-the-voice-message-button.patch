@@ -27,10 +27,10 @@ index a83ea3a1ca959e79e32686fcef28802570907391..e38c4497106b75cd619389c3a3b9d02a
 +  "The send button stays in its place, voice and video messages can't be recorded from the message field.": "На её месте остаётся кнопка отправки, записать голосовое или кружок из поля ввода не получится."
  }
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index f89afdb9b5d8c615c3dd2df6d33e8778c8019452..8c54bb353e36c491c91283c50f6d23cc4fb728b4 100644
+index 28ee6580dd6f7b952c02f549ec8ac5075888adfd..5534e89c343144c320a885af01862a2e1146f597 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -528,6 +528,9 @@ HistoryWidget::HistoryWidget(
+@@ -544,6 +544,9 @@ HistoryWidget::HistoryWidget(
  		updateControlsVisibility();
  		updateControlsGeometry();
  	}, lifetime());
@@ -40,7 +40,7 @@ index f89afdb9b5d8c615c3dd2df6d33e8778c8019452..8c54bb353e36c491c91283c50f6d23cc
  	_reportMessages->addClickHandler([=] { reportSelectedMessages(); });
  	_field->submits(
  	) | rpl::on_next([=](Qt::KeyboardModifiers modifiers) {
-@@ -7405,7 +7408,8 @@ bool HistoryWidget::isSearching() const {
+@@ -7686,7 +7689,8 @@ bool HistoryWidget::closeModesHidingReply() {
  }
  
  bool HistoryWidget::showRecordButton() const {
@@ -51,10 +51,10 @@ index f89afdb9b5d8c615c3dd2df6d33e8778c8019452..8c54bb353e36c491c91283c50f6d23cc
  		&& !_voiceRecordBar->isRecordingByAnotherBar()
  		&& !hasSendableContent()
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index c01a10f59f032c7de5860ecb80e7651e7147d55a..073a1e04402e7e2cb8f97e8ce95bbd509f919ff3 100644
+index b505df049831de158549a1b7f2fd73e0f65d45e9..1684748967be152a2ab8587ee1d0d6c62b64c5ff 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -3056,6 +3056,9 @@ void ComposeControls::init() {
+@@ -3195,6 +3195,9 @@ void ComposeControls::init() {
  	Tele::HideGiftButtonChanges() | rpl::on_next([=] {
  		refreshSendGiftToggle();
  	}, _wrap->lifetime());
@@ -64,7 +64,7 @@ index c01a10f59f032c7de5860ecb80e7651e7147d55a..073a1e04402e7e2cb8f97e8ce95bbd50
  
  	_hidden.changes(
  	) | rpl::on_next([=] {
-@@ -3256,7 +3259,8 @@ void ComposeControls::orderControls() {
+@@ -3409,7 +3412,8 @@ void ComposeControls::orderControls() {
  }
  
  bool ComposeControls::showRecordButton() const {
@@ -90,7 +90,7 @@ index 01dbee7961d2c660ecf64f6d50d9fcef2264f295..b75f17163285ee60f29fbe72d63c4608
  		builder,
  		::Tele::kOptionVoiceNoFade,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index e3b3abaad0e46089b4156bb4bc0be1fe7b433bdc..87ed3a07615851fc9d79ecc2a03ca70ff4445431 100644
+index 3b8fc1de09aafef9136cb2a80da73a8e2439567b..b949c51bb70732b8efc721f7e54a8ce0fc2529b1 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -205,6 +205,7 @@ const char kOptionKeepIndentation[] = "tele-keep-indentation";
@@ -115,7 +115,7 @@ index e3b3abaad0e46089b4156bb4bc0be1fe7b433bdc..87ed3a07615851fc9d79ecc2a03ca70f
  base::options::toggle HideBirthdaysOption({
  	.id = kOptionHideBirthdays,
  	.name = "Hide birthday banners and effects",
-@@ -3616,6 +3624,14 @@ rpl::producer<> HideGiftButtonChanges() {
+@@ -3615,6 +3623,14 @@ rpl::producer<> HideGiftButtonChanges() {
  	return HideGiftButtonOption.changes();
  }
  

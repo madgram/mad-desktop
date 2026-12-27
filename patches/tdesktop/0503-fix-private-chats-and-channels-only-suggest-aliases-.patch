@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 5 Dec 2026 15:24:37 +0300
+Subject: [PATCH] fix: private chats and channels only suggest aliases of bots
+
+---
+ Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
+index e64202659becef233328cbd2ff498f8a2f887366..afd0797d30e50166720ec7817fc7213ab51b8c33 100644
+--- a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
++++ b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
+@@ -680,10 +680,15 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
+ 				pushMentionRow(user, Source::MentionCandidate);
+ 			}
+ 		}
++		const auto botAliasesOnly = !_chat
++			&& !(_channel && _channel->isMegagroup());
+ 		auto aliasIndex = 0;
+ 		for (const auto &[alias, user] : Tele::UsernameAliasMentions(
+ 				_session,
+ 				_filter)) {
++			if (botAliasesOnly && !user->isBot()) {
++				continue;
++			}
+ 			mrows.insert(begin(mrows) + (aliasIndex++), MentionRow{
+ 				.user = user,
+ 				.userpic = user->activeUserpicView(),

@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 6 Dec 2026 23:45:28 +0300
+Subject: [PATCH] fix: kept one-time video messages show their video
+
+---
+ Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp b/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
+index 442b7ded8e366e34e064b41cd3dc753e0d0f48a8..d2beb6668e5a38370708069fbe2c8a4e294271db 100644
+--- a/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
++++ b/Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
+@@ -449,7 +449,8 @@ void PreviewWrap::paintElement(QPainter &p) {
+ 	const auto document = media ? media->document() : nullptr;
+ 	if (document
+ 		&& document->isVideoMessage()
+-		&& _item->isIncomingUnreadMedia()) {
++		&& _item->isIncomingUnreadMedia()
++		&& !Tele::KeepsSecretMedia(_item)) {
+ 		context.skipDrawingParts
+ 			= Ui::ChatPaintContext::SkipDrawingParts::Content;
+ 	}

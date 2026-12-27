@@ -21,10 +21,10 @@ Subject: [PATCH] feat: remember previous names and usernames, also of deleted
  create mode 100644 Telegram/SourceFiles/tele/tele_name_history.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index d2322ae09c9578df5f729d36ffa5f0905e3efaf6..d79d201abb8402b90c6642aea5284f99b4256119 100644
+index c6dc2ffe776a8cecbb92ee637b9ff87eacee2cef..7a9819b52ab822d6438718f939cbf97f1aec18c8 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3574,6 +3574,8 @@ PRIVATE
+@@ -3666,6 +3666,8 @@ PRIVATE
      tele/tele_person_privacy.h
      tele/tele_linked_activity.cpp
      tele/tele_linked_activity.h
@@ -49,7 +49,7 @@ index 1f4ad77b851f1537f26734cdc1fd18e514bf8a35..6304286d5edfa28eb02e2b0c3e5b68ef
 +  "Copy previous names": "Копировать прошлые имена"
  }
 diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
-index 75741133cbc5c42d3c8e082aa8e15dda490262a3..329d87759f734ac8b8361cc4714f920664c3f003 100644
+index a901dc1c35738caac05ac90703020e59ac5a9c26..c10ec7354aa98603549ffc1c2a1437d7c5c3ff79 100644
 --- a/Telegram/SourceFiles/data/data_user.cpp
 +++ b/Telegram/SourceFiles/data/data_user.cpp
 @@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -69,7 +69,7 @@ index 75741133cbc5c42d3c8e082aa8e15dda490262a3..329d87759f734ac8b8361cc4714f9206
  
  	if (changeName && newFirstName.trimmed().isEmpty()) {
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index 87a1cb17fd6f38911f061d28bf513f21d8f55722..43a412928eeb8d7083121a96b51d6356d5ef9589 100644
+index f1f2869a9e7b39e8c8f2189a9864202302e8b0f7..7eb226a8593adb37808b5ea150387ff8daf13213 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 @@ -89,6 +89,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -80,7 +80,7 @@ index 87a1cb17fd6f38911f061d28bf513f21d8f55722..43a412928eeb8d7083121a96b51d6356
  #include "tele/tele_options.h"
  #include "tele/tele_peek.h"
  #include "tele/tele_peer_id.h"
-@@ -1892,6 +1893,10 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1891,6 +1892,10 @@ BlockPart DetailsFiller::makeInfo() {
  			Tele::Tr(u"Real name"_q),
  			Tele::LocalRealNameValue(_peer),
  			Tele::Tr(u"Copy real name"_q));
@@ -426,7 +426,7 @@ index 0000000000000000000000000000000000000000..ff42e6201243efb914f2b207c43a4147
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index a917c1ca6f8e8a5da5835b64c5783451a5b4e928..e935d366839dd8dc0e7c00e3b0c51f1411135ad9 100644
+index b22931429af79de01ae5fb00053b09d73bfbf60e..0be44d4144d8702a5609fa415ddf36536c8aef55 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -259,6 +259,7 @@ const char kOptionComposerIndentation[] = "tele-composer-indentation";
@@ -452,7 +452,7 @@ index a917c1ca6f8e8a5da5835b64c5783451a5b4e928..e935d366839dd8dc0e7c00e3b0c51f14
  base::options::toggle HideStarsRatingOption({
  	.id = kOptionHideStarsRating,
  	.name = "Hide star rating in profiles",
-@@ -4699,6 +4708,10 @@ rpl::producer<> HideRecordButtonChanges() {
+@@ -4698,6 +4707,10 @@ rpl::producer<> HideRecordButtonChanges() {
  	return HideRecordButtonOption.changes();
  }
  

@@ -21,10 +21,10 @@ Subject: [PATCH] feat: hide service messages by type and show joins in one
  create mode 100644 Telegram/SourceFiles/tele/tele_service_messages.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 7baabbb29ddd57d0efe77fdbfb8e59db343c9bad..fb1291f3b1f0aa35bbe7832ef1aeb949660230cc 100644
+index 6027486f16fe4f83c3f1adabd97bc2b8127591e6..9d4177f20ee9eb27813d99504f9e74604c9f0a56 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3548,6 +3548,8 @@ PRIVATE
+@@ -3640,6 +3640,8 @@ PRIVATE
      tele/tele_quick_modes.h
      tele/tele_read_all.cpp
      tele/tele_read_all.h
@@ -66,7 +66,7 @@ index 5c0efce2a106e943997f7ef59aee2d1b65860e2a..78dcb3e8492bb0f465b1ebb443c72b7a
 +  ]
  }
 diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
-index bf01684322520eead057ef1e1597fe61924b97e3..dbb807550ec5f4efc9de729ec18356c705a98db0 100644
+index 8a5ee5387200a930d622dadcc271581cc8b56b6b..48c633a8abe770c20b1680bb9679ae7faffa98f2 100644
 --- a/Telegram/SourceFiles/history/history_item.cpp
 +++ b/Telegram/SourceFiles/history/history_item.cpp
 @@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -77,7 +77,7 @@ index bf01684322520eead057ef1e1597fe61924b97e3..dbb807550ec5f4efc9de729ec18356c7
  #include "tele/tele_shot.h"
  #include "tgw/tgw_media.h"
  #include "ui/text/format_values.h"
-@@ -6311,6 +6312,7 @@ void HistoryItem::applyServiceDateEdition(const MTPDmessageService &data) {
+@@ -6316,6 +6317,7 @@ void HistoryItem::applyServiceDateEdition(const MTPDmessageService &data) {
  }
  
  void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
@@ -86,7 +86,7 @@ index bf01684322520eead057ef1e1597fe61924b97e3..dbb807550ec5f4efc9de729ec18356c7
  		auto result = PreparedServiceText();
  		const auto &users = action.vusers().v;
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 57169b3bf25a269c83e7978f098fd16efa08b80b..1dfcbe87f025d11a41083209e74c3c06f0e8acbc 100644
+index 0fafe0c6fadccb309c3615a012457072a5d3fa52..f1f81eb2a38a8d2654ccbd235fe53896336426d0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
 @@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -97,7 +97,7 @@ index 57169b3bf25a269c83e7978f098fd16efa08b80b..1dfcbe87f025d11a41083209e74c3c06
  #include "tele/tele_shot.h"
  #include "tele/tele_shot_sharp.h"
  #include "tele/tele_time.h"
-@@ -1685,7 +1686,8 @@ bool Element::isHidden() const {
+@@ -1683,7 +1684,8 @@ bool Element::isHidden() const {
  		|| Tele::IgnoredHidden(this)
  		|| Tele::Scripting::DecoratedHidden(data())
  		|| Tele::CommunityServiceHidden(this)
@@ -107,7 +107,7 @@ index 57169b3bf25a269c83e7978f098fd16efa08b80b..1dfcbe87f025d11a41083209e74c3c06
  }
  
  void Element::overrideMedia(std::unique_ptr<Media> media) {
-@@ -1983,6 +1985,9 @@ int Element::textHeightFor(int textWidth) const {
+@@ -1981,6 +1983,9 @@ int Element::textHeightFor(int textWidth) const {
  }
  
  auto Element::contextDependentServiceText() -> TextWithLinks {
@@ -182,7 +182,7 @@ index 4d52e9b765bb7335907109d8b117985c1c5a78fc..a2872b6e6049ade9a4f5a87d157dbcbd
  	AddOptionToggle(
  		builder,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index b4f0602d627b00934b0248fda537ab9fd4fed566..5ca7e5a0af70a821741bfc1f64ba3fe51d27288c 100644
+index 177a78bf06b63a99c72885655d665e82fa54328b..b9bf1f8537255002cd7814345b0b6cf10c1b82c8 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -289,6 +289,12 @@ const char kOptionAudioVoice[] = "tele-audio-voice";
@@ -198,7 +198,7 @@ index b4f0602d627b00934b0248fda537ab9fd4fed566..5ca7e5a0af70a821741bfc1f64ba3fe5
  const char kOptionIgnoreChatThemes[] = "tele-ignore-chat-themes";
  const char kOptionUsernameAliases[] = "tele-username-aliases";
  const char kOptionAliasMenu[] = "tele-alias-menu";
-@@ -2155,6 +2161,39 @@ base::options::toggle IgnoreChatThemesOption({
+@@ -2154,6 +2160,39 @@ base::options::toggle IgnoreChatThemesOption({
  	.description = "Backgrounds you set for a chat here still apply.",
  });
  
@@ -238,7 +238,7 @@ index b4f0602d627b00934b0248fda537ab9fd4fed566..5ca7e5a0af70a821741bfc1f64ba3fe5
  base::options::toggle BackgroundMenuOption({
  	.id = kOptionBackgroundMenu,
  	.name = "Background item in chat menus",
-@@ -4615,6 +4654,40 @@ bool BackgroundMenu() {
+@@ -4614,6 +4653,40 @@ bool BackgroundMenu() {
  	return BackgroundMenuOption.value();
  }
  

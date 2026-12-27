@@ -24,10 +24,10 @@ Subject: [PATCH] feat: simplify message actions and hide users from profiles
  create mode 100644 Telegram/SourceFiles/tele/tele_selection_shot.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f7ab609b9275aeff55cf1dcfccd77cd70b58b973..d580b08aa200d5c2caf1d4821ea1116990a96ef8 100644
+index a66d1b996247e057d85bd6172973a49f9d275b0b..3d91294d4e62ca44eb654509568de261fbd76e25 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3408,6 +3408,8 @@ PRIVATE
+@@ -3500,6 +3500,8 @@ PRIVATE
      tele/tele_shortcuts.cpp
      tele/tele_shortcuts.h
      tele/tele_shot.cpp
@@ -53,7 +53,7 @@ index 71f44ea6b1f5376a5bfee1927ea94a820673ae43..eca464f7e3fe2287a1f3541aedf01d32
    "Shot in the message menu": "Снимок в меню сообщения",
    "Shot view": "Вид снимка",
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 7ebe874ef1553e9b2ac7789dbb77b2a8d75cb68d..f89afdb9b5d8c615c3dd2df6d33e8778c8019452 100644
+index 50a9e8427007b04a813264ff302929add388d5c7..28ee6580dd6f7b952c02f549ec8ac5075888adfd 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
 @@ -5,6 +5,8 @@ the official desktop application for the Telegram messaging service.
@@ -65,7 +65,7 @@ index 7ebe874ef1553e9b2ac7789dbb77b2a8d75cb68d..f89afdb9b5d8c615c3dd2df6d33e8778
  #include "history/history_widget.h"
  
  #include "api/api_bot.h"
-@@ -1383,6 +1385,12 @@ HistoryWidget::HistoryWidget(
+@@ -1400,6 +1402,12 @@ HistoryWidget::HistoryWidget(
  	) | rpl::on_next([=](bool active) {
  		setMembersShowAreaActive(active);
  	}, _topBar->lifetime());
@@ -79,7 +79,7 @@ index 7ebe874ef1553e9b2ac7789dbb77b2a8d75cb68d..f89afdb9b5d8c615c3dd2df6d33e8778
  	) | rpl::on_next([=] {
  		forwardSelected();
 diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-index 682a24a820605f77c498b2ec5394b795a2f0d1b0..28be1f1212ec3c755ed8c9f9609a541082691a8b 100644
+index a2caa041198492c9d52dda8b2010a45533fb8b4c..a006617430064dbc8c9fd36bcad09fc6126a551e 100644
 --- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
 @@ -5,6 +5,8 @@ the official desktop application for the Telegram messaging service.
@@ -91,7 +91,7 @@ index 682a24a820605f77c498b2ec5394b795a2f0d1b0..28be1f1212ec3c755ed8c9f9609a5410
  #include "history/view/history_view_chat_section.h"
  
  #include "api/api_bot.h"
-@@ -524,6 +526,11 @@ ChatWidget::ChatWidget(
+@@ -511,6 +513,11 @@ ChatWidget::ChatWidget(
  	) | rpl::on_next([=] {
  		confirmDeleteSelected();
  	}, _topBar->lifetime());
@@ -104,7 +104,7 @@ index 682a24a820605f77c498b2ec5394b795a2f0d1b0..28be1f1212ec3c755ed8c9f9609a5410
  	) | rpl::on_next([=] {
  		confirmForwardSelected();
 diff --git a/Telegram/SourceFiles/history/view/history_view_pinned_section.cpp b/Telegram/SourceFiles/history/view/history_view_pinned_section.cpp
-index 79be9db079c368591c8ceee75d9025a0419eb837..7d937fe1cd753d432a2182befe0f505d3b6edb87 100644
+index 4657329b63e61904fcca0f600bbb755f02db32ab..bb81ad46d10645900e1ea91f1c601a7273e048a9 100644
 --- a/Telegram/SourceFiles/history/view/history_view_pinned_section.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_pinned_section.cpp
 @@ -5,6 +5,8 @@ the official desktop application for the Telegram messaging service.
@@ -116,7 +116,7 @@ index 79be9db079c368591c8ceee75d9025a0419eb837..7d937fe1cd753d432a2182befe0f505d
  #include "history/view/history_view_pinned_section.h"
  
  #include "api/api_messages_search.h"
-@@ -202,6 +204,11 @@ PinnedWidget::PinnedWidget(
+@@ -193,6 +195,11 @@ PinnedWidget::PinnedWidget(
  	) | rpl::on_next([=] {
  		confirmDeleteSelected();
  	}, _topBar->lifetime());
@@ -129,7 +129,7 @@ index 79be9db079c368591c8ceee75d9025a0419eb837..7d937fe1cd753d432a2182befe0f505d
  	) | rpl::on_next([=] {
  		confirmForwardSelected();
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 04ab78019b65c4512ce410b599f940e63fc89051..7163356247555f4ec857d9d4a1a2decc7793b1ac 100644
+index 7d83b09c42e985c5956382a3adb6d88e15e8941f..3219bf4ed737bdeb8d88237c463df56421be06c5 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 @@ -5,6 +5,7 @@ the official desktop application for the Telegram messaging service.
@@ -140,7 +140,7 @@ index 04ab78019b65c4512ce410b599f940e63fc89051..7163356247555f4ec857d9d4a1a2decc
  #include "history/view/history_view_top_bar_widget.h"
  
  #include "api/api_chat_participants.h"
-@@ -1205,7 +1206,10 @@ void TopBarWidget::updateControlsGeometry() {
+@@ -1217,7 +1218,10 @@ void TopBarWidget::updateControlsGeometry() {
  	const auto backButtonTop = selectedButtonsTop + st::topBarHeight;
  	auto buttonsLeft = st::topBarActionSkip
  		+ (_controller->adaptive().isOneColumn() ? 0 : st::lineWidth);
@@ -152,7 +152,7 @@ index 04ab78019b65c4512ce410b599f940e63fc89051..7163356247555f4ec857d9d4a1a2decc
  		+ (_sendNow->isHidden() ? 0 : _sendNow->contentWidth())
  		+ (_delete->isHidden() ? 0 : _delete->contentWidth())
  		+ _clear->width();
-@@ -1226,6 +1230,7 @@ void TopBarWidget::updateControlsGeometry() {
+@@ -1238,6 +1242,7 @@ void TopBarWidget::updateControlsGeometry() {
  		buttonsLeft += _forward->width() + st::topBarActionSkip;
  	}
  
@@ -1098,10 +1098,10 @@ index 2b698124b0556167188e1dea854d298f58575186..3ec473542ad1222e46f6c32855307d0b
  
  } // namespace Tele
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index d51e23b3d3eb008c88c70be9130648aa0637ce31..dc76e9bf494b893c6c961b447d652dc94e94c81b 100644
+index ee161919b6f5779862d2fb29f7033cdd26f6c604..0a3511a866f565170b1ff3202295e52f643afa63 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -2068,6 +2068,7 @@ void Filler::fillHistoryActions() {
+@@ -2076,6 +2076,7 @@ void Filler::fillHistoryActions() {
  }
  
  void Filler::fillProfileActions() {

@@ -19,10 +19,10 @@ Subject: [PATCH] feat: keep deleted messages and edit history after a restart
  create mode 100644 Telegram/SourceFiles/tele/tele_kept_store.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 0378a0359143db2389a8db753bc989a49492d5b2..6e7e143a02c3409ec8c763f861e24018ee822053 100644
+index df8fe16e04a31e0baf93db6cc8b0e3d24444b1ac..6a5be60f8415e54e3a642051b5753d2a1cbaf354 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3017,6 +3017,8 @@ PRIVATE
+@@ -3109,6 +3109,8 @@ PRIVATE
      tele/tele_inline_text.h
      tele/tele_inline_via.cpp
      tele/tele_inline_via.h
@@ -2141,7 +2141,7 @@ index 0000000000000000000000000000000000000000..34ff19c7ea66c508ad80b508e5f353d8
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index a1e126b06e2b64d2de1d65925f603f64729e595a..04460ebe169368f45c4643a24d2d755e188751f0 100644
+index 9c3e9d2844fd1a118878dee8cb0f0b918635b8c8..9d9e6bed50d1b0079f6f6d416d94bc9ad486d469 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -74,14 +74,17 @@ const char kOptionIgnoredUsers[] = "tele-ignored-users";
@@ -2213,7 +2213,7 @@ index a1e126b06e2b64d2de1d65925f603f64729e595a..04460ebe169368f45c4643a24d2d755e
  base::options::toggle RevealSpoilersOption({
  	.id = kOptionRevealSpoilers,
  	.name = "Reveal spoilers automatically",
-@@ -1726,6 +1746,21 @@ rpl::producer<bool> EditHistoryValue() {
+@@ -1725,6 +1745,21 @@ rpl::producer<bool> EditHistoryValue() {
  	});
  }
  
@@ -2235,7 +2235,7 @@ index a1e126b06e2b64d2de1d65925f603f64729e595a..04460ebe169368f45c4643a24d2d755e
  bool ReadLog() {
  	return ReadLogOption.value();
  }
-@@ -1746,6 +1781,21 @@ bool KeepDeletedOwn() {
+@@ -1745,6 +1780,21 @@ bool KeepDeletedOwn() {
  	return KeepDeletedOwnOption.value();
  }
  
@@ -2257,7 +2257,7 @@ index a1e126b06e2b64d2de1d65925f603f64729e595a..04460ebe169368f45c4643a24d2d755e
  bool DeletedTrashIcon() {
  	return KeepDeletedOption.value() && DeletedIconOption.value();
  }
-@@ -1797,6 +1847,24 @@ rpl::producer<QString> DeletedQuoteNameValue() {
+@@ -1796,6 +1846,24 @@ rpl::producer<QString> DeletedQuoteNameValue() {
  	});
  }
  

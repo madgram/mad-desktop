@@ -19,10 +19,10 @@ Subject: [PATCH] feat: copy messages as markdown or html
  create mode 100644 Telegram/SourceFiles/tele/tele_copy_markdown.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 6a14cdc5ea145c7ffb2052723a73bed119806be9..0364f11c7bcdc7ae84c931bd278bd25e845c80ef 100644
+index e6e1a3d795c7d95fca57c28348fefc57e0067222..ff3f2b8f58d11ae3201bfa25db5a7195c2e4de5d 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2947,6 +2947,8 @@ PRIVATE
+@@ -3039,6 +3039,8 @@ PRIVATE
      tele/tele_confirm_send.h
      tele/tele_communities.cpp
      tele/tele_communities.h
@@ -32,7 +32,7 @@ index 6a14cdc5ea145c7ffb2052723a73bed119806be9..0364f11c7bcdc7ae84c931bd278bd25e
      tele/tele_corner_buttons.h
      tele/tele_counters.cpp
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 159f1ff6fd3d23c15a8a775240bb3065e61dfa16..a08565ac2704b2a072bfe09621ad36a0212ac52a 100644
+index e8ace6c1e66bc9029d35d7e407d0df7cdc619910..e4b7e8b38d7052ea74adf58a7ba857f7770a6a7b 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -43,7 +43,7 @@ index 159f1ff6fd3d23c15a8a775240bb3065e61dfa16..a08565ac2704b2a072bfe09621ad36a0
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_edit_history.h"
  #include "tele/tele_ghost.h"
-@@ -3494,6 +3495,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3515,6 +3516,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  						}
  					},
  					&st::menuIconCopy);
@@ -51,7 +51,7 @@ index 159f1ff6fd3d23c15a8a775240bb3065e61dfa16..a08565ac2704b2a072bfe09621ad36a0
  			}
  			if (item && !Ui::SkipTranslate(selectedText.rich)) {
  				const auto peer = item->history()->peer;
-@@ -3661,6 +3663,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3682,6 +3684,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  						}
  					},
  					&st::menuIconCopy);
@@ -59,27 +59,27 @@ index 159f1ff6fd3d23c15a8a775240bb3065e61dfa16..a08565ac2704b2a072bfe09621ad36a0
  			}
  			if (item && !Ui::SkipTranslate(selectedText.rich)) {
  				const auto peer = item->history()->peer;
-@@ -3767,6 +3770,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3792,6 +3795,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  							tr::lng_context_copy_text(tr::now),
  							[=] { copyContextText(itemId); },
  							&st::menuIconCopy);
 +						Tele::AddCopyMarkupActions(_menu.get(), item);
  					}
  					if ((!item->translation() || !_history->translatedTo())
- 						&& (view->hasVisibleText() || mediaHasTextForCopy)) {
+ 						&& (view->hasVisibleText() || mediaHasTextForCopy)
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 3b342eac573b66e8c78236b2df7f080bb535dae9..49622de8d4d6030883cd14e5b3fd039806c1acdb 100644
+index 791dbbc3184fbb8af6aafa9317edabf70ab878cf..5432efcdd8904a24a31b8c5c1b17caf55ed9f688 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -86,6 +86,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "spellcheck/spellcheck_types.h"
+@@ -119,6 +119,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_session_controller.h"
  #include "tele/tele_bookmarks.h"
  #include "tele/tele_button_payload.h"
 +#include "tele/tele_copy_markdown.h"
  #include "tele/tele_custom_emoji.h"
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_drafts_section.h"
-@@ -1845,6 +1846,7 @@ void FillContextMenuItems(
+@@ -1942,6 +1943,7 @@ void FillContextMenuItems(
  			list->copySelectedText();
  			list->clearSelected();
  		}, &st::menuIconCopy);
@@ -87,14 +87,14 @@ index 3b342eac573b66e8c78236b2df7f080bb535dae9..49622de8d4d6030883cd14e5b3fd0398
  	}
  	if (request.overSelection
  		&& view
-@@ -1943,6 +1945,7 @@ void FillContextMenuItems(
+@@ -2018,6 +2020,7 @@ void FillContextMenuItems(
  						}
  					}
  				}, &st::menuIconCopy);
 +				Tele::AddCopyMarkupActions(result, item, asGroup);
  			}
  
- 			const auto translate = mediaHasTextForCopy
+ 			const auto translate = !item->computeUnavailableReason().isEmpty()
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index a0159082efbda3582ad0d4f6da0703f11986d832..d61a0da1741379e2526abe81c1b2520ea86a3a55 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
@@ -683,7 +683,7 @@ index 598214820dd1bdf3d2f09192bacdc7cfe4457298..466b7531ca6d24dd0cc20f516d33f13a
  			{ [](int) { return tr::lng_context_translate(tr::now); },
  				&st::menuIconTranslate },
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 9f82f21e976edc51713b5213d39e94b401acde0d..5df50d56539c213d359f4515275b1093b90c8593 100644
+index ea2401d9c002803a5dd18328a947e169129f6d1e..3b203a48ffdc8bd4bdfcc4fe7e016c6fad37872c 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -76,6 +76,7 @@ const char kOptionParallelUploads[] = "tele-parallel-uploads";
@@ -706,7 +706,7 @@ index 9f82f21e976edc51713b5213d39e94b401acde0d..5df50d56539c213d359f4515275b1093
  base::options::toggle ShotOption({
  	.id = kOptionShot,
  	.name = "Shot in the message menu",
-@@ -1376,6 +1382,10 @@ bool CopyEmojiId() {
+@@ -1375,6 +1381,10 @@ bool CopyEmojiId() {
  	return CopyEmojiIdOption.value();
  }
  

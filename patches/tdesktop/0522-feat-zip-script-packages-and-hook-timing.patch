@@ -1,0 +1,841 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 6 Dec 2026 07:44:49 +0300
+Subject: [PATCH] feat: zip script packages and hook timing
+
+---
+ .../tele/scripting/tele_script_manager.cpp    | 223 +++++++++--
+ .../tele/scripting/tele_script_package.cpp    | 372 ++++++++++++++++++
+ .../tele/scripting/tele_script_package.h      |  32 ++
+ .../tele/scripting/tele_script_timing.h       |  22 ++
+ 4 files changed, 617 insertions(+), 32 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/scripting/tele_script_package.cpp
+ create mode 100644 Telegram/SourceFiles/tele/scripting/tele_script_package.h
+ create mode 100644 Telegram/SourceFiles/tele/scripting/tele_script_timing.h
+
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_manager.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_manager.cpp
+index 380eb601278715d2be50fd679c6abf6b697ef3c1..02bd1b39084acbfff607bb7382f30a5ad5455727 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_manager.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_manager.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "tele/scripting/tele_script_fs.h"
+ 
++#include "base/timer.h"
+ #include "core/file_utilities.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+@@ -9,6 +10,7 @@
+ #include "settings/settings_common.h"
+ #include "tele/scripting/tele_script_box.h"
+ #include "tele/scripting/tele_script_hooks.h"
++#include "tele/scripting/tele_script_package.h"
+ #include "tele/scripting/tele_script_permissions.h"
+ #include "tele/scripting/tele_script_scope.h"
+ #include "tele/scripting/tele_script_ui.h"
+@@ -33,6 +35,7 @@
+ #include "ui/widgets/scroll_area.h"
+ #include "ui/widgets/separate_panel.h"
+ #include "ui/wrap/padding_wrap.h"
++#include "ui/wrap/slide_wrap.h"
+ #include "ui/wrap/vertical_layout.h"
+ #include "window/window_session_controller.h"
+ #include "styles/style_boxes.h"
+@@ -60,6 +63,7 @@ constexpr auto kTrimLogLines = 200;
+ constexpr auto kShownPathLength = 44;
+ constexpr auto kMaxDownload = qint64(5 * 1024 * 1024);
+ constexpr auto kMaxUpdate = qint64(1024 * 1024);
++constexpr auto kTimingRefresh = crl::time(1000);
+ 
+ enum class LevelFilter : uchar {
+ 	All,
+@@ -166,6 +170,36 @@ enum class Filter : uchar {
+ 		: Tr(u"%1 MB"_q).arg(bytes / (1024. * 1024.), 0, 'f', 1);
+ }
+ 
++[[nodiscard]] QString DurationText(crl::profile_time value) {
++	const auto ms = value / 1000.;
++	return (ms < 10.)
++		? Tr(u"%1 ms"_q).arg(ms, 0, 'f', 1)
++		: (ms < 1000.)
++		? Tr(u"%1 ms"_q).arg(ms, 0, 'f', 0)
++		: (ms < 60'000.)
++		? Tr(u"%1 s"_q).arg(ms / 1000., 0, 'f', 1)
++		: Tr(u"%1 min"_q).arg(ms / 60'000., 0, 'f', 1);
++}
++
++[[nodiscard]] QString TimingText(const HookTimings &timings) {
++	const auto slowest = ranges::max_element(
++		timings.hooks,
++		ranges::less(),
++		[](const auto &pair) { return pair.second.max; });
++	if (slowest == end(timings.hooks)) {
++		return QString();
++	}
++	const auto &[name, timing] = *slowest;
++	return Lower(Plural(
++		u"Slowest: %1 %2 (max), %3 total in %4 call"_q,
++		u"Slowest: %1 %2 (max), %3 total in %4 calls"_q,
++		timing.calls)).arg(
++			name,
++			DurationText(timing.max),
++			DurationText(timing.total),
++			QString::number(timing.calls));
++}
++
+ [[nodiscard]] const style::color &IconBg(const QString &id) {
+ 	const auto colors = std::array{
+ 		&st::settingsIconBg1,
+@@ -765,16 +799,76 @@ void EnableScript(
+ 	return AllowedScriptLink(url) ? std::make_optional(url) : std::nullopt;
+ }
+ 
++void ConfirmReplace(
++		const std::shared_ptr<Manager> &manager,
++		const QString &shown,
++		Fn<void()> write) {
++	manager->show->show(Ui::MakeConfirmBox({
++		.text = Tr(u"%1 is already in the scripts folder. "
++			"Replace it?"_q).arg(shown),
++		.confirmed = [=](Fn<void()> close) {
++			write();
++			close();
++		},
++		.confirmText = Tr(u"Replace"_q),
++	}));
++}
++
++void InstallPackage(
++		std::shared_ptr<Manager> manager,
++		const QString &name,
++		const QByteArray &bytes,
++		const QString &source,
++		const QString &etag) {
++	const auto package = ReadScriptPackage(bytes);
++	if (!package.error.isEmpty()) {
++		Toast(manager, package.error);
++		return;
++	}
++	const auto id = ScriptPackageId(package, name);
++	if (id.isEmpty()) {
++		Toast(manager, Tr(u"Can't use %1 as a script folder name."_q).arg(
++			QFileInfo(name).fileName()));
++		return;
++	}
++	const auto peek = PeekScriptContent(ScriptPackageEntry(package));
++	if (const auto unmet = TeleRequirementError(peek.tele); !unmet.isEmpty()) {
++		Toast(manager, unmet);
++		return;
++	}
++	const auto write = [=] {
++		const auto error = InstallScriptPackage(id, package);
++		if (error.isEmpty()) {
++			SetScriptSource(id, source, etag, peek.version);
++		}
++		Toast(manager, error.isEmpty()
++			? Tr(u"Installed %1. It stays off until you turn it on."_q)
++				.arg(id)
++			: error);
++	};
++	if (QFileInfo::exists(QDir(ScriptsFolder()).absoluteFilePath(id))) {
++		ConfirmReplace(manager, id, write);
++	} else {
++		write();
++	}
++}
++
+ void Install(
+ 		std::shared_ptr<Manager> manager,
+ 		const QString &name,
+ 		const QByteArray &bytes,
+ 		const QString &source,
+ 		const QString &etag) {
++	if (IsScriptPackage(bytes)) {
++		InstallPackage(manager, name, bytes, source, etag);
++		return;
++	}
+ 	const auto target = ScriptInstallTarget(name);
+ 	const auto unmet = TeleRequirementError(PeekScriptContent(bytes).tele);
+ 	if (target.isEmpty()) {
+-		Toast(manager, Tr(u"A script is a .ts or .js file."_q));
++		Toast(
++			manager,
++			Tr(u"A script is a .ts or .js file or a .zip package."_q));
+ 		return;
+ 	} else if (!unmet.isEmpty()) {
+ 		Toast(manager, unmet);
+@@ -799,22 +893,14 @@ void Install(
+ 		write();
+ 		return;
+ 	}
+-	manager->show->show(Ui::MakeConfirmBox({
+-		.text = Tr(u"%1 is already in the scripts folder. "
+-			"Replace it?"_q).arg(shown),
+-		.confirmed = [=](Fn<void()> close) {
+-			write();
+-			close();
+-		},
+-		.confirmText = Tr(u"Replace"_q),
+-	}));
++	ConfirmReplace(manager, shown, write);
+ }
+ 
+ void InstallFromFile(std::shared_ptr<Manager> manager) {
+ 	FileDialog::GetOpenPath(
+ 		manager->panel.get(),
+ 		Tr(u"Install a script"_q),
+-		u"Scripts (*.ts *.js)"_q,
++		u"Scripts (*.ts *.js *.zip)"_q,
+ 		[=](FileDialog::OpenResult &&result) {
+ 			if (result.paths.isEmpty()) {
+ 				return;
+@@ -857,9 +943,9 @@ void InstallFromLink(std::shared_ptr<Manager> manager, const QString &link) {
+ 		box->setTitle(rpl::single(Tr(u"Install from a link"_q)));
+ 		box->addRow(object_ptr<Ui::FlatLabel>(
+ 			box,
+-			Tr(u"A direct link to a .ts or .js file. It goes into "
+-				"the scripts folder and stays off until you turn it on. "
+-				"tele checks the link for new versions."_q),
++			Tr(u"A direct link to a .ts or .js file or a .zip package. "
++				"It goes into the scripts folder and stays off until you "
++				"turn it on. tele checks the link for new versions."_q),
+ 			st::boxDividerLabel));
+ 		Ui::AddSkip(box->verticalLayout());
+ 		const auto field = box->addRow(object_ptr<Ui::InputField>(
+@@ -1152,14 +1238,30 @@ void ConfirmUpdate(
+ 	const auto state = FindScript(manager->session, id);
+ 	if (!state) {
+ 		return;
++	} else if (state->folder != IsScriptPackage(download.content)) {
++		Toast(manager, Tr(u"The update link points to a different kind "
++			"of script."_q));
++		return;
+ 	}
+-	auto current = QFile(state->path);
+-	if (current.open(QIODevice::ReadOnly)
++	auto package = std::optional<ScriptPackage>();
++	if (state->folder) {
++		package = ReadScriptPackage(download.content);
++		if (!package->error.isEmpty()) {
++			Toast(manager, package->error);
++			return;
++		} else if (SameScriptPackage(state->root, *package)) {
++			Toast(manager, Tr(u"It's up to date."_q));
++			return;
++		}
++	} else if (auto current = QFile(state->path)
++		; current.open(QIODevice::ReadOnly)
+ 		&& current.readAll() == download.content) {
+ 		Toast(manager, Tr(u"It's up to date."_q));
+ 		return;
+ 	}
+-	const auto peek = PeekScriptContent(download.content);
++	const auto peek = PeekScriptContent(package
++		? ScriptPackageEntry(*package)
++		: download.content);
+ 	if (const auto unmet = TeleRequirementError(peek.tele); !unmet.isEmpty()) {
+ 		Toast(manager, unmet);
+ 		return;
+@@ -1167,14 +1269,25 @@ void ConfirmUpdate(
+ 	const auto added = GrantsBeyond(state->declared, peek.grants);
+ 	const auto removed = GrantsBeyond(peek.grants, state->declared);
+ 	auto paragraphs = QStringList();
+-	paragraphs.push_back((state->version.isEmpty() || peek.version.isEmpty())
+-		? Tr(u"Update %1? Its file is replaced and the old one goes "
+-			"to the recycle bin."_q).arg(state->name)
+-		: Tr(u"Update %1 from %2 to %3? Its file is replaced and the "
++	const auto versioned = !state->version.isEmpty()
++		&& !peek.version.isEmpty();
++	paragraphs.push_back(package
++		? (versioned
++			? Tr(u"Update %1 from %2 to %3? Its folder is replaced and "
++				"the old one goes to the recycle bin."_q).arg(
++					state->name,
++					state->version,
++					peek.version)
++			: Tr(u"Update %1? Its folder is replaced and the old one "
++				"goes to the recycle bin."_q).arg(state->name))
++		: versioned
++		? Tr(u"Update %1 from %2 to %3? Its file is replaced and the "
+ 			"old one goes to the recycle bin."_q).arg(
+ 				state->name,
+ 				state->version,
+-				peek.version));
++				peek.version)
++		: Tr(u"Update %1? Its file is replaced and the old one goes "
++			"to the recycle bin."_q).arg(state->name));
+ 	if (!added.isEmpty()) {
+ 		paragraphs.push_back(Tr(u"New grants:"_q)
+ 			+ u"\n"_q
+@@ -1200,7 +1313,9 @@ void ConfirmUpdate(
+ 		.text = paragraphs.join(u"\n\n"_q),
+ 		.confirmed = [=](Fn<void()> close) {
+ 			close();
+-			const auto error = UpdateScript(id, content);
++			const auto error = package
++				? InstallScriptPackage(id, *package)
++				: UpdateScript(id, content);
+ 			if (!error.isEmpty()) {
+ 				Toast(manager, error);
+ 				return;
+@@ -1222,7 +1337,10 @@ void UpdateFromSource(std::shared_ptr<Manager> manager, const QString &id) {
+ 	}
+ 	const auto source = state->source;
+ 	Toast(manager, Tr(u"Downloading %1\u2026"_q).arg(url->fileName()));
+-	DownloadScript(*url, QString(), kMaxUpdate, [=](ScriptDownload result) {
++	const auto limit = state->folder
++		? kScriptPackageDownloadLimit
++		: kMaxUpdate;
++	DownloadScript(*url, QString(), limit, [=](ScriptDownload result) {
+ 		if (!result.error.isEmpty()) {
+ 			Toast(manager, Tr(u"Can't download it: %1"_q).arg(
+ 				result.error));
+@@ -1235,21 +1353,31 @@ void UpdateFromSource(std::shared_ptr<Manager> manager, const QString &id) {
+ void EditUpdateLink(
+ 		std::shared_ptr<Manager> manager,
+ 		const QString &id,
+-		const QString &current) {
++		const QString &current,
++		bool folder) {
+ 	manager->show->show(Box([=](not_null<Ui::GenericBox*> box) {
+ 		box->setTitle(rpl::single(Tr(u"Update link"_q)));
+ 		box->addRow(object_ptr<Ui::FlatLabel>(
+ 			box,
+-			Tr(u"A direct link to the newest version of this .ts or "
+-				".js file. tele checks it when you open the Scripts "
+-				"manager and every 6 hours, and offers an update when "
+-				"its version is newer. Leave it empty to stop checking."_q),
++			(folder
++				? Tr(u"A direct link to the newest version of this "
++					"script's .zip package. tele checks it when you open "
++					"the Scripts manager and every 6 hours, and offers an "
++					"update when its version is newer. Leave it empty to "
++					"stop checking."_q)
++				: Tr(u"A direct link to the newest version of this .ts "
++					"or .js file. tele checks it when you open the Scripts "
++					"manager and every 6 hours, and offers an update when "
++					"its version is newer. Leave it empty to stop "
++					"checking."_q)),
+ 			st::boxDividerLabel));
+ 		Ui::AddSkip(box->verticalLayout());
+ 		const auto field = box->addRow(object_ptr<Ui::InputField>(
+ 			box,
+ 			st::defaultInputField,
+-			rpl::single(u"https://example.com/script.ts"_q)));
++			rpl::single(folder
++				? u"https://example.com/script.zip"_q
++				: u"https://example.com/script.ts"_q)));
+ 		if (!current.isEmpty()) {
+ 			field->setText(current);
+ 			field->setCursorPosition(int(current.size()));
+@@ -1289,11 +1417,12 @@ void AddUpdates(
+ 		std::shared_ptr<Manager> manager,
+ 		not_null<Ui::VerticalLayout*> body,
+ 		const ScriptState &state) {
+-	if (state.folder || ScriptInstallTarget(state.id).isEmpty()) {
++	if (!state.folder && ScriptInstallTarget(state.id).isEmpty()) {
+ 		return;
+ 	}
+ 	const auto id = state.id;
+ 	const auto source = state.source;
++	const auto folder = state.folder;
+ 	Ui::AddSkip(body);
+ 	Ui::AddDivider(body);
+ 	Ui::AddSkip(body);
+@@ -1327,7 +1456,7 @@ void AddUpdates(
+ 			: Tr(u"Change update link"_q)) + QChar(0x2026)),
+ 		st::settingsButtonNoIcon
+ 	)->setClickedCallback([=] {
+-		EditUpdateLink(manager, id, source);
++		EditUpdateLink(manager, id, source, folder);
+ 	});
+ }
+ 
+@@ -1569,6 +1698,35 @@ void AddStorage(
+ 	});
+ }
+ 
++void AddTiming(
++		std::shared_ptr<Manager> manager,
++		not_null<Ui::VerticalLayout*> body,
++		const QString &id) {
++	const auto session = manager->session;
++	const auto wrap = body->add(
++		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
++			body,
++			object_ptr<Ui::VerticalLayout>(body)));
++	const auto inner = wrap->entity();
++	Ui::AddSkip(inner);
++	Ui::AddDivider(inner);
++	Ui::AddSkip(inner);
++	Ui::AddSubsectionTitle(inner, rpl::single(Tr(u"Time spent"_q)));
++	const auto label = inner->add(
++		object_ptr<Ui::FlatLabel>(inner, QString(), st::boxDividerLabel),
++		st::boxRowPadding);
++	const auto refresh = [=] {
++		const auto text = TimingText(ScriptTimingInfo(session, id));
++		if (!text.isEmpty()) {
++			label->setText(text);
++		}
++		wrap->toggle(!text.isEmpty(), anim::type::instant);
++	};
++	refresh();
++	wrap->lifetime().make_state<base::Timer>(refresh)->callEach(
++		kTimingRefresh);
++}
++
+ void ShowLog(std::shared_ptr<Manager> manager, const QString &id);
+ 
+ void AddLogPreview(
+@@ -1647,6 +1805,7 @@ void FillScript(
+ 		AddPermissions(manager, body, *state);
+ 		AddUpdates(manager, body, *state);
+ 		AddStorage(manager, body, *state);
++		AddTiming(manager, body, id);
+ 		body->resizeToWidth(content->width());
+ 	};
+ 	rebuild();
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_package.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_package.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..2ddd6119c2c3e3686305c6408d532bda194e4dea
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_package.cpp
+@@ -0,0 +1,372 @@
++#include "tele/scripting/tele_script_package.h"
++
++#include "base/random.h"
++#include "base/zlib_help.h"
++#include "tele/scripting/tele_script_hooks.h"
++#include "tele/tele_lowercase.h"
++
++#include <QtCore/QDir>
++#include <QtCore/QDirIterator>
++#include <QtCore/QFile>
++#include <QtCore/QFileInfo>
++
++namespace Tele::Scripting {
++namespace {
++
++constexpr auto kMaxFiles = 1000;
++constexpr auto kMaxSize = quint64(20 * 1024 * 1024);
++constexpr auto kMaxRatio = quint64(100);
++constexpr auto kRatioFloor = quint64(1024 * 1024);
++constexpr auto kMaxPath = 200;
++constexpr auto kMaxFolderName = 64;
++constexpr auto kNameBuffer = 1024;
++constexpr auto kUnixFileType = 0170000U;
++constexpr auto kUnixRegular = 0100000U;
++constexpr auto kUnixFolder = 0040000U;
++constexpr auto kDosFolder = 0x10U;
++constexpr auto kDosReparsePoint = 0x400U;
++
++[[nodiscard]] QString Unreadable() {
++	return Tr(u"Can't read the .zip."_q);
++}
++
++[[nodiscard]] QString TooBig() {
++	return Tr(u"The .zip is too big: at most %1 files and %2 MB "
++		"unpacked."_q).arg(kMaxFiles).arg(kMaxSize / (1024 * 1024));
++}
++
++[[nodiscard]] QString Unsafe(const QString &entry) {
++	return Tr(u"The .zip has an unsafe entry: %1"_q).arg(entry);
++}
++
++[[nodiscard]] bool ReservedDevice(const QString &part) {
++	const auto base = part.section('.', 0, 0).trimmed().toLower();
++	static const auto names = QStringList{
++		u"con"_q,
++		u"prn"_q,
++		u"aux"_q,
++		u"nul"_q,
++		u"conin$"_q,
++		u"conout$"_q,
++	};
++	if (names.contains(base)) {
++		return true;
++	} else if (base.size() != 4
++		|| !(base.startsWith(u"com"_q) || base.startsWith(u"lpt"_q))) {
++		return false;
++	}
++	const auto digit = base[3];
++	return (digit >= '1' && digit <= '9')
++		|| digit == QChar(0x00B9)
++		|| digit == QChar(0x00B2)
++		|| digit == QChar(0x00B3);
++}
++
++[[nodiscard]] bool SafeComponent(const QString &part) {
++	if (part.isEmpty()
++		|| part == u"."_q
++		|| part == u".."_q
++		|| part.size() > 255
++		|| part.endsWith('.')
++		|| part.endsWith(' ')
++		|| ReservedDevice(part)) {
++		return false;
++	}
++	for (const auto ch : part) {
++		if (ch.unicode() < 32
++			|| ch.unicode() == 127
++			|| u"<>:\"/\\|?*"_q.contains(ch)) {
++			return false;
++		}
++	}
++	const auto lower = part.toLower();
++	return !lower.endsWith(u".lnk"_q)
++		&& !lower.endsWith(u".scf"_q)
++		&& !lower.endsWith(u".url"_q);
++}
++
++[[nodiscard]] bool SafePath(const QString &path) {
++	if (path.isEmpty() || path.size() > kMaxPath) {
++		return false;
++	}
++	const auto parts = path.split('/');
++	return ranges::all_of(parts, SafeComponent);
++}
++
++[[nodiscard]] bool SafeFolderName(const QString &name) {
++	const auto lower = name.toLower();
++	return SafeComponent(name)
++		&& name.size() <= kMaxFolderName
++		&& !name.startsWith('.')
++		&& !name.startsWith('_')
++		&& lower != u"node_modules"_q
++		&& !lower.endsWith(u".ts"_q)
++		&& !lower.endsWith(u".mts"_q)
++		&& !lower.endsWith(u".js"_q)
++		&& !lower.endsWith(u".mjs"_q)
++		&& !lower.endsWith(u".zip"_q);
++}
++
++[[nodiscard]] bool Junk(const QString &path) {
++	return path.startsWith(u"__MACOSX/"_q)
++		|| path == u"__MACOSX"_q
++		|| path == u".DS_Store"_q
++		|| path.endsWith(u"/.DS_Store"_q);
++}
++
++[[nodiscard]] bool TooCompressed(quint64 size, quint64 compressed) {
++	return (size > kRatioFloor) && (size > compressed * kMaxRatio);
++}
++
++[[nodiscard]] QString Conflict(const std::vector<ScriptPackageFile> &files) {
++	auto seen = base::flat_set<QString>();
++	for (const auto &file : files) {
++		if (!seen.emplace(file.path.toLower()).second) {
++			return file.path;
++		}
++	}
++	for (const auto &file : files) {
++		const auto lower = file.path.toLower();
++		for (auto slash = lower.indexOf('/');
++			slash > 0;
++			slash = lower.indexOf('/', slash + 1)) {
++			if (seen.contains(lower.left(slash))) {
++				return file.path;
++			}
++		}
++	}
++	return QString();
++}
++
++} // namespace
++
++bool IsScriptPackage(const QByteArray &content) {
++	return content.startsWith("PK\x03\x04") || content.startsWith("PK\x05\x06");
++}
++
++ScriptPackage ReadScriptPackage(const QByteArray &zip) {
++	auto result = ScriptPackage();
++	const auto fail = [&](QString error) {
++		result.files.clear();
++		result.error = std::move(error);
++		return result;
++	};
++	if (!IsScriptPackage(zip)) {
++		return fail(Unreadable());
++	}
++	auto archive = zlib::FileToRead(zip);
++	auto global = unz_global_info();
++	if (archive.getGlobalInfo(&global) != UNZ_OK) {
++		return fail(Unreadable());
++	} else if (global.number_entry > uLong(kMaxFiles)) {
++		return fail(TooBig());
++	}
++	auto total = quint64();
++	auto compressedTotal = quint64();
++	for (auto i = uLong(0); i != global.number_entry; ++i) {
++		const auto moved = (i == 0)
++			? archive.goToFirstFile()
++			: archive.goToNextFile();
++		auto info = unz_file_info();
++		char name[kNameBuffer] = { 0 };
++		if (moved != UNZ_OK
++			|| archive.getCurrentFileInfo(
++				&info,
++				name,
++				sizeof(name) - 1,
++				nullptr,
++				0,
++				nullptr,
++				0) != UNZ_OK) {
++			return fail(Unreadable());
++		}
++		const auto raw = QByteArray(
++			name,
++			int(std::min(info.size_filename, uLong(sizeof(name) - 1))));
++		auto path = QString::fromUtf8(raw);
++		if (info.size_filename >= sizeof(name) - 1
++			|| path.toUtf8() != raw) {
++			return fail(Unsafe(path));
++		} else if (info.flag & 1) {
++			return fail(Unreadable());
++		}
++		const auto madeOnUnix = ((info.version >> 8) == 3);
++		const auto type = madeOnUnix
++			? ((info.external_fa >> 16) & kUnixFileType)
++			: 0U;
++		if ((type && type != kUnixRegular && type != kUnixFolder)
++			|| (!madeOnUnix && (info.external_fa & kDosReparsePoint))) {
++			return fail(Unsafe(path));
++		}
++		const auto folder = path.endsWith('/')
++			|| (type == kUnixFolder)
++			|| (!madeOnUnix && (info.external_fa & kDosFolder));
++		if (path.endsWith('/')) {
++			path.chop(1);
++		}
++		if (Junk(path)) {
++			continue;
++		} else if (!SafePath(path)) {
++			return fail(Unsafe(path));
++		} else if (folder) {
++			continue;
++		} else if (info.compression_method != 0
++			&& info.compression_method != Z_DEFLATED) {
++			return fail(Unreadable());
++		}
++		const auto size = quint64(info.uncompressed_size);
++		total += size;
++		compressedTotal += info.compressed_size;
++		if (int(result.files.size()) >= kMaxFiles
++			|| total > kMaxSize
++			|| TooCompressed(size, info.compressed_size)) {
++			return fail(TooBig());
++		} else if (archive.openCurrentFile() != UNZ_OK) {
++			return fail(Unreadable());
++		}
++		auto content = QByteArray(qsizetype(size), Qt::Uninitialized);
++		const auto read = size
++			? archive.readCurrentFile(content.data(), unsigned(size))
++			: 0;
++		auto extra = char();
++		const auto more = archive.readCurrentFile(&extra, 1);
++		if (read != int(size)
++			|| more != 0
++			|| archive.closeCurrentFile() != UNZ_OK) {
++			return fail(Unreadable());
++		}
++		result.files.push_back({ std::move(path), std::move(content) });
++	}
++	if (TooCompressed(total, compressedTotal)) {
++		return fail(TooBig());
++	} else if (const auto conflict = Conflict(result.files)
++		; !conflict.isEmpty()) {
++		return fail(Unsafe(conflict));
++	}
++	const auto top = result.files.empty()
++		? QString()
++		: result.files.front().path.section('/', 0, 0);
++	const auto nested = !top.isEmpty()
++		&& ranges::all_of(result.files, [&](const ScriptPackageFile &file) {
++			return file.path.startsWith(top + '/');
++		});
++	if (nested) {
++		if (!SafeFolderName(top)) {
++			return fail(Unsafe(top));
++		}
++		result.folder = top;
++		for (auto &file : result.files) {
++			file.path = file.path.mid(top.size() + 1);
++		}
++	}
++	for (const auto &entry : { u"index.ts"_q, u"index.js"_q }) {
++		const auto found = ranges::find(
++			result.files,
++			entry,
++			&ScriptPackageFile::path);
++		if (found != end(result.files)) {
++			result.entry = entry;
++			break;
++		}
++	}
++	if (result.entry.isEmpty()) {
++		return fail(Tr(u"The .zip has no index.ts or index.js."_q));
++	}
++	return result;
++}
++
++QString ScriptPackageId(
++		const ScriptPackage &package,
++		const QString &fileName) {
++	auto id = package.folder;
++	if (id.isEmpty()) {
++		id = QFileInfo(fileName).fileName();
++		if (id.endsWith(u".zip"_q, Qt::CaseInsensitive)) {
++			id.chop(4);
++		}
++	}
++	return SafeFolderName(id) ? id : QString();
++}
++
++QByteArray ScriptPackageEntry(const ScriptPackage &package) {
++	const auto i = ranges::find(
++		package.files,
++		package.entry,
++		&ScriptPackageFile::path);
++	return (i != end(package.files)) ? i->content : QByteArray();
++}
++
++bool SameScriptPackage(const QString &root, const ScriptPackage &package) {
++	const auto expected = int(package.files.size());
++	auto count = 0;
++	auto iterator = QDirIterator(
++		root,
++		QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot,
++		QDirIterator::Subdirectories);
++	while (iterator.hasNext()) {
++		iterator.next();
++		if (++count > expected) {
++			return false;
++		}
++	}
++	if (count != expected) {
++		return false;
++	}
++	return ranges::all_of(package.files, [&](const ScriptPackageFile &file) {
++		auto existing = QFile(root + '/' + file.path);
++		return existing.open(QIODevice::ReadOnly)
++			&& existing.size() == file.content.size()
++			&& existing.readAll() == file.content;
++	});
++}
++
++QString InstallScriptPackage(
++		const QString &id,
++		const ScriptPackage &package) {
++	PrepareScriptsFolder();
++	const auto folder = QDir(ScriptsFolder());
++	const auto target = folder.absoluteFilePath(id);
++	const auto failed = Tr(u"Can't write %1."_q).arg(
++		QDir::toNativeSeparators(target));
++	const auto replacing = QFileInfo(target).isDir();
++	if (!SafeFolderName(id) || (QFileInfo::exists(target) && !replacing)) {
++		return failed;
++	}
++	const auto token = QString::number(base::RandomValue<uint32>(), 16);
++	const auto staging = folder.absoluteFilePath(u".tele-package-"_q + token);
++	const auto backup = folder.absoluteFilePath(u".tele-replaced-"_q + token);
++	const auto old = backup + '/' + id;
++	const auto abort = [&] {
++		QDir(staging).removeRecursively();
++		QDir(backup).removeRecursively();
++		return failed;
++	};
++	for (const auto &file : package.files) {
++		const auto path = staging + '/' + file.path;
++		auto output = QFile(path);
++		const auto written = QDir().mkpath(QFileInfo(path).absolutePath())
++			&& output.open(QIODevice::WriteOnly | QIODevice::Truncate)
++			&& (output.write(file.content) == file.content.size());
++		output.close();
++		if (!written) {
++			return abort();
++		}
++	}
++	auto trashed = QString();
++	if (replacing
++		&& !QFile::moveToTrash(target, &trashed)
++		&& (!QDir().mkpath(backup) || !QDir().rename(target, old))) {
++		return abort();
++	} else if (!QDir().rename(staging, target)) {
++		const auto previous = trashed.isEmpty() ? old : trashed;
++		if (replacing && !QDir().rename(previous, target)) {
++			QDir(staging).removeRecursively();
++			return failed;
++		}
++		return abort();
++	}
++	QDir(backup).removeRecursively();
++	return QString();
++}
++
++} // namespace Tele::Scripting
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_package.h b/Telegram/SourceFiles/tele/scripting/tele_script_package.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..34fcf6d6972077cff1fbeee968aaa8b0ba4cea34
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_package.h
+@@ -0,0 +1,32 @@
++#pragma once
++
++namespace Tele::Scripting {
++
++inline constexpr auto kScriptPackageDownloadLimit = qint64(5 * 1024 * 1024);
++
++struct ScriptPackageFile {
++	QString path;
++	QByteArray content;
++};
++
++struct ScriptPackage {
++	QString folder;
++	QString entry;
++	std::vector<ScriptPackageFile> files;
++	QString error;
++};
++
++[[nodiscard]] bool IsScriptPackage(const QByteArray &content);
++[[nodiscard]] ScriptPackage ReadScriptPackage(const QByteArray &zip);
++[[nodiscard]] QString ScriptPackageId(
++	const ScriptPackage &package,
++	const QString &fileName);
++[[nodiscard]] QByteArray ScriptPackageEntry(const ScriptPackage &package);
++[[nodiscard]] bool SameScriptPackage(
++	const QString &root,
++	const ScriptPackage &package);
++[[nodiscard]] QString InstallScriptPackage(
++	const QString &id,
++	const ScriptPackage &package);
++
++} // namespace Tele::Scripting
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_timing.h b/Telegram/SourceFiles/tele/scripting/tele_script_timing.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..c1254327dbabaa879f71812d42fdb71b529ff098
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_timing.h
+@@ -0,0 +1,22 @@
++#pragma once
++
++#include "base/flat_map.h"
++
++#include <crl/crl_time.h>
++
++namespace Tele::Scripting {
++
++struct HookTiming {
++	int calls = 0;
++	crl::profile_time total = 0;
++	crl::profile_time max = 0;
++};
++
++struct HookTimings {
++	base::flat_map<QString, HookTiming> hooks;
++	QString slowName;
++	crl::profile_time slowDuration = 0;
++	qint64 slowAt = 0;
++};
++
++} // namespace Tele::Scripting

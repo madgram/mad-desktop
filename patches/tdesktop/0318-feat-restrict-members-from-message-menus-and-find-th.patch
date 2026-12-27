@@ -21,10 +21,10 @@ Subject: [PATCH] feat: restrict members from message menus and find them by id
  create mode 100644 Telegram/SourceFiles/tele/tele_restrict.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 56271868d7b54361fa18fa383c88135d739fe7c5..261366eda5d40df38f981af18e21815d77bfc298 100644
+index 160a663ac977888e5f9463ed72c1ad75dcf1aaa5..342ca12c311e2f0a92d3b631754f1d0f5639b34f 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3343,6 +3343,8 @@ PRIVATE
+@@ -3435,6 +3435,8 @@ PRIVATE
      tele/tele_regex_search.h
      tele/tele_remove_mine.cpp
      tele/tele_remove_mine.h
@@ -34,10 +34,10 @@ index 56271868d7b54361fa18fa383c88135d739fe7c5..261366eda5d40df38f981af18e21815d
      tele/tele_rich_quote.h
      tele/tele_rich_timestamps.cpp
 diff --git a/Telegram/SourceFiles/boxes/peers/add_participants_box.cpp b/Telegram/SourceFiles/boxes/peers/add_participants_box.cpp
-index 4d8092e0a66947eead2807aeeafef5ecfe96a51e..14c70a0fddb188995a7273a811194082db19a41a 100644
+index 76e5dd4508a81ac422d449fd6c8fd8bcb05f42e4..09480107b41f8e8c9dfe122e57f8920284c2dee8 100644
 --- a/Telegram/SourceFiles/boxes/peers/add_participants_box.cpp
 +++ b/Telegram/SourceFiles/boxes/peers/add_participants_box.cpp
-@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "main/main_session.h"
  #include "mtproto/mtproto_config.h"
  #include "settings/sections/settings_premium.h"
@@ -45,7 +45,7 @@ index 4d8092e0a66947eead2807aeeafef5ecfe96a51e..14c70a0fddb188995a7273a811194082
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/show_or_premium_box.h"
  #include "ui/effects/premium_graphics.h"
-@@ -1765,6 +1766,13 @@ void AddSpecialBoxSearchController::searchQuery(const QString &query) {
+@@ -1762,6 +1763,13 @@ void AddSpecialBoxSearchController::searchQuery(const QString &query) {
  		_chatsContactsAdded = false;
  		_chatMembersAdded = false;
  		_globalLoaded = false;
@@ -60,7 +60,7 @@ index 4d8092e0a66947eead2807aeeafef5ecfe96a51e..14c70a0fddb188995a7273a811194082
  			_timer.callOnce(AutoSearchTimeout);
  		} else {
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 781210ddd9c07f0a7a196c3a5c091ed76925ba27..c8c10b983c3542cd1edca8016de2c4b9a197726d 100644
+index 414dda458870753953e7e247e38991170e9afdc2..a545a04bde43894f21a8109a93ca302e8fbcc47d 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -71,7 +71,7 @@ index 781210ddd9c07f0a7a196c3a5c091ed76925ba27..c8c10b983c3542cd1edca8016de2c4b9
  #include "tele/tele_bookmarks.h"
  #include "tele/tele_button_payload.h"
  #include "tele/tele_copy_markdown.h"
-@@ -3755,6 +3756,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3776,6 +3777,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  					blockSenderItem(itemId);
  				}, &st::menuIconBlock);
  			}
@@ -81,7 +81,7 @@ index 781210ddd9c07f0a7a196c3a5c091ed76925ba27..c8c10b983c3542cd1edca8016de2c4b9
  		}
  	} else { // maybe cursor on some text history item?
  		const auto albumPartItem = _dragStateItem;
-@@ -4087,6 +4091,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -4117,6 +4121,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  					blockSenderAsGroup(itemId);
  				}, &st::menuIconBlock);
  			}
@@ -92,18 +92,18 @@ index 781210ddd9c07f0a7a196c3a5c091ed76925ba27..c8c10b983c3542cd1edca8016de2c4b9
  			addSelectMessageAction(Element::Moused()->data());
  		}
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index fe82d225a02f032be14d10c1e2f944056c5ed619..767f8a9d820806ea3f7cec17f5b318317b8a343d 100644
+index a9697762c6d439a5a00c0aaf6c576fe3b7080be5..667003d7afa385ac31697cb4f14cf7517b343d05 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "settings/sections/settings_premium.h"
- #include "spellcheck/spellcheck_types.h"
+@@ -137,6 +137,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_peer_menu_contact.h"
+ #include "window/window_session_controller.h"
  #include "tele/secret/secret_chats.h"
 +#include "tele/tele_restrict.h"
  #include "tele/tele_bookmarks.h"
  #include "tele/tele_button_payload.h"
  #include "tele/tele_copy_markdown.h"
-@@ -1431,6 +1432,9 @@ void AddMessageActions(
+@@ -1452,6 +1453,9 @@ void AddMessageActions(
  	AddSaveRichHtmlAction(menu, request, list);
  	AddReportAction(menu, request, list);
  	AddBlockSenderAction(menu, request, list);
@@ -171,7 +171,7 @@ index 63d20a9825595917bd69eac518ab499b4002eab2..6d8571ba38492e019a834235f2f05731
  		"info.packs,info.restriction,info.read,info.forwarded,info.edited,"
  		"info.author,info.id"_q;
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 3bd926e9f351db5ad6f694b23baff2c9d7445b5c..11e69d6b305c7128d6015af870c5b303ee357a05 100644
+index 9ee0844f72fc979b366ae2141adc6556da143130..a8eed95b1236cd0017568cd9433be008f7fab5e1 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -143,6 +143,7 @@ const char kOptionCalcmulaInline[] = "tele-calcmula-inline";
@@ -196,7 +196,7 @@ index 3bd926e9f351db5ad6f694b23baff2c9d7445b5c..11e69d6b305c7128d6015af870c5b303
  base::options::toggle CopyMarkdownOption({
  	.id = kOptionCopyMarkdown,
  	.name = "Copy as Markdown and HTML",
-@@ -2932,6 +2940,10 @@ bool CopyFilePath() {
+@@ -2931,6 +2939,10 @@ bool CopyFilePath() {
  	return CopyFilePathOption.value();
  }
  
@@ -452,10 +452,10 @@ index cbac5896798ea967f2d12784c427c4e21618a4d6..e35dbceb0403a9a1875c5ef8eae87595
  		Toggle(kOptionRmbBesideBubble),
  		Toggle(kOptionShot),
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index be119be9b11070ac5ad92e747fe6e87fdfa07fa7..d51e23b3d3eb008c88c70be9130648aa0637ce31 100644
+index 68459741b6aa356060379d66c8848a592132588d..ee161919b6f5779862d2fb29f7033cdd26f6c604 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -108,6 +108,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/settings_common.h"
  #include "support/support_helper.h"
  #include "tele/secret/secret_chats.h"
@@ -463,7 +463,7 @@ index be119be9b11070ac5ad92e747fe6e87fdfa07fa7..d51e23b3d3eb008c88c70be9130648aa
  #include "tele/tele_bookmarks.h"
  #include "tele/tele_changelog_chat.h"
  #include "tele/tele_chat_backgrounds.h"
-@@ -4581,6 +4582,7 @@ void FillSenderUserpicMenu(
+@@ -4609,6 +4610,7 @@ void FillSenderUserpicMenu(
  		}
  	}
  	Tele::AddIgnoreAction(peer, addAction);

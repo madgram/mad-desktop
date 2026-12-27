@@ -18,10 +18,10 @@ Subject: [PATCH] feat: loop videos in the media viewer
  create mode 100644 Telegram/SourceFiles/tele/tele_viewer_loop.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 0364f11c7bcdc7ae84c931bd278bd25e845c80ef..cf62dacd8933e4ee09807ec9310ea961f1f6de20 100644
+index ff3f2b8f58d11ae3201bfa25db5a7195c2e4de5d..885179e818527a75799dcf1bd3670e57c77da228 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3096,6 +3096,8 @@ PRIVATE
+@@ -3188,6 +3188,8 @@ PRIVATE
      tele/tele_username_aliases.h
      tele/tele_verify_details.cpp
      tele/tele_verify_details.h
@@ -31,10 +31,10 @@ index 0364f11c7bcdc7ae84c931bd278bd25e845c80ef..cf62dacd8933e4ee09807ec9310ea961
      tele/tele_view_tl.h
      tele/tele_voice_fade.cpp
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index 8440a4cdf2ee53cf5c3055c1e7b97c856e8fab85..a81a1f373f4baef01ba20a3574da9c5330ac3ce5 100644
+index 2d08ba337a89b0bb8daeb2aed17f951daf06a0aa..67fb5036cbf8f2315b9a42443b2b54e49d01e055 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -5637,6 +5637,19 @@ void OverlayWidget::handleStreamingUpdate(Streaming::Update &&update) {
+@@ -5679,6 +5679,19 @@ void OverlayWidget::handleStreamingUpdate(Streaming::Update &&update) {
  		updatePlaybackState();
  		if (base::take(_ttlDeferredClose) == _displayGeneration) {
  			close();
@@ -54,7 +54,7 @@ index 8440a4cdf2ee53cf5c3055c1e7b97c856e8fab85..a81a1f373f4baef01ba20a3574da9c53
  		}
  	});
  }
-@@ -7790,6 +7803,10 @@ void OverlayWidget::handleKeyPress(not_null<QKeyEvent*> e) {
+@@ -7848,6 +7861,10 @@ void OverlayWidget::handleKeyPress(not_null<QKeyEvent*> e) {
  			activateControls();
  			seekRelativeTime(kSeekTimeMsLong);
  			return;
@@ -66,10 +66,10 @@ index 8440a4cdf2ee53cf5c3055c1e7b97c856e8fab85..a81a1f373f4baef01ba20a3574da9c53
  			&& _streamed->instance.player().paused()) {
  			if (e->isAutoRepeat()
 diff --git a/Telegram/SourceFiles/media/view/media_view_playback_controls.cpp b/Telegram/SourceFiles/media/view/media_view_playback_controls.cpp
-index f3c53117d31865f23e3efa4c838d1020a2bf6076..865ceb1e284d7720533c0fec6d83be4ab1813775 100644
+index b84da9497f2aa137640449afa57f76421b61d3d1..eb4a670f88d74479dcfffebbfd0d5c493e930ead 100644
 --- a/Telegram/SourceFiles/media/view/media_view_playback_controls.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_playback_controls.cpp
-@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "ui/cached_round_corners.h"
  
  #include "styles/style_media_view.h"
@@ -77,7 +77,7 @@ index f3c53117d31865f23e3efa4c838d1020a2bf6076..865ceb1e284d7720533c0fec6d83be4a
  
  namespace Media {
  namespace View {
-@@ -46,6 +47,7 @@ PlaybackControls::PlaybackControls(
+@@ -44,6 +45,7 @@ PlaybackControls::PlaybackControls(
  , _speedToggle((_speedControllable || !_qualitiesList.empty())
  	? object_ptr<Player::SettingsButton>(this, st::mediaviewSpeedButton)
  	: nullptr)
@@ -85,7 +85,7 @@ index f3c53117d31865f23e3efa4c838d1020a2bf6076..865ceb1e284d7720533c0fec6d83be4a
  , _fullScreenToggle(this, st::mediaviewFullScreenButton)
  , _pictureInPicture(this, st::mediaviewPipButton)
  , _playedAlready(this, st::mediaviewPlayProgressLabel)
-@@ -500,6 +502,8 @@ void PlaybackControls::resizeEvent(QResizeEvent *e) {
+@@ -498,6 +500,8 @@ void PlaybackControls::resizeEvent(QResizeEvent *e) {
  		_speedToggle->moveToRight(right, st::mediaviewButtonsTop);
  		right += _speedToggle->width() + st::mediaviewPipButtonSkip;
  	}
@@ -94,7 +94,7 @@ index f3c53117d31865f23e3efa4c838d1020a2bf6076..865ceb1e284d7720533c0fec6d83be4a
  	_pictureInPicture->moveToRight(right, st::mediaviewButtonsTop);
  	right += _pictureInPicture->width() + st::mediaviewFullScreenButtonSkip;
  	_fullScreenToggle->moveToRight(right, st::mediaviewButtonsTop);
-@@ -556,6 +560,7 @@ bool PlaybackControls::dragging() const {
+@@ -554,6 +558,7 @@ bool PlaybackControls::dragging() const {
  		|| _playPauseResume->isOver()
  		|| _volumeToggle->isOver()
  		|| (_speedToggle && _speedToggle->isOver())
@@ -115,7 +115,7 @@ index f0ccd51bbd200559838a88253017df08a81424dc..822a0bba4b998fdb86008c24a5b352c1
  	object_ptr<Ui::IconButton> _pictureInPicture;
  	object_ptr<Ui::LabelSimple> _playedAlready;
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 5df50d56539c213d359f4515275b1093b90c8593..7ad414b7c0bffce6cc76ad71e5fbdb8dcf13574a 100644
+index 3b203a48ffdc8bd4bdfcc4fe7e016c6fad37872c..754c9ece37e87225a6290956794d37c52f1157e9 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -123,6 +123,7 @@ const char kOptionHideFolderCounters[] = "tele-hide-folder-counters";
@@ -126,7 +126,7 @@ index 5df50d56539c213d359f4515275b1093b90c8593..7ad414b7c0bffce6cc76ad71e5fbdb8d
  
  namespace {
  
-@@ -843,6 +844,11 @@ base::options::option<QString> UncountedAccountsOption({
+@@ -842,6 +843,11 @@ base::options::option<QString> UncountedAccountsOption({
  	.description = "Accounts left out of the app's unread count.",
  });
  
@@ -138,7 +138,7 @@ index 5df50d56539c213d359f4515275b1093b90c8593..7ad414b7c0bffce6cc76ad71e5fbdb8d
  void MigrateHideCalls() {
  	if (!HideCallsOption.value()) {
  		return;
-@@ -1792,4 +1798,22 @@ rpl::producer<> UncountedAccountsChanges() {
+@@ -1791,4 +1797,22 @@ rpl::producer<> UncountedAccountsChanges() {
  	return UncountedAccountsOption.changes();
  }
  

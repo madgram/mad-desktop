@@ -19,10 +19,10 @@ Subject: [PATCH] feat: choose chats that don't keep deleted messages
  create mode 100644 Telegram/SourceFiles/tele/tele_deleted_chats.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 59fa06404779363c36c61db0157ed2209b965411..fd2fa7289ddf483fe3b2b9defd889f2b7a21313f 100644
+index 39cc49ba332be7d166b1fcb1e274f22d16a99199..f2c627f88c13f18848145cf6bbc3cce8e4df59b8 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3193,6 +3193,8 @@ PRIVATE
+@@ -3285,6 +3285,8 @@ PRIVATE
      tele/tele_delete_fail.h
      tele/tele_deleted.cpp
      tele/tele_deleted.h
@@ -314,7 +314,7 @@ index 42455293b758444f489d4b20778c96bb63b4e002..227e88ff925de63b5e9952d2b5a180cc
  	if (!count) {
  		return;
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 7d8ca7f20e6738a5aa9f4dc96473581398914177..984624e5c5067c13146c03140fef937716abebe1 100644
+index b08e1ada34484e3e450a743eca0b34be6b62cfd2..5149a34df6fe33367e4a2ec7a9a22310de754afb 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -176,6 +176,7 @@ const char kOptionDeletedIcon[] = "tele-deleted-icon";
@@ -338,7 +338,7 @@ index 7d8ca7f20e6738a5aa9f4dc96473581398914177..984624e5c5067c13146c03140fef9377
  base::options::toggle ButtonPayloadsOption({
  	.id = kOptionButtonPayloads,
  	.name = "Show bot button payloads",
-@@ -2601,6 +2608,24 @@ void SetGhostChats(const QString &value) {
+@@ -2600,6 +2607,24 @@ void SetGhostChats(const QString &value) {
  	GhostChatsOption.set(value);
  }
  

@@ -12,10 +12,10 @@ Subject: [PATCH] feat: scroll to zoom in the media viewer
  5 files changed, 22 insertions(+), 2 deletions(-)
 
 diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-index c0428bc893c4948480f1efc41e8ec290516ea894..0e63991e4ca4bde408a1ea9c95ddc9f1c77843f9 100644
+index a2bcfedf8eeab9c2f69c0a392f13fcc466dec0ce..0b838d4ad293931f19fede8cf962b710e10503db 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -7996,18 +7996,20 @@ void OverlayWidget::handleWheelEvent(not_null<QWheelEvent*> e) {
+@@ -8054,18 +8054,20 @@ void OverlayWidget::handleWheelEvent(not_null<QWheelEvent*> e) {
  		&& ((e->source() == Qt::MouseEventNotSynthesized)
  			|| (e->source() == Qt::MouseEventSynthesizedBySystem));
  	const auto anchor = zoomAnchor(e->globalPosition());
@@ -54,7 +54,7 @@ index 3f1c925fcbacd18a2d7761b9c606a7942e75ea3f..425357c8983838fde279ca1224e912b9
  	AddGroupTitle(builder, u"Chat list"_q);
  	AddOptionToggle(builder, ::Tele::kOptionHideAllChats);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 54092d4f6e361e736e3f5858da987a1bf5afc44d..92a95b83586757bf45304a429276fdb9e53a7b77 100644
+index cdacb0074fdfab436e7002046efc508aa4b231ed..ab49c8710b085e86da73cdd21212f0cc39261935 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -63,6 +63,7 @@ const char kOptionReduceMotion[] = "tele-reduce-motion";
@@ -78,7 +78,7 @@ index 54092d4f6e361e736e3f5858da987a1bf5afc44d..92a95b83586757bf45304a429276fdb9
  base::options::toggle StaticUserpicsChatsOption({
  	.id = kOptionStaticUserpicsChats,
  	.name = "Static userpics in chats and profiles",
-@@ -3475,6 +3482,10 @@ bool ViewerLoop() {
+@@ -3474,6 +3481,10 @@ bool ViewerLoop() {
  	return ViewerLoopOption.value();
  }
  

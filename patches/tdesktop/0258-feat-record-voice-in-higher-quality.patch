@@ -17,10 +17,10 @@ Subject: [PATCH] feat: record voice in higher quality
  create mode 100644 Telegram/SourceFiles/tele/tele_voice_quality.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b3cf1e24733e17ee1af7b741d2b1ce702d580ab0..592fb621bf58455cc9acae2e189b2f1b2531b755 100644
+index 374d805d6b11e7d45b08bb0198ee0e33d0dd2f10..394d3f74c0356d6cee99ff53381a3e47c57dcef9 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3273,6 +3273,8 @@ PRIVATE
+@@ -3365,6 +3365,8 @@ PRIVATE
      tele/tele_view_tl_window.h
      tele/tele_voice_fade.cpp
      tele/tele_voice_fade.h
@@ -30,7 +30,7 @@ index b3cf1e24733e17ee1af7b741d2b1ce702d580ab0..592fb621bf58455cc9acae2e189b2f1b
      tele/tele_who_reacted.h
      tele/tele_who_read.cpp
 diff --git a/Telegram/SourceFiles/media/audio/media_audio_capture.cpp b/Telegram/SourceFiles/media/audio/media_audio_capture.cpp
-index aecc1778198571d2c599f3707a6b71032922175e..e679a717b191303206feaa2dad14e51fc45cef77 100644
+index 29b134484e7291dcf582f7b396a8de0e34793156..3fb6dabd4f76d7ed4581ca61982ae4bd0655eda7 100644
 --- a/Telegram/SourceFiles/media/audio/media_audio_capture.cpp
 +++ b/Telegram/SourceFiles/media/audio/media_audio_capture.cpp
 @@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -41,7 +41,7 @@ index aecc1778198571d2c599f3707a6b71032922175e..e679a717b191303206feaa2dad14e51f
  
  #include <al.h>
  #include <alc.h>
-@@ -413,7 +414,7 @@ bool Instance::Inner::initializeFFmpeg() {
+@@ -465,7 +466,7 @@ bool Instance::Inner::initializeFFmpeg() {
  	av_opt_set_int(d->codecContext, "refcounted_frames", 1, 0);
  
  	d->codecContext->sample_fmt = AV_SAMPLE_FMT_FLTP;
@@ -66,7 +66,7 @@ index f07fce7a830be44e328074f157eab7ff7b7e42ed..bbf81a5a6c343f1776b9bc902ddf3fe2
  		builder,
  		::Tele::kOptionCalcmula,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 1498e98639535c202c83d9be175327b654c63c37..7dcf0039b95bc3fb388a2470b8251e9250f6c503 100644
+index 00af1c1edeeee5e26c4269500c0808782087f8ba..2f98d8c9a9769fcf07c4a4a43988e3f8698498ef 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -155,6 +155,7 @@ const char kOptionNoticesMentions[] = "tele-notices-mentions";
@@ -77,8 +77,8 @@ index 1498e98639535c202c83d9be175327b654c63c37..7dcf0039b95bc3fb388a2470b8251e92
  const char kOptionConfirmSend[] = "tele-confirm-send";
  const char kOptionConfirmStickers[] = "tele-confirm-stickers";
  const char kOptionConfirmGifs[] = "tele-confirm-gifs";
-@@ -1149,6 +1150,12 @@ base::options::toggle VoiceNoFadeOption({
- 	.description = "Also keeps the first 0.4 seconds, which are cut otherwise.",
+@@ -1148,6 +1149,12 @@ base::options::toggle VoiceNoFadeOption({
+ 	.name = "Record voice without fading",
  });
  
 +base::options::toggle VoiceQualityOption({
@@ -90,7 +90,7 @@ index 1498e98639535c202c83d9be175327b654c63c37..7dcf0039b95bc3fb388a2470b8251e92
  base::options::toggle ConfirmSendOption({
  	.id = kOptionConfirmSend,
  	.name = "Confirm before sending",
-@@ -2711,6 +2718,10 @@ bool VoiceNoFade() {
+@@ -2710,6 +2717,10 @@ bool VoiceNoFade() {
  	return VoiceNoFadeOption.value();
  }
  

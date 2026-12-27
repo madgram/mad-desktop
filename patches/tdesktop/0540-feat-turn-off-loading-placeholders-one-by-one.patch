@@ -1,0 +1,355 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Wed, 9 Dec 2026 14:27:45 +0300
+Subject: [PATCH] feat: turn off loading placeholders one by one
+
+---
+ .../SourceFiles/dialogs/dialogs_widget.cpp    |  2 +-
+ .../SourceFiles/editor/editor_link_box.cpp    |  8 ++-
+ .../settings_sticker_pack_skeleton.cpp        |  4 ++
+ .../SourceFiles/settings/settings_tele.cpp    | 26 ++++++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 66 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      | 12 ++++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  6 ++
+ .../SourceFiles/ui/effects/skeleton_label.cpp |  6 +-
+ .../SourceFiles/ui/effects/skeleton_rows.cpp  |  7 ++
+ .../window/window_filters_menu.cpp            | 13 ++--
+ 10 files changed, 142 insertions(+), 8 deletions(-)
+
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+index 56042134f67834d6c563b675b2208d2f9848c92e..73a06a861a3d994fc12f5865414fdf481aa0039e 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
+@@ -325,7 +325,7 @@ Widget::Widget(
+ 	_scroll->widthValue() | rpl::on_next([=](int width) {
+ 		_innerList->resizeToWidth(width);
+ 	}, _innerList->lifetime());
+-	if (_layout == Layout::Main) {
++	if (_layout == Layout::Main && Tele::ChatListPlaceholder()) {
+ 		SetupLoadingSkeleton(
+ 			_scroll,
+ 			_inner,
+diff --git a/Telegram/SourceFiles/editor/editor_link_box.cpp b/Telegram/SourceFiles/editor/editor_link_box.cpp
+index 2b74d4f7ed4942ebe68f7777c580e57b3bc5d4cd..4febd862f41080e36eba0a0b75315855d9e22c62 100644
+--- a/Telegram/SourceFiles/editor/editor_link_box.cpp
++++ b/Telegram/SourceFiles/editor/editor_link_box.cpp
+@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "lottie/lottie_icon.h"
+ #include "main/main_session.h"
++#include "tele/tele_options.h"
+ #include "ui/chat/chat_theme.h"
+ #include "ui/effects/animations.h"
+ #include "ui/effects/skeleton_glare.h"
+@@ -405,6 +406,9 @@ void PreviewWidget::clearLoading() {
+ }
+ 
+ void PreviewWidget::validateGlare() {
++	if (!Tele::LinkPreviewShine()) {
++		return;
++	}
+ 	_glare.validate(this, _size.width(), DefaultPalette(_dark).msgInBg()->c);
+ }
+ 
+@@ -619,7 +623,9 @@ void PreviewWidget::paintLoading(QPainter &p, QRectF plate) {
+ 	p.translate(plate.topLeft());
+ 	_loading->paint(p, _size.width());
+ 	p.restore();
+-	_glare.paintRounded(p, plate, st::photoEditorLinkLoadingRadius);
++	if (Tele::LinkPreviewShine()) {
++		_glare.paintRounded(p, plate, st::photoEditorLinkLoadingRadius);
++	}
+ }
+ 
+ void PreviewWidget::paintFrame(QPainter &p) {
+diff --git a/Telegram/SourceFiles/settings/sections/settings_sticker_pack_skeleton.cpp b/Telegram/SourceFiles/settings/sections/settings_sticker_pack_skeleton.cpp
+index 6b9045a7ac0da2812c9e5747f52143964c87e276..a1463f58a2d9a5e6d8947fd5d470986d1e3f7ef0 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_sticker_pack_skeleton.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_sticker_pack_skeleton.cpp
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include "lang/lang_keys.h"
+ #include "settings/sections/settings_trending_sticker_pack_row.h"
++#include "tele/tele_options.h"
+ #include "ui/effects/animations.h"
+ #include "ui/effects/glare.h"
+ #include "ui/wrap/vertical_layout.h"
+@@ -88,6 +89,9 @@ Ui::VerticalLayout *AddPackRowsViewport(
+ Fn<void()> ShowStickerPackSkeleton(
+ 		not_null<Ui::VerticalLayout*> rows,
+ 		PackPlaceholder shape) {
++	if (!Tele::PackPlaceholders()) {
++		return [] {};
++	}
+ 	constexpr auto kRows = PackRowsViewport::kSkeletonRows;
+ 	const auto &row = st::stickersRowItem;
+ 	const auto viewport = static_cast<PackRowsViewport*>(
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 3ba7195aba0ff3d17afca7a3f4b2a030cfadc4cd..52e84742ad6ced3a3d806e9fea0eb0e1300ab507 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3050,6 +3050,32 @@ void FillInterface(SectionBuilder &builder) {
+ 		::Tele::kOptionSnow,
+ 		{ u"winter"_q, u"snowflakes"_q, u"christmas"_q });
+ 	AddGroupDivider(builder);
++	AddGroupTitle(builder, u"Loading placeholders"_q);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionChatListPlaceholder,
++		{ u"loading"_q, u"placeholder"_q, u"skeleton"_q, u"shimmer"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionFoldersPlaceholder,
++		{ u"loading"_q, u"placeholder"_q, u"skeleton"_q, u"shimmer"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionPackPlaceholders,
++		{ u"loading"_q, u"placeholder"_q, u"skeleton"_q, u"shimmer"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionLinkPreviewShine,
++		{ u"loading"_q, u"placeholder"_q, u"skeleton"_q, u"shimmer"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionPeopleListPlaceholders,
++		{ u"loading"_q, u"placeholder"_q, u"skeleton"_q, u"shimmer"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionLoadingPlaceholders,
++		{ u"loading"_q, u"placeholder"_q, u"skeleton"_q, u"shimmer"_q });
++	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Text"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionLowercase);
+ 	AddOptionToggle(
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 746998734abc9aa3f447c017250395011d6ca45c..88f99c98e5fc65de471fbb191868867c281d12a5 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -116,6 +116,12 @@ const char kOptionChatListNoReorderAnimation[] = "tele-chat-list-no-reorder-anim
+ const char kOptionReduceMotion[] = "tele-reduce-motion";
+ const char kOptionReduceMotionSaved[] = "tele-reduce-motion-saved";
+ const char kOptionSnow[] = "tele-snow";
++const char kOptionChatListPlaceholder[] = "tele-placeholder-chats";
++const char kOptionFoldersPlaceholder[] = "tele-placeholder-folders";
++const char kOptionPackPlaceholders[] = "tele-placeholder-packs";
++const char kOptionLinkPreviewShine[] = "tele-placeholder-link-preview";
++const char kOptionPeopleListPlaceholders[] = "tele-placeholder-people";
++const char kOptionLoadingPlaceholders[] = "tele-placeholder-loading";
+ const char kOptionListKeys[] = "tele-list-keys";
+ const char kOptionSmoothScroll[] = "tele-smooth-scroll";
+ const char kOptionSmoothJumps[] = "tele-smooth-jumps";
+@@ -960,6 +966,42 @@ base::options::toggle SnowOption({
+ 	.name = "Snow",
+ });
+ 
++base::options::toggle ChatListPlaceholderOption({
++	.id = kOptionChatListPlaceholder,
++	.name = "Chat list at startup",
++	.defaultValue = true,
++});
++
++base::options::toggle FoldersPlaceholderOption({
++	.id = kOptionFoldersPlaceholder,
++	.name = "Folders sidebar at startup",
++	.defaultValue = true,
++});
++
++base::options::toggle PackPlaceholdersOption({
++	.id = kOptionPackPlaceholders,
++	.name = "Sticker and emoji packs",
++	.defaultValue = true,
++});
++
++base::options::toggle LinkPreviewShineOption({
++	.id = kOptionLinkPreviewShine,
++	.name = "Link preview shine",
++	.defaultValue = true,
++});
++
++base::options::toggle PeopleListPlaceholdersOption({
++	.id = kOptionPeopleListPlaceholders,
++	.name = "People lists",
++	.defaultValue = true,
++});
++
++base::options::toggle LoadingPlaceholdersOption({
++	.id = kOptionLoadingPlaceholders,
++	.name = "Search, AI and translation",
++	.defaultValue = true,
++});
++
+ base::options::toggle ListKeysOption({
+ 	.id = kOptionListKeys,
+ 	.name = "Easier scrolling in lists",
+@@ -3795,6 +3837,30 @@ void SetReduceMotionSaved(const QString &value) {
+ 	ReduceMotionSavedOption.set(value);
+ }
+ 
++bool ChatListPlaceholder() {
++	return ChatListPlaceholderOption.value();
++}
++
++bool FoldersPlaceholder() {
++	return FoldersPlaceholderOption.value();
++}
++
++bool PackPlaceholders() {
++	return PackPlaceholdersOption.value();
++}
++
++bool LinkPreviewShine() {
++	return LinkPreviewShineOption.value();
++}
++
++bool PeopleListPlaceholders() {
++	return PeopleListPlaceholdersOption.value();
++}
++
++bool LoadingPlaceholders() {
++	return LoadingPlaceholdersOption.value();
++}
++
+ rpl::producer<bool> SnowValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index c427a9f1a7ecd840657001f11a6dbd346054be46..5bc949af0280b7529240ecb07f857b84cb5502f5 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -113,6 +113,12 @@ extern const char kOptionChatCrossfade[];
+ extern const char kOptionViewerAnimations[];
+ extern const char kOptionReduceMotionSaved[];
+ extern const char kOptionSnow[];
++extern const char kOptionChatListPlaceholder[];
++extern const char kOptionFoldersPlaceholder[];
++extern const char kOptionPackPlaceholders[];
++extern const char kOptionLinkPreviewShine[];
++extern const char kOptionPeopleListPlaceholders[];
++extern const char kOptionLoadingPlaceholders[];
+ extern const char kOptionListKeys[];
+ extern const char kOptionSmoothScroll[];
+ extern const char kOptionSmoothTyping[];
+@@ -558,6 +564,12 @@ void SetAgentNavigation(const QString &value);
+ [[nodiscard]] QString ReduceMotionSaved();
+ void SetReduceMotionSaved(const QString &value);
+ [[nodiscard]] rpl::producer<bool> SnowValue();
++[[nodiscard]] bool ChatListPlaceholder();
++[[nodiscard]] bool FoldersPlaceholder();
++[[nodiscard]] bool PackPlaceholders();
++[[nodiscard]] bool LinkPreviewShine();
++[[nodiscard]] bool PeopleListPlaceholders();
++[[nodiscard]] bool LoadingPlaceholders();
+ [[nodiscard]] rpl::producer<bool> ListKeysValue();
+ [[nodiscard]] rpl::producer<bool> SmoothScrollValue();
+ [[nodiscard]] rpl::producer<bool> SmoothTypingValue();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 0e937ba628b527672cdcbb0bcc34c83ec493e06f..4f27c10341233005b7ef6e7b329fbcd5b9e98d30 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -193,6 +193,12 @@ struct Spec {
+ 		Toggle(kOptionChatListNoReorderAnimation),
+ 		Toggle(kOptionReduceMotion),
+ 		Toggle(kOptionSnow),
++		Toggle(kOptionChatListPlaceholder),
++		Toggle(kOptionFoldersPlaceholder),
++		Toggle(kOptionPackPlaceholders),
++		Toggle(kOptionLinkPreviewShine),
++		Toggle(kOptionPeopleListPlaceholders),
++		Toggle(kOptionLoadingPlaceholders),
+ 		Toggle(kOptionListKeys),
+ 		Toggle(kOptionSmoothScroll),
+ 		Toggle(kOptionSmoothTyping),
+diff --git a/Telegram/SourceFiles/ui/effects/skeleton_label.cpp b/Telegram/SourceFiles/ui/effects/skeleton_label.cpp
+index 4a26f3e00c914d26088376c5867b387742cce889..8b681382aec082660af23805dd4c7f0a4cb0ef9f 100644
+--- a/Telegram/SourceFiles/ui/effects/skeleton_label.cpp
++++ b/Telegram/SourceFiles/ui/effects/skeleton_label.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "ui/effects/skeleton_label.h"
+ 
++#include "tele/tele_options.h"
+ #include "ui/effects/skeleton_glare.h"
+ #include "ui/widgets/labels.h"
+ #include "ui/painter.h"
+@@ -50,7 +51,7 @@ Label::Label(not_null<FlatLabel*> label)
+ void Label::start() {
+ 	_active = true;
+ 	recompute();
+-	if (!anim::Disabled()) {
++	if (!anim::Disabled() && Tele::LoadingPlaceholders()) {
+ 		_animation.start();
+ 	}
+ 	_label->update();
+@@ -71,6 +72,9 @@ void Label::recompute() {
+ }
+ 
+ base::EventFilterResult Label::paint() {
++	if (!Tele::LoadingPlaceholders()) {
++		return base::EventFilterResult::Continue;
++	}
+ 	if (_lineWidths.empty()) {
+ 		return base::EventFilterResult::Cancel;
+ 	}
+diff --git a/Telegram/SourceFiles/ui/effects/skeleton_rows.cpp b/Telegram/SourceFiles/ui/effects/skeleton_rows.cpp
+index b036715710d8e897c732062a84a03bee0af340d3..c1a0d036875292f2ef3ad636b46773d7192d55c4 100644
+--- a/Telegram/SourceFiles/ui/effects/skeleton_rows.cpp
++++ b/Telegram/SourceFiles/ui/effects/skeleton_rows.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "base/object_ptr.h"
+ #include "base/random.h"
+ #include "styles/palette.h"
++#include "tele/tele_options.h"
+ #include "ui/effects/skeleton_glare.h"
+ #include "ui/painter.h"
+ #include "ui/rect.h"
+@@ -210,6 +211,9 @@ object_ptr<Ui::RpWidget> CreateRowsWidget(
+ 	raw->resize(raw->width(), element->height() * lines);
+ 
+ 	const auto draw = [=](QPainter &p, QRect clip) {
++		if (!Tele::LoadingPlaceholders()) {
++			return;
++		}
+ 		const auto paint = [&](int i) {
+ 			const auto w = (i == lines - 1)
+ 				? state->lastLineWidth
+@@ -280,6 +284,9 @@ object_ptr<Ui::RpWidget> CreateStaticPeerRows(
+ 	const auto raw = widget.data();
+ 	raw->resize(raw->width(), count * st.height);
+ 	raw->paintRequest() | rpl::on_next([=, &st](QRect clip) {
++		if (!Tele::PeopleListPlaceholders()) {
++			return;
++		}
+ 		auto p = QPainter(raw);
+ 		auto hq = PainterHighQualityEnabler(p);
+ 		p.setPen(Qt::NoPen);
+diff --git a/Telegram/SourceFiles/window/window_filters_menu.cpp b/Telegram/SourceFiles/window/window_filters_menu.cpp
+index 4874740d9e588f57282355c0dc21dfe986063d52..63c3de84f441109240970010f3406e4a377e2f14 100644
+--- a/Telegram/SourceFiles/window/window_filters_menu.cpp
++++ b/Telegram/SourceFiles/window/window_filters_menu.cpp
+@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_mute.h"
+ #include "tele/tele_unsorted_folder.h"
+ #include "tele/tele_view_tl.h"
++#include "tele/tele_options.h"
+ #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+ #include "ui/widgets/popup_menu.h"
+ #include "ui/wrap/slide_wrap.h"
+@@ -126,11 +127,13 @@ FiltersMenu::FiltersMenu(
+ 		}
+ 	});
+ 	setup();
+-	Dialogs::SetupFiltersLoadingSkeleton(
+-		&_outer,
+-		&_session->session(),
+-		buttonStyle(),
+-		_scroll.geometryValue());
++	if (Tele::FoldersPlaceholder()) {
++		Dialogs::SetupFiltersLoadingSkeleton(
++			&_outer,
++			&_session->session(),
++			buttonStyle(),
++			_scroll.geometryValue());
++	}
+ }
+ 
+ FiltersMenu::~FiltersMenu() = default;

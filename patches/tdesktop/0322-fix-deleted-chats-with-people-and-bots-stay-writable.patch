@@ -4032,10 +4032,10 @@ index e9abfd45d7163b5ac148ff49ff2375ab489c409c..c86425a145444c0677a7e7cd8b3b9870
  			]
  		}
 diff --git a/Telegram/SourceFiles/data/data_chat_participant_status.cpp b/Telegram/SourceFiles/data/data_chat_participant_status.cpp
-index 53f8c92f2e8286d6d73274b7db607f51ceb1e025..52e77e83fb754bd8fe08b3dd4272cdc328315e02 100644
+index 654b728b87736c4299c56167d15d8c5e39cf7ac4..f78308dda2600cd993d4ede2f89141f244aa48b0 100644
 --- a/Telegram/SourceFiles/data/data_chat_participant_status.cpp
 +++ b/Telegram/SourceFiles/data/data_chat_participant_status.cpp
-@@ -231,7 +231,7 @@ bool CanSendAnyOf(
+@@ -228,7 +228,7 @@ bool CanSendAnyOf(
  	const auto topic = thread->asTopic();
  	return CanSendAnyOf(peer, rights, forbidInForums && !topic)
  		&& (!topic || !topic->closed() || topic->canToggleClosed())
@@ -4044,7 +4044,7 @@ index 53f8c92f2e8286d6d73274b7db607f51ceb1e025..52e77e83fb754bd8fe08b3dd4272cdc3
  }
  
  // Duplicated in CanSendAnyOfValue().
-@@ -242,7 +242,7 @@ bool CanSendAnyOf(
+@@ -239,7 +239,7 @@ bool CanSendAnyOf(
  	if (peer->session().frozen()
  		&& !peer->isFreezeAppealChat()) {
  		return false;
@@ -4053,7 +4053,7 @@ index 53f8c92f2e8286d6d73274b7db607f51ceb1e025..52e77e83fb754bd8fe08b3dd4272cdc3
  		return false;
  	} else if (const auto user = peer->asUser()) {
  		if (user->isInaccessible()
-@@ -311,7 +311,7 @@ SendError RestrictionError(
+@@ -308,7 +308,7 @@ SendError RestrictionError(
  			.text = tr::lng_frozen_restrict_title(tr::now),
  			.frozen = true,
  		});
@@ -4063,10 +4063,10 @@ index 53f8c92f2e8286d6d73274b7db607f51ceb1e025..52e77e83fb754bd8fe08b3dd4272cdc3
  	} else if (const auto user = peer->asUser()) {
  		if (user->isInaccessible()) {
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 36b4cefe089db631799245e521b6418a9055ac91..7ebe874ef1553e9b2ac7789dbb77b2a8d75cb68d 100644
+index 5907ef2bfc9238e120297d70a1e4a6672f27dc97..50a9e8427007b04a813264ff302929add388d5c7 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -7367,10 +7367,7 @@ bool HistoryWidget::isReportMessages() const {
+@@ -7628,10 +7628,7 @@ bool HistoryWidget::isReportMessages() const {
  }
  
  bool HistoryWidget::isBlocked() const {

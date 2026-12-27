@@ -19,10 +19,10 @@ Subject: [PATCH] feat: rename files before sending
  create mode 100644 Telegram/SourceFiles/tele/tele_rename_file.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 53f066b1fe17b0605782de78c18ed02ba8e7cc0a..c9c64855ac31f080bbc6ef30d5789169d1143d62 100644
+index 5e9624028f07c196b7b88ed4002351095713edf8..76588eb9cca4e02a08ec3e1f3a80a7a7a96a3cb3 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3560,6 +3560,8 @@ PRIVATE
+@@ -3652,6 +3652,8 @@ PRIVATE
      tele/tele_extract_audio.h
      tele/tele_long_text.cpp
      tele/tele_long_text.h
@@ -46,7 +46,7 @@ index b70055e52da5034f521294442fd03ec74c727e5b..b20aa7c61c6f9368bf122fa6950d0108
 +  "Rename file": "Переименовать файл"
  }
 diff --git a/Telegram/SourceFiles/boxes/send_files_box.cpp b/Telegram/SourceFiles/boxes/send_files_box.cpp
-index 89fd925be2c31a4f237273f0bf81fd80b63cdeea..1fa0d245052b6e34f1bf9e429d6744378538685b 100644
+index 8aaa16c37f7247728aeb3298d819ebe69625a46d..4d47c64cec8ada252a1326016736229408a75f8c 100644
 --- a/Telegram/SourceFiles/boxes/send_files_box.cpp
 +++ b/Telegram/SourceFiles/boxes/send_files_box.cpp
 @@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -57,7 +57,7 @@ index 89fd925be2c31a4f237273f0bf81fd80b63cdeea..1fa0d245052b6e34f1bf9e429d674437
  #include "tele/tele_send_files.h"
  #include "ui/boxes/time_picker_box.h"
  #include "ui/chat/attach/attach_album_preview.h"
-@@ -2011,6 +2012,7 @@ void SendFilesBox::pushBlock(int from, int till) {
+@@ -2076,6 +2077,7 @@ void SendFilesBox::pushBlock(int from, int till) {
  				});
  			});
  		Tele::AddSendAsVoiceAction(this, state->menu.get(), fileIndex);
@@ -66,7 +66,7 @@ index 89fd925be2c31a4f237273f0bf81fd80b63cdeea..1fa0d245052b6e34f1bf9e429d674437
  		const auto canSetTtl = !hasPrice()
  			&& (_sendType == Api::SendType::Normal)
 diff --git a/Telegram/SourceFiles/boxes/send_files_box.h b/Telegram/SourceFiles/boxes/send_files_box.h
-index 3f5bda0ea235f65f39d67df999653ac97f86b77b..9ade989ff0f45251f100c1e6fed9dfd978664844 100644
+index 83423368fa295aa33598f1e09af8c011137c2899..bdde831f84c469cc86b279e23605c86fb9001fd9 100644
 --- a/Telegram/SourceFiles/boxes/send_files_box.h
 +++ b/Telegram/SourceFiles/boxes/send_files_box.h
 @@ -70,6 +70,7 @@ class ReplyPillHeader;
@@ -77,7 +77,7 @@ index 3f5bda0ea235f65f39d67df999653ac97f86b77b..9ade989ff0f45251f100c1e6fed9dfd9
  } // namespace Tele
  
  enum class SendFilesAllow {
-@@ -178,6 +179,7 @@ protected:
+@@ -194,6 +195,7 @@ protected:
  private:
  	friend struct Tele::SendFilesBoxAccess;
  	friend struct Tele::SendFilesVoiceAccess;
@@ -101,7 +101,7 @@ index 7f4764e01122a3529e88d8208daa605ff127b850..148c970d37f86e79e6bf42065ed40cc7
  	AddGroupDivider(builder);
  	AddGroupTitle(builder, u"Confirmations"_q);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index a42c15c125f47638297b61913ad597e2cb2069ac..b8d5a49e412ff4279be92953b8e263600743a4d2 100644
+index 6790b8a400bc2955104844b864b0e0a41733abc8..1547315f0a40f33575f5f80f7a1de64d8f64f890 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -216,6 +216,7 @@ const char kOptionCalcmulaPreview[] = "tele-calcmula-preview";
@@ -125,7 +125,7 @@ index a42c15c125f47638297b61913ad597e2cb2069ac..b8d5a49e412ff4279be92953b8e26360
  base::options::toggle LongTextAsFileOption({
  	.id = kOptionLongTextAsFile,
  	.name = "Send long text as one .txt file",
-@@ -4246,6 +4253,10 @@ bool CalcmulaInline() {
+@@ -4245,6 +4252,10 @@ bool CalcmulaInline() {
  	return CalcmulaInlineOption.value();
  }
  

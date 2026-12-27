@@ -14,10 +14,10 @@ Subject: [PATCH] feat: send crash reports to the tele server
  create mode 100644 Telegram/SourceFiles/tele/tele_crash.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 3abe69ca24f57d36b12c03a2ec9e96dcb25ef254..d7edfbc1867597752b1c5cb6a49173bb5d4ce7e0 100644
+index 1bdfdbe050cb5a8e5f6be2dc351d637ccbfbf462..5090720930a402e74ee705e3332510cf0aac0bd9 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2915,6 +2915,8 @@ PRIVATE
+@@ -3007,6 +3007,8 @@ PRIVATE
      tele/tele_bubble_badges.h
      tele/tele_button_payload.cpp
      tele/tele_button_payload.h
@@ -80,7 +80,7 @@ index 843cb0b1891890dad39b28c621f4f93d3a9fbfdb..a0468be48a2fadac17a98b2cd987caa0
  
  	connect(
 diff --git a/Telegram/SourceFiles/core/crash_reports.cpp b/Telegram/SourceFiles/core/crash_reports.cpp
-index 39aa2f958669924bf2440f3d90bd93feca510c74..fd57936790b3b58475f61385d33748b575ca1f7d 100644
+index 9be23b42c840457bf1d7f9e0080427b3d218a376..389ebe5d8bfa58944e886059c5d5dd6b47eed04f 100644
 --- a/Telegram/SourceFiles/core/crash_reports.cpp
 +++ b/Telegram/SourceFiles/core/crash_reports.cpp
 @@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -89,9 +89,9 @@ index 39aa2f958669924bf2440f3d90bd93feca510c74..fd57936790b3b58475f61385d33748b5
  #include "core/launcher.h"
 +#include "tele/tele_build.h"
  
- #include <iterator>
  #include <signal.h>
-@@ -337,6 +338,7 @@ QString PlatformString() {
+ 
+@@ -334,6 +335,7 @@ QString PlatformString() {
  QString StartCatching() {
  #ifndef TDESKTOP_DISABLE_CRASH_REPORTS
  	ProcessAnnotations["Binary"] = cExeName().toUtf8().constData();

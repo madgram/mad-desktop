@@ -14,10 +14,10 @@ Subject: [PATCH] feat: seek anywhere on video messages
  7 files changed, 33 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-index eeb57edc5f24d4abada9ec07d4a0cc744324f083..ece4498c5a78a3ec4bba5ce8d1323193bb10a713 100644
+index f64e1ef9841f03e87f042cbcbb9079776c749648..91f2b57668d8c84b54f77e9133d19cfb7c99880c 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-@@ -1772,7 +1772,8 @@ void Gif::updatePressed(QPoint point) {
+@@ -1795,7 +1795,8 @@ void Gif::updatePressed(QPoint point) {
  		} else if ((point - _seekPressPoint).manhattanLength()
  				<= QApplication::startDragDistance()) {
  			return;
@@ -43,7 +43,7 @@ index ee43cbab5038744a8e2b137555d29feabdb0bd7a..0c5be48c73615f40fd42f4620a025784
  	AddGroupTitle(builder, u"Bookmarks"_q);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index c1f3c7750574cdd5801da5ea4910ebbc96ff545b..9776eb2f24cccf2f5dc00eeeeaa048fb3e58c637 100644
+index fe01d000d00590dddec9351db4c8bfff646805fd..4e02e1997bb0c7b648ea6b501c9a85b5772a9f8e 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -128,6 +128,7 @@ const char kOptionHideBubbleTails[] = "tele-hide-bubble-tails";
@@ -66,7 +66,7 @@ index c1f3c7750574cdd5801da5ea4910ebbc96ff545b..9776eb2f24cccf2f5dc00eeeeaa048fb
  base::options::toggle CopyProtectedOption({
  	.id = kOptionCopyProtected,
  	.name = "Forward protected messages as copies",
-@@ -2900,6 +2906,10 @@ rpl::producer<bool> BiggerRoundVideosValue() {
+@@ -2899,6 +2905,10 @@ rpl::producer<bool> BiggerRoundVideosValue() {
  	});
  }
  

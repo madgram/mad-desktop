@@ -19,10 +19,10 @@ Subject: [PATCH] feat: online dot on userpics in groups
  create mode 100644 Telegram/SourceFiles/tele/tele_sender_online.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 5df7e8b4a37e1e279256ae26697a4f33e8a8fea9..59fa06404779363c36c61db0157ed2209b965411 100644
+index 97392785d98d8efd37e0819b5117c6699f371563..39cc49ba332be7d166b1fcb1e274f22d16a99199 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3486,6 +3486,8 @@ PRIVATE
+@@ -3578,6 +3578,8 @@ PRIVATE
      tele/tele_send_files.h
      tele/tele_send_order.cpp
      tele/tele_send_order.h
@@ -44,7 +44,7 @@ index 9d7fc061cd9e034e37e32085211b7573b9cb5222..3ef0b1177685b488e1e41efe72a5a87c
 +  "Online dot on userpics in groups": "Точка «в сети» на аватарках в группах"
  }
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index f9f080c82b108d39a4190155e57ab683d0dff6b7..72617a12900e064ed4684e1c5c342385448fd4ae 100644
+index c44adabf416da04bfd2caed1dc63d5a5aeab3c17..8c288302e6f76b6d913c0b95d1fe648debecfb0b 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -127,6 +127,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -55,7 +55,7 @@ index f9f080c82b108d39a4190155e57ab683d0dff6b7..72617a12900e064ed4684e1c5c342385
  #include "tele/tele_shot.h"
  #include "tele/tele_wallet_links.h"
  #include "tgw/tgw_log_box.h"
-@@ -1938,6 +1939,14 @@ void HistoryInner::paintChatOverlay(
+@@ -1937,6 +1938,14 @@ void HistoryInner::paintChatOverlay(
  					width(),
  					st::msgPhotoSize,
  					context.paused);
@@ -71,7 +71,7 @@ index f9f080c82b108d39a4190155e57ab683d0dff6b7..72617a12900e064ed4684e1c5c342385
  				if (info->customUserpic.empty()) {
  					info->emptyUserpic.paintCircle(
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 3838bec35cd6efbbfd1ff478d84dbd78c620af3d..828c2d2521fc2b0c65aaebe5b743095878055964 100644
+index b3bc3f6f1f42775be8e27b35dea59dec66af7b50..2a351bf3b4b7f975ad5dfab2d1977ba3c51adff2 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 @@ -95,6 +95,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -82,7 +82,7 @@ index 3838bec35cd6efbbfd1ff478d84dbd78c620af3d..828c2d2521fc2b0c65aaebe5b7430958
  #include "tgw/tgw_scroll.h"
  #include "tgw/tgw_selection.h"
  #include "tgw/tgw_touch.h"
-@@ -3865,6 +3866,14 @@ void ListWidget::paintUserpics(
+@@ -3885,6 +3886,14 @@ void ListWidget::paintUserpics(
  					view->width(),
  					st::msgPhotoSize,
  					context.paused);
@@ -113,7 +113,7 @@ index e28e63fb5d79d12965dbec103e41aa4bb1b6bacc..0e4bf9160ba24333df9c6a30d189d01a
  	AddOptionToggle(
  		builder,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 44dbb2757f9a65ae2cc412e319acca76682856c5..7d8ca7f20e6738a5aa9f4dc96473581398914177 100644
+index afedd78901b0d52165a67282f7b6f8c6e24f5e70..b08e1ada34484e3e450a743eca0b34be6b62cfd2 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -160,6 +160,7 @@ const char kOptionHiddenWords[] = "tele-hidden-words";
@@ -136,7 +136,7 @@ index 44dbb2757f9a65ae2cc412e319acca76682856c5..7d8ca7f20e6738a5aa9f4dc964735813
  base::options::toggle LastSeenSecondsOption({
  	.id = kOptionLastSeenSeconds,
  	.name = "In last seen in profiles",
-@@ -3536,6 +3542,10 @@ bool ExactViews() {
+@@ -3535,6 +3541,10 @@ bool ExactViews() {
  	return ExactViewsOption.value();
  }
  

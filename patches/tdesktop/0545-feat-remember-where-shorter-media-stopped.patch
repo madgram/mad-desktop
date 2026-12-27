@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Fri, 11 Dec 2026 14:41:54 +0300
+Subject: [PATCH] feat: remember where shorter media stopped
+
+---
+ .../media/player/media_player_instance.cpp            |  6 +++++-
+ Telegram/SourceFiles/settings/settings_tele.cpp       |  4 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp            | 11 +++++++++++
+ Telegram/SourceFiles/tele/tele_options.h              |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp        |  1 +
+ 5 files changed, 23 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/media/player/media_player_instance.cpp b/Telegram/SourceFiles/media/player/media_player_instance.cpp
+index d21d8db408bd1d3e50bd56fe392133646065e400..dae50005c6232f3499ef58d6c1e4920678d46ea5 100644
+--- a/Telegram/SourceFiles/media/player/media_player_instance.cpp
++++ b/Telegram/SourceFiles/media/player/media_player_instance.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/player/media_player_instance.h"
+ 
+ #include "base/options.h"
++#include "tele/tele_options.h"
+ #include "base/power_save_blocker.h"
+ #include "base/random.h"
+ #include "calls/calls_instance.h"
+@@ -55,6 +56,7 @@ constexpr auto kRememberShuffledOrderItems = 16;
+ 
+ constexpr auto kMinLengthForSavePositionVideo = TimeId(60); // 1 minute.
+ constexpr auto kMinLengthForSavePositionMusic = 20 * TimeId(60); // 20.
++constexpr auto kMinLengthForSavePositionShort = TimeId(10);
+ 
+ base::options::toggle OptionDisableAutoplayNext({
+ 	.id = kOptionDisableAutoplayNext,
+@@ -127,7 +129,9 @@ void finish(not_null<Audio::Instance*> instance) {
+ void SaveLastPlaybackPosition(
+ 		not_null<DocumentData*> document,
+ 		const TrackState &state) {
+-	const auto limit = document->isVideoFile()
++	const auto limit = Tele::ShortMediaPosition()
++		? kMinLengthForSavePositionShort
++		: document->isVideoFile()
+ 		? kMinLengthForSavePositionVideo
+ 		: kMinLengthForSavePositionMusic;
+ 	const auto time = (state.position == kTimeUnknown
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 68bb3972f25cc07885b1a21aa9b4e7f7f2417684..4a8b25bc1437d7e0a3dbc4d7978d39bb780a2e21 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3131,6 +3131,10 @@ void FillInterface(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionSleepTimer,
+ 		{ u"sleep"_q, u"timer"_q, u"music"_q, u"player"_q, u"pause"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionShortMediaPosition,
++		{ u"resume"_q, u"position"_q, u"voice"_q });
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Chat list"_q);
+ 	AddOptionToggle(builder, ::Tele::kOptionHideAllChats);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 0a1c8c2a681ff17ae4c7c79bbdbd507d1f973dcc..9fdebb3cb4bdc35f3526b65ee7dc41d3003af0a5 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -180,6 +180,7 @@ const char kOptionMessageIdMenu[] = "tele-message-id-menu";
+ const char kOptionMessageDetails[] = "tele-message-details";
+ const char kOptionMessageReminders[] = "tele-message-reminders";
+ const char kOptionSelectAuthor[] = "tele-select-author";
++const char kOptionShortMediaPosition[] = "tele-short-media-position";
+ const char kOptionHideIgnored[] = "tele-hide-ignored";
+ const char kOptionMuteIgnored[] = "tele-mute-ignored";
+ const char kOptionIgnoreInMenu[] = "tele-ignore-in-menu";
+@@ -1570,6 +1571,12 @@ base::options::option<QString> HiddenWordsOption({
+ 	.name = "Hidden words",
+ });
+ 
++base::options::toggle ShortMediaPositionOption({
++	.id = kOptionShortMediaPosition,
++	.name = "Remember where shorter media stopped",
++	.description = "Videos, music and voice messages over 10 seconds resume where you left off.",
++});
++
+ base::options::option<QString> SnippetsOption({
+ 	.id = kOptionSnippets,
+ 	.name = "Snippets",
+@@ -4361,6 +4368,10 @@ rpl::producer<QString> HiddenWordsValue() {
+ 	});
+ }
+ 
++bool ShortMediaPosition() {
++	return ShortMediaPositionOption.value();
++}
++
+ QString SnippetsText() {
+ 	return SnippetsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index f4bf5a4797bfffd30282f2c69e8df4321d1793a1..33728ee9fedd165a0e1c66ac97c6e91ae24c0701 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -186,6 +186,7 @@ extern const char kOptionMessageSeconds[];
+ extern const char kOptionExactViews[];
+ extern const char kOptionSenderOnline[];
+ extern const char kOptionLastSeenSeconds[];
++extern const char kOptionShortMediaPosition[];
+ extern const char kOptionEditHistory[];
+ extern const char kOptionEditHistoryPersist[];
+ extern const char kOptionReadLog[];
+@@ -664,6 +665,7 @@ void SetHiddenWords(const QString &value);
+ [[nodiscard]] QString SnippetsText();
+ void SetSnippetsText(const QString &value);
+ [[nodiscard]] rpl::producer<QString> SnippetsTextValue();
++[[nodiscard]] bool ShortMediaPosition();
+ [[nodiscard]] bool MessageSeconds();
+ [[nodiscard]] bool ExactViews();
+ [[nodiscard]] bool SenderOnline();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index a6078041bfacb0af87f2ef86cbf855baa0e29b24..3124d5403c2289081efbea9471998f7868735801 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -269,6 +269,7 @@ struct Spec {
+ 		Toggle(kOptionExactViews),
+ 		Toggle(kOptionSenderOnline),
+ 		Toggle(kOptionLastSeenSeconds),
++		Toggle(kOptionShortMediaPosition),
+ 		Toggle(kOptionEditHistory),
+ 		Toggle(kOptionEditHistoryPersist),
+ 		Toggle(kOptionReadLog),

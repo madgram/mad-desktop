@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 6 Dec 2026 03:27:50 +0300
+Subject: [PATCH] fix: picking a custom tray icon turns off the monochrome one
+
+---
+ Telegram/SourceFiles/tele/tele_app_icons.cpp | 21 ++++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.cpp   |  2 +-
+ 2 files changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/tele/tele_app_icons.cpp b/Telegram/SourceFiles/tele/tele_app_icons.cpp
+index f235e7e3483a3baa2c4ce7d3e1921b5fcdc64343..f305416cb9c958563702f16a7507bc28d4451606 100644
+--- a/Telegram/SourceFiles/tele/tele_app_icons.cpp
++++ b/Telegram/SourceFiles/tele/tele_app_icons.cpp
+@@ -1,6 +1,7 @@
+ #include "tele/tele_app_icons.h"
+ 
+ #include "core/application.h"
++#include "core/core_settings.h"
+ #include "mainwindow.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_lowercase.h"
+@@ -86,6 +87,17 @@ void Forget(IconSlot slot) {
+ 	Loaded(slot) = LoadedIcon();
+ }
+ 
++void TurnOffMonochromeTray() {
++	if (!Core::IsAppLaunched()) {
++		return;
++	}
++	auto &settings = Core::App().settings();
++	if (settings.trayIconMonochrome()) {
++		settings.setTrayIconMonochrome(false);
++		Core::App().saveSettingsDelayed();
++	}
++}
++
+ void Apply() {
+ 	++Generation;
+ 	if (!Core::IsAppLaunched()) {
+@@ -357,6 +369,9 @@ bool SetCustomIcon(
+ 	} else {
+ 		SetTrayIcon(u"custom"_q);
+ 	}
++	if (slot == IconSlot::Tray || TrayIcon().isEmpty()) {
++		TurnOffMonochromeTray();
++	}
+ 	Apply();
+ 	return true;
+ }
+@@ -364,6 +379,9 @@ bool SetCustomIcon(
+ void SetTraySameAsApp() {
+ 	Forget(IconSlot::Tray);
+ 	SetTrayIcon(QString());
++	if (!AppIcon().isEmpty()) {
++		TurnOffMonochromeTray();
++	}
+ 	Apply();
+ }
+ 
+@@ -389,6 +407,9 @@ void SetIconPreset(IconSlot slot, const QString &value) {
+ 	} else {
+ 		SetTrayIcon(value);
+ 	}
++	if ((slot == IconSlot::Tray || TrayIcon().isEmpty()) && ExplicitTrayChoice()) {
++		TurnOffMonochromeTray();
++	}
+ 	Apply();
+ }
+ 
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index eee9fe0cf90a4a9e4d7fa6b4f45cbb23a75c0eeb..b26c23036a27a6591f6e6af7c2243a0f20981a2b 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -2577,7 +2577,7 @@ base::options::option<QString> AppIconOption({
+ base::options::option<QString> TrayIconOption({
+ 	.id = kOptionTrayIcon,
+ 	.name = "Tray icon",
+-	.description = "A selected preset or custom image overrides the monochrome tray setting.",
++	.description = "Picking an icon turns off the monochrome tray icon.",
+ });
+ 
+ base::options::toggle LocalDraftsOption({

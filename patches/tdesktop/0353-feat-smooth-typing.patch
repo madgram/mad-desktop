@@ -18,10 +18,10 @@ Subject: [PATCH] feat: smooth typing
  create mode 100644 Telegram/SourceFiles/tele/tele_smooth_typing.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 66359f1a4c4a364162660173df3fe7f563dd1683..4a9d14babbe5ae4d6079df50b10b9db83b4ff7ed 100644
+index f59a0c7b2e85e9d13a4a23b98553c08e70da1e94..eac6c7c352b3414cd8181e9c82fab4e2f631e25c 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3419,6 +3419,8 @@ PRIVATE
+@@ -3511,6 +3511,8 @@ PRIVATE
      tele/tele_silent.h
      tele/tele_smooth_scroll.cpp
      tele/tele_smooth_scroll.h
@@ -44,7 +44,7 @@ index 43c615408275b639064fa85b6fb54fc3ffbc9016..da15700a026f50552cde4b0564ea7549
 +  "The text cursor glides to its new place instead of jumping.": "Курсор в поле ввода плавно переезжает на новое место, а не прыгает."
  }
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index 728650bf26d3f8a3cdc8a49a3e28fec37f971129..31638d80ab89a37042b2ccc88538e8dbec6b0e9a 100644
+index fef19a3ea62c8f5bb8e36951fe8d7b2f91339a0e..51785bf60663299ca2943d0dab66a39355a7924a 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
 @@ -126,6 +126,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -55,7 +55,7 @@ index 728650bf26d3f8a3cdc8a49a3e28fec37f971129..31638d80ab89a37042b2ccc88538e8db
  #include "tele/tele_start_menu.h"
  
  #include <QtCore/QStandardPaths>
-@@ -393,6 +394,7 @@ void Application::run() {
+@@ -398,6 +399,7 @@ void Application::run() {
  	Tele::StartMadBadges();
  	Tele::StartReduceMotion();
  	Tele::StartSmoothScroll();
@@ -79,7 +79,7 @@ index 230664c21df38ceb3263a25af56d64c315ff3f86..c3cf0be1784d28e637f9d0060b8ef2ca
  	AddGroupTitle(builder, u"Scrolling"_q);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 62183c4f01408238d9cfc1bdc1e06c77fe386bea..7cd1a1c122e3459cbec4248086ae9c75f32cae72 100644
+index 53c33d690bc847eb3067f1d0b0cfa9fa4a1ca399..45fcc33099363fbc8ebe6e4a36ffb7a2020ad94a 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -75,6 +75,7 @@ const char kOptionReduceMotion[] = "tele-reduce-motion";
@@ -103,7 +103,7 @@ index 62183c4f01408238d9cfc1bdc1e06c77fe386bea..7cd1a1c122e3459cbec4248086ae9c75
  base::options::toggle ScrollStatsOption({
  	.id = kOptionScrollStats,
  	.name = "Log scroll frame rate",
-@@ -2436,6 +2443,16 @@ rpl::producer<bool> ListKeysValue() {
+@@ -2435,6 +2442,16 @@ rpl::producer<bool> ListKeysValue() {
  	});
  }
  

@@ -19,10 +19,10 @@ Subject: [PATCH] feat: panic code that opens the app and logs out chosen
  create mode 100644 Telegram/SourceFiles/tele/tele_panic_code.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 891c49f4032d206950171d503eb4f61986cb805f..3acb9dea9743cd31981c70d97a7450db40914d56 100644
+index 480a136af78da92bdacd4d57c895b58119c6dc02..13a0ff4d84513d3225b144a883df87fc90924af0 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3566,6 +3566,8 @@ PRIVATE
+@@ -3658,6 +3658,8 @@ PRIVATE
      tele/tele_translator.h
      tele/tele_leak_guard.cpp
      tele/tele_leak_guard.h
@@ -100,7 +100,7 @@ index d4b57aabc4eee9754eb4e6f2dbc382f46a9b90ae..0f536950fbc8d06356a7c0b304350633
  	AddLocalPassword(builder);
  	AddSkip(builder);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index e0f8ab1a925d699879eada0e4e1ef03a193d3997..baeef06d5f6061531e9fc41e83d1f2be2cebf3bf 100644
+index 6677de83f953d66e10761322e22e0543f13d3121..7c4451f99c0ae89b9bba0586363787c6f9107e9f 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -363,6 +363,8 @@ const char kOptionStickerCaptionsShow[] = "tele-sticker-captions-show";
@@ -112,7 +112,7 @@ index e0f8ab1a925d699879eada0e4e1ef03a193d3997..baeef06d5f6061531e9fc41e83d1f2be
  const char kOptionLocalPasswordTransfer[] = "tele-local-password-transfer";
  const char kOptionLocalPasswordConvert[] = "tele-local-password-convert";
  const char kOptionLocalPasswordSell[] = "tele-local-password-sell";
-@@ -2623,6 +2625,16 @@ base::options::toggle ChainMentionsOption({
+@@ -2622,6 +2624,16 @@ base::options::toggle ChainMentionsOption({
  		"and opens the list for the next one.",
  });
  
@@ -129,7 +129,7 @@ index e0f8ab1a925d699879eada0e4e1ef03a193d3997..baeef06d5f6061531e9fc41e83d1f2be
  base::options::option<QString> LocalPasswordOption({
  	.id = kOptionLocalPassword,
  	.name = "Local password",
-@@ -5380,6 +5392,32 @@ rpl::producer<> LocalPasswordHashChanges() {
+@@ -5379,6 +5391,32 @@ rpl::producer<> LocalPasswordHashChanges() {
  	return LocalPasswordOption.changes();
  }
  
@@ -605,7 +605,7 @@ index 52190d53c08aebd501f7c115ddbc8a11b576c27f..3ca0c71c1e985271ea9db418f61ab377
  		Internal(kOptionLocalPasswordConvert),
  		Internal(kOptionLocalPasswordSell),
 diff --git a/Telegram/SourceFiles/window/window_lock_widgets.cpp b/Telegram/SourceFiles/window/window_lock_widgets.cpp
-index 2ac799db9cc0e9e955afd9de9ba188c4eb45a999..dc5c112d4a3ed9edd2fbce1298d0977c67a1524f 100644
+index 3d3b3033667103bb16e234594789924c2bbce4fe..c475a01ebdfdcb73473895f75fa2dd2c80b84075 100644
 --- a/Telegram/SourceFiles/window/window_lock_widgets.cpp
 +++ b/Telegram/SourceFiles/window/window_lock_widgets.cpp
 @@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -613,10 +613,10 @@ index 2ac799db9cc0e9e955afd9de9ba188c4eb45a999..dc5c112d4a3ed9edd2fbce1298d0977c
  #include "mainwindow.h"
  #include "storage/storage_domain.h"
 +#include "tele/tele_panic_code.h"
- #include "ui/text/text.h"
- #include "ui/toast/toast.h"
  #include "ui/widgets/fields/password_input.h"
-@@ -52,6 +53,7 @@ PasscodeAttempt TryPasscode(
+ #include "ui/widgets/buttons.h"
+ #include "ui/widgets/checkbox.h"
+@@ -49,6 +50,7 @@ PasscodeAttempt TryPasscode(
  	const auto cleanse = gsl::finally([&] {
  		OPENSSL_cleanse(utf8.data(), utf8.size());
  	});

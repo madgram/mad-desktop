@@ -1,0 +1,84 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 5 Dec 2026 22:31:23 +0300
+Subject: [PATCH] feat: let settings buttons override their text
+
+---
+ ui/widgets/buttons.cpp | 22 ++++++++++++++++++++--
+ ui/widgets/buttons.h   |  5 +++++
+ 2 files changed, 25 insertions(+), 2 deletions(-)
+
+diff --git a/ui/widgets/buttons.cpp b/ui/widgets/buttons.cpp
+index efd315138f347cb31efb059fe310ba48849165f7..653b0295e24ccc561351587cad6b926fef8dbe26 100644
+--- a/ui/widgets/buttons.cpp
++++ b/ui/widgets/buttons.cpp
+@@ -989,6 +989,15 @@ int SettingsButton::fullTextWidth() const {
+ 	return _text.maxWidth();
+ }
+ 
++rpl::producer<int> SettingsButton::fullTextWidthValue() const {
++	return _fullTextWidth.value();
++}
++
++void SettingsButton::setTextOverride(std::optional<QString> text) {
++	_textOverride = std::move(text);
++	applyText();
++}
++
+ void SettingsButton::paintEvent(QPaintEvent *e) {
+ 	auto p = QPainter(this);
+ 
+@@ -1089,12 +1098,21 @@ void SettingsButton::onStateChanged(
+ }
+ 
+ void SettingsButton::setText(TextWithEntities &&text) {
++	_textSource = std::move(text);
++	applyText();
++}
++
++void SettingsButton::applyText() {
+ 	const auto minResizeWidth = (_allowTextLines == 1) ? kQFixedMax : 1;
+ 	if (_text.minResizeWidth() != minResizeWidth) {
+ 		_text = Text::String(minResizeWidth);
+ 	}
+-	_textSource = std::move(text);
+-	_text.setMarkedText(_st.style, _textSource, kMarkupTextOptions, _context);
++	_text.setMarkedText(
++		_st.style,
++		_textOverride ? TextWithEntities{ *_textOverride } : _textSource,
++		kMarkupTextOptions,
++		_context);
++	_fullTextWidth = _text.maxWidth();
+ 	accessibilityNameChanged();
+ 	if (_allowTextLines != 1) {
+ 		resizeToWidth(widthNoMargins());
+diff --git a/ui/widgets/buttons.h b/ui/widgets/buttons.h
+index 1b651786b4abc66987146896f44eb3965ae8c330..6e84cac21a89154fd22edac26a92713db8c935a4 100644
+--- a/ui/widgets/buttons.h
++++ b/ui/widgets/buttons.h
+@@ -339,6 +339,8 @@ public:
+ 
+ 	[[nodiscard]] const style::SettingsButton &st() const;
+ 	[[nodiscard]] int fullTextWidth() const;
++	[[nodiscard]] rpl::producer<int> fullTextWidthValue() const;
++	void setTextOverride(std::optional<QString> text);
+ 
+ 	void finishAnimating();
+ 
+@@ -358,6 +360,7 @@ protected:
+ 
+ private:
+ 	void setText(TextWithEntities &&text);
++	void applyText();
+ 	[[nodiscard]] QRect toggleRect() const;
+ 	[[nodiscard]] int textAvailableWidth(int outerw) const;
+ 
+@@ -365,6 +368,8 @@ private:
+ 	style::margins _padding;
+ 	Ui::Text::String _text;
+ 	TextWithEntities _textSource;
++	std::optional<QString> _textOverride;
++	rpl::variable<int> _fullTextWidth;
+ 	int _allowTextLines = 1;
+ 	std::unique_ptr<Ui::ToggleView> _toggle;
+ 	std::optional<QColor> _textColorOverride;

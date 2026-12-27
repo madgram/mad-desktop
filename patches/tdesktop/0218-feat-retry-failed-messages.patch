@@ -18,10 +18,10 @@ Subject: [PATCH] feat: retry failed messages
  create mode 100644 Telegram/SourceFiles/tele/tele_failed_sends.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 6632bfc47e1a950b671baf65861cacfc73a24a38..a1ddc0142f4c74e14a9a91254bd1966521412510 100644
+index da6ee416cc8efc785aae7a853085b907ddbcabf7..40c8dbf10fd14661b7194f12a206f4b33a47614e 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2999,6 +2999,8 @@ PRIVATE
+@@ -3091,6 +3091,8 @@ PRIVATE
      tele/tele_emoji_panel.h
      tele/tele_edit_history_section.cpp
      tele/tele_edit_history_section.h
@@ -31,10 +31,10 @@ index 6632bfc47e1a950b671baf65861cacfc73a24a38..a1ddc0142f4c74e14a9a91254bd19665
      tele/tele_field_resize.h
      tele/tele_flood_wait.h
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-index aeb9c3e84c619174a687911a7be2737a204699e3..fcb04d0c1d97c568b1469b34526bcca23c191e7a 100644
+index 12eda88c51ac8d1aa91e4f8928e7314edba3f538..0d7f01808d80b41305771cf5d9b166300f5bbfea 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_helper.h"
  #include "tele/tele_corner_buttons.h"
  #include "tele/tele_docked_media.h"
@@ -42,7 +42,7 @@ index aeb9c3e84c619174a687911a7be2737a204699e3..fcb04d0c1d97c568b1469b34526bcca2
  #include "tele/tele_hidden_words.h"
  #include "tele/tele_list_previews.h"
  #include "tele/tele_local_pins.h"
-@@ -928,6 +929,14 @@ void PaintRow(
+@@ -926,6 +927,14 @@ void PaintRow(
  	if (sendStateIcon) {
  		rectForName.setWidth(rectForName.width() - st::dialogsSendStateSkip);
  		sendStateIcon->paint(p, rectForName.topLeft() + QPoint(rectForName.width(), 0), context.width);
@@ -58,7 +58,7 @@ index aeb9c3e84c619174a687911a7be2737a204699e3..fcb04d0c1d97c568b1469b34526bcca2
  
  	p.setFont(st::semiboldFont);
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index a97c0aa5bbcc3573d25e12b4cab6bcf1c16f5c89..c701a2b4a0c32714997c873bbea2ff296a10cd3b 100644
+index 4d839360f5542cc0e2804ddd4fd343760e2f9f7d..59328fb1e411a1ee0d0de97f9d0069f358975df2 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -110,6 +110,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -69,7 +69,7 @@ index a97c0aa5bbcc3573d25e12b4cab6bcf1c16f5c89..c701a2b4a0c32714997c873bbea2ff29
  #include "tele/tele_ghost.h"
  #include "tele/tele_gif_video.h"
  #include "tele/tele_ignored.h"
-@@ -3985,6 +3986,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -4015,6 +4016,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  		(isUponSelected != -2) ? _dragStateItem : nullptr,
  		width(),
  		crl::guard(this, [=] { _widget->clearSelected(); }));
@@ -80,10 +80,10 @@ index a97c0aa5bbcc3573d25e12b4cab6bcf1c16f5c89..c701a2b4a0c32714997c873bbea2ff29
  		_menu.get(),
  		controller,
 diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
-index 622863ee5b8fc9d06d41416bf552ed56414f5b6b..a7b6c78d534335548ef7a2981d4c7858abd2344b 100644
+index 5e214811eebb825518db903a71417e78e8a73dd7..3be16ae37ec55ac584e33e04ae2ff106ca152d05 100644
 --- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
-@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "main/main_session.h"
  #include "tele/tele_bookmarks.h"
  #include "tele/tele_deleted.h"
@@ -106,7 +106,7 @@ index 622863ee5b8fc9d06d41416bf552ed56414f5b6b..a7b6c78d534335548ef7a2981d4c7858
  		right -= st::historySendStateSpace;
  	}
  
-@@ -398,6 +407,14 @@ void BottomInfo::paint(
+@@ -423,6 +432,14 @@ void BottomInfo::paint(
  			right,
  			firstLineBottom + st::historyViewsTop,
  			outer(right, icon));
@@ -121,7 +121,7 @@ index 622863ee5b8fc9d06d41416bf552ed56414f5b6b..a7b6c78d534335548ef7a2981d4c7858
  	}
  	if (_effect) {
  		auto left = position.x();
-@@ -748,6 +765,9 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
+@@ -773,6 +790,9 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
  	if (item->isSending() || item->hasFailed()) {
  		result.flags |= Flag::Sending;
  	}
@@ -132,10 +132,10 @@ index 622863ee5b8fc9d06d41416bf552ed56414f5b6b..a7b6c78d534335548ef7a2981d4c7858
  		&& !message->hasBubble()
  		&& (!message->media()
 diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.h b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
-index 58a266b99dde7e17a43ae0b27221ffef81736354..d246f34e826a04df5345997ee00fdc888429a288 100644
+index 27ebc17fd306c8c8993d8ea79436ec413d49b0e1..8b37c6dfbc1adfe6abb8586f9c5a0c58f0778552 100644
 --- a/Telegram/SourceFiles/history/view/history_view_bottom_info.h
 +++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
-@@ -50,6 +50,7 @@ public:
+@@ -52,6 +52,7 @@ public:
  			FullDate       = 0x4000,
  			Deleted        = 0x8000,
  			Bookmarked     = 0x10000,
@@ -144,18 +144,18 @@ index 58a266b99dde7e17a43ae0b27221ffef81736354..d246f34e826a04df5345997ee00fdc88
  		};
  		friend inline constexpr bool is_flag_type(Flag) { return true; };
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 1ca1cc3a9e2428bfa6ab80e48ad73f6b474742f1..dd79b7551707491310ecf25f4c4d2094d083de3f 100644
+index dba0805b01ed744c8bb1884a6d6420c5a9fa7415..d513dd79f0b3448603776fde639422c8908f125f 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -91,6 +91,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -128,6 +128,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_drafts_section.h"
  #include "tele/tele_edit_history.h"
 +#include "tele/tele_failed_sends.h"
- #include "tele/tele_ghost.h"
  #include "tele/tele_gif_video.h"
- #include "tele/tele_menu_apply.h"
-@@ -2042,6 +2043,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
+ #include "tele/tele_secret_media.h"
+ #include "tele/tele_shot.h"
+@@ -2122,6 +2123,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
  		}
  	}
  	Tele::AddShotAction(result.get(), list, request);

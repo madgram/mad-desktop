@@ -17,10 +17,10 @@ Subject: [PATCH] feat: bigger video messages while playing
  create mode 100644 Telegram/SourceFiles/tele/tele_round_videos.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f80ac87685f1b747b702c8a693ede0abe89778d4..389f24ef33ad8880eb142c5e9a1229d4212a6dce 100644
+index 97fdaf911064cf00bce5fbc83e0c556013ea8de7..6c1309b3971e68f6061ebdcf182c7c616882046a 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3359,6 +3359,8 @@ PRIVATE
+@@ -3451,6 +3451,8 @@ PRIVATE
      tele/tele_rich_timestamps.h
      tele/tele_rmb_beside_bubble.cpp
      tele/tele_rmb_beside_bubble.h
@@ -30,10 +30,10 @@ index f80ac87685f1b747b702c8a693ede0abe89778d4..389f24ef33ad8880eb142c5e9a1229d4
      tele/tele_screen_capture.h
      tele/tele_scroll_layer.cpp
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-index 03f2e0a70716b1bdc8d4fa1cf100e058b18ed131..eeb57edc5f24d4abada9ec07d4a0cc744324f083 100644
+index 875178218f49cc1bfd66aa7b913d116317339f22..f64e1ef9841f03e87f042cbcbb9079776c749648 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
-@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -48,6 +48,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "media/media_common.h"
  #include "storage/storage_account.h"
  #include "tele/tele_drafts.h"
@@ -41,7 +41,7 @@ index 03f2e0a70716b1bdc8d4fa1cf100e058b18ed131..eeb57edc5f24d4abada9ec07d4a0cc74
  #include "tele/tele_secret_media.h"
  #include "tele/tele_shot_sharp.h"
  #include "tele/tele_spoilers.h"
-@@ -349,11 +350,18 @@ QSize Gif::countThumbSize(int &inOutWidthMax) const {
+@@ -346,11 +347,18 @@ QSize Gif::countThumbSize(int &inOutWidthMax) const {
  		} else if (_data->isVideoFile()) {
  			return st::maxMediaSize;
  		} else if (_data->isVideoMessage()) {
@@ -62,7 +62,7 @@ index 03f2e0a70716b1bdc8d4fa1cf100e058b18ed131..eeb57edc5f24d4abada9ec07d4a0cc74
  	if (hostedInstantView) {
  		inOutWidthMax = std::max(inOutWidthMax, 1);
  	} else {
-@@ -427,6 +435,21 @@ QSize Gif::countCurrentSize(int newWidth) {
+@@ -424,6 +432,21 @@ QSize Gif::countCurrentSize(int newWidth) {
  
  	const auto hostedInstantView = IsHostedInstantViewMedia(_parent);
  	auto thumbMaxWidth = newWidth;
@@ -84,7 +84,7 @@ index 03f2e0a70716b1bdc8d4fa1cf100e058b18ed131..eeb57edc5f24d4abada9ec07d4a0cc74
  	const auto scaled = countThumbSize(thumbMaxWidth);
  	const auto minWidthByInfo = hostedInstantView
  		? _parent->minWidthForMedia()
-@@ -2389,6 +2412,10 @@ bool Gif::enforceBubbleWidth() const {
+@@ -2412,6 +2435,10 @@ bool Gif::enforceBubbleWidth() const {
  }
  
  int Gif::bubbleWidthLimit() const {
@@ -113,7 +113,7 @@ index c2f84991ecf957ec53c67676e2c4fe6a2b639279..ee43cbab5038744a8e2b137555d29fea
  	AddOptionToggle(
  		builder,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index f2c5acf80b3746facf8bc840e369b0d441890d27..c1f3c7750574cdd5801da5ea4910ebbc96ff545b 100644
+index 421cccb6c93f25e3dc613201a6d4a81cd6752739..fe01d000d00590dddec9351db4c8bfff646805fd 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -127,6 +127,7 @@ const char kOptionCodeLineNumbers[] = "tele-code-line-numbers";
@@ -136,7 +136,7 @@ index f2c5acf80b3746facf8bc840e369b0d441890d27..c1f3c7750574cdd5801da5ea4910ebbc
  base::options::toggle CopyProtectedOption({
  	.id = kOptionCopyProtected,
  	.name = "Forward protected messages as copies",
-@@ -2880,6 +2886,20 @@ rpl::producer<> NoEmojiOutlineChanges() {
+@@ -2879,6 +2885,20 @@ rpl::producer<> NoEmojiOutlineChanges() {
  	return NoEmojiOutlineOption.changes() | rpl::to_empty;
  }
  

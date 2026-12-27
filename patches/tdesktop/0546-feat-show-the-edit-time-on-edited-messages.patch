@@ -1,0 +1,140 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Fri, 11 Dec 2026 14:41:54 +0300
+Subject: [PATCH] feat: show the edit time on edited messages
+
+---
+ .../history/view/history_view_bottom_info.cpp |  3 +++
+ .../history/view/history_view_element.cpp     |  4 +++-
+ .../SourceFiles/settings/settings_tele.cpp    |  1 +
+ Telegram/SourceFiles/tele/tele_options.cpp    | 20 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  3 +++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ 6 files changed, 31 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+index 76d170bc38c1b6cae221cd8cfa85708e7290f976..7764018a5f1998240551ef68843a5e55db2a5ec8 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/text/text_options.h"
+ #include "ui/text/text_utilities.h"
+ #include "window/window_session_controller.h"
++#include "tele/tele_options.h"
+ 
+ #include "styles/style_chat.h"
+ #include "styles/style_credits.h"
+@@ -781,6 +782,8 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
+ 		if (item->history()->session().messagePrimaryEditedDate()) {
+ 			result.flags |= Flag::EditedPrimary;
+ 			result.editedDate = base::unixtime::parse(editedDate);
++		} else if (Tele::EditTime()) {
++			result.date = base::unixtime::parse(editedDate);
+ 		}
+ 	}
+ 	if (IsAnchoredEphemeral(item)) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index 355d2344d07232f11d41319f413afcae0a1aa7e9..5319d247a4078e62a39ac8e3fd7bcf7bb2ed6b13 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -753,7 +753,9 @@ QString DateTooltipText(not_null<Element*> view) {
+ 	if (item->awaitingVideoProcessing()) {
+ 		dateText += '\n' + tr::lng_approximate_about(tr::now);
+ 	}
+-	if (const auto editedDate = view->displayedEditDate()) {
++	if (const auto editedDate = Tele::EditTime()
++		? TimeId(0)
++		: view->displayedEditDate()) {
+ 		dateText += '\n' + tr::lng_edited_date(
+ 			tr::now,
+ 			lt_date,
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 4a8b25bc1437d7e0a3dbc4d7978d39bb780a2e21..f6ad13fa5ca5faf7751d45e07d60b87bc7e53fb2 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3626,6 +3626,7 @@ void FillMessages(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionSenderOnline,
+ 		{ u"online"_q, u"status"_q, u"avatar"_q, u"green"_q });
++	AddOptionToggle(builder, ::Tele::kOptionEditTime, { u"edited"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionEditHistory);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 9fdebb3cb4bdc35f3526b65ee7dc41d3003af0a5..f71395d5025014b161f669133769e5baf662bd7a 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -181,6 +181,7 @@ const char kOptionMessageDetails[] = "tele-message-details";
+ const char kOptionMessageReminders[] = "tele-message-reminders";
+ const char kOptionSelectAuthor[] = "tele-select-author";
+ const char kOptionShortMediaPosition[] = "tele-short-media-position";
++const char kOptionEditTime[] = "tele-edit-time";
+ const char kOptionHideIgnored[] = "tele-hide-ignored";
+ const char kOptionMuteIgnored[] = "tele-mute-ignored";
+ const char kOptionIgnoreInMenu[] = "tele-ignore-in-menu";
+@@ -1577,6 +1578,11 @@ base::options::toggle ShortMediaPositionOption({
+ 	.description = "Videos, music and voice messages over 10 seconds resume where you left off.",
+ });
+ 
++base::options::toggle EditTimeOption({
++	.id = kOptionEditTime,
++	.name = "Show the edit time on edited messages",
++});
++
+ base::options::option<QString> SnippetsOption({
+ 	.id = kOptionSnippets,
+ 	.name = "Snippets",
+@@ -4372,6 +4378,20 @@ bool ShortMediaPosition() {
+ 	return ShortMediaPositionOption.value();
+ }
+ 
++bool EditTime() {
++	return EditTimeOption.value();
++}
++
++rpl::producer<bool> EditTimeValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		EditTimeOption.changes()
++	) | rpl::map([] {
++		return EditTimeOption.value();
++	});
++}
++
+ QString SnippetsText() {
+ 	return SnippetsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 33728ee9fedd165a0e1c66ac97c6e91ae24c0701..e3a0239d568162ec070bc5afd8806809092e6225 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -187,6 +187,7 @@ extern const char kOptionExactViews[];
+ extern const char kOptionSenderOnline[];
+ extern const char kOptionLastSeenSeconds[];
+ extern const char kOptionShortMediaPosition[];
++extern const char kOptionEditTime[];
+ extern const char kOptionEditHistory[];
+ extern const char kOptionEditHistoryPersist[];
+ extern const char kOptionReadLog[];
+@@ -666,6 +667,8 @@ void SetHiddenWords(const QString &value);
+ void SetSnippetsText(const QString &value);
+ [[nodiscard]] rpl::producer<QString> SnippetsTextValue();
+ [[nodiscard]] bool ShortMediaPosition();
++[[nodiscard]] bool EditTime();
++[[nodiscard]] rpl::producer<bool> EditTimeValue();
+ [[nodiscard]] bool MessageSeconds();
+ [[nodiscard]] bool ExactViews();
+ [[nodiscard]] bool SenderOnline();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 3124d5403c2289081efbea9471998f7868735801..a0c41cb6f69eab8cf74bba0756eb2fa22bfd24cf 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -270,6 +270,7 @@ struct Spec {
+ 		Toggle(kOptionSenderOnline),
+ 		Toggle(kOptionLastSeenSeconds),
+ 		Toggle(kOptionShortMediaPosition),
++		Toggle(kOptionEditTime),
+ 		Toggle(kOptionEditHistory),
+ 		Toggle(kOptionEditHistoryPersist),
+ 		Toggle(kOptionReadLog),

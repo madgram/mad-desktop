@@ -19,10 +19,10 @@ Subject: [PATCH] feat: select table cells as a range
  create mode 100644 Telegram/SourceFiles/tele/tele_table_selection.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b6ff7ef5ed6210d504241a96acae1ed9a77792c3..43993d6d5995c118b1094ff7dbd019117481b9bd 100644
+index 85c4e04567e40ec1cd9933ae19ad9f11cf72ffeb..78d2af8e5e76cf835af7f654763daa4281b5df19 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3252,6 +3252,8 @@ PRIVATE
+@@ -3344,6 +3344,8 @@ PRIVATE
      tele/tele_sticker_captions.h
      tele/tele_sticker_truth.cpp
      tele/tele_sticker_truth.h
@@ -32,10 +32,10 @@ index b6ff7ef5ed6210d504241a96acae1ed9a77792c3..43993d6d5995c118b1094ff7dbd01911
      tele/tele_tgs_rules.h
      tele/tele_streamer_mode.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 58630f24fae13145df28cb46f8dfee3c3ce2bc57..e1f8fdca9585e05047b95429cdf311075e6c1435 100644
+index 54f03eb788513b83c3f15802920a35e6c3e14f04..cc805cfb62a2b1c9dcd00a52c4be740b974383d0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -3332,7 +3332,8 @@ Iv::RichPageBlocksSlice Element::selectedRichBlocks(
+@@ -3336,7 +3336,8 @@ Iv::RichPageBlocksSlice Element::selectedRichBlocks(
  	}
  	return {
  		.blocks = rich->article.richPageSliceForSelection(
@@ -46,7 +46,7 @@ index 58630f24fae13145df28cb46f8dfee3c3ce2bc57..e1f8fdca9585e05047b95429cdf31107
  	};
  }
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_article.cpp
-index 992b3aa39ef9e3822c4b65bfe740388b9a89b8a5..cab16da2707f94b58383ab7f9bda0f2cffd0b9b8 100644
+index adc6c3af7d9c8a4b31a2efefa71f0acd53afda6a..d49935a1c62a25cb22aa191db50c3e846360641b 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article.cpp
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article.cpp
 @@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -57,7 +57,7 @@ index 992b3aa39ef9e3822c4b65bfe740388b9a89b8a5..cab16da2707f94b58383ab7f9bda0f2c
  
  #include "styles/style_iv.h"
  #include "styles/style_widgets.h"
-@@ -3924,7 +3925,8 @@ public:
+@@ -3925,7 +3926,8 @@ public:
  		const PreparedEditSelection *structuralSelection) const;
  
  	[[nodiscard]] std::vector<RichPage::Block> richPageSliceForSelection(
@@ -67,7 +67,7 @@ index 992b3aa39ef9e3822c4b65bfe740388b9a89b8a5..cab16da2707f94b58383ab7f9bda0f2c
  
  	[[nodiscard]] bool richPageRtl() const;
  
-@@ -5343,6 +5345,11 @@ bool MarkdownArticle::Impl::selectionContains(
+@@ -5342,6 +5344,11 @@ bool MarkdownArticle::Impl::selectionContains(
  		.selection = selection,
  		.endpoints = endpoints,
  	};
@@ -79,7 +79,7 @@ index 992b3aa39ef9e3822c4b65bfe740388b9a89b8a5..cab16da2707f94b58383ab7f9bda0f2c
  	if (segment->tableSegmentIndex >= 0
  		&& TableSegmentSelected(selectionState, segment->tableSegmentIndex)) {
  		return true;
-@@ -5379,14 +5386,16 @@ TextForMimeData MarkdownArticle::Impl::textForSelection(
+@@ -5378,7 +5385,8 @@ TextForMimeData MarkdownArticle::Impl::textForSelection(
  }
  
  std::vector<RichPage::Block> MarkdownArticle::Impl::richPageSliceForSelection(
@@ -89,16 +89,17 @@ index 992b3aa39ef9e3822c4b65bfe740388b9a89b8a5..cab16da2707f94b58383ab7f9bda0f2c
  	if (!_content.richPage) {
  		return {};
  	}
- 	return RichPageBlocksForSelectedSegments(
- 		*_content.richPage,
- 		_segments,
--		selection);
-+		selection,
+@@ -5407,7 +5415,8 @@ std::vector<RichPage::Block> MarkdownArticle::Impl::richPageSliceForSelection(
+ 				source,
+ 				position.offset,
+ 				edge);
+-		});
++		},
 +		endpoints);
  }
  
  bool MarkdownArticle::Impl::richPageRtl() const {
-@@ -7408,8 +7417,9 @@ TextForMimeData MarkdownArticle::textForSelection(
+@@ -7431,8 +7440,9 @@ TextForMimeData MarkdownArticle::textForSelection(
  }
  
  std::vector<RichPage::Block> MarkdownArticle::richPageSliceForSelection(
@@ -111,10 +112,10 @@ index 992b3aa39ef9e3822c4b65bfe740388b9a89b8a5..cab16da2707f94b58383ab7f9bda0f2c
  
  bool MarkdownArticle::richPageRtl() const {
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article.h b/Telegram/SourceFiles/iv/markdown/iv_markdown_article.h
-index ba1ff56d78cb59fa4ebb949eefa80ab1258c61ac..8e79eda7ff626b754cc31eba17cfa75fb622e017 100644
+index 15598984ec3953906d1b5aa1a0f0ce7f09504846..03f6122738a5a0f88600f93fdf37187645f00baa 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article.h
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article.h
-@@ -583,7 +583,8 @@ public:
+@@ -584,7 +584,8 @@ public:
  		const MarkdownArticleSelectionEndpoints *endpoints,
  		const PreparedEditSelection *structuralSelection = nullptr) const;
  	[[nodiscard]] std::vector<RichPage::Block> richPageSliceForSelection(
@@ -125,7 +126,7 @@ index ba1ff56d78cb59fa4ebb949eefa80ab1258c61ac..8e79eda7ff626b754cc31eba17cfa75f
  	[[nodiscard]] bool highlightProcessDone(
  		Spellchecker::HighlightProcessId processId);
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_paint.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_paint.cpp
-index 434189f16ad5a428ed6a6706297da976f4e3b938..377562e80b0d0aa9949cc92bcf3e8d56c79bfbb3 100644
+index 3a1c8826ca73551a4da913a5c3c6300fd1d84597..5657aeea2b6edfbd0c8e3f6900e9f8be342ad31e 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_paint.cpp
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_paint.cpp
 @@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -136,7 +137,7 @@ index 434189f16ad5a428ed6a6706297da976f4e3b938..377562e80b0d0aa9949cc92bcf3e8d56
  #include "ui/effects/path_shift_gradient.h"
  #include "ui/effects/toggle_arrow.h"
  #include "ui/style/style_core_scale.h"
-@@ -1703,6 +1704,12 @@ void PaintWholeTable(
+@@ -1704,6 +1705,12 @@ void PaintWholeTable(
  		shapePath,
  		tableClip,
  		context);
@@ -149,7 +150,7 @@ index 434189f16ad5a428ed6a6706297da976f4e3b938..377562e80b0d0aa9949cc92bcf3e8d56
  
  	PaintHorizontalOverflowIndicators(
  		p,
-@@ -1816,6 +1823,12 @@ void PaintTableRowBand(
+@@ -1819,6 +1826,12 @@ void PaintTableRowBand(
  		shapePath,
  		rowClip,
  		context);
@@ -163,18 +164,18 @@ index 434189f16ad5a428ed6a6706297da976f4e3b938..377562e80b0d0aa9949cc92bcf3e8d56
  	PaintHorizontalOverflowIndicators(
  		p,
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp
-index 55b08fafe8a4833940bf02c760d3ce8700c7841d..6ec91017564341e7fd0bf7c38b2d892aa43a1dab 100644
+index 56e84c72e5e47e534813599c469b9c6249a4100a..0690bba092068566e85e46d8c27ef1f82fa6a254 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.cpp
-@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "iv/markdown/iv_markdown_prepare_links.h"
+@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_text_entity.h"
  #include "ui/text/text_utilities.h"
  #include "ui/widgets/fields/input_field.h"
 +#include "tele/tele_table_selection.h"
  
  #include "styles/style_iv.h"
  
-@@ -773,6 +774,11 @@ void ApplyRichPageSliceEndTrim(TextWithEntities *target, int offset) {
+@@ -817,6 +818,11 @@ struct RichPageSliceEndpoint {
  	if (!selectionState.segments) {
  		return std::nullopt;
  	}
@@ -186,7 +187,7 @@ index 55b08fafe8a4833940bf02c760d3ce8700c7841d..6ec91017564341e7fd0bf7c38b2d892a
  	if (segment.tableSegmentIndex >= 0) {
  		const auto endpointCell = SingleTableCellSelection(
  			selectionState,
-@@ -1251,6 +1257,9 @@ bool TableSegmentSelected(
+@@ -1295,6 +1301,9 @@ bool TableSegmentSelected(
  	if (!selectionState.segments || tableSegmentIndex < 0) {
  		return false;
  	}
@@ -196,7 +197,7 @@ index 55b08fafe8a4833940bf02c760d3ce8700c7841d..6ec91017564341e7fd0bf7c38b2d892a
  	if (selectionState.hasStructuralSelection()) {
  		if (const auto segment = FindSegment(
  				selectionState.segments,
-@@ -1529,6 +1538,14 @@ TextForMimeData TextForSelectedSegments(
+@@ -1573,6 +1582,14 @@ TextForMimeData TextForSelectedSegments(
  		.endpoints = endpoints,
  		.structuralSelection = structuralSelection,
  	};
@@ -211,17 +212,17 @@ index 55b08fafe8a4833940bf02c760d3ce8700c7841d..6ec91017564341e7fd0bf7c38b2d892a
  	auto pieces = std::vector<TextForMimeData>();
  	for (const auto &segment : segments) {
  		if (segment.isTextLeaf()) {
-@@ -1574,7 +1591,8 @@ TextForMimeData TextForSelectedSegments(
- std::vector<RichPage::Block> RichPageBlocksForSelectedSegments(
- 		const RichPage &page,
- 		const std::vector<SelectableSegment> &segments,
--		MarkdownArticleSelection selection) {
-+		MarkdownArticleSelection selection,
+@@ -1622,7 +1639,8 @@ std::vector<RichPage::Block> RichPageBlocksForSelectedSegments(
+ 		Fn<std::optional<MarkdownArticleLeafPoint>(
+ 			const PreparedEditLeafSource &source,
+ 			MarkdownArticleSelectionPosition position,
+-			MarkdownArticleTextEdge edge)> pointForDisplay) {
++			MarkdownArticleTextEdge edge)> pointForDisplay,
 +		const MarkdownArticleSelectionEndpoints *endpoints) {
  	// Each endpoint maps to a top-level page block index through the
  	// edit-source paths of the nearest contributing segment inside the
  	// selection, skipping empty-edge nodes and coarsely falling back
-@@ -1584,6 +1602,13 @@ std::vector<RichPage::Block> RichPageBlocksForSelectedSegments(
+@@ -1632,6 +1650,13 @@ std::vector<RichPage::Block> RichPageBlocksForSelectedSegments(
  	if (selection.empty() || page.blocks.empty()) {
  		return {};
  	}
@@ -236,20 +237,20 @@ index 55b08fafe8a4833940bf02c760d3ce8700c7841d..6ec91017564341e7fd0bf7c38b2d892a
  	auto startSegment = -1;
  	for (auto i = selection.from.segment; i <= selection.to.segment; ++i) {
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.h b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.h
-index 74b972e2030f62ebe68581d503da9bb6b9163f62..b7029543c3c56c691ffb357237d3660cab3d774e 100644
+index 0cb91acfd8ba8153427569213b0e3cf9ac385bed..54b621a2093d5eb72b6aab19b42976ef63df1322 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.h
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article_selection.h
-@@ -139,6 +139,7 @@ void CollectAnchors(
- [[nodiscard]] std::vector<RichPage::Block> RichPageBlocksForSelectedSegments(
- 	const RichPage &page,
- 	const std::vector<SelectableSegment> &segments,
--	MarkdownArticleSelection selection);
-+	MarkdownArticleSelection selection,
+@@ -143,6 +143,7 @@ void CollectAnchors(
+ 	Fn<std::optional<MarkdownArticleLeafPoint>(
+ 		const PreparedEditLeafSource &source,
+ 		MarkdownArticleSelectionPosition position,
+-		MarkdownArticleTextEdge edge)> pointForDisplay = nullptr);
++		MarkdownArticleTextEdge edge)> pointForDisplay = nullptr,
 +	const MarkdownArticleSelectionEndpoints *endpoints = nullptr);
  
  } // namespace Iv::Markdown
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_view_widget.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_view_widget.cpp
-index f88752129dc29fc06c34c2670ab1a23a22371225..596e9add0af03e6b6663396ab8a54622ee4be951 100644
+index c08a3b4847f9ed867a6632d86a0d4ca7bec66e73..bb5b45c5d75a91471afc4fd71739042213476d6c 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_view_widget.cpp
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_view_widget.cpp
 @@ -1041,9 +1041,12 @@ void MarkdownDocumentWidget::copySelectedText() {

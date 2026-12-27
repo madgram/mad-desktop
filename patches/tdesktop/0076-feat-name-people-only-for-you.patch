@@ -36,10 +36,10 @@ Subject: [PATCH] feat: name people only for you
  create mode 100644 Telegram/SourceFiles/tele/tele_local_names.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 9dc85b4ae96919423b58a66332a32c6f9f813de6..c23316a5a4181371772e92e9ff0f2f6de3f95a76 100644
+index 8ef0fd85ea5e21d45b4f1b56f69f2c696519d310..d5a76cc4b843e798a98de1d5fe2d4ba968e42ba3 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2959,6 +2959,8 @@ PRIVATE
+@@ -3051,6 +3051,8 @@ PRIVATE
      tele/tele_ignored.h
      tele/tele_inline_via.cpp
      tele/tele_inline_via.h
@@ -49,7 +49,7 @@ index 9dc85b4ae96919423b58a66332a32c6f9f813de6..c23316a5a4181371772e92e9ff0f2f6d
      tele/tele_lowercase.h
      tele/tele_menu_order.cpp
 diff --git a/Telegram/SourceFiles/api/api_chat_invite.cpp b/Telegram/SourceFiles/api/api_chat_invite.cpp
-index e0a39487b474c90384aee591670b7654a5e405a2..e85c2d63722eba66adbb0991f325c8d32fc23772 100644
+index 9936a0363f8dd4a9b2dacc3fecb8f27a022897ae..54548eb41714d0212584c3a96c556894d7676a30 100644
 --- a/Telegram/SourceFiles/api/api_chat_invite.cpp
 +++ b/Telegram/SourceFiles/api/api_chat_invite.cpp
 @@ -596,9 +596,9 @@ void ConfirmInviteBox(
@@ -65,10 +65,10 @@ index e0a39487b474c90384aee591670b7654a5e405a2..e85c2d63722eba66adbb0991f325c8d3
  				baseLeft + i * userWidth + (padding / 2),
  				st::confirmInviteUserNameTop - st::confirmInviteUserPhotoTop);
 diff --git a/Telegram/SourceFiles/boxes/delete_messages_box.cpp b/Telegram/SourceFiles/boxes/delete_messages_box.cpp
-index d75a176f52d4feb6905b540182e6130584cb4032..77b54ec909f38b6c7e3ac342141d11d838ef1151 100644
+index 57ec04124c6715b3f2479c3dff56098e6eedd570..316d21e6011116ecc58a19e34036cd150f6b7e5b 100644
 --- a/Telegram/SourceFiles/boxes/delete_messages_box.cpp
 +++ b/Telegram/SourceFiles/boxes/delete_messages_box.cpp
-@@ -353,7 +353,7 @@ auto DeleteMessagesBox::revokeText(not_null<PeerData*> peer) const
+@@ -349,7 +349,7 @@ auto DeleteMessagesBox::revokeText(not_null<PeerData*> peer) const
  			result.checkbox = tr::lng_delete_for_other_check(
  				tr::now,
  				lt_user,
@@ -77,7 +77,7 @@ index d75a176f52d4feb6905b540182e6130584cb4032..77b54ec909f38b6c7e3ac342141d11d8
  				tr::rich);
  		} else {
  			result.checkbox.text = tr::lng_delete_for_everyone_check(tr::now);
-@@ -394,7 +394,7 @@ auto DeleteMessagesBox::revokeText(not_null<PeerData*> peer) const
+@@ -390,7 +390,7 @@ auto DeleteMessagesBox::revokeText(not_null<PeerData*> peer) const
  			result.checkbox = tr::lng_delete_for_other_check(
  				tr::now,
  				lt_user,
@@ -87,10 +87,10 @@ index d75a176f52d4feb6905b540182e6130584cb4032..77b54ec909f38b6c7e3ac342141d11d8
  		} else {
  			result.checkbox.text = tr::lng_delete_for_everyone_check(tr::now);
 diff --git a/Telegram/SourceFiles/boxes/moderate_messages_box.cpp b/Telegram/SourceFiles/boxes/moderate_messages_box.cpp
-index 52c843222cd6bafbb34473a210dbb716569049b2..1fcae4be6f65ac57384871e7973835f58d4b681b 100644
+index 872b51caae3af058e56b6f45b3b5dc1ac690ce7a..00d865198ea1208d0e2a1a7a34b9e786ce18956b 100644
 --- a/Telegram/SourceFiles/boxes/moderate_messages_box.cpp
 +++ b/Telegram/SourceFiles/boxes/moderate_messages_box.cpp
-@@ -1677,7 +1677,7 @@ void DeleteChatBox(
+@@ -1675,7 +1675,7 @@ void DeleteChatBox(
  					? tr::lng_delete_for_other_check(
  						tr::now,
  						lt_user,
@@ -100,10 +100,10 @@ index 52c843222cd6bafbb34473a210dbb716569049b2..1fcae4be6f65ac57384871e7973835f5
  					: tr::lng_delete_for_everyone_check(
  						tr::now,
 diff --git a/Telegram/SourceFiles/boxes/peers/edit_participant_box.cpp b/Telegram/SourceFiles/boxes/peers/edit_participant_box.cpp
-index 3116f6c3d921700f424caa99db588c5a80e75bed..395bdb2296d0c7e210c42dc8372a64b80ae80dcb 100644
+index 022fe2f9699e20212a9bca6cabff7ee141712835..669bce1070c831282f37906edf8c26304dc74d3a 100644
 --- a/Telegram/SourceFiles/boxes/peers/edit_participant_box.cpp
 +++ b/Telegram/SourceFiles/boxes/peers/edit_participant_box.cpp
-@@ -730,7 +730,7 @@ void EditAdminBox::prepare() {
+@@ -721,7 +721,7 @@ void EditAdminBox::prepare() {
  								.text = tr::lng_profile_sure_remove_admin(
  									tr::now,
  									lt_user,
@@ -112,7 +112,7 @@ index 3116f6c3d921700f424caa99db588c5a80e75bed..395bdb2296d0c7e210c42dc8372a64b8
  								.confirmed = confirmed,
  								.confirmText = tr::lng_box_remove(),
  							}));
-@@ -1120,7 +1120,7 @@ void EditRestrictedBox::prepare() {
+@@ -1111,7 +1111,7 @@ void EditRestrictedBox::prepare() {
  						.text = tr::lng_profile_sure_kick(
  							tr::now,
  							lt_user,
@@ -122,10 +122,10 @@ index 3116f6c3d921700f424caa99db588c5a80e75bed..395bdb2296d0c7e210c42dc8372a64b8
  						.confirmText = tr::lng_box_remove(),
  					}));
 diff --git a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
-index c1864bfc72905b7102e5bc715aa644fa5a1089fd..583a5807c33a9c5a5fff0a552e2de1bb7fc1cbaf 100644
+index 55caa2b7f8c2b9ac33b0089c2f04c2fa5a166dfd..38b684d6e78216a87b9d3649e64d28157fbd6e32 100644
 --- a/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
 +++ b/Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp
-@@ -2316,7 +2316,7 @@ void ParticipantsBoxController::kickParticipant(not_null<PeerData*> participant)
+@@ -2312,7 +2312,7 @@ void ParticipantsBoxController::kickParticipant(not_null<PeerData*> participant)
  		: tr::lng_profile_sure_kick_channel)(
  			tr::now,
  			lt_user,
@@ -134,7 +134,7 @@ index c1864bfc72905b7102e5bc715aa644fa5a1089fd..583a5807c33a9c5a5fff0a552e2de1bb
  	showBox(
  		Ui::MakeConfirmBox({
  			.text = text,
-@@ -2341,7 +2341,7 @@ void ParticipantsBoxController::removeAdmin(not_null<UserData*> user) {
+@@ -2337,7 +2337,7 @@ void ParticipantsBoxController::removeAdmin(not_null<UserData*> user) {
  			.text = tr::lng_profile_sure_remove_admin(
  				tr::now,
  				lt_user,
@@ -157,10 +157,10 @@ index 265fcc4d5bebc57838dffd2b27c503400cc72aca..50d29619b03d618c701b60171d4e8e5f
  		Ui::LayerOption::KeepOther);
  }
 diff --git a/Telegram/SourceFiles/calls/calls_top_bar.cpp b/Telegram/SourceFiles/calls/calls_top_bar.cpp
-index 585ba1b2b7cf35771c80a16d7f2cbe54753fd726..cdeb3237d9f60070c76e5ab4d4bd06ec3c68ad15 100644
+index bf80bc15b72f6e9d5d2a78fe2db979ec465349b3..581671d7f7d926721bd60503468db5caf2c14546 100644
 --- a/Telegram/SourceFiles/calls/calls_top_bar.cpp
 +++ b/Telegram/SourceFiles/calls/calls_top_bar.cpp
-@@ -661,7 +661,7 @@ void TopBar::setInfoLabels() {
+@@ -664,7 +664,7 @@ void TopBar::setInfoLabels() {
  	if (const auto call = _call.get()) {
  		const auto user = call->user();
  		const auto fullName = user->name();
@@ -170,7 +170,7 @@ index 585ba1b2b7cf35771c80a16d7f2cbe54753fd726..cdeb3237d9f60070c76e5ab4d4bd06ec
  		_shortInfoLabel->setText(shortName);
  	} else if (const auto group = _groupCall.get()) {
 diff --git a/Telegram/SourceFiles/calls/group/calls_group_invite_controller.cpp b/Telegram/SourceFiles/calls/group/calls_group_invite_controller.cpp
-index 6a35f0e1be2de6e34b15ac15a04115852bfbd1ce..d61941be7c4d178e4c723df96238ed726c5236a7 100644
+index cd93afb85e6cfa92cf7e73183253e0b49f37aff6..da4b70ac99d20f5bb57ed393c6f342652255a519 100644
 --- a/Telegram/SourceFiles/calls/group/calls_group_invite_controller.cpp
 +++ b/Telegram/SourceFiles/calls/group/calls_group_invite_controller.cpp
 @@ -920,7 +920,7 @@ object_ptr<Ui::BoxContent> PrepareInviteBox(
@@ -183,10 +183,10 @@ index 6a35f0e1be2de6e34b15ac15a04115852bfbd1ce..d61941be7c4d178e4c723df96238ed72
  			} else if (result.invited.size() > 1) {
  				showToast(tr::lng_group_call_invite_done_many(
 diff --git a/Telegram/SourceFiles/calls/group/calls_group_panel.cpp b/Telegram/SourceFiles/calls/group/calls_group_panel.cpp
-index 425854f04e9f2ca9a17077b1f102ad96a5a11217..856b8e37bb26ef9323e9f8b8e9391779952c4aec 100644
+index 5bd391bcf41c387eadf734f367e2d96aa5f00e79..6d3e744a82a860f0521a58bf59609ba0ea7e46de 100644
 --- a/Telegram/SourceFiles/calls/group/calls_group_panel.cpp
 +++ b/Telegram/SourceFiles/calls/group/calls_group_panel.cpp
-@@ -1871,7 +1871,7 @@ void Panel::kickParticipant(not_null<PeerData*> participantPeer) {
+@@ -1867,7 +1867,7 @@ void Panel::kickParticipant(not_null<PeerData*> participantPeer) {
  						: tr::lng_profile_sure_kick)(
  							tr::now,
  							lt_user,
@@ -196,18 +196,18 @@ index 425854f04e9f2ca9a17077b1f102ad96a5a11217..856b8e37bb26ef9323e9f8b8e9391779
  			style::margins(
  				st::boxRowPadding.left(),
 diff --git a/Telegram/SourceFiles/data/data_peer.cpp b/Telegram/SourceFiles/data/data_peer.cpp
-index ed3c9679b0a66613981529d90795fdee3c3ddf20..56a4b013c0bf6b76ddaed0a1572265375e5dfe9e 100644
+index c0ebebf5cea9bdea563774c9830f6e184812d980..45b8afa208fab9930e2e66c02fe6457ac975cde0 100644
 --- a/Telegram/SourceFiles/data/data_peer.cpp
 +++ b/Telegram/SourceFiles/data/data_peer.cpp
-@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "storage/storage_facade.h"
- #include "storage/storage_shared_media.h"
+@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/notifications_manager.h"
+ #include "window/window_session_controller.h"
  #include "tele/tele_changelog_chat.h"
 +#include "tele/tele_local_names.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/chat/chat_style.h"
- #include "ui/image/image.h"
-@@ -1149,6 +1150,7 @@ void PeerData::fillNames() {
+ 
+ #include <QtGui/QPainter>
+ 
+@@ -1194,6 +1195,7 @@ void PeerData::fillNames() {
  		if (user->nameOrPhone != name()) {
  			appendToIndex(user->nameOrPhone);
  		}
@@ -215,7 +215,7 @@ index ed3c9679b0a66613981529d90795fdee3c3ddf20..56a4b013c0bf6b76ddaed0a157226537
  		appendToIndex(user->username());
  		if (isSelf()) {
  			const auto english = u"Saved messages"_q;
-@@ -1370,7 +1372,7 @@ const QString &PeerData::topBarNameText() const {
+@@ -1415,7 +1417,7 @@ const QString &PeerData::topBarNameText() const {
  	if (const auto to = migrateTo()) {
  		return to->topBarNameText();
  	} else if (const auto user = asUser()) {
@@ -224,7 +224,7 @@ index ed3c9679b0a66613981529d90795fdee3c3ddf20..56a4b013c0bf6b76ddaed0a157226537
  			return user->nameOrPhone;
  		}
  	}
-@@ -1392,6 +1394,9 @@ const QString &PeerData::name() const {
+@@ -1437,6 +1439,9 @@ const QString &PeerData::name() const {
  
  const QString &PeerData::shortName() const {
  	if (const auto user = asUser()) {
@@ -235,7 +235,7 @@ index ed3c9679b0a66613981529d90795fdee3c3ddf20..56a4b013c0bf6b76ddaed0a157226537
  	} else if (const auto to = migrateTo()) {
  		return to->shortName();
 diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
-index 272710046f370b97a5a64fb055d90d3380fd453a..a3a305f3121049ac74d96c5ff9898c50009e22e0 100644
+index f538253123f66971a4e22ae5ed204cae8a4e1626..a383823875d7ce6209cee72b1a99a9eb895251b7 100644
 --- a/Telegram/SourceFiles/data/data_user.cpp
 +++ b/Telegram/SourceFiles/data/data_user.cpp
 @@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -258,10 +258,10 @@ index 272710046f370b97a5a64fb055d90d3380fd453a..a3a305f3121049ac74d96c5ff9898c50
  }
  
 diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
-index 746d3245e1349a6cb32e9a98c5fdc09de745ce6d..8df1ef0e52a688be51edd477633ae92c2e4a7ef7 100644
+index be92e48dcc2c8d11f8bf5adb527d5de87a7ff178..722f5b985b6e72a456a06ff54bca916d0dd31370 100644
 --- a/Telegram/SourceFiles/history/history_item.cpp
 +++ b/Telegram/SourceFiles/history/history_item.cpp
-@@ -7080,8 +7080,8 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
+@@ -7085,8 +7085,8 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
  		});
  		const auto peer = isSelf ? history()->peer : _from;
  		const auto user = peer->asUser();
@@ -272,7 +272,7 @@ index 746d3245e1349a6cb32e9a98c5fdc09de745ce6d..8df1ef0e52a688be51edd477633ae92c
  			: peer->name();
  		result.links.push_back(peer->createOpenLink());
  		result.text = (isSelf
-@@ -7149,8 +7149,8 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
+@@ -7154,8 +7154,8 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
  		const auto both = action.is_for_both();
  		const auto peer = isSelf ? history()->peer : _from;
  		const auto user = peer->asUser();
@@ -283,7 +283,7 @@ index 746d3245e1349a6cb32e9a98c5fdc09de745ce6d..8df1ef0e52a688be51edd477633ae92c
  			: peer->name();
  		auto result = PreparedServiceText{};
  		if (!isSelf) {
-@@ -7807,8 +7807,8 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
+@@ -7812,8 +7812,8 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
  		const auto isSelf = (_from->id == _from->session().userPeerId());
  		const auto peer = isSelf ? history()->peer : _from;
  		const auto user = peer->asUser();
@@ -295,10 +295,10 @@ index 746d3245e1349a6cb32e9a98c5fdc09de745ce6d..8df1ef0e52a688be51edd477633ae92c
  		result.links.push_back(peer->createOpenLink());
  		result.text = (isSelf
 diff --git a/Telegram/SourceFiles/history/history_item_components.cpp b/Telegram/SourceFiles/history/history_item_components.cpp
-index aaeaca3c189dcb02492f96954ec9a0878bf90c39..805b0753026752f71e68f79c163ad93190d11835 100644
+index d8830a6d37be6c18822913151336f88657c8068c..fc15518c1f1893f16ed241ea60c1c46f1e8c52c6 100644
 --- a/Telegram/SourceFiles/history/history_item_components.cpp
 +++ b/Telegram/SourceFiles/history/history_item_components.cpp
-@@ -190,7 +190,7 @@ void HistoryMessageGuestChat::create(
+@@ -184,7 +184,7 @@ void HistoryMessageGuestChat::create(
  		PeerId visitorId) {
  	visitor = owner->peer(visitorId);
  	const auto firstName = visitor->isUser()
@@ -307,7 +307,7 @@ index aaeaca3c189dcb02492f96954ec9a0878bf90c39..805b0753026752f71e68f79c163ad931
  		: visitor->name();
  	maxWidth = st::msgServiceNameFont->width(
  		tr::lng_guest_chat_for(tr::now, lt_user, firstName));
-@@ -209,7 +209,7 @@ void HistoryMessageGuestChat::resize(int32 availw) const {
+@@ -203,7 +203,7 @@ void HistoryMessageGuestChat::resize(int32 availw) const {
  		width = 0;
  	} else {
  		const auto firstName = visitor->isUser()
@@ -317,10 +317,10 @@ index aaeaca3c189dcb02492f96954ec9a0878bf90c39..805b0753026752f71e68f79c163ad931
  		text = tr::lng_guest_chat_for(tr::now, lt_user, firstName);
  		if (availw < maxWidth) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
-index 8978f78efa5afc9167c948cee648893b0a729d96..218613971bcc84e0eaa7e42eb0417c5dabe7fcf4 100644
+index f01c02c3ec457062f76076e66f9ba0b7406e4706..d960e9990aacddb0ab116a600aa4e8408c8398b8 100644
 --- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
-@@ -611,7 +611,7 @@ QString Reply::senderName(
+@@ -610,7 +610,7 @@ QString Reply::senderName(
  		not_null<PeerData*> peer,
  		bool shorten) const {
  	const auto user = shorten ? peer->asUser() : nullptr;
@@ -330,10 +330,10 @@ index 8978f78efa5afc9167c948cee648893b0a729d96..218613971bcc84e0eaa7e42eb0417c5d
  
  bool Reply::isNameUpdated(
 diff --git a/Telegram/SourceFiles/history/view/history_view_send_action.cpp b/Telegram/SourceFiles/history/view/history_view_send_action.cpp
-index af48eda890feb53a117e90b7c66f70b5fc48059b..b558efb852a90008b216910d2d8fe0f49a9c4af6 100644
+index b2a269b8ebf12789fb088baeeea066b7864e9639..fb900bbeb7bc6485f9513f934d93748f13641093 100644
 --- a/Telegram/SourceFiles/history/view/history_view_send_action.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_send_action.cpp
-@@ -246,16 +246,16 @@ bool SendActionPainter::updateNeedsAnimating(crl::time now, bool force) {
+@@ -245,16 +245,16 @@ bool SendActionPainter::updateNeedsAnimating(crl::time now, bool force) {
  			newTypingString = tr::lng_users_typing(
  				tr::now,
  				lt_user,
@@ -353,7 +353,7 @@ index af48eda890feb53a117e90b7c66f70b5fc48059b..b558efb852a90008b216910d2d8fe0f4
  		} else if (!_sendActions.empty()) {
  			// Handles all actions except game playing.
  			using Type = Api::SendProgressType;
-@@ -302,7 +302,7 @@ bool SendActionPainter::updateNeedsAnimating(crl::time now, bool force) {
+@@ -301,7 +301,7 @@ bool SendActionPainter::updateNeedsAnimating(crl::time now, bool force) {
  				const auto isNamed = !_history->peer->isUser();
  				newTypingString = sendActionString(
  					action.type,
@@ -362,7 +362,7 @@ index af48eda890feb53a117e90b7c66f70b5fc48059b..b558efb852a90008b216910d2d8fe0f4
  				if (!newTypingString.isEmpty()) {
  					_sendActionAnimation.start(action.type);
  
-@@ -348,16 +348,16 @@ bool SendActionPainter::updateNeedsAnimating(crl::time now, bool force) {
+@@ -347,16 +347,16 @@ bool SendActionPainter::updateNeedsAnimating(crl::time now, bool force) {
  					newTypingString = tr::lng_users_playing_game(
  						tr::now,
  						lt_user,
@@ -383,7 +383,7 @@ index af48eda890feb53a117e90b7c66f70b5fc48059b..b558efb852a90008b216910d2d8fe0f4
  				_sendActionAnimation.start(Type::PlayGame);
  			}
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_userpic_suggestion.cpp b/Telegram/SourceFiles/history/view/media/history_view_userpic_suggestion.cpp
-index cf23bb79305fe1c26931536ca53c160664353750..3a1c7e0a1b4c2283c0894af6c090f24c74113cac 100644
+index 2dd238900dc6a4135727e0f1d911c32ffd559d44..b5683c92b235fb7edc10d3d656fa0bacc66a5df3 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_userpic_suggestion.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_userpic_suggestion.cpp
 @@ -47,8 +47,8 @@ void ShowUserpicSuggestion(
@@ -398,7 +398,7 @@ index cf23bb79305fe1c26931536ca53c160664353750..3a1c7e0a1b4c2283c0894af6c090f24c
  	if (photo->hasVideo()) {
  		const auto done = [=](Fn<void()> close) {
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index d11073693fca6280405d612c01e326318237fd66..a4bfc2e7d7a01f55a2cb1c048381b84995efe367 100644
+index 1863ea5e297829de42a130b25660e41dcdb0a791..2554d258a16dcffda2aa2c3ea3124b3e5bd51ecf 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 @@ -79,6 +79,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -409,7 +409,7 @@ index d11073693fca6280405d612c01e326318237fd66..a4bfc2e7d7a01f55a2cb1c048381b849
  #include "tele/tele_lowercase.h"
  #include "tele/tele_options.h"
  #include "tele/tele_peer_id.h"
-@@ -1872,6 +1873,10 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1871,6 +1872,10 @@ BlockPart DetailsFiller::makeInfo() {
  			controller);
  	}
  	if (!_topic) {
@@ -421,10 +421,10 @@ index d11073693fca6280405d612c01e326318237fd66..a4bfc2e7d7a01f55a2cb1c048381b849
  			addInfoOneLine(
  				Tele::Lower(u"Aliases"_q),
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
-index a84da983bebe6fc0d1a480b220619890f0547a07..862dbf3ce071c1df6ead24e610d0a6d389d13c78 100644
+index 8b0f5588f1e340f7a81ee0fddd4b5f7e734975f0..994c3bb1a83c2f5075ace774db7dba9e6265028a 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
-@@ -101,7 +101,7 @@ void AddUnofficialSecurityRiskWarning(
+@@ -95,7 +95,7 @@ void AddUnofficialSecurityRiskWarning(
  					lt_icon,
  					rpl::single(std::move(icon)),
  					lt_name,
@@ -434,10 +434,10 @@ index a84da983bebe6fc0d1a480b220619890f0547a07..862dbf3ce071c1df6ead24e610d0a6d3
  				st::defaultDividerLabel.label,
  				st::defaultPopupMenu,
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 5ef9ba424930cf610d1cc0b411ffd5dc3f872291..8bc262303c9f9f7de74475373ef1b1b7e7392299 100644
+index ca136a284db092c2b19d042a55b613c268d62955..603ef7ef90a7212430efdae5ee8aba2b658b8f97 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-@@ -1689,8 +1689,8 @@ Fn<void()> TopBar::setupUserpicButton(
+@@ -1695,8 +1695,8 @@ Fn<void()> TopBar::setupUserpicButton(
  
  	const auto editorData = [=](ChosenType type) {
  		const auto user = _peer->asUser();
@@ -1071,10 +1071,10 @@ index 86b3175a449f33886ac8b9ddb865d8e98f769a1f..43829071f2e4014738d6d86060315ef5
  
  } // namespace Tele
 diff --git a/Telegram/SourceFiles/ui/controls/userpic_button.cpp b/Telegram/SourceFiles/ui/controls/userpic_button.cpp
-index 5dae890a1bfeb8ec7e03210fbf42b945dc4751ff..7ef592f711ff13f39adb7733c641289b6b83504a 100644
+index 13f5b9f1a357ea02ee9be5e7be90ef3f8ecad867..2735ec6ae3e782e62195c0256cc3e641d934a8fb 100644
 --- a/Telegram/SourceFiles/ui/controls/userpic_button.cpp
 +++ b/Telegram/SourceFiles/ui/controls/userpic_button.cpp
-@@ -331,8 +331,8 @@ void UserpicButton::choosePhotoLocally() {
+@@ -330,8 +330,8 @@ void UserpicButton::choosePhotoLocally() {
  	};
  	const auto editorData = [=](ChosenType type) {
  		const auto user = _peer ? _peer->asUser() : nullptr;
@@ -1086,10 +1086,10 @@ index 5dae890a1bfeb8ec7e03210fbf42b945dc4751ff..7ef592f711ff13f39adb7733c641289b
  			? _peer->name()
  			: QString();
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index e47217d087fe895e978d27ca46ecec959f31c117..22ce11551afdbb58fea1bc50570b17c598e910a3 100644
+index c3c938b9980e43518ea8e7bdb34be88af0a8f81a..30b096c9ff75639d5e7fb35eb9295ec909202121 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ghost.h"
  #include "tele/tele_ignored.h"
  #include "tele/tele_jump_to_first.h"
@@ -1097,7 +1097,7 @@ index e47217d087fe895e978d27ca46ecec959f31c117..22ce11551afdbb58fea1bc50570b17c5
  #include "tele/tele_username_aliases.h"
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
-@@ -2010,6 +2011,7 @@ void Filler::fillHistoryActions() {
+@@ -2018,6 +2019,7 @@ void Filler::fillHistoryActions() {
  	addInfo();
  	Tele::AddJumpToFirstAction(_controller, _thread, _addAction);
  	Tele::AddUsernameAliasAction(_controller, _peer, _addAction);
@@ -1105,7 +1105,7 @@ index e47217d087fe895e978d27ca46ecec959f31c117..22ce11551afdbb58fea1bc50570b17c5
  	addViewAsTopics();
  	addManageChat();
  	addPostStory();
-@@ -2040,6 +2042,7 @@ void Filler::fillProfileActions() {
+@@ -2048,6 +2050,7 @@ void Filler::fillProfileActions() {
  	addShareContact();
  	addEditContact();
  	Tele::AddUsernameAliasAction(_controller, _peer, _addAction);
@@ -1113,7 +1113,7 @@ index e47217d087fe895e978d27ca46ecec959f31c117..22ce11551afdbb58fea1bc50570b17c5
  	addBotToGroup();
  	addNewMembers();
  	addSendGift();
-@@ -4460,7 +4463,7 @@ void FillSenderUserpicMenu(
+@@ -4490,7 +4493,7 @@ void FillSenderUserpicMenu(
  				fieldForMention->insertTag('@' + username);
  			} else {
  				fieldForMention->insertTag(

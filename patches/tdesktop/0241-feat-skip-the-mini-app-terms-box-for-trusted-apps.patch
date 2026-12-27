@@ -12,10 +12,10 @@ Subject: [PATCH] feat: skip the mini app terms box for trusted apps
  5 files changed, 22 insertions(+)
 
 diff --git a/Telegram/SourceFiles/inline_bots/bot_attach_web_view.cpp b/Telegram/SourceFiles/inline_bots/bot_attach_web_view.cpp
-index a4cf6636e54191650e5b257a4f1fb5250c713fb6..01b709ec4da51365b92cef33f4113a3d7df19344 100644
+index ce9e59e23494608638060e51f1da316b02ccf53b..8120540c7be742fc83f254d05d37fbca14b8f774 100644
 --- a/Telegram/SourceFiles/inline_bots/bot_attach_web_view.cpp
 +++ b/Telegram/SourceFiles/inline_bots/bot_attach_web_view.cpp
-@@ -68,6 +68,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "payments/payments_non_panel_process.h"
  #include "settings/sections/settings_premium.h"
  #include "storage/storage_account.h"
@@ -23,7 +23,7 @@ index a4cf6636e54191650e5b257a4f1fb5250c713fb6..01b709ec4da51365b92cef33f4113a3d
  #include "storage/storage_domain.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/attach/attach_bot_webview.h"
-@@ -1023,6 +1024,9 @@ void WebViewInstance::resolve() {
+@@ -1027,6 +1028,9 @@ void WebViewInstance::resolve() {
  			data.token,
  			(_context.maySkipConfirmation
  				? ConfirmType::None
@@ -49,7 +49,7 @@ index 7d372e17b7831c1c45159cef46dc7da64dadeb62..fab5c4af0929b4b6ebcfd260f638766f
  }
  
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index c1fb2ce7a2244d49ba451ab5156562313aa8edc3..4232ffd5dfb1a9ff277d9c9977ecf768de697da8 100644
+index 449fcd5dbada636bb9e20dbb06f92a24575c1304..ec9dcc94a6d06c560bea5c248ad91f55fc647777 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -135,6 +135,7 @@ const char kOptionInlineWithoutVia[] = "tele-inline-without-via";
@@ -73,7 +73,7 @@ index c1fb2ce7a2244d49ba451ab5156562313aa8edc3..4232ffd5dfb1a9ff277d9c9977ecf768
  base::options::toggle HideBotEditedOption({
  	.id = kOptionHideBotEdited,
  	.name = "No edited mark on bot messages",
-@@ -2527,6 +2534,10 @@ rpl::producer<> ShowStartParamChanges() {
+@@ -2526,6 +2533,10 @@ rpl::producer<> ShowStartParamChanges() {
  	return StartParamOption.changes();
  }
  

@@ -44,18 +44,18 @@ Subject: [PATCH] feat: render html cards with litehtml and run their scripts
  create mode 100644 Telegram/cmake/lib_litehtml.cmake
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 7e68472251ded59fa06f37dd3604aaa425ddfc91..707dec0f54a1f559bface2d6b0b92a06553f6eac 100644
+index e060d8d18b80a917ad95b90d8b2a1c6b49aa95f6..ebea66a5eba3cf64f22b4ebb491b21e9e9d1c3cf 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -36,6 +36,7 @@ include(cmake/lib_tgcalls.cmake)
- include(cmake/lib_prisma.cmake)
+@@ -36,6 +36,7 @@ include(cmake/lib_stripe.cmake)
+ include(cmake/lib_tgcalls.cmake)
  include(cmake/lib_fido2.cmake)
  include(cmake/lib_zxcvbn.cmake)
 +include(cmake/lib_litehtml.cmake)
  add_subdirectory(cmake/quickjs)
  include(cmake/lib_widget_renderer.cmake)
  include(cmake/lib_widget_sandbox.cmake)
-@@ -2902,6 +2903,7 @@ if (TDESKTOP_L10N_CAPTURE)
+@@ -2994,6 +2995,7 @@ if (TDESKTOP_L10N_CAPTURE)
  endif()
  
  target_link_libraries(Telegram PRIVATE tdesktop::lib_quickjs)
@@ -63,7 +63,7 @@ index 7e68472251ded59fa06f37dd3604aaa425ddfc91..707dec0f54a1f559bface2d6b0b92a06
  
  set(TELE_BUILD 0 CACHE STRING "tele release number, 0 for local builds")
  nice_target_sources(Telegram ${src_loc}
-@@ -3195,6 +3197,18 @@ PRIVATE
+@@ -3287,6 +3289,18 @@ PRIVATE
      tele/tele_ghost_pending.h
      tele/tele_hidden_words.cpp
      tele/tele_hidden_words.h
@@ -83,7 +83,7 @@ index 7e68472251ded59fa06f37dd3604aaa425ddfc91..707dec0f54a1f559bface2d6b0b92a06
      tele/tele_ignored.h
      tele/tele_inline_text.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 3c5c7dae490f7a6e83116a00ec9b5e6b4478f3ae..9b456b82e4af74f27c8636db7ae3ca8b23401e80 100644
+index 1d00f1f2c7b194ce9761a961246336943057eb56..862632ab5f7bf692ca52f73681cd06948f9b54b7 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
 @@ -64,6 +64,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -94,7 +94,7 @@ index 3c5c7dae490f7a6e83116a00ec9b5e6b4478f3ae..9b456b82e4af74f27c8636db7ae3ca8b
  #include "tele/tele_ignored.h"
  #include "tele/tele_invisible.h"
  #include "tele/tele_options.h"
-@@ -1765,6 +1766,9 @@ void Element::refreshMedia(Element *replacing) {
+@@ -1763,6 +1764,9 @@ void Element::refreshMedia(Element *replacing) {
  	if (!item->computeUnavailableReason().isEmpty()) {
  		_media = nullptr;
  		return;
@@ -5252,7 +5252,7 @@ index 323a0226169e4e791eceb134f4ce72b6d7cff131..3888ed63c70549eaa7617d77a369cf99
  			menu,
  			MenuKind::Message,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 691a3e1ec5faf8f649964d2f1e6d5d9074e6c7a6..8166a529050b60776863ea16239bf146fc03ab07 100644
+index 8b767caaad22b64e3f5061e01c791828f01d2ac4..fec169c1e4ae2e666bca67a06c19393b7ece7d8c 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -43,6 +43,7 @@ const char kOptionWalletKeepOld[] = "tele-wallet-keep-old";
@@ -5277,7 +5277,7 @@ index 691a3e1ec5faf8f649964d2f1e6d5d9074e6c7a6..8166a529050b60776863ea16239bf146
  base::options::toggle SecretChatsOption({
  	.id = kOptionSecretChats,
  	.name = "Secret chats β",
-@@ -2071,6 +2079,20 @@ rpl::producer<bool> WalletCopyWordsValue() {
+@@ -2070,6 +2078,20 @@ rpl::producer<bool> WalletCopyWordsValue() {
  	});
  }
  

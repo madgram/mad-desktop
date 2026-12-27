@@ -17,10 +17,10 @@ Subject: [PATCH] feat: no edited mark on bot messages
  create mode 100644 Telegram/SourceFiles/tele/tele_bot_edited.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index d11ba81b7eebd9d1500016143aa3229219ed6c1d..d31e99699cda919d680e0b19daf80bd72d2230e5 100644
+index 46783951856b4ccef768a063514bef79e8489ab2..879b63d5b27e5d4b0ce982ebd4b152c218c62066 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2923,6 +2923,8 @@ PRIVATE
+@@ -3015,6 +3015,8 @@ PRIVATE
      tele/tele_bookmarks.h
      tele/tele_bookmarks_box.cpp
      tele/tele_bookmarks_box.h
@@ -30,18 +30,18 @@ index d11ba81b7eebd9d1500016143aa3229219ed6c1d..d31e99699cda919d680e0b19daf80bd7
      tele/tele_build.h
      tele/tele_bubble_badges.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index 60b1bb9d2916d2982dffafbc97ce753f8cd4961c..40d6f25dc2aaa24ed672fca252746c6d482affc9 100644
+index f6e6a345a2ba4ae6d23557fc14a965b59327d128..b0d0970392d84502feff3334ba51ed5aac0996ad 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "iv/markdown/iv_markdown_prepare_links.h"
- #include "iv/iv_instance.h"
- #include "iv/iv_rich_page.h"
+@@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/painter.h"
+ #include "ui/unread_badge.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_bot_edited.h"
  #include "tele/tele_bubble_badges.h"
  #include "tele/tele_code_lines.h"
  #include "tele/tele_deleted.h"
-@@ -7431,7 +7432,8 @@ void Message::refreshInfoSkipBlock(HistoryItem *textItem) {
+@@ -7522,7 +7523,8 @@ void Message::refreshInfoSkipBlock(HistoryItem *textItem) {
  TimeId Message::displayedEditDate() const {
  	const auto item = data();
  	const auto overrided = media() && media()->overrideEditedDate();
@@ -138,7 +138,7 @@ index 0000000000000000000000000000000000000000..9b3b40abb67b8f5a704e660fd0ffa765
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 1b3ff87e7fc45418fbb1c86bbe67fe90c21fa1cd..11f056afc293c14b35b78f04cf1bd93935bfb1e1 100644
+index 2ab65c233ce110ee2c8748226a535f9eb5128f18..cfbd1fac65fc5ac2142b5850b20f7000c6059074 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -132,6 +132,7 @@ const char kOptionDoubleEnterSend[] = "tele-double-enter-send";
@@ -162,7 +162,7 @@ index 1b3ff87e7fc45418fbb1c86bbe67fe90c21fa1cd..11f056afc293c14b35b78f04cf1bd939
  base::options::toggle NoRichPastePromptOption({
  	.id = kOptionNoRichPastePrompt,
  	.name = "No rich message prompt on paste",
-@@ -2453,6 +2460,14 @@ rpl::producer<> ShowStartParamChanges() {
+@@ -2452,6 +2459,14 @@ rpl::producer<> ShowStartParamChanges() {
  	return StartParamOption.changes();
  }
  

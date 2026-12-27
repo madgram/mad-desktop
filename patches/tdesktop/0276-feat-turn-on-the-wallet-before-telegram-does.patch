@@ -12,7 +12,7 @@ Subject: [PATCH] feat: turn on the wallet before telegram does
  5 files changed, 23 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/main/main_app_config.cpp b/Telegram/SourceFiles/main/main_app_config.cpp
-index 14907e2195553e586c91e8c2110980d76bcc49d0..ff4d77e449c6010fb315272569a5643a86670af7 100644
+index 3ea968fbdc75847e44c07c534da950f6b480aad1..c44d26c211cebb7caa9fe2bd3e78d9561b175d08 100644
 --- a/Telegram/SourceFiles/main/main_app_config.cpp
 +++ b/Telegram/SourceFiles/main/main_app_config.cpp
 @@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -21,9 +21,9 @@ index 14907e2195553e586c91e8c2110980d76bcc49d0..ff4d77e449c6010fb315272569a5643a
  #include "main/main_session.h"
 +#include "tele/tele_options.h"
  #include "test/test_l10n_seams.h"
- #include "ui/chat/chat_style.h"
  
-@@ -304,7 +305,7 @@ QString AppConfig::oldWalletBotUsername() const {
+ namespace Main {
+@@ -307,7 +308,7 @@ QString AppConfig::oldWalletBotUsername() const {
  }
  
  bool AppConfig::walletAvailable() const {
@@ -50,7 +50,7 @@ index fb6187901d1b707f2c79f08dbd6a90ceb7bf0e00..938a5abb42c7896d5048b60a5dd2e12c
  }
  
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 9b5ada0ca86b4ec30928748f1b2abdd4fbf854d7..af90b31f2919dca7a17fbfbb406b581d4bbe0b17 100644
+index 6036c318d7345cd1f3415f58dd3777609069e2ce..61ac20eaca4b35269d93cb645f4a9b92297140b4 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -36,6 +36,7 @@ const char kOptionLowercase[] = "tele-lowercase";
@@ -75,7 +75,7 @@ index 9b5ada0ca86b4ec30928748f1b2abdd4fbf854d7..af90b31f2919dca7a17fbfbb406b581d
  base::options::toggle HideCallsOption({
  	.id = kOptionHideCalls,
  });
-@@ -1861,6 +1869,10 @@ bool FontFix() {
+@@ -1860,6 +1868,10 @@ bool FontFix() {
  	return FontFixOption.value();
  }
  

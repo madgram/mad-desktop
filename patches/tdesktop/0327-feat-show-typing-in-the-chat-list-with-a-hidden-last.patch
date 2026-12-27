@@ -4,26 +4,26 @@ Date: Sun, 25 Oct 2026 02:55:57 +0300
 Subject: [PATCH] feat: show typing in the chat list with a hidden last seen
 
 ---
- Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp |  4 +++-
+ Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp | 10 +++++++---
  Telegram/SourceFiles/settings/settings_tele.cpp    |  4 ++++
  Telegram/SourceFiles/tele/tele_options.cpp         | 10 ++++++++++
  Telegram/SourceFiles/tele/tele_options.h           |  2 ++
  Telegram/SourceFiles/tele/tele_settings_io.cpp     |  1 +
- 5 files changed, 20 insertions(+), 1 deletion(-)
+ 5 files changed, 24 insertions(+), 3 deletions(-)
 
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-index 6f75969b195a89a6a1414d2449026f3baf6ad939..64a8a8cbc22bad5eb7e4c5f6cc91e11fa1162f4f 100644
+index 2d5dfffd7ad30c2ef51add0d12760c5199de766c..d6a0c0dbdf709d12b88f7a9734345a853eef6ba2 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-@@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_kept_chats.h"
  #include "tele/tele_list_previews.h"
  #include "tele/tele_local_pins.h"
 +#include "tele/tele_options.h"
- #include "ui/text/format_values.h"
  #include "ui/text/text_options.h"
  #include "ui/text/text_utilities.h"
-@@ -89,7 +90,8 @@ const auto kPsaBadgePrefix = "cloud_lng_badge_psa_";
+ #include "ui/empty_userpic.h"
+@@ -86,7 +87,8 @@ const auto kPsaBadgePrefix = "cloud_lng_badge_psa_";
  	if (!history || thread->asSublist()) {
  		return false;
  	} else if (const auto user = history->peer->asUser()) {
@@ -33,6 +33,26 @@ index 6f75969b195a89a6a1414d2449026f3baf6ad939..64a8a8cbc22bad5eb7e4c5f6cc91e11f
  	}
  	return !history->peer->displayAsForum()
  		&& !history->amMonoforumAdmin();
+@@ -1100,7 +1102,8 @@ void PaintRow(
+ 				: context.selected
+ 				? st::dialogsTextFgServiceOver
+ 				: st::dialogsTextFgService);
+-			p.drawTextLeft(
++			Ui::DrawTextLeft(
++				p,
+ 				rectForName.left()
+ 					+ nameW
+ 					+ badgeWidth
+@@ -1379,7 +1382,8 @@ void RowPainter::Paint(
+ 				: context.selected
+ 				? st::dialogsTextFgOver
+ 				: st::dialogsTextFg);
+-			p.drawTextLeft(
++			Ui::DrawTextLeft(
++				p,
+ 				rect.x(),
+ 				rect.y(),
+ 				context.width,
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index 2d1ab549007fde48aba8353936fcbdcadfce7e92..c2f84991ecf957ec53c67676e2c4fe6a2b639279 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
@@ -49,7 +69,7 @@ index 2d1ab549007fde48aba8353936fcbdcadfce7e92..c2f84991ecf957ec53c67676e2c4fe6a
  	AddLocalNames(builder);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 1f9c80e6a3034e5448688098cae63787ed7ef6e1..f2c5acf80b3746facf8bc840e369b0d441890d27 100644
+index 89ce4d5af2f5fd87b1977b149cd324d8fd4197e6..421cccb6c93f25e3dc613201a6d4a81cd6752739 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -175,6 +175,7 @@ const char kOptionSilentPerChat[] = "tele-silent-per-chat";
@@ -72,7 +92,7 @@ index 1f9c80e6a3034e5448688098cae63787ed7ef6e1..f2c5acf80b3746facf8bc840e369b0d4
  base::options::toggle NoticesOption({
  	.id = kOptionNotices,
  	.name = "Notification centre",
-@@ -3200,6 +3206,10 @@ rpl::producer<bool> ObservedActivityValue() {
+@@ -3199,6 +3205,10 @@ rpl::producer<bool> ObservedActivityValue() {
  	});
  }
  

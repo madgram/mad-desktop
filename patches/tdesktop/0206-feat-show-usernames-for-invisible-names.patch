@@ -24,10 +24,10 @@ Subject: [PATCH] feat: show usernames for invisible names
  create mode 100644 Telegram/SourceFiles/tele/tele_invisible.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 1346d676e312d721be6d1baff2303a8a86ff094c..cff17ef713b3bfdafb9c37873286c94496eb056d 100644
+index 490ec940df5a39b5bb35ba49cfcc37bf41eabc96..e32e2ec06021023bf9adae4feeaf74869627e5fb 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3064,6 +3064,8 @@ PRIVATE
+@@ -3156,6 +3156,8 @@ PRIVATE
      tele/tele_inline_text.h
      tele/tele_inline_via.cpp
      tele/tele_inline_via.h
@@ -37,7 +37,7 @@ index 1346d676e312d721be6d1baff2303a8a86ff094c..cff17ef713b3bfdafb9c37873286c944
      tele/tele_kept_store.h
      tele/tele_list_keys.cpp
 diff --git a/Telegram/SourceFiles/data/data_channel.cpp b/Telegram/SourceFiles/data/data_channel.cpp
-index 78d536161f8fdf773cc30859428f298b7173bc2e..924cc76c37943e2c8d080317fe061211d18f31e0 100644
+index 3beb6766488bc8da6e24a3e6e5850fa3478dd04f..f91f5d3e928e1723a2c48100299c8059e30668fc 100644
 --- a/Telegram/SourceFiles/data/data_channel.cpp
 +++ b/Telegram/SourceFiles/data/data_channel.cpp
 @@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -87,18 +87,18 @@ index 3c22f3786c5b3a2c94dc610296776d2e4177f74a..4c6c7232e433e6b8ac3698c383289391
  
  void ChatData::applyEditAdmin(not_null<UserData*> user, bool isAdmin) {
 diff --git a/Telegram/SourceFiles/data/data_peer.cpp b/Telegram/SourceFiles/data/data_peer.cpp
-index 39b313013f26f08b5a9cd1b514116074b3c2a152..48e454d4a76634526170f097e083c42190f8c1ff 100644
+index b09ea1f173b7e429605507b1c3654bb1e003d525..a57a20aa7323b59e40bf63dd49d15f8f924e0cae 100644
 --- a/Telegram/SourceFiles/data/data_peer.cpp
 +++ b/Telegram/SourceFiles/data/data_peer.cpp
-@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "storage/storage_facade.h"
- #include "storage/storage_shared_media.h"
+@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/notifications_manager.h"
+ #include "window/window_session_controller.h"
  #include "tele/tele_changelog_chat.h"
 +#include "tele/tele_invisible.h"
  #include "tele/tele_local_names.h"
  #include "tele/tele_shot_sharp.h"
- #include "ui/boxes/confirm_box.h"
-@@ -1395,7 +1396,7 @@ const QString &PeerData::name() const {
+ 
+@@ -1440,7 +1441,7 @@ const QString &PeerData::name() const {
  
  const QString &PeerData::shortName() const {
  	if (const auto user = asUser()) {
@@ -108,7 +108,7 @@ index 39b313013f26f08b5a9cd1b514116074b3c2a152..48e454d4a76634526170f097e083c421
  		}
  		return user->firstName.isEmpty() ? user->lastName : user->firstName;
 diff --git a/Telegram/SourceFiles/data/data_user.cpp b/Telegram/SourceFiles/data/data_user.cpp
-index a3a305f3121049ac74d96c5ff9898c50009e22e0..6981f3af5b30590a100d28db0f0780d3e41ac241 100644
+index a383823875d7ce6209cee72b1a99a9eb895251b7..0c4f3645dee86ce6f4897f2db1dbe2834b36648c 100644
 --- a/Telegram/SourceFiles/data/data_user.cpp
 +++ b/Telegram/SourceFiles/data/data_user.cpp
 @@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -155,18 +155,18 @@ index 9f5bd8704f46e11d08f028e7a52d1c9bdc134ff8..bae47591e2dec2a8454b25077bcd2740
  			chatListName(),
  			Ui::NameTextOptions());
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index c7a74cdf5279d9c67fa264d586a9354f07bce446..5aa8bbd47cf5f7f553fe8de9527c3d648eae2e26 100644
+index b673d1b573e57ab3a0ded195ffd7f9bebb0b0a9c..054b69fcf5628486ce6eb1ae4c2aa885a6268ca8 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-@@ -47,6 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "storage/storage_shared_media.h"
- #include "support/support_helper.h"
+@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_peer_menu.h"
+ #include "window/window_session_controller.h"
  #include "tele/tele_calls.h"
 +#include "tele/tele_invisible.h"
  #include "tele/tele_phones.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/boxes/report_box_graphics.h" // Ui::ReportReason
-@@ -685,7 +686,8 @@ void TopBarWidget::paintTopBar(Painter &p) {
+ 
+ #include "styles/style_chat.h"
+@@ -692,7 +693,8 @@ void TopBarWidget::paintTopBar(QPainter &p) {
  	} else if (namePeer) {
  		if (_titleNameVersion < namePeer->nameVersion()) {
  			_titleNameVersion = namePeer->nameVersion();
@@ -1000,7 +1000,7 @@ index 0000000000000000000000000000000000000000..317bcbd479c2fd94ba256bc63632b606
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index d89a51c34a07cf4292a6c29cf821dfac2085565e..c61bdac49c8deec354c6cac007b455ae80aa0f40 100644
+index afa10bf7c238a95e81c1c9fbff958aee5be25eaa..04a6e4e5fe9cdd9b95d84ed87d3ae691c4a6b376 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -199,6 +199,9 @@ const char kOptionLocalPasswordSend[] = "tele-local-password-send";
@@ -1013,7 +1013,7 @@ index d89a51c34a07cf4292a6c29cf821dfac2085565e..c61bdac49c8deec354c6cac007b455ae
  
  namespace {
  
-@@ -1379,6 +1382,21 @@ base::options::toggle LocalPasswordSubscriptionsOption({
+@@ -1378,6 +1381,21 @@ base::options::toggle LocalPasswordSubscriptionsOption({
  	.defaultValue = true,
  });
  
@@ -1035,7 +1035,7 @@ index d89a51c34a07cf4292a6c29cf821dfac2085565e..c61bdac49c8deec354c6cac007b455ae
  void MigrateHideCalls() {
  	if (!HideCallsOption.value()) {
  		return;
-@@ -2820,4 +2838,54 @@ rpl::producer<> LocalPasswordHashChanges() {
+@@ -2819,4 +2837,54 @@ rpl::producer<> LocalPasswordHashChanges() {
  	return LocalPasswordOption.changes();
  }
  
@@ -1163,7 +1163,7 @@ index 41554d1ac97ace99be5603b267bb6f1289dc174f..eaf98a615cff88d8c1dc1f9de8c18ec4
  	case Kind::Toggle:
  	case Kind::Internal: break;
 diff --git a/Telegram/SourceFiles/ui/widgets/marquee_label.cpp b/Telegram/SourceFiles/ui/widgets/marquee_label.cpp
-index 4f0325909e51c9dd045b30902c347f643216acbb..ac3ec0db64efd7acec48affe19f86f14a0983591 100644
+index 550243d6e1931b998915b4de7de9d10bf87f50db..3ed47edb36a7a24ead6286b6e760d401078aca8c 100644
 --- a/Telegram/SourceFiles/ui/widgets/marquee_label.cpp
 +++ b/Telegram/SourceFiles/ui/widgets/marquee_label.cpp
 @@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

@@ -1,0 +1,118 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Fri, 4 Dec 2026 16:20:47 +0300
+Subject: [PATCH] feat: turn off news
+
+---
+ Telegram/SourceFiles/api/api_news_feed.cpp      |  4 ++++
+ Telegram/SourceFiles/settings/settings_tele.cpp |  4 ++++
+ Telegram/SourceFiles/tele/tele_options.cpp      | 11 +++++++++++
+ Telegram/SourceFiles/tele/tele_options.h        |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp  |  1 +
+ 5 files changed, 22 insertions(+)
+
+diff --git a/Telegram/SourceFiles/api/api_news_feed.cpp b/Telegram/SourceFiles/api/api_news_feed.cpp
+index 8b64d3be6cc2f3e65fcce52101d44dffef5ad67f..07be3d4d4c1d04fc2b7a69dd043a3c3c0f79bebd 100644
+--- a/Telegram/SourceFiles/api/api_news_feed.cpp
++++ b/Telegram/SourceFiles/api/api_news_feed.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history_item.h"
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
++#include "tele/tele_options.h"
+ #include "window/window_separate_id.h"
+ #include "window/window_session_controller.h"
+ 
+@@ -235,6 +236,9 @@ constexpr auto kVisitBackgroundTimeout = 5 * 60 * crl::time(1000);
+ } // namespace
+ 
+ bool NewsAvailable(not_null<Main::Session*> session) {
++	if (Tele::NoNews()) {
++		return false;
++	}
+ 	const auto value = session->appConfig().get<QString>(
+ 		u"news_feed"_q,
+ 		u"enabled"_q);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 00f225bcaa6ed9dab9a74fcbe4de2a180d77d8ab..69b07a79f1522665c0eca335c32de67cdb504324 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3296,6 +3296,10 @@ void FillChats(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionNoWidgets,
+ 		{ u"html"_q, u"widget"_q, u"bot"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionNoNews,
++		{ u"feed"_q, u"channels"_q, u"posts"_q, u"recommended"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionGroupQuickReplies);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 22aeeed1505828ccbb8d82df890f6cc94782d673..a59c1c47f388b72e78abbcca8ed53027581b8a7d 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -130,6 +130,7 @@ const char kOptionReactionsOrder[] = "tele-reactions-order";
+ const char kOptionNoAi[] = "tele-no-ai";
+ const char kOptionNoMoney[] = "tele-no-money";
+ const char kOptionNoWidgets[] = "tele-no-widgets";
++const char kOptionNoNews[] = "tele-no-news";
+ const char kOptionMoneyHideBalances[] = "tele-money-hide-balances";
+ const char kOptionIncomingTransfersNotify[] = "tele-money-incoming-notify";
+ const char kOptionIncomingTransfersBadge[] = "tele-money-incoming-badge";
+@@ -1227,6 +1228,12 @@ base::options::toggle NoWidgetsOption({
+ 	.restartRequired = true,
+ });
+ 
++base::options::toggle NoNewsOption({
++	.id = kOptionNoNews,
++	.name = "Turn off News",
++	.restartRequired = true,
++});
++
+ base::options::toggle MoneyHideBalancesOption({
+ 	.id = kOptionMoneyHideBalances,
+ 	.name = "Hide other balances",
+@@ -3840,6 +3847,10 @@ bool NoWidgets() {
+ 	return NoWidgetsOption.value();
+ }
+ 
++bool NoNews() {
++	return NoNewsOption.value();
++}
++
+ rpl::producer<bool> MoneyHideBalancesValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index df7c7f344fbf5996ecee47de3b164c7b79b71d8a..8f34c99a5861e33ab77237f9ee265caa3da2619f 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -126,6 +126,7 @@ extern const char kOptionReactionsOrder[];
+ extern const char kOptionNoAi[];
+ extern const char kOptionNoMoney[];
+ extern const char kOptionNoWidgets[];
++extern const char kOptionNoNews[];
+ extern const char kOptionMoneyHideBalances[];
+ extern const char kOptionIncomingTransfersNotify[];
+ extern const char kOptionIncomingTransfersBadge[];
+@@ -570,6 +571,7 @@ void SetReactionsOrder(const QString &value);
+ [[nodiscard]] bool IncomingTransfersBadge();
+ [[nodiscard]] rpl::producer<> MoneyIncomingChanges();
+ [[nodiscard]] bool NoWidgets();
++[[nodiscard]] bool NoNews();
+ [[nodiscard]] rpl::producer<bool> MoneyHideBalancesValue();
+ void SetMoneyHideBalances(bool hidden);
+ [[nodiscard]] rpl::producer<bool> MoneyBalanceRowShown(
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 67af59e5dc00f744b41195862bfdccfed745bc49..89f2872616e5bd691e738702a5174835fd644972 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -201,6 +201,7 @@ struct Spec {
+ 		Toggle(kOptionNoAi),
+ 		Toggle(kOptionNoMoney),
+ 		Toggle(kOptionNoWidgets),
++		Toggle(kOptionNoNews),
+ 		Toggle(kOptionMoneyHideBalances),
+ 		Toggle(kOptionIncomingTransfersNotify),
+ 		Toggle(kOptionIncomingTransfersBadge),

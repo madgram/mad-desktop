@@ -1,0 +1,515 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 6 Dec 2026 04:15:00 +0300
+Subject: [PATCH] feat: edit the caption of an uploading message in the
+ composer
+
+---
+ Telegram/CMakeLists.txt                       |  2 +
+ Telegram/SourceFiles/api/api_editing.cpp      |  4 +
+ .../history/history_inner_widget.cpp          | 11 ++-
+ Telegram/SourceFiles/history/history_item.cpp |  1 +
+ .../SourceFiles/history/history_widget.cpp    | 13 ++-
+ .../history_view_compose_controls.cpp         |  7 ++
+ ...istory_view_compose_media_edit_manager.cpp |  2 +-
+ .../history/view/history_view_list_widget.cpp |  9 +-
+ .../SourceFiles/tele/tele_docked_media.cpp    | 39 ++++----
+ .../SourceFiles/tele/tele_upload_edit.cpp     | 92 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_upload_edit.h  | 24 +++++
+ 11 files changed, 180 insertions(+), 24 deletions(-)
+ create mode 100644 Telegram/SourceFiles/tele/tele_upload_edit.cpp
+ create mode 100644 Telegram/SourceFiles/tele/tele_upload_edit.h
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 2ee6a73eb1f87de9be990f831030fc42319f6336..32c9531d094c837d2c387405b4ac3fdecca65485 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3719,6 +3719,8 @@ PRIVATE
+     tele/tele_update_buttons.h
+     tele/tele_updater.cpp
+     tele/tele_updater.h
++    tele/tele_upload_edit.cpp
++    tele/tele_upload_edit.h
+     tele/tele_upload_retry.cpp
+     tele/tele_upload_retry.h
+     tele/tele_uploads.h
+diff --git a/Telegram/SourceFiles/api/api_editing.cpp b/Telegram/SourceFiles/api/api_editing.cpp
+index a7c2834cca0c27fc8abdd9da58f2b6fef7f678b0..efcfdfd0835126c9344a9a9efe5babf16d15971a 100644
+--- a/Telegram/SourceFiles/api/api_editing.cpp
++++ b/Telegram/SourceFiles/api/api_editing.cpp
+@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
+ #include "mtproto/mtproto_response.h"
++#include "tele/tele_upload_edit.h"
+ #include "ui/boxes/confirm_box.h"
+ 
+ namespace Api {
+@@ -578,6 +579,9 @@ mtpRequestId EditTextMessage(
+ 			done,
+ 			fail);
+ 	}
++	if (Tele::EditUploadingMessage(item, caption, done, fail)) {
++		return 0;
++	}
+ 	if (item->isWelcomeTemplate()) {
+ 		const auto history = item->history();
+ 		auto &welcome = history->session().welcomeMessages();
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index fb58261e8960ef398860dc56b786d22d62edb7d2..51e3784e3b8526bf26da4ebe12279283f47b64c7 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -131,6 +131,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_send_order.h"
+ #include "tele/tele_sender_online.h"
+ #include "tele/tele_shot.h"
++#include "tele/tele_upload_edit.h"
+ #include "tele/tele_wallet_links.h"
+ #include "tgw/tgw_log_box.h"
+ #include "tgw/tgw_scroll.h"
+@@ -451,7 +452,7 @@ HistoryInner::HistoryInner(
+ , _teleScrollLayer(std::make_unique<Tele::ScrollLayer>(
+ 	this,
+ 	scroll,
+-	[=](Painter &p, QRect clip) {
++	[=](QPainter &p, QRect clip) {
+ 		paintChat(p, clip, ChatPaint::Messages);
+ 	})) {
+ 	hide();
+@@ -1592,7 +1593,7 @@ bool HistoryInner::paintScrollLayer(Painter &p, QRect clip) {
+ 	return true;
+ }
+ 
+-void HistoryInner::paintChat(Painter &p, QRect clip, ChatPaint what) {
++void HistoryInner::paintChat(QPainter &p, QRect clip, ChatPaint what) {
+ 	auto context = preparePaintContext(clip);
+ 	context.gestureHorizontal = _gestureHorizontal;
+ 	context.highlightPathCache = &_highlightPathCache;
+@@ -1905,7 +1906,7 @@ void HistoryInner::paintChat(Painter &p, QRect clip, ChatPaint what) {
+ }
+ 
+ void HistoryInner::paintChatOverlay(
+-		Painter &p,
++		QPainter &p,
+ 		QRect clip,
+ 		const Ui::ChatPaintContext &context) {
+ 	enumerateUserpics([&](not_null<Element*> view, int userpicTop) {
+@@ -4363,7 +4364,9 @@ void HistoryInner::copySelectedText(bool withImageText) {
+ }
+ 
+ void HistoryInner::editCaptionUploadLayer(not_null<HistoryItem*> item) {
+-	if (const auto view = viewByItem(item)) {
++	if (Tele::EditUploadInComposer(item)) {
++		_widget->editMessage(item, {});
++	} else if (const auto view = viewByItem(item)) {
+ 		if (item->isUploading()) {
+ 			_controller->uiShow()->show(Box(Ui::EditCaptionBox, view));
+ 		}
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 48c633a8abe770c20b1680bb9679ae7faffa98f2..4e99e10b7345626d9300de77c2e75d289540f205 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -3503,6 +3503,7 @@ bool HistoryItem::allowsEdit(TimeId now) const {
+ 
+ bool HistoryItem::allowsEditMedia() const {
+ 	return !awaitingVideoProcessing()
++		&& !isLocal()
+ 		&& !richPage()
+ 		&& (!_media || _media->allowsEditMedia() || _media->webpage())
+ 		&& !isWelcomeTemplate();
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index d230f92b294f53dfc3ecee3f2a8e2992abe2c81f..2c410c7b4845e063a312891938422874c2ba26ba 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -217,6 +217,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_start_param.h"
+ #include "tele/tele_sticker_captions.h"
+ #include "tele/tele_translate_out.h"
++#include "tele/tele_upload_edit.h"
+ #include "tele/tele_username_aliases.h"
+ #include "tgw/tgw_scroll.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -1214,6 +1215,14 @@ HistoryWidget::HistoryWidget(
+ 		}
+ 	}, lifetime());
+ 
++	Tele::LocalEditIdChanges(&session(), [=] {
++		return _history
++			? FullMsgId(_history->peer->id, _editMsgId)
++			: FullMsgId();
++	}) | rpl::on_next([=](FullMsgId id) {
++		setEditMsgId(id.msg);
++	}, lifetime());
++
+ 	session().changes().realtimeMessageUpdates(
+ 		MessageUpdateFlag::NewUnreadReaction
+ 	) | rpl::on_next([=](const Data::MessageUpdate &update) {
+@@ -10382,7 +10391,9 @@ void HistoryWidget::keyPressEvent(QKeyEvent *e) {
+ 			const auto last = _history->lastMessage();
+ 			if (last && last->isLocal()) {
+ 				if (last->media() && last->media()->allowsEdit()) {
+-					if (const auto view = last->mainView()) {
++					if (Tele::EditUploadInComposer(last)) {
++						editMessage(last, {});
++					} else if (const auto view = last->mainView()) {
+ 						controller()->show(Box(Ui::EditCaptionBox, view));
+ 					}
+ 				} else {
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+index 34b6e2494d7733274d163deb9cebea2240fa8640..60e3b7e990fa7883b99e35df1174c5580e0c7d6e 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
+@@ -137,6 +137,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_inline_text.h"
+ #include "tele/tele_send_order.h"
+ #include "tele/tele_silent.h"
++#include "tele/tele_upload_edit.h"
+ #include "tele/tele_username_aliases.h"
+ #include "tele/tele_options.h"
+ #include "tele/tele_paid_clutter.h"
+@@ -3428,6 +3429,12 @@ void ComposeControls::init() {
+ 		cancelEditMessage();
+ 	}, _wrap->lifetime());
+ 
++	Tele::LocalEditIdChanges(&session(), [=] {
++		return _header->editMsgId();
++	}) | rpl::on_next([=](FullMsgId id) {
++		_header->editMessage(id, {}, false);
++	}, _wrap->lifetime());
++
+ 	Core::App().materializeLocalDraftsRequests(
+ 	) | rpl::on_next([=] {
+ 		if (_draftWriter.writes(draftBinding())) {
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_media_edit_manager.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_media_edit_manager.cpp
+index aa5a69ee7383bdcc72f911b99533825303a7c55e..5bbbebee781faf2f14ea6c9ab18a307bbf17352a 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_compose_media_edit_manager.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_media_edit_manager.cpp
+@@ -309,7 +309,7 @@ bool MediaEditManager::videoCoverUploading() const {
+ SendMenu::Details MediaEditManager::sendMenuDetails(
+ 		bool hasCaptionText) const {
+ 	const auto media = _item ? _item->media() : nullptr;
+-	if (!media) {
++	if (!media || _item->isLocal()) {
+ 		return {};
+ 	}
+ 	const auto editingMedia = media->allowsEditMedia();
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index eec1c62ee70e61634f18f8f93269308896bc4e70..64690d88342e16aa75ac7122cb5a360aa187c8de 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -97,6 +97,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "tele/tele_select_service.h"
+ #include "tele/tele_send_order.h"
+ #include "tele/tele_sender_online.h"
++#include "tele/tele_upload_edit.h"
+ #include "tgw/tgw_scroll.h"
+ #include "tgw/tgw_selection.h"
+ #include "tgw/tgw_touch.h"
+@@ -2415,7 +2416,9 @@ void ListWidget::selectItemsUpTo(not_null<HistoryItem*> item) {
+ }
+ 
+ void ListWidget::showEditCaptionUploadLayer(not_null<HistoryItem*> item) {
+-	if (const auto view = viewForItem(item)) {
++	if (Tele::EditUploadInComposer(item)) {
++		editMessageRequestNotify(item->fullId());
++	} else if (const auto view = viewForItem(item)) {
+ 		if (item->isUploading()) {
+ 			controller()->show(Box(Ui::EditCaptionBox, view));
+ 		}
+@@ -6800,6 +6803,10 @@ bool ListWidget::lastMessageEditRequestNotify() const {
+ 	if (notSponsored != end(list) && (*notSponsored)->data()->isLocal()) {
+ 		const auto last = (*notSponsored)->data();
+ 		if (last->media() && last->media()->allowsEdit()) {
++			if (Tele::EditUploadInComposer(last)) {
++				editMessageRequestNotify(last->fullId());
++				return true;
++			}
+ 			controller()->show(Box(Ui::EditCaptionBox, *notSponsored));
+ 			return true;
+ 		}
+diff --git a/Telegram/SourceFiles/tele/tele_docked_media.cpp b/Telegram/SourceFiles/tele/tele_docked_media.cpp
+index faa4c800dbf644ba8d3ef953377902802953301f..c4ff50ddfeda51b22969f36e0fcd4984bde9e0f7 100644
+--- a/Telegram/SourceFiles/tele/tele_docked_media.cpp
++++ b/Telegram/SourceFiles/tele/tele_docked_media.cpp
+@@ -52,6 +52,7 @@
+ #include "tele/tele_options.h"
+ #include "tele/tele_send_files.h"
+ #include "tele/tele_sticker_captions.h"
++#include "tele/tele_upload_edit.h"
+ #include "ui/chat/attach/attach_prepare.h"
+ #include "ui/chat/attach/attach_send_files_way.h"
+ #include "ui/effects/frame_generator.h"
+@@ -729,6 +730,7 @@ DockedStore::DockedStore(not_null<Main::Session*> session)
+ 	) | rpl::on_next([=] {
+ 		refreshStickers();
+ 	}, _lifetime);
++	FollowLocalEditDrafts(session, _lifetime);
+ 	crl::on_main(this, [=] {
+ 		reconcileDrafting();
+ 	});
+@@ -2614,29 +2616,29 @@ private:
+ 	[[nodiscard]] QRect dragRect(int index) const;
+ 	void setScroll(int value);
+ 	void updateHover(QPoint point);
+-	void paintHeader(Painter &p);
+-	void paintGridToggle(Painter &p);
++	void paintHeader(QPainter &p);
++	void paintGridToggle(QPainter &p);
+ 	void paintPill(
+-		Painter &p,
++		QPainter &p,
+ 		QRect rect,
+ 		const style::IconEmoji &icon,
+ 		const QString &text,
+ 		bool active,
+ 		bool hovered);
+ 	void paintTile(
+-		Painter &p,
++		QPainter &p,
+ 		const DockedTile &tile,
+ 		int index,
+ 		QRect rect,
+ 		RectParts corners);
+-	void paintAdd(Painter &p, QRect rect);
++	void paintAdd(QPainter &p, QRect rect);
+ 	[[nodiscard]] const QImage &prepared(
+ 		const DockedTile &tile,
+ 		QSize size);
+ 	[[nodiscard]] const QPixmap &blurred(
+ 		const DockedTile &tile,
+ 		QSize size);
+-	void paintSpoiler(Painter &p, QRect rect);
++	void paintSpoiler(QPainter &p, QRect rect);
+ 
+ 	const DockedCallbacks _callbacks;
+ 	DockedContent _content;
+@@ -3327,7 +3329,7 @@ const QPixmap &DockedTray::blurred(const DockedTile &tile, QSize size) {
+ 	return cached.blurred;
+ }
+ 
+-void DockedTray::paintSpoiler(Painter &p, QRect rect) {
++void DockedTray::paintSpoiler(QPainter &p, QRect rect) {
+ 	if (!_spoiler) {
+ 		return;
+ 	}
+@@ -3341,7 +3343,7 @@ void DockedTray::paintSpoiler(Painter &p, QRect rect) {
+ }
+ 
+ void DockedTray::paintEvent(QPaintEvent *e) {
+-	auto p = Painter(this);
++	auto p = QPainter(this);
+ 	p.fillRect(e->rect(), st::historyReplyBg);
+ 	p.fillRect(0, 0, width(), st::lineWidth, st::shadowFg);
+ 	{
+@@ -3406,7 +3408,7 @@ void DockedTray::paintEvent(QPaintEvent *e) {
+ 	}
+ }
+ 
+-void DockedTray::paintHeader(Painter &p) {
++void DockedTray::paintHeader(QPainter &p) {
+ 	const auto &font = st::semiboldFont;
+ 	const auto &sub = st::normalFont;
+ 	const auto top = _titleRect.y() + (_titleRect.height() - font->height) / 2;
+@@ -3414,7 +3416,7 @@ void DockedTray::paintHeader(Painter &p) {
+ 	const auto title = font->elided(_content.title, available);
+ 	p.setPen(st::windowFg);
+ 	p.setFont(font);
+-	p.drawTextLeft(_titleRect.x(), top, width(), title);
++	Ui::DrawTextLeft(p, _titleRect.x(), top, width(), title);
+ 	auto used = font->width(title);
+ 	auto parts = QStringList();
+ 	if (!_content.size.isEmpty()) {
+@@ -3429,7 +3431,8 @@ void DockedTray::paintHeader(Painter &p) {
+ 	if (!size.isEmpty() && used + sub->width(size) <= available) {
+ 		p.setPen(st::windowSubTextFg);
+ 		p.setFont(sub);
+-		p.drawTextLeft(
++		Ui::DrawTextLeft(
++			p,
+ 			_titleRect.x() + used,
+ 			top + font->ascent - sub->ascent,
+ 			width(),
+@@ -3441,7 +3444,8 @@ void DockedTray::paintHeader(Painter &p) {
+ 		if (used + sub->width(over) <= available) {
+ 			p.setPen(st::boxTextFgError);
+ 			p.setFont(sub);
+-			p.drawTextLeft(
++			Ui::DrawTextLeft(
++				p,
+ 				_titleRect.x() + used,
+ 				top + font->ascent - sub->ascent,
+ 				width(),
+@@ -3480,7 +3484,7 @@ void DockedTray::paintHeader(Painter &p) {
+ 		width());
+ }
+ 
+-void DockedTray::paintGridToggle(Painter &p) {
++void DockedTray::paintGridToggle(QPainter &p) {
+ 	const auto hovered = (_over.part == Part::Grid);
+ 	if (hovered) {
+ 		auto hq = PainterHighQualityEnabler(p);
+@@ -3499,7 +3503,7 @@ void DockedTray::paintGridToggle(Painter &p) {
+ }
+ 
+ void DockedTray::paintPill(
+-		Painter &p,
++		QPainter &p,
+ 		QRect rect,
+ 		const style::IconEmoji &icon,
+ 		const QString &text,
+@@ -3531,7 +3535,8 @@ void DockedTray::paintPill(
+ 		fg->c);
+ 	p.setPen(fg);
+ 	p.setFont(st::normalFont);
+-	p.drawTextLeft(
++	Ui::DrawTextLeft(
++		p,
+ 		iconLeft + icon.icon.width() + PillIconSkip(),
+ 		rect.y() + (rect.height() - st::normalFont->height) / 2,
+ 		width(),
+@@ -3539,7 +3544,7 @@ void DockedTray::paintPill(
+ }
+ 
+ void DockedTray::paintTile(
+-		Painter &p,
++		QPainter &p,
+ 		const DockedTile &tile,
+ 		int index,
+ 		QRect rect,
+@@ -3659,7 +3664,7 @@ void DockedTray::paintTile(
+ 	}
+ }
+ 
+-void DockedTray::paintAdd(Painter &p, QRect rect) {
++void DockedTray::paintAdd(QPainter &p, QRect rect) {
+ 	auto hq = PainterHighQualityEnabler(p);
+ 	const auto over = (_over.part == Part::Add);
+ 	auto pen = st::windowSubTextFg->p;
+diff --git a/Telegram/SourceFiles/tele/tele_upload_edit.cpp b/Telegram/SourceFiles/tele/tele_upload_edit.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ffdf83f63bfa0500b760ba2c0e9bb4747cced1b
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_upload_edit.cpp
+@@ -0,0 +1,92 @@
++#include "tele/tele_upload_edit.h"
++
++#include "data/data_drafts.h"
++#include "data/data_groups.h"
++#include "data/data_media_types.h"
++#include "data/data_session.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "main/main_session.h"
++#include "storage/storage_account.h"
++#include "tele/tele_options.h"
++
++namespace Tele {
++namespace {
++
++[[nodiscard]] bool IsEditKey(Data::DraftKey key) {
++	using Key = Data::DraftKey;
++	return (key == Key::LocalEdit(key.topicRootId(), key.monoforumPeerId()))
++		|| (key == Key::LocalEdit(MsgId(), PeerId()))
++		|| (key == Key::ScheduledEdit())
++		|| (key == Key::WelcomeMessagesEdit());
++}
++
++}
++
++bool EditUploadInComposer(not_null<HistoryItem*> item) {
++	return DockedAttachments() && item->isUploading();
++}
++
++rpl::producer<FullMsgId> LocalEditIdChanges(
++		not_null<Main::Session*> session,
++		Fn<FullMsgId()> editing) {
++	return session->data().itemIdChanged(
++	) | rpl::filter([=](const Data::Session::IdChange &change) {
++		return (editing() == FullMsgId(change.newId.peer, change.oldId));
++	}) | rpl::map([](const Data::Session::IdChange &change) {
++		return change.newId;
++	});
++}
++
++void FollowLocalEditDrafts(
++		not_null<Main::Session*> session,
++		rpl::lifetime &lifetime) {
++	session->data().itemIdChanged(
++	) | rpl::on_next([=](const Data::Session::IdChange &change) {
++		const auto item = session->data().message(change.newId);
++		if (!item) {
++			return;
++		}
++		const auto history = item->history();
++		const auto was = FullMsgId(change.newId.peer, change.oldId);
++		auto changed = false;
++		for (const auto &[key, draft] : history->draftsMap()) {
++			if (IsEditKey(key) && draft->reply.messageId == was) {
++				draft->reply.messageId = change.newId;
++				changed = true;
++			}
++		}
++		if (changed) {
++			session->local().writeDrafts(history);
++		}
++	}, lifetime);
++}
++
++bool EditUploadingMessage(
++		not_null<HistoryItem*> item,
++		const TextWithEntities &caption,
++		const Fn<void(mtpRequestId)> &done,
++		const Fn<void(const QString &, mtpRequestId)> &fail) {
++	if (!item->isLocal()) {
++		return false;
++	}
++	const auto media = item->media();
++	if (!item->isUploading() || !media || !media->allowsEditCaption()) {
++		if (fail) {
++			fail(QString(), 0);
++		}
++		return true;
++	}
++	item->setText(caption);
++	auto &owner = item->history()->owner();
++	owner.requestItemResize(item);
++	if (item->groupId()) {
++		owner.groups().refreshMessage(item, true);
++	}
++	if (done) {
++		done(0);
++	}
++	return true;
++}
++
++}
+diff --git a/Telegram/SourceFiles/tele/tele_upload_edit.h b/Telegram/SourceFiles/tele/tele_upload_edit.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..0fd0bc88165261db19f072c13bd91f8408d706ea
+--- /dev/null
++++ b/Telegram/SourceFiles/tele/tele_upload_edit.h
+@@ -0,0 +1,24 @@
++#pragma once
++
++class HistoryItem;
++
++namespace Main {
++class Session;
++}
++
++namespace Tele {
++
++[[nodiscard]] bool EditUploadInComposer(not_null<HistoryItem*> item);
++[[nodiscard]] rpl::producer<FullMsgId> LocalEditIdChanges(
++	not_null<Main::Session*> session,
++	Fn<FullMsgId()> editing);
++void FollowLocalEditDrafts(
++	not_null<Main::Session*> session,
++	rpl::lifetime &lifetime);
++bool EditUploadingMessage(
++	not_null<HistoryItem*> item,
++	const TextWithEntities &caption,
++	const Fn<void(mtpRequestId)> &done,
++	const Fn<void(const QString &, mtpRequestId)> &fail);
++
++}

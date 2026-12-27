@@ -21,10 +21,10 @@ Subject: [PATCH] feat: import wallets from private keys
  create mode 100644 Telegram/SourceFiles/tele/tele_wallet_keys.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 6c329238bea81223a9778b056ea0174939e8cdce..7e68472251ded59fa06f37dd3604aaa425ddfc91 100644
+index 7fb7b6c689cbaae413a780688ff2bab27b5c1ea1..e060d8d18b80a917ad95b90d8b2a1c6b49aa95f6 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3422,6 +3422,8 @@ PRIVATE
+@@ -3514,6 +3514,8 @@ PRIVATE
      tele/tele_voice_quality.h
      tele/tele_wallet_address.cpp
      tele/tele_wallet_address.h
@@ -49,7 +49,7 @@ index b63126c67d3293596bf0088956248f714af038f2..d2d95b05bec11aa5541b47be7c641d9a
  		builder,
  		::Tele::kOptionWalletKeepOld,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 4212896961df5a75da51666d4bbf33f0fee9444e..a8e0389f7e401f200ed6656cbbefca5f26a1d4e7 100644
+index 23134c43aae4ef3c09a02113e301f42df9459d0c..7d27ac5cc797b914fcbf9eb020b1366c6bdcfef9 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -40,6 +40,7 @@ const char kOptionFontFix[] = "tele-font-fix";
@@ -72,7 +72,7 @@ index 4212896961df5a75da51666d4bbf33f0fee9444e..a8e0389f7e401f200ed6656cbbefca5f
  base::options::toggle SecretChatsOption({
  	.id = kOptionSecretChats,
  	.name = "Secret chats β",
-@@ -2023,6 +2029,20 @@ bool WalletKeepOld() {
+@@ -2022,6 +2028,20 @@ bool WalletKeepOld() {
  	return WalletKeepOldOption.value();
  }
  
@@ -991,10 +991,10 @@ index 0000000000000000000000000000000000000000..b3dfae54e0cd8dec3fe08620179a13ad
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/wallet/wallet_content.cpp b/Telegram/SourceFiles/wallet/wallet_content.cpp
-index f78367892abfc9ca8cd2f3de397582135bf8c8f8..fcd4ef1ad88bafe2daf3e31b120cb5959d15c860 100644
+index 1b72f2fb626b4968654f8c014bc1ab7a551904a4..960ffcdb040265e36d9fae65fbd14fdcb047b69a 100644
 --- a/Telegram/SourceFiles/wallet/wallet_content.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_content.cpp
-@@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -61,6 +61,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_lowercase.h"
  #include "tele/tele_options.h"
  #include "tele/tele_wallet_address.h"
@@ -1447,7 +1447,7 @@ index f78367892abfc9ca8cd2f3de397582135bf8c8f8..fcd4ef1ad88bafe2daf3e31b120cb595
  			const auto words = SplitPhraseWords(text);
  			if (words.size() < 2) {
  				return false;
-@@ -13510,9 +13635,13 @@ void AddBackupSection(
+@@ -13492,9 +13617,13 @@ void AddBackupSection(
  				container,
  				tr::lng_wallet_backup_enable(),
  				st::settingsButtonNoIcon)));
@@ -1464,7 +1464,7 @@ index f78367892abfc9ca8cd2f3de397582135bf8c8f8..fcd4ef1ad88bafe2daf3e31b120cb595
  	}));
  	enable->finishAnimating();
  	enable->entity()->addClickHandler([=] {
-@@ -13527,9 +13656,13 @@ void AddBackupSection(
+@@ -13509,9 +13638,13 @@ void AddBackupSection(
  				st::settingsButtonNoIcon)));
  	update->toggleOn(rpl::combine(
  		Tele::WalletRotateValue(),
@@ -1481,7 +1481,7 @@ index f78367892abfc9ca8cd2f3de397582135bf8c8f8..fcd4ef1ad88bafe2daf3e31b120cb595
  	}));
  	update->finishAnimating();
  	update->entity()->addClickHandler([=] {
-@@ -13540,13 +13673,32 @@ void AddBackupSection(
+@@ -13522,13 +13655,32 @@ void AddBackupSection(
  			StartPhraseUpdate(show, box, busy);
  		}), KeyActionKind::ResumeAfterRestore);
  	});
@@ -1520,7 +1520,7 @@ index f78367892abfc9ca8cd2f3de397582135bf8c8f8..fcd4ef1ad88bafe2daf3e31b120cb595
  	Ui::AddSkip(container);
  }
  
-@@ -13567,7 +13719,9 @@ void WalletKeysBackupBox(
+@@ -13549,7 +13701,9 @@ void WalletKeysBackupBox(
  			container,
  			Settings::CreateButtonWithIcon(
  				container,
@@ -1644,7 +1644,7 @@ index b32e4b9f11f88d2c9e2ab2038f33573481d7af88..2fc7af420ae36862e22f272e3d038e61
  	std::shared_ptr<PlatformHost> _platformHost;
  	std::shared_ptr<wallet_engine::WalletLifecycle> _lifecycle;
 diff --git a/Telegram/SourceFiles/wallet/wallet_session.cpp b/Telegram/SourceFiles/wallet/wallet_session.cpp
-index 933fc2ac16a0668a828bb0f5fcd5675d73359d4c..57e4048f280a4c6fd9a1c799ce19b06137bd00b5 100644
+index 7145e746d16ad6268c2bb81dee9c7ef2e466fb1f..978c242ca8f2817f0f6dd2b8b3cf0d3231e1f8ee 100644
 --- a/Telegram/SourceFiles/wallet/wallet_session.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_session.cpp
 @@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

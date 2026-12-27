@@ -20,10 +20,10 @@ Subject: [PATCH] feat: strip invisible links when copying
  create mode 100644 Telegram/SourceFiles/tele/tele_copy_links.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 9c23fccfe30a330f96d2c573a274a22d611af4b9..21858ad30688edfd676c870eab89b9e1eba809a3 100644
+index 90d71717e28009e73f54aa64d71beaa3fbc279b9..06841fbf3809211c1ec093c5eba4b4af62bf4c69 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3392,6 +3392,8 @@ PRIVATE
+@@ -3484,6 +3484,8 @@ PRIVATE
      tele/tele_launch_flags.h
      tele/tele_links.cpp
      tele/tele_links.h
@@ -45,10 +45,10 @@ index 0fcdb41297304aa32e2ce6c4b6be29dce943f165..3d77b4cec52e01db961c5cdbb7eb359e
 +  "Remove invisible links when copying": "Удалять невидимые ссылки при копировании"
  }
 diff --git a/Telegram/SourceFiles/core/ui_integration.cpp b/Telegram/SourceFiles/core/ui_integration.cpp
-index 658cd5d9870276a2d8dec5f8241f1b99b6b36348..3b1232c500a3bc44a89a66745cf593339190080a 100644
+index de744b7c9a812b78f086633808bfa3a9044aed8b..d48cdd5e27556ced8484a5670b439a126d6e944b 100644
 --- a/Telegram/SourceFiles/core/ui_integration.cpp
 +++ b/Telegram/SourceFiles/core/ui_integration.cpp
-@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "base/unixtime.h"
  #include "tele/scripting/tele_script_hooks.h"
  #include "tele/tele_app_links.h"
@@ -56,7 +56,7 @@ index 658cd5d9870276a2d8dec5f8241f1b99b6b36348..3b1232c500a3bc44a89a66745cf59333
  #include "tele/tele_invisible.h"
  #include "tele/tele_links.h"
  #include "styles/style_chat_helpers.h"
-@@ -581,6 +582,13 @@ bool UiIntegration::copyPreOnClick(const QVariant &context) {
+@@ -580,6 +581,13 @@ bool UiIntegration::copyPreOnClick(const QVariant &context) {
  	return true;
  }
  
@@ -86,7 +86,7 @@ index 2878b772e6273addbfa02cb1a5e7f7d17c827cfa..d82f69c449e63746f64e7a051c3a5536
  	const Ui::Emoji::One *defaultEmojiVariant(
  		const Ui::Emoji::One *emoji) override;
 diff --git a/Telegram/SourceFiles/iv/iv_rich_message_html_export.cpp b/Telegram/SourceFiles/iv/iv_rich_message_html_export.cpp
-index ffa7ada4fbf22b807aaa344107f811e218fd12c7..007761ee72f9311e0f6f00e2f76e605e5707a20d 100644
+index 7c402952eebd32b81c0b5659191d00903b32f804..2ea37a6c5f735df413bf9b1027efe47295aa5058 100644
 --- a/Telegram/SourceFiles/iv/iv_rich_message_html_export.cpp
 +++ b/Telegram/SourceFiles/iv/iv_rich_message_html_export.cpp
 @@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -97,7 +97,7 @@ index ffa7ada4fbf22b807aaa344107f811e218fd12c7..007761ee72f9311e0f6f00e2f76e605e
  
  #include "styles/style_chat.h"
  #include "styles/style_chat_helpers.h"
-@@ -1544,6 +1545,7 @@ void SetRichBlocksClipboard(
+@@ -1553,6 +1554,7 @@ void SetRichBlocksClipboard(
  		TextUtilities::SetClipboardText(text);
  		return;
  	}
@@ -244,7 +244,7 @@ index 0000000000000000000000000000000000000000..5671b7f5b7c46a974c96a7e7d1a6f79e
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 1f5ce9da30b7393fa44c8dc32b4b3cb418f704f6..ef40751a6f121fe27bc5b2bfb67714e3d32926d8 100644
+index f0eac814a17fe9e95cb36c92d81c29970a0536d8..3e3ee42371535885272d0df4a091d7378a2fabf6 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -82,6 +82,7 @@ const char kOptionOpenLinksInApps[] = "tele-open-links-in-apps";
@@ -267,7 +267,7 @@ index 1f5ce9da30b7393fa44c8dc32b4b3cb418f704f6..ef40751a6f121fe27bc5b2bfb67714e3
  base::options::option<QString> LinkPreviewsOption({
  	.id = kOptionLinkPreviews,
  	.name = "Automatic link previews",
-@@ -2831,6 +2837,10 @@ bool CleanSentLinks() {
+@@ -2830,6 +2836,10 @@ bool CleanSentLinks() {
  	return CleanSentLinksOption.value();
  }
  

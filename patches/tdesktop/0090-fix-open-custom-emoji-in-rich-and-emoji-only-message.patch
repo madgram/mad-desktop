@@ -19,10 +19,10 @@ Subject: [PATCH] fix: open custom emoji in rich and emoji-only messages
  create mode 100644 Telegram/SourceFiles/tele/tele_custom_emoji.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 9a1df8b89136184648b8564cc2e39c3453497523..798e2efa6dcce2669fced60a43f9c7af7f7630f2 100644
+index 586755beb4e28c00af3e58776f55feb88b868758..568d0ed59b7169c93f9fcc0a7caa9f31d3c3ba3f 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2941,6 +2941,8 @@ PRIVATE
+@@ -3033,6 +3033,8 @@ PRIVATE
      tele/tele_corner_buttons.h
      tele/tele_crash.cpp
      tele/tele_crash.h
@@ -32,18 +32,18 @@ index 9a1df8b89136184648b8564cc2e39c3453497523..798e2efa6dcce2669fced60a43f9c7af
      tele/tele_debug_logs.h
      tele/tele_deleted.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index c95ec3c02b26298ce9f146e256cff4f94a81eae9..5433f9773515b0bb73feb02d2574c1d5b5360122 100644
+index 2eacf702b6b01940daf7274c2c7e3bc5508e8c1e..393da9a27ca3faa7b10f150aa894d1179ac3b562 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "settings/sections/settings_premium.h"
- #include "spellcheck/spellcheck_types.h"
+@@ -117,6 +117,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_peer_menu_contact.h"
+ #include "window/window_session_controller.h"
  #include "tele/tele_button_payload.h"
 +#include "tele/tele_custom_emoji.h"
  #include "tele/tele_deleted_reply.h"
  #include "tele/tele_edit_history.h"
- #include "tele/tele_ghost.h"
-@@ -2899,6 +2900,7 @@ std::vector<StickerSetIdentifier> CollectEmojiPacks(
+ #include "tele/tele_secret_media.h"
+@@ -3011,6 +3012,7 @@ std::vector<StickerSetIdentifier> CollectEmojiPacks(
  				push(data);
  			}
  		}
@@ -52,7 +52,7 @@ index c95ec3c02b26298ce9f146e256cff4f94a81eae9..5433f9773515b0bb73feb02d2574c1d5
  	default: Unexpected("Source in CollectEmojiPacks.");
  	}
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_custom_emoji.cpp b/Telegram/SourceFiles/history/view/media/history_view_custom_emoji.cpp
-index 04ef53ddb51313cc43d3a0e70d4bec7f3de50f8b..8b0f821d93e07b3330da07daf8a632a20af0489e 100644
+index 842f667021126568f5f59343fe276645940a205e..d90437b9906c09576e070e095e9e49c9c8d39c34 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_custom_emoji.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_custom_emoji.cpp
 @@ -7,7 +7,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -63,15 +63,15 @@ index 04ef53ddb51313cc43d3a0e70d4bec7f3de50f8b..8b0f821d93e07b3330da07daf8a632a2
  #include "chat_helpers/stickers_lottie.h"
  #include "data/stickers/data_custom_emoji.h"
  #include "data/data_document.h"
-@@ -21,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -20,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/chat/chat_style.h"
  #include "ui/text/text_isolated_emoji.h"
- #include "ui/painter.h"
  #include "ui/power_saving.h"
 +#include "tele/tele_custom_emoji.h"
  
- namespace HistoryView {
- namespace {
-@@ -55,6 +55,18 @@ struct CustomEmojiSizeInfo {
+ #include <QtGui/QPainter>
+ 
+@@ -56,6 +56,18 @@ struct CustomEmojiSizeInfo {
  		: SizeTag::Normal;
  }
  
@@ -90,7 +90,7 @@ index 04ef53ddb51313cc43d3a0e70d4bec7f3de50f8b..8b0f821d93e07b3330da07daf8a632a2
  } //namespace
  
  CustomEmoji::CustomEmoji(
-@@ -136,40 +148,39 @@ std::unique_ptr<Sticker> CustomEmoji::createStickerPart(
+@@ -137,40 +149,39 @@ std::unique_ptr<Sticker> CustomEmoji::createStickerPart(
  	return result;
  }
  
@@ -161,11 +161,11 @@ index 04ef53ddb51313cc43d3a0e70d4bec7f3de50f8b..8b0f821d93e07b3330da07daf8a632a2
  
  CustomEmoji::~CustomEmoji() {
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_custom_emoji.h b/Telegram/SourceFiles/history/view/media/history_view_custom_emoji.h
-index 0764be47f9ca9639a5ac881e4fb94733c1a17c8c..f4c61cdb64817f834bb275d88ccfd10a3fff9bca 100644
+index e4ec42f8236a1b3bee6d593d558e9f91264cc82b..f098a2fed8c4b3bd30c158e2e2ba4b88ee402461 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_custom_emoji.h
 +++ b/Telegram/SourceFiles/history/view/media/history_view_custom_emoji.h
-@@ -48,7 +48,7 @@ public:
- 		Painter &p,
+@@ -50,7 +50,7 @@ public:
+ 		QPainter &p,
  		const PaintContext &context,
  		const QRect &r) override;
 -	ClickHandlerPtr link() override;
@@ -173,7 +173,7 @@ index 0764be47f9ca9639a5ac881e4fb94733c1a17c8c..f4c61cdb64817f834bb275d88ccfd10a
  
  	bool alwaysShowOutTimestamp() override;
  	bool hasTextForCopy() const override {
-@@ -86,15 +86,11 @@ private:
+@@ -88,15 +88,11 @@ private:
  	[[nodiscard]] std::unique_ptr<Sticker> createStickerPart(
  		not_null<DocumentData*> document) const;
  
@@ -191,10 +191,10 @@ index 0764be47f9ca9639a5ac881e4fb94733c1a17c8c..f4c61cdb64817f834bb275d88ccfd10a
  	bool _hasHeavyPart = false;
  	bool _resolving = false;
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp b/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp
-index df05895a25f5c2eb4188f8499be2794cd74b6da1..75e145866e8215e05a1df94b16024d4c78ba675c 100644
+index 7135f26b96e43fc915ece2ec4a538faacd0fec60..bca2abe79e94a5ea36c099af4a4c2a0990007d6a 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp
-@@ -608,9 +608,13 @@ TextState UnwrappedMedia::textState(QPoint point, StateRequest request) const {
+@@ -626,9 +626,13 @@ TextState UnwrappedMedia::textState(QPoint point, StateRequest request) const {
  
  	// Link of content can be nullptr (e.g. sticker without stickerpack).
  	// So we have to process it to avoid overriding the previous result.
@@ -212,10 +212,10 @@ index df05895a25f5c2eb4188f8499be2794cd74b6da1..75e145866e8215e05a1df94b16024d4c
  	return result;
  }
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.h b/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.h
-index 9ba434990df444927e1b6acb06e8679c4f4a20a1..473ea5e15af726188f5fe05e59ab5532cabc00d5 100644
+index d3511319f180f67ae63f7ec787e12e9dec73e5cc..7011b9557cd9a1cce7578ca76d68f26a4958a9a9 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.h
 +++ b/Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.h
-@@ -36,6 +36,9 @@ public:
+@@ -38,6 +38,9 @@ public:
  		[[nodiscard]] virtual ClickHandlerPtr link() {
  			return nullptr;
  		}
@@ -226,7 +226,7 @@ index 9ba434990df444927e1b6acb06e8679c4f4a20a1..473ea5e15af726188f5fe05e59ab5532
  		[[nodiscard]] virtual DocumentData *document() {
  			return nullptr;
 diff --git a/Telegram/SourceFiles/iv/markdown/iv_markdown_article.cpp b/Telegram/SourceFiles/iv/markdown/iv_markdown_article.cpp
-index 6997b8e42f64593d216ad4acdfa8ed2d18ab6c6a..992b3aa39ef9e3822c4b65bfe740388b9a89b8a5 100644
+index 6d2ebed89617021fe29cf9cc8874b8b4ee877efc..adc6c3af7d9c8a4b31a2efefa71f0acd53afda6a 100644
 --- a/Telegram/SourceFiles/iv/markdown/iv_markdown_article.cpp
 +++ b/Telegram/SourceFiles/iv/markdown/iv_markdown_article.cpp
 @@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -237,7 +237,7 @@ index 6997b8e42f64593d216ad4acdfa8ed2d18ab6c6a..992b3aa39ef9e3822c4b65bfe740388b
  #include "ui/style/style_core_color.h"
  #include "ui/style/style_core_scale.h"
  #include "ui/text/text_extended_data.h"
-@@ -4704,6 +4705,14 @@ MarkdownArticleHitTestResult MarkdownArticle::Impl::hitTest(
+@@ -4703,6 +4704,14 @@ MarkdownArticleHitTestResult MarkdownArticle::Impl::hitTest(
  		QPoint point,
  		Ui::Text::StateRequest::Flags flags) const {
  	auto result = hitTestSegments(point, flags);

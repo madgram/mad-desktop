@@ -17,10 +17,10 @@ Subject: [PATCH] feat: make the title bar label a live template
  create mode 100644 Telegram/SourceFiles/tele/tele_title.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 666d1eda52278952124c1ee5dcd2bd835dbb3113..9df7c43cca8ff9da88bb6ab74ae23d0dc8a88905 100644
+index 898823b7521783bc40e9ce9b0d6b7f9557829272..56519516a653ee146fa4e99b7a5ea8553f73158d 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2915,6 +2915,8 @@ PRIVATE
+@@ -3007,6 +3007,8 @@ PRIVATE
      tele/tele_options.h
      tele/tele_shortcuts.cpp
      tele/tele_shortcuts.h
@@ -575,10 +575,10 @@ index 0000000000000000000000000000000000000000..25c22f248e76c7f9b9853cc3a4841938
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/ui/controls/title_sub_widget.cpp b/Telegram/SourceFiles/ui/controls/title_sub_widget.cpp
-index f469c8cda38471623fb6b02ef4e65976373424f0..c5365571e3ab23a66bbfb46a09d5a52f35108cce 100644
+index dad984ae10d159731cfeb2a758cf1d8db57d0751..4a69c3309f39882b1d7eeb6bf13b893af2955b14 100644
 --- a/Telegram/SourceFiles/ui/controls/title_sub_widget.cpp
 +++ b/Telegram/SourceFiles/ui/controls/title_sub_widget.cpp
-@@ -57,6 +57,7 @@ not_null<RpWidget*> CreateTitleSubWidget(
+@@ -59,6 +59,7 @@ not_null<RpWidget*> CreateTitleSubWidget(
  			? (size.width() + right.width() - width - 2 * skip)
  			: (size.width() - width) / 2;
  		result->setGeometry(x, top, width, height);
@@ -587,10 +587,10 @@ index f469c8cda38471623fb6b02ef4e65976373424f0..c5365571e3ab23a66bbfb46a09d5a52f
  
  	rpl::merge(
 diff --git a/Telegram/SourceFiles/window/main_window.cpp b/Telegram/SourceFiles/window/main_window.cpp
-index 629a992e2d66f7dfcd32c409778679af729be8f0..b515e40863712f63f151c75564516da98b04025b 100644
+index 764df3c7aaa7da0afcc90167edee76698ed3eeee..94007b1324aeb57f439a9e183025d1647ffe9a67 100644
 --- a/Telegram/SourceFiles/window/main_window.cpp
 +++ b/Telegram/SourceFiles/window/main_window.cpp
-@@ -30,7 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -29,7 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "platform/platform_specific.h"
  #include "platform/platform_window_title.h"
  #include "storage/localstorage.h"
@@ -599,7 +599,7 @@ index 629a992e2d66f7dfcd32c409778679af729be8f0..b515e40863712f63f151c75564516da9
  #include "tray.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/title_sub_widget.h"
-@@ -738,7 +738,13 @@ void MainWindow::setupCanaryTitleLabel() {
+@@ -742,7 +742,13 @@ void MainWindow::setupCanaryTitleLabel() {
  	const auto label = Ui::CreateTitleSubWidget(
  		title,
  		st::titleSubWidgetStyle,
@@ -614,7 +614,7 @@ index 629a992e2d66f7dfcd32c409778679af729be8f0..b515e40863712f63f151c75564516da9
  		layout->value(
  		) | rpl::map([](const Ui::Platform::TitleLayout &layout) {
  			return layout.onLeft() ? style::al_right : style::al_left;
-@@ -754,8 +760,9 @@ void MainWindow::setupCanaryTitleLabel() {
+@@ -758,8 +764,9 @@ void MainWindow::setupCanaryTitleLabel() {
  
  QString MainWindow::nativeTitleSuffix() const {
  	const auto title = titleWidget();

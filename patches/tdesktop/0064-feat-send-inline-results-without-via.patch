@@ -20,10 +20,10 @@ Subject: [PATCH] feat: send inline results without via
  create mode 100644 Telegram/SourceFiles/tele/tele_inline_via.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f42eed72f686da89dcb8c65f2e4f34fb97c6a8a4..f4dedaf1ac0b88c917cdddea9332fd3527282f43 100644
+index 9fc25602714b3456a231c49b0c9f43eda35d1683..31fc47b4c0d7eb543736282ae4c5287f2eb10934 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2945,6 +2945,8 @@ PRIVATE
+@@ -3037,6 +3037,8 @@ PRIVATE
      tele/tele_ghost.h
      tele/tele_ignored.cpp
      tele/tele_ignored.h
@@ -33,10 +33,10 @@ index f42eed72f686da89dcb8c65f2e4f34fb97c6a8a4..f4dedaf1ac0b88c917cdddea9332fd35
      tele/tele_lowercase.h
      tele/tele_menu_order.cpp
 diff --git a/Telegram/SourceFiles/api/api_sending.cpp b/Telegram/SourceFiles/api/api_sending.cpp
-index b1bb6ab0faf56e87670f198b0a5dca7cfd053bb3..3a88f6b6d49707f92b15abba266e9c17934d24dc 100644
+index 8d2c0e0f8e3d4761b923db656bf76c7477f37b6e..55681cced795d6d06201fb7d724935a483d8f80c 100644
 --- a/Telegram/SourceFiles/api/api_sending.cpp
 +++ b/Telegram/SourceFiles/api/api_sending.cpp
-@@ -969,6 +969,10 @@ void SendLocation(SendAction action, float64 lat, float64 lon) {
+@@ -1017,6 +1017,10 @@ void SendLocation(SendAction action, float64 lat, float64 lon) {
  				MTPint()))); // accuracy_radius
  }
  
@@ -48,10 +48,10 @@ index b1bb6ab0faf56e87670f198b0a5dca7cfd053bb3..3a88f6b6d49707f92b15abba266e9c17
  		const SendAction &action,
  		not_null<PeerData*> peer,
 diff --git a/Telegram/SourceFiles/api/api_sending.h b/Telegram/SourceFiles/api/api_sending.h
-index b6f3c51fc2229eda6eb7d5ff5a19d73fe65ddd4b..0ad2d6e13e0183efb8a6087c2ba0617e749d4724 100644
+index f51311dcfcdf9dca600bc8b7cb7fefb2e1a80e6f..194b97b1be7253b5fcf9b520e5c0531e07600e6a 100644
 --- a/Telegram/SourceFiles/api/api_sending.h
 +++ b/Telegram/SourceFiles/api/api_sending.h
-@@ -53,6 +53,8 @@ bool SendDice(MessageToSend &message);
+@@ -61,6 +61,8 @@ bool SendDice(MessageToSend &message);
  // map thumbnail in messages history without access hash.
  void SendLocation(SendAction action, float64 lat, float64 lon);
  
@@ -61,10 +61,10 @@ index b6f3c51fc2229eda6eb7d5ff5a19d73fe65ddd4b..0ad2d6e13e0183efb8a6087c2ba0617e
  	const SendAction &action,
  	not_null<PeerData*> peer,
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index d8c3300b3787c7bfb1b998407e1cc2cc687548c0..41041274ec89f1322b2026aaf47671a2ed3822d8 100644
+index d2acc7f77c58037ff86123338243a7f147c1a24f..d9ff4e6df936688911fe66087c03beee47e624c7 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_helper.h"
  #include "tele/tele_calcmula.h"
  #include "tele/tele_ghost.h"
@@ -72,7 +72,7 @@ index d8c3300b3787c7bfb1b998407e1cc2cc687548c0..41041274ec89f1322b2026aaf47671a2
  #include "tele/tele_links.h"
  #include "tele/tele_secret_media.h"
  #include "tgw/tgw_storage.h"
-@@ -5347,6 +5348,9 @@ void ApiWrap::sendInlineResult(
+@@ -5552,6 +5553,9 @@ void ApiWrap::sendInlineResult(
  		Fn<void(bool)> done) {
  	StripEphemeralReply(_session, action.replyTo);
  	Tele::ApplyGhostSchedule(action);

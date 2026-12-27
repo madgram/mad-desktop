@@ -30,7 +30,7 @@ index f971a5729e25446fd710dcd5931920a7c0d04220..fee70b1cd5f8994734ee6bfc6a171281
  		builder,
  		::Tele::kOptionSecretChats,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 22599a2a6d493a56900aa1a359ca53f6a049e1b5..33b3da5609085e6a7340300fc2cc72ec474f0e8e 100644
+index 11c0a011a3d9d43bc9a5a16af30b3162610775f9..aa75337f35e73b0f440602175d55f8ae2ebf1012 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -39,6 +39,7 @@ const char kOptionSmallWindow[] = "tele-small-window";
@@ -54,7 +54,7 @@ index 22599a2a6d493a56900aa1a359ca53f6a049e1b5..33b3da5609085e6a7340300fc2cc72ec
  base::options::toggle SecretChatsOption({
  	.id = kOptionSecretChats,
  	.name = "Secret chats β",
-@@ -1956,6 +1963,10 @@ rpl::producer<bool> WalletRotateValue() {
+@@ -1955,6 +1962,10 @@ rpl::producer<bool> WalletRotateValue() {
  	});
  }
  
@@ -98,10 +98,10 @@ index 49e9225f234652722653e33d635b996cbf9322f3..ff213c1fcceb8fd43494585160a33767
  		Toggle(kOptionHideSponsored),
  		Toggle(kOptionHideProxySponsor),
 diff --git a/Telegram/SourceFiles/wallet/wallet_comment.cpp b/Telegram/SourceFiles/wallet/wallet_comment.cpp
-index 52dfd1a3665985a4a00cb515da04aafdb5f48cbb..349e4d9b8feb36e7a64f61a982dc1ea360cd2e8c 100644
+index 3cc60dffce7f64d68081af908a3f8f01e3897ebf..7d8d4e4c848d7cc76e4aec34a450936e466eb98d 100644
 --- a/Telegram/SourceFiles/wallet/wallet_comment.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_comment.cpp
-@@ -176,7 +176,8 @@ void TransferComment::activateAttempt(
+@@ -175,7 +175,8 @@ void TransferComment::activateAttempt(
  		// A different wallet parked on this device blocks the scope, not
  		// the comment: the conflict box resolves it, and the same click
  		// then continues into the restore or import the comment needs.
@@ -111,7 +111,7 @@ index 52dfd1a3665985a4a00cb515da04aafdb5f48cbb..349e4d9b8feb36e7a64f61a982dc1ea3
  			ShowWalletConflict(show, [=] {
  				if (weak) {
  					weak->activateAttempt(show);
-@@ -296,7 +297,8 @@ void TransferComment::resolveWallet(std::shared_ptr<Main::SessionShow> show) {
+@@ -295,7 +296,8 @@ void TransferComment::resolveWallet(std::shared_ptr<Main::SessionShow> show) {
  			if (show->valid()) {
  				show->showToast(tr::lng_wallet_comment_key_mismatch(tr::now));
  			}
@@ -122,7 +122,7 @@ index 52dfd1a3665985a4a00cb515da04aafdb5f48cbb..349e4d9b8feb36e7a64f61a982dc1ea3
  			// for, and no wait can clear it. The press goes back there once,
  			// and ends if the box is dismissed without switching: nothing
 diff --git a/Telegram/SourceFiles/wallet/wallet_content.cpp b/Telegram/SourceFiles/wallet/wallet_content.cpp
-index 5765c57ed7812fb74363fd0ead74faf6b53fff9e..e231a8209821f3dd60faea8d761acd673f06dda6 100644
+index 00f266dd09fad1fd642f82540c4a3b540c186611..8928249f4a1d5b679dda349e6293c63f58152f43 100644
 --- a/Telegram/SourceFiles/wallet/wallet_content.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_content.cpp
 @@ -11024,7 +11024,7 @@ void RunKeyRequiringAction(
@@ -149,17 +149,17 @@ index 5765c57ed7812fb74363fd0ead74faf6b53fff9e..e231a8209821f3dd60faea8d761acd67
  			st::boxLabel),
  		st::boxRowPadding);
  
-@@ -13356,7 +13362,7 @@ void WalletConflictBox(
- 			const auto switchNow = content->add(
- 				object_ptr<Ui::RoundButton>(
- 					content,
--					tr::lng_wallet_conflict_switch(),
-+					rpl::single(Tele::Lower(u"Remove from this device"_q)),
- 					st::attentionBoxButton),
- 				st::boxRowPadding,
- 				style::al_justify);
+@@ -13348,7 +13354,7 @@ void WalletConflictBox(
+ 				WalletRevealFlow(show, key);
+ 			});
+ 			const auto switchNow = actions.add(
+-				tr::lng_wallet_conflict_switch(),
++				rpl::single(Tele::Lower(u"Remove from this device"_q)),
+ 				st::attentionBoxButton);
+ 			switchNow->setClickedCallback([=] {
+ 				if (state->busy) {
 diff --git a/Telegram/SourceFiles/wallet/wallet_session.cpp b/Telegram/SourceFiles/wallet/wallet_session.cpp
-index 00a646a819e47e83a926ec741013037bfc4381f2..0a23a99e122faf7956679a16d1b531eb1a382c3b 100644
+index e6e90b04fa5cb5d205c73d63099401a0ce4eedfc..428395b62741e026ca7bb7f8a77bae4066ccf88f 100644
 --- a/Telegram/SourceFiles/wallet/wallet_session.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_session.cpp
 @@ -571,6 +571,18 @@ struct MergedHead {

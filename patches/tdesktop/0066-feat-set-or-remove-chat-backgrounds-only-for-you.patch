@@ -21,10 +21,10 @@ Subject: [PATCH] feat: set or remove chat backgrounds only for you
  create mode 100644 Telegram/SourceFiles/tele/tele_chat_backgrounds.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f4dedaf1ac0b88c917cdddea9332fd3527282f43..106c0fc814b168e36fc81c68409d879aab62e8ee 100644
+index 31fc47b4c0d7eb543736282ae4c5287f2eb10934..e5e828c6a780337bcf14e4ef256dd41a24ab7a01 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2925,6 +2925,8 @@ PRIVATE
+@@ -3017,6 +3017,8 @@ PRIVATE
      tele/tele_calls.h
      tele/tele_changelog.cpp
      tele/tele_changelog.h
@@ -115,10 +115,10 @@ index 8aa63ff9164ab80b4afda7d2efbd843e3638fe54..6b442d4d255958ce525c79f2f5701eaf
  
  };
 diff --git a/Telegram/SourceFiles/boxes/background_preview_box.cpp b/Telegram/SourceFiles/boxes/background_preview_box.cpp
-index 4f843fc025ebb88f07b3ba0c0a6402237bc14406..0816eeeee08e20f8d9ecb67f1bba54a5daa60f75 100644
+index 4461bef09836e63facfb952d2673d960ac89b91b..4574b157309626406f28201616c369bc1bd6aaec 100644
 --- a/Telegram/SourceFiles/boxes/background_preview_box.cpp
 +++ b/Telegram/SourceFiles/boxes/background_preview_box.cpp
-@@ -192,6 +192,7 @@ BackgroundPreviewBox::BackgroundPreviewBox(
+@@ -190,6 +190,7 @@ BackgroundPreviewBox::BackgroundPreviewBox(
  , _controller(controller)
  , _forPeer(args.forPeer)
  , _fromMessageId(args.fromMessageId)
@@ -126,7 +126,7 @@ index 4f843fc025ebb88f07b3ba0c0a6402237bc14406..0816eeeee08e20f8d9ecb67f1bba54a5
  , _chatStyle(std::make_unique<Ui::ChatStyle>(
  	controller->session().colorIndicesValue()))
  , _serviceHistory(_controller->session().data().history(
-@@ -219,7 +220,7 @@ BackgroundPreviewBox::BackgroundPreviewBox(
+@@ -217,7 +218,7 @@ BackgroundPreviewBox::BackgroundPreviewBox(
  , _appNightMode(Window::Theme::IsNightModeValue())
  , _boxDarkMode(_appNightMode.current())
  , _dimmingIntensity(std::clamp(_paper.patternIntensity(), 0, 100))
@@ -135,7 +135,7 @@ index 4f843fc025ebb88f07b3ba0c0a6402237bc14406..0816eeeee08e20f8d9ecb67f1bba54a5
  	&& (_paper.document() || _paper.localThumbnail())
  	&& !_paper.isPattern()) {
  	if (_media) {
-@@ -577,7 +578,11 @@ void BackgroundPreviewBox::recreateBlurCheckbox() {
+@@ -575,7 +576,11 @@ void BackgroundPreviewBox::recreateBlurCheckbox() {
  }
  
  void BackgroundPreviewBox::apply() {
@@ -149,10 +149,10 @@ index 4f843fc025ebb88f07b3ba0c0a6402237bc14406..0816eeeee08e20f8d9ecb67f1bba54a5
  	} else {
  		applyForEveryone();
 diff --git a/Telegram/SourceFiles/boxes/background_preview_box.h b/Telegram/SourceFiles/boxes/background_preview_box.h
-index e3a73cc7e42c67a76350fc968ee8339588bd248e..7af3dfdca72f61124a727520a4368b46c30c4637 100644
+index f9576900b39a68a810ffc20e8d9e9ed888e89d24..8ca7880a9be782f898f30d856014bc82ac17e4d9 100644
 --- a/Telegram/SourceFiles/boxes/background_preview_box.h
 +++ b/Telegram/SourceFiles/boxes/background_preview_box.h
-@@ -36,6 +36,7 @@ class FadeWrap;
+@@ -38,6 +38,7 @@ class FadeWrap;
  struct BackgroundPreviewArgs {
  	PeerData *forPeer = nullptr;
  	FullMsgId fromMessageId;
@@ -160,7 +160,7 @@ index e3a73cc7e42c67a76350fc968ee8339588bd248e..7af3dfdca72f61124a727520a4368b46
  };
  
  class BackgroundPreviewBox
-@@ -107,6 +108,7 @@ private:
+@@ -109,6 +110,7 @@ private:
  	PeerData * const _forPeer = nullptr;
  	bool _forPeerLevelCheck = false;
  	FullMsgId _fromMessageId;
@@ -969,10 +969,10 @@ index 56be81723c6c6d849488f2bbc6b98716bcf5db7d..33f64472daac36649ac304d2bb8011a7
  
  } // namespace Tele
 diff --git a/Telegram/SourceFiles/window/section_widget.cpp b/Telegram/SourceFiles/window/section_widget.cpp
-index b5c544e2c50a05ef56286b307da25ceccf456eb6..0af58abe6a50852f4767c6bd3bb3c8a43ca9b563 100644
+index 3cccbad4bd0e81f3749f87f4c2e558ac8d58b03a..543f01a6b88e1ff2f8b3330805c5c19629b08326 100644
 --- a/Telegram/SourceFiles/window/section_widget.cpp
 +++ b/Telegram/SourceFiles/window/section_widget.cpp
-@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "mainwindow.h"
  #include "menu/menu_send.h"
  #include "settings/sections/settings_premium.h"
@@ -980,7 +980,7 @@ index b5c544e2c50a05ef56286b307da25ceccf456eb6..0af58abe6a50852f4767c6bd3bb3c8a4
  #include "ui/chat/chat_theme.h"
  #include "ui/text/text_custom_emoji.h"
  #include "ui/toast/toast.h"
-@@ -604,7 +605,7 @@ auto ChatThemeValueFromPeer(
+@@ -603,7 +604,7 @@ auto ChatThemeValueFromPeer(
  	) | rpl::distinct_until_changed();
  
  	return rpl::combine(
@@ -990,10 +990,10 @@ index b5c544e2c50a05ef56286b307da25ceccf456eb6..0af58abe6a50852f4767c6bd3bb3c8a4
  	) | rpl::map([=](
  			std::shared_ptr<Ui::ChatTheme> &&cloud,
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index f9385d421d15d4db13f3b4c76ba6448a985eae37..ed917d41e2c9ce118cfe53f1e284c4fd02a3d512 100644
+index cad4d60824479094f5e78b216aac33b22e476197..282388c09cf8de6496bc170a8a726912dc38f678 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -107,6 +107,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_common.h"
  #include "support/support_helper.h"
@@ -1001,7 +1001,7 @@ index f9385d421d15d4db13f3b4c76ba6448a985eae37..ed917d41e2c9ce118cfe53f1e284c4fd
  #include "tele/tele_deleted_section.h"
  #include "tele/tele_ghost.h"
  #include "tele/tele_ignored.h"
-@@ -2016,6 +2017,7 @@ void Filler::fillHistoryActions() {
+@@ -2024,6 +2025,7 @@ void Filler::fillHistoryActions() {
  	addCreatePoll();
  	addCreateTodoList();
  	addThemeEdit();
@@ -1009,7 +1009,7 @@ index f9385d421d15d4db13f3b4c76ba6448a985eae37..ed917d41e2c9ce118cfe53f1e284c4fd
  	addToggleNoForwards();
  	addViewDiscussion();
  	addDirectMessages();
-@@ -2065,6 +2067,7 @@ void Filler::fillRepliesActions() {
+@@ -2073,6 +2075,7 @@ void Filler::fillRepliesActions() {
  		addInfo();
  		Tele::AddJumpToFirstAction(_controller, _topic, _addAction);
  		addManageTopic();

@@ -17,10 +17,10 @@ Subject: [PATCH] feat: classic text padding in bubbles
  create mode 100644 Telegram/SourceFiles/tele/tele_bubble_padding.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b76e27a9f8a46cf4424392714725d60e5719806d..acf79d00928c193c3aea3813e1d490d6322cf9a9 100644
+index cf66829f731cbde5ff863825a65941c239b881b9..ec72ebe0d47d59fd5ed8a8e7e606bf07e73d1371 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2929,6 +2929,8 @@ PRIVATE
+@@ -3021,6 +3021,8 @@ PRIVATE
      tele/tele_build.h
      tele/tele_bubble_badges.cpp
      tele/tele_bubble_badges.h
@@ -30,7 +30,7 @@ index b76e27a9f8a46cf4424392714725d60e5719806d..acf79d00928c193c3aea3813e1d490d6
      tele/tele_button_payload.h
      tele/tele_calcmula.cpp
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index 249b561fef06ea456f4c7137177d2604d13c75d0..19fed074ce6c8e25f840f8389a71e9fdfa14cbb6 100644
+index 06b9f5f322b69dacb39d7c521fe77b7e89609fff..b5cc8f04f8d8e625d980d6cf818d54fe2462f456 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
 @@ -118,6 +118,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -41,7 +41,7 @@ index 249b561fef06ea456f4c7137177d2604d13c75d0..19fed074ce6c8e25f840f8389a71e9fd
  #include "tele/tele_freeze_watchdog.h"
  #include "tele/tele_start_menu.h"
  
-@@ -364,6 +365,7 @@ void Application::run() {
+@@ -366,6 +367,7 @@ void Application::run() {
  	QCoreApplication::instance()->installTranslator(_translator.get());
  
  	style::StartManager(cScale());
@@ -111,7 +111,7 @@ index 0000000000000000000000000000000000000000..76ed0735ba7df53bc5a387882735e6dc
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 5ffbddd1a40d77dd5a571f7195da263215624aaf..d3747418f43699162d3aa53e3f0c351dd959acf3 100644
+index 3480f927b358f1a3f74b245761daaa9913792ff1..8778b06347de2ca2cc96ea8e491fe7daae37f7e3 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -107,6 +107,7 @@ const char kOptionSavedHistoryPeriod[] = "tele-saved-history-period";
@@ -136,7 +136,7 @@ index 5ffbddd1a40d77dd5a571f7195da263215624aaf..d3747418f43699162d3aa53e3f0c351d
  base::options::toggle NoEmojiOutlineOption({
  	.id = kOptionNoEmojiOutline,
  	.name = "No outline on large emoji",
-@@ -2479,6 +2487,10 @@ rpl::producer<> HideBubbleTailsChanges() {
+@@ -2478,6 +2486,10 @@ rpl::producer<> HideBubbleTailsChanges() {
  	return HideBubbleTailsOption.changes() | rpl::to_empty;
  }
  

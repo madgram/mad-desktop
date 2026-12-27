@@ -18,10 +18,10 @@ Subject: [PATCH] feat: inline calcmula results after =
  create mode 100644 Telegram/SourceFiles/tele/tele_calcmula_inline.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 31dda90c94393ee02cfd5afc34585fb69525454f..df586b4abc42cc826225e0f4188c9496c4b1a7ba 100644
+index 3b3668bb3f670d50cddbbe875d23fbf059b7d91e..602bcc6bc4b1fe1f057eacab20465595840705ae 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2931,6 +2931,8 @@ PRIVATE
+@@ -3023,6 +3023,8 @@ PRIVATE
      tele/tele_button_payload.h
      tele/tele_calcmula.cpp
      tele/tele_calcmula.h
@@ -31,10 +31,10 @@ index 31dda90c94393ee02cfd5afc34585fb69525454f..df586b4abc42cc826225e0f4188c9496
      tele/tele_calcmula_preview.h
      tele/tele_calls.cpp
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 73b2084591d60585a7de806502dea1968ef6f780..05e3bece22d491dc0812ed3cb4b2fccf8780ef58 100644
+index 970abbc923642ce486238174cbe663b91bf269a7..9232d3e450b9b7f88ab50dcd9c603d2708968152 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -172,6 +172,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -177,6 +177,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "support/support_helper.h"
  #include "support/support_preload.h"
  #include "tele/tele_audio_voice.h"
@@ -42,7 +42,7 @@ index 73b2084591d60585a7de806502dea1968ef6f780..05e3bece22d491dc0812ed3cb4b2fccf
  #include "tele/tele_calcmula_preview.h"
  #include "tele/tele_calls.h"
  #include "tele/tele_confirm_send.h"
-@@ -579,6 +580,12 @@ HistoryWidget::HistoryWidget(
+@@ -596,6 +597,12 @@ HistoryWidget::HistoryWidget(
  		},
  		.send = [=] { sendWithModifiers(Qt::KeyboardModifiers()); },
  	});
@@ -56,10 +56,10 @@ index 73b2084591d60585a7de806502dea1968ef6f780..05e3bece22d491dc0812ed3cb4b2fccf
  		_field.data(),
  		[=] { return _isInlineBot; },
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 1843f6e5d63b0d4a6ed589feeac8847e36240d28..4e51640dc2b7888d3ef346ac4fe7bfc4525340ea 100644
+index 95730304a1444a8b6abaa9302481e8ab8ab326b4..70a49ad4a34344c85c0b6ce30dcc5313a2d096cc 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "support/support_common.h"
  #include "tele/tele_calcmula_preview.h"
@@ -67,7 +67,7 @@ index 1843f6e5d63b0d4a6ed589feeac8847e36240d28..4e51640dc2b7888d3ef346ac4fe7bfc4
  #include "tele/tele_link_previews.h"
  #include "tele/tele_translate_out.h"
  #include "tele/tele_deleted_reply.h"
-@@ -3449,6 +3450,12 @@ void ComposeControls::initField() {
+@@ -3610,6 +3611,12 @@ void ComposeControls::initField() {
  		},
  		.send = [=] { _fieldSubmits.fire({}); },
  	});
@@ -523,7 +523,7 @@ index 0000000000000000000000000000000000000000..79b6835cfdf16b31cde67f0e2ffb01f1
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index ea34a244c8359f7475e59f16a92a8bb538038097..dddc2f71b76c5f8ddeda42488c0c885bb489775f 100644
+index 0f2e4819c2821adfd221d4f6a145eaa8b3779abd..637ae107e72a318c3e2f6496f40891f8d06cdfad 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -94,6 +94,7 @@ const char kOptionViewAsTl[] = "tele-view-as-tl";
@@ -548,7 +548,7 @@ index ea34a244c8359f7475e59f16a92a8bb538038097..dddc2f71b76c5f8ddeda42488c0c885b
  base::options::toggle TranslateOutOption({
  	.id = kOptionTranslateOut,
  	.name = "Translate before sending",
-@@ -1855,6 +1863,10 @@ bool CalcmulaPreview() {
+@@ -1854,6 +1862,10 @@ bool CalcmulaPreview() {
  	return CalcmulaPreviewOption.value();
  }
  

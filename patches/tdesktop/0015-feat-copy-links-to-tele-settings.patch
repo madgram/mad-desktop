@@ -4,23 +4,26 @@ Date: Sun, 27 Sep 2026 02:08:29 +0300
 Subject: [PATCH] feat: copy links to tele settings
 
 ---
- .../core/deep_links/deep_links_settings.cpp   |  6 ++
+ .../core/deep_links/deep_links_settings.cpp   |  9 ++
  .../SourceFiles/settings/settings_tele.cpp    | 83 ++++++++++++++++---
- 2 files changed, 77 insertions(+), 12 deletions(-)
+ 2 files changed, 80 insertions(+), 12 deletions(-)
 
 diff --git a/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp b/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp
-index 6750b8405e629f3a3b153c60ef0906d5dc193a9c..984cdca411717e811df71c91d36f9efa4006f4f1 100644
+index eaa59fbf12232d7724674ca7a43be25d2623c3ee..909b1d45c9a6a2a7ab32b6c3c3bad2cc1595cc9f 100644
 --- a/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp
 +++ b/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp
-@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "settings/settings_power_saving.h"
- #include "settings/settings_search.h"
- #include "settings/settings_experimental.h"
+@@ -57,6 +57,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_notifications.h"
+ #include "settings/sections/settings_notifications_type.h"
+ #include "settings/sections/settings_passkeys.h"
++#include "settings/settings_power_saving.h"
++#include "settings/settings_search.h"
++#include "settings/settings_experimental.h"
 +#include "settings/settings_tele.h"
  #include "settings/sections/settings_premium.h"
- #include "ui/power_saving.h"
  #include "settings/sections/settings_privacy_security.h"
-@@ -554,6 +555,11 @@ void RegisterSettingsHandlers(Router &router) {
+ #include "settings/sections/settings_shortcuts.h"
+@@ -579,6 +583,11 @@ void RegisterSettingsHandlers(Router &router) {
  		.action = CodeBlock{ showExperimental },
  	});
  

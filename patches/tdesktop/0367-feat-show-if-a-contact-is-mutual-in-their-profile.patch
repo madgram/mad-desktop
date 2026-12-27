@@ -18,10 +18,10 @@ Subject: [PATCH] feat: show if a contact is mutual in their profile
  create mode 100644 Telegram/SourceFiles/tele/tele_mutual_contact.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 0444b8051ca73e1d43d973f3b2d63aa662723961..0f2365ae4e04d5a4c4e4449824ad65dd485b9c69 100644
+index ec2852fcbd5f9c89de0ac60bdc868f7c27bd5df3..463f64c55f77a26de434d2a4576e875a44eca3e5 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3297,6 +3297,8 @@ PRIVATE
+@@ -3389,6 +3389,8 @@ PRIVATE
      tele/tele_mtp_log.h
      tele/tele_mute.cpp
      tele/tele_mute.h
@@ -46,7 +46,7 @@ index f9efdc70dbe0eb449db8b20ba043db2f597fdb9d..40b66a9d9acc63fb9a85d0998841a903
    "Chats you're not in show when they were created.": "Для чатов, где тебя нет, показывается дата создания.",
    "You joined": "Вы вступили",
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index f7fa4fa5c763041e822bf5f9ac7e34907fde0aa8..f49daa071c3c2b34a648486606f999dfc856ac05 100644
+index 5ff8112a98f5f692b83fd2e36028a8e2e3812ade..ca4aa5036f9c6a9ac831a2bc4781d2fc47f30aee 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 @@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -57,7 +57,7 @@ index f7fa4fa5c763041e822bf5f9ac7e34907fde0aa8..f49daa071c3c2b34a648486606f999df
  #include "tele/tele_birthdays.h"
  #include "tele/tele_chat_dates.h"
  #include "tele/tele_communities.h"
-@@ -1912,6 +1913,10 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1911,6 +1912,10 @@ BlockPart DetailsFiller::makeInfo() {
  			Tele::ChatDateLabel(_peer),
  			Tele::ChatDateTextValue(_peer),
  			QString());
@@ -136,7 +136,7 @@ index 0000000000000000000000000000000000000000..03c1a3b1502db88b1c08b6ca5e86ace0
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 19f2e22f164f68a763d02b8fd48d204ed5a0a738..93a9d9d667d1351aa4a22a4a21309131ef002cd0 100644
+index c015b861e35efb8aa84a82a7227497f426388b42..dc9217248f94875d9f6df53b1af585944fed177b 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -112,6 +112,7 @@ const char kOptionShowDc[] = "tele-show-dc";
@@ -159,7 +159,7 @@ index 19f2e22f164f68a763d02b8fd48d204ed5a0a738..93a9d9d667d1351aa4a22a4a21309131
  base::options::toggle MergeIdDcOption({
  	.id = kOptionMergeIdDc,
  	.name = "ID and DC in one row",
-@@ -2759,6 +2765,16 @@ bool MemberJoinDate() {
+@@ -2758,6 +2764,16 @@ bool MemberJoinDate() {
  	return MemberJoinDateOption.value();
  }
  

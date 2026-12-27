@@ -1,0 +1,1149 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 6 Dec 2026 05:30:07 +0300
+Subject: [PATCH] feat: scripting follows telegram 7.5
+
+---
+ Telegram/Resources/tele/scripting/runtime.js  |  46 +++++-
+ Telegram/SourceFiles/apiwrap.cpp              |   6 +-
+ .../tele/scripting/tele_script_hooks.cpp      | 139 ++++++++++++++++--
+ .../tele/scripting/tele_script_hooks.h        |  10 +-
+ .../tele/scripting/tele_script_icons.cpp      |  62 +++++++-
+ .../tele/scripting/tele_script_inline.cpp     |   3 +-
+ .../tele/scripting/tele_script_instance.cpp   |  61 +++++---
+ .../tele/scripting/tele_script_instance.h     |   3 +
+ .../tele/scripting/tele_script_menus.cpp      |  54 ++++++-
+ .../tele/scripting/tele_script_menus.h        |   9 +-
+ .../tele/scripting/tele_script_menus_ui.h     |   5 +
+ .../tele/scripting/tele_script_section.cpp    |   5 +-
+ .../tele/scripting/tele_script_section.h      |   5 +
+ .../tele/scripting/tele_script_tl.cpp         |  13 +-
+ .../tele/scripting/tele_script_tl.h           |   2 +
+ .../tele/scripting/tele_script_typings.cpp    |   7 +-
+ Telegram/SourceFiles/tele/tele_side_menu.cpp  |   2 +-
+ Telegram/SourceFiles/tele/tele_tray_menu.cpp  |  16 +-
+ .../SourceFiles/window/window_main_menu.cpp   |   4 +-
+ 19 files changed, 386 insertions(+), 66 deletions(-)
+
+diff --git a/Telegram/Resources/tele/scripting/runtime.js b/Telegram/Resources/tele/scripting/runtime.js
+index 2dc22439248cacde6a31ddfb28b90a6de6064255..515a9868d8e328ee2f6e341b31a612d2bfc15855 100644
+--- a/Telegram/Resources/tele/scripting/runtime.js
++++ b/Telegram/Resources/tele/scripting/runtime.js
+@@ -19,6 +19,9 @@
+ 		messageMediaWebPage: 'webpage',
+ 		messageMediaGame: 'game',
+ 		messageMediaPaidMedia: 'paidMedia',
++		messageMediaToDo: 'todo',
++		messageMediaVideoStream: 'videoStream',
++		messageMediaWidget: 'widget',
+ 	};
+ 	const TYPING = {
+ 		typing: { _: 'sendMessageTypingAction' },
+@@ -127,6 +130,39 @@
+ 
+ 	const seconds = (date) => ((date instanceof Date) ? Math.floor(date.getTime() / 1000) : date);
+ 
++	const richTextOf = (value) => {
++		switch (value?._) {
++		case undefined:
++			return '';
++		case 'textPlain':
++			return value.text;
++		case 'textConcat':
++			return value.texts.map(richTextOf).join('');
++		case 'textMath':
++			return value.source;
++		case 'textCustomEmoji':
++			return value.alt;
++		}
++		return richTextOf(value.text);
++	};
++
++	const richBlocksOf = (blocks) => (blocks ?? []).map((block) => {
++		switch (block._) {
++		case 'pageBlockMath':
++			return block.source;
++		case 'pageBlockCover':
++			return richBlocksOf([block.cover]);
++		case 'pageBlockList':
++		case 'pageBlockOrderedList':
++			return block.items.map((item) => (item.blocks ? richBlocksOf(item.blocks) : richTextOf(item.text))).join('\n');
++		case 'pageBlockTable':
++			return block.rows.map((row) => row.cells.map((cell) => richTextOf(cell.text)).join('\t')).join('\n');
++		case 'pageBlockDetails':
++			return [richTextOf(block.title), richBlocksOf(block.blocks)].filter(Boolean).join('\n');
++		}
++		return block.blocks ? richBlocksOf(block.blocks) : richTextOf(block.text ?? block.caption?.text);
++	}).filter(Boolean).join('\n');
++
+ 	class Message {
+ 		#tg;
+ 		#peers;
+@@ -149,7 +185,13 @@
+ 		get mentioned() { return this.raw.mentioned === true; }
+ 		get post() { return this.raw.post === true; }
+ 		get isPinned() { return this.raw.pinned === true; }
+-		get text() { return (this.raw._ === 'message') ? this.raw.message : ''; }
++		get text() {
++			if (this.raw._ !== 'message') {
++				return '';
++			}
++			return (this.raw.message || !this.raw.richMessage) ? this.raw.message : richBlocksOf(this.raw.richMessage.blocks);
++		}
++		get richMessage() { return this.raw.richMessage ?? null; }
+ 		get entities() { return (this.raw._ === 'message') ? (this.raw.entities ?? []) : []; }
+ 		get textWithEntities() { return { text: this.text, entities: this.entities }; }
+ 		get media() { return this.raw.media ?? null; }
+@@ -1207,7 +1249,7 @@
+ 					throw new TypeError('tg.interceptSendMessage(filter?, function)');
+ 				}
+ 				const kinds = (filter.kinds === 'all')
+-					? ['text', 'files', 'document', 'photo', 'forward', 'inline']
++					? ['text', 'files', 'document', 'photo', 'forward', 'inline', 'rich']
+ 					: [filter.kinds ?? 'text'].flat();
+ 				return given.listenSend((context) => (sendMatches(filter, context.message) ? middleware(context) : 'send'), kinds);
+ 			},
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 6856b4db9f4275a947ad167a86a2c0f2f10c9023..a229ee84c7f7892c8c430cf1677af7247491fc66 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -4257,7 +4257,8 @@ FullMsgId ApiWrap::forwardMessages(
+ 			_session,
+ 			draft,
+ 			action,
+-			successCallback)) {
++			successCallback,
++			sentCallback)) {
+ 		return {};
+ 	}
+ 	auto &histories = _session->data().histories();
+@@ -4983,6 +4984,9 @@ void ApiWrap::sendRichMessage(
+ 		ReopenRefused reopenRefused) {
+ 	Expects(item->history() == action.history);
+ 
++	if (Tele::Scripting::InterceptSendRich(item, richMessage, action)) {
++		return;
++	}
+ 	action.generateLocal = true;
+ 	sendAction(action);
+ 
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_hooks.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_hooks.cpp
+index 4c66a99f4a2da790a5c3026b2ce467892a0c8fda..22e31fc7f7868fd8e45a76c890982513739a5b68 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_hooks.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_hooks.cpp
+@@ -7,6 +7,7 @@
+ #include "ui/text/text_utilities.h"
+ #include "data/data_user.h"
+ #include "history/history_item.h"
++#include "history/history_item_helpers.h"
+ #include "window/window_controller.h"
+ #include "window/notifications_manager.h"
+ #include "data/data_thread.h"
+@@ -518,10 +519,16 @@ void Fetch(
+ 		const QString &etag,
+ 		qint64 limit,
+ 		Fn<void(ScriptDownload)> done) {
++	if (!AllowedScriptLink(url)) {
++		done({ .error = Tr(u"The link must use https."_q) });
++		return;
++	}
+ 	auto request = QNetworkRequest(url);
+ 	request.setAttribute(
+ 		QNetworkRequest::RedirectPolicyAttribute,
+-		QNetworkRequest::NoLessSafeRedirectPolicy);
++		(url.scheme().toLower() == u"https"_q)
++			? QNetworkRequest::NoLessSafeRedirectPolicy
++			: QNetworkRequest::SameOriginRedirectPolicy);
+ 	request.setTransferTimeout(std::chrono::milliseconds(kTransferTimeout));
+ 	if (!etag.isEmpty()) {
+ 		request.setRawHeader("If-None-Match", etag.toUtf8());
+@@ -683,8 +690,15 @@ void Updates::check(const QString &only, Fn<void(QString)> done) {
+ 		: MsgId();
+ }
+ 
++[[nodiscard]] bool ForcedSilent(
++		not_null<PeerData*> peer,
++		Api::SendOptions options) {
++	options.silent = false;
++	return ShouldSendSilent(peer, options);
++}
++
+ void ApplySend(Api::SendAction &action, const SendData &data, MsgId was) {
+-	action.options.silent = data.silent;
++	action.options.silent = data.silentOption;
+ 	action.options.scheduled = data.scheduled;
+ 	if (data.replyTo == was) {
+ 		return;
+@@ -817,7 +831,12 @@ public:
+ 	[[nodiscard]] bool interceptForward(
+ 		Data::ResolvedForwardDraft &draft,
+ 		const Api::SendAction &action,
+-		FnMut<void()> &done);
++		FnMut<void()> &done,
++		const Fn<void(const MessageIdsList&)> &sent);
++	[[nodiscard]] bool interceptSendRich(
++		not_null<HistoryItem*> item,
++		const MTPInputRichMessage &richMessage,
++		const Api::SendAction &action);
+ 	[[nodiscard]] std::vector<ScriptCommandRow> commands(
+ 			not_null<PeerData*> peer) const {
+ 		auto result = std::vector<ScriptCommandRow>();
+@@ -1335,7 +1354,8 @@ void Host::start(Entry &entry, bool interactive) {
+ 				entry.requested.join(u", "_q)));
+ 			if (!interactive) {
+ 				notify(id, Tr(u"Script %1 asks for more grants, "
+-					"review them in Settings > tele > Scripts."_q).arg(instance->name()));
++					"review them in Settings > tele > Scripts."_q
++				).arg(instance->name()));
+ 			}
+ 			return;
+ 		}
+@@ -1535,7 +1555,8 @@ void Host::failed(const QString &id) {
+ 		i->toasted = 0;
+ 		_grants.remove(id);
+ 		write();
+-		notify(id, Tr(u"Script %1 kept failing and was turned off."_q).arg(name));
++		notify(id, Tr(u"Script %1 kept failing and was turned off."_q
++		).arg(name));
+ 		_changes.fire({});
+ 	});
+ }
+@@ -2242,7 +2263,9 @@ bool Host::interceptSendMessage(
+ 			.peer = peer,
+ 			.replyTo = replyTo,
+ 			.scheduled = message.action.options.scheduled,
+-			.silent = message.action.options.silent.value_or(false),
++			.silent = ShouldSendSilent(peer, message.action.options),
++			.silentOption = message.action.options.silent,
++			.silentForced = ForcedSilent(peer, message.action.options),
+ 		},
+ 		.initialReplyTo = replyTo,
+ 		.replay = [=](const SendData &data) {
+@@ -2297,7 +2320,9 @@ bool Host::interceptSendFiles(
+ 			.peer = peer,
+ 			.replyTo = replyTo,
+ 			.scheduled = action.options.scheduled,
+-			.silent = action.options.silent.value_or(false),
++			.silent = ShouldSendSilent(peer, action.options),
++			.silentOption = action.options.silent,
++			.silentForced = ForcedSilent(peer, action.options),
+ 			.files = std::move(files),
+ 		},
+ 		.initialReplyTo = replyTo,
+@@ -2330,7 +2355,9 @@ bool Host::interceptSendExisting(
+ 			.peer = peer,
+ 			.replyTo = replyTo,
+ 			.scheduled = message.action.options.scheduled,
+-			.silent = message.action.options.silent.value_or(false),
++			.silent = ShouldSendSilent(peer, message.action.options),
++			.silentOption = message.action.options.silent,
++			.silentForced = ForcedSilent(peer, message.action.options),
+ 			.document = document,
+ 			.photo = photo,
+ 		},
+@@ -2373,7 +2400,9 @@ bool Host::interceptSendInline(
+ 			.peer = peer,
+ 			.replyTo = replyTo,
+ 			.scheduled = action.options.scheduled,
+-			.silent = action.options.silent.value_or(false),
++			.silent = ShouldSendSilent(peer, action.options),
++			.silentOption = action.options.silent,
++			.silentForced = ForcedSilent(peer, action.options),
+ 			.document = result->document(),
+ 			.inlineResult = InlineSendInfo{
+ 				.bot = bot->id,
+@@ -2406,7 +2435,8 @@ bool Host::interceptSendInline(
+ bool Host::interceptForward(
+ 		Data::ResolvedForwardDraft &draft,
+ 		const Api::SendAction &action,
+-		FnMut<void()> &done) {
++		FnMut<void()> &done,
++		const Fn<void(const MessageIdsList&)> &sent) {
+ 	const auto peer = action.history->peer;
+ 	if (draft.items.empty() || !holds(peer, u"forward"_q)) {
+ 		return false;
+@@ -2424,7 +2454,9 @@ bool Host::interceptForward(
+ 			.kind = u"forward"_q,
+ 			.peer = peer,
+ 			.scheduled = action.options.scheduled,
+-			.silent = action.options.silent.value_or(false),
++			.silent = ShouldSendSilent(peer, action.options),
++			.silentOption = action.options.silent,
++			.silentForced = ForcedSilent(peer, action.options),
+ 			.forwards = ids,
+ 		},
+ 		.replay = [=](const SendData &data) {
+@@ -2445,7 +2477,66 @@ bool Host::interceptForward(
+ 					.options = options,
+ 				},
+ 				copy,
+-				std::move(*callback));
++				std::move(*callback),
++				sent);
++		},
++	}));
++	return true;
++}
++
++bool Host::interceptSendRich(
++		not_null<HistoryItem*> item,
++		const MTPInputRichMessage &richMessage,
++		const Api::SendAction &action) {
++	const auto peer = action.history->peer;
++	if (!holds(peer, u"rich"_q)) {
++		return false;
++	}
++	auto rich = mtpBuffer();
++	richMessage.write(rich);
++	const auto &summary = item->originalText();
++	const auto replyTo = ReplyInChat(action, peer->id);
++	const auto id = item->fullId();
++	const auto session = _session;
++	hold(peer->id, std::make_shared<HeldSend>(HeldSend{
++		.data = SendData{
++			.kind = u"rich"_q,
++			.text = TextWithTags{
++				summary.text,
++				TextUtilities::ConvertEntitiesToTextTags(summary.entities),
++			},
++			.peer = peer,
++			.replyTo = replyTo,
++			.scheduled = action.options.scheduled,
++			.silent = ShouldSendSilent(peer, action.options),
++			.silentOption = action.options.silent,
++			.silentForced = ForcedSilent(peer, action.options),
++			.rich = std::move(rich),
++		},
++		.initialReplyTo = replyTo,
++		.replay = [=](const SendData &data) {
++			const auto item = session->data().message(id);
++			if (!item) {
++				return;
++			}
++			auto copy = action;
++			ApplySend(copy, data, replyTo);
++			if (data.scheduled == action.options.scheduled
++				&& data.replyTo == replyTo) {
++				session->api().sendRichMessage(item, richMessage, copy);
++				return;
++			}
++			const auto full = item->fullRichPage();
++			const auto page = full ? full : item->richPage();
++			item->destroy();
++			if (page) {
++				session->api().sendRichMessage(page, richMessage, copy);
++			}
++		},
++		.dropped = [=] {
++			if (const auto item = session->data().message(id)) {
++				item->destroy();
++			}
+ 		},
+ 	}));
+ 	return true;
+@@ -2674,9 +2765,18 @@ bool InterceptForward(
+ 		not_null<Main::Session*> session,
+ 		Data::ResolvedForwardDraft &draft,
+ 		const Api::SendAction &action,
+-		FnMut<void()> &done) {
++		FnMut<void()> &done,
++		const Fn<void(const MessageIdsList&)> &sent) {
+ 	const auto host = Host::Find(session);
+-	return host && host->interceptForward(draft, action, done);
++	return host && host->interceptForward(draft, action, done, sent);
++}
++
++bool InterceptSendRich(
++		not_null<HistoryItem*> item,
++		const MTPInputRichMessage &richMessage,
++		const Api::SendAction &action) {
++	const auto host = Host::Find(&item->history()->session());
++	return host && host->interceptSendRich(item, richMessage, action);
+ }
+ 
+ SendingFromScript::SendingFromScript() {
+@@ -2986,6 +3086,17 @@ bool NewerScriptVersion(const QString &current, const QString &candidate) {
+ 		: (candidate.trimmed() != current.trimmed());
+ }
+ 
++bool AllowedScriptLink(const QUrl &url) {
++	const auto scheme = url.scheme().toLower();
++	const auto host = url.host().toLower();
++	if (!url.isValid() || host.isEmpty()) {
++		return false;
++	}
++	return (scheme == u"https"_q)
++		|| ((scheme == u"http"_q)
++			&& (host == u"localhost"_q || host == u"127.0.0.1"_q));
++}
++
+ void DownloadScript(
+ 		const QUrl &url,
+ 		const QString &etag,
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_hooks.h b/Telegram/SourceFiles/tele/scripting/tele_script_hooks.h
+index ded448b9987dea048c84c57f5107e05a11aa504e..8765ffada14c066f8161aa9e65803029adaca0b3 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_hooks.h
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_hooks.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include "data/data_types.h"
+ #include "mtproto/mtproto_response.h"
+ #include "tele/scripting/tele_script_ui.h"
+ #include "tele/tele_notices.h"
+@@ -8,6 +9,7 @@ class PeerData;
+ class QMimeData;
+ class QUrl;
+ class DocumentData;
++class HistoryItem;
+ class PhotoData;
+ class UserData;
+ struct SendingAlbum;
+@@ -101,7 +103,12 @@ void BeforeResult(
+ 	not_null<Main::Session*> session,
+ 	Data::ResolvedForwardDraft &draft,
+ 	const Api::SendAction &action,
+-	FnMut<void()> &done);
++	FnMut<void()> &done,
++	const Fn<void(const MessageIdsList&)> &sent);
++[[nodiscard]] bool InterceptSendRich(
++	not_null<HistoryItem*> item,
++	const MTPInputRichMessage &richMessage,
++	const Api::SendAction &action);
+ 
+ void AppendScriptActions(
+ 	not_null<Ui::PopupMenu*> menu,
+@@ -241,6 +248,7 @@ struct ScriptDownload {
+ 	QString error;
+ 	bool notModified = false;
+ };
++[[nodiscard]] bool AllowedScriptLink(const QUrl &url);
+ void DownloadScript(
+ 	const QUrl &url,
+ 	const QString &etag,
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_icons.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_icons.cpp
+index da35bc7c858645b61601ad4d2f606bb9e5b0c02d..ec23ac28c96444ef8a5ae4a9aea96fcc2ca7aed4 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_icons.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_icons.cpp
+@@ -125,6 +125,9 @@ constexpr auto kIconSide = 128;
+ 		{ u"phone"_q, &st::menuIconPhone },
+ 		{ u"channel"_q, &st::menuIconChannel },
+ 		{ u"storiesSavedSection"_q, &st::menuIconStoriesSavedSection },
++		{ u"storyPost"_q, &st::menuIconStoryPost },
++		{ u"storiesArchived"_q, &st::menuIconStoriesArchived },
++		{ u"storiesPosted"_q, &st::menuIconStoriesPosted },
+ 		{ u"storiesArchiveSection"_q, &st::menuIconStoriesArchiveSection },
+ 		{ u"storiesSave"_q, &st::menuIconStoriesSave },
+ 		{ u"storiesArchive"_q, &st::menuIconStoriesArchive },
+@@ -154,6 +157,8 @@ constexpr auto kIconSide = 128;
+ 		{ u"antispam"_q, &st::menuIconAntispam },
+ 		{ u"chatDiscuss"_q, &st::menuIconChatDiscuss },
+ 		{ u"chats"_q, &st::menuIconChats },
++		{ u"chatsAdd"_q, &st::menuIconChatsAdd },
++		{ u"news"_q, &st::menuIconNews },
+ 		{ u"bot"_q, &st::menuIconBot },
+ 		{ u"botCommands"_q, &st::menuIconBotCommands },
+ 		{ u"premium"_q, &st::menuIconPremium },
+@@ -187,18 +192,21 @@ constexpr auto kIconSide = 128;
+ 		{ u"starRefLink"_q, &st::menuIconStarRefLink },
+ 		{ u"transparent"_q, &st::menuIconTransparent },
+ 		{ u"like"_q, &st::menuIconLike },
++		{ u"dislike"_q, &st::menuIconDislike },
+ 		{ u"tradable"_q, &st::menuIconTradable },
+ 		{ u"unique"_q, &st::menuIconUnique },
+ 		{ u"uniqueProfile"_q, &st::menuIconUniqueProfile },
+ 		{ u"nftWear"_q, &st::menuIconNftWear },
+ 		{ u"nftTakeOff"_q, &st::menuIconNftTakeOff },
+ 		{ u"shortcut"_q, &st::menuIconShortcut },
++		{ u"keysLegend"_q, &st::menuIconKeysLegend },
+ 		{ u"hourglass"_q, &st::menuIconHourglass },
+ 		{ u"payment"_q, &st::menuIconPayment },
+ 		{ u"orderPrice"_q, &st::menuIconOrderPrice },
+ 		{ u"orderDate"_q, &st::menuIconOrderDate },
+ 		{ u"orderNumber"_q, &st::menuIconOrderNumber },
+ 		{ u"add"_q, &st::menuIconAdd },
++		{ u"stickerCreateActive"_q, &st::menuIconStickerCreateActive },
+ 		{ u"stickerCreate"_q, &st::menuIconStickerCreate },
+ 		{ u"stickerAdd"_q, &st::menuIconStickerAdd },
+ 		{ u"ratingGifts"_q, &st::menuIconRatingGifts },
+@@ -222,11 +230,15 @@ constexpr auto kIconSide = 128;
+ 		{ u"removedUsers"_q, &st::menuIconRemovedUsers },
+ 		{ u"welcomeMessage"_q, &st::menuIconWelcomeMessage },
+ 		{ u"star"_q, &st::menuIconStar },
++		{ u"grams"_q, &st::menuIconGrams },
++		{ u"fragment"_q, &st::menuIconFragment },
+ 		{ u"tTL"_q, &st::menuIconTTL },
+ 		{ u"muteForAny"_q, &st::menuIconMuteForAny },
+ 		{ u"deleteAttention"_q, &st::menuIconDeleteAttention },
+ 		{ u"leaveAttention"_q, &st::menuIconLeaveAttention },
+ 		{ u"communityRemoveAttention"_q, &st::menuIconCommunityRemoveAttention },
++		{ u"chatsRemoveAttention"_q, &st::menuIconChatsRemoveAttention },
++		{ u"newsRemoveAttention"_q, &st::menuIconNewsRemoveAttention },
+ 		{ u"disableAttention"_q, &st::menuIconDisableAttention },
+ 		{ u"reportAttention"_q, &st::menuIconReportAttention },
+ 		{ u"restoreAttention"_q, &st::menuIconRestoreAttention },
+@@ -241,10 +253,24 @@ constexpr auto kIconSide = 128;
+ 	return map;
+ }
+ 
++[[nodiscard]] const base::flat_map<QString, const style::icon*> &IconAliases() {
++	static const auto map = base::flat_map<QString, const style::icon*>{
++		{ u"tableSubmenuDelete"_q, &st::menuIconTableSubmenuDelete },
++		{ u"systemPwd"_q, &st::menuIconSystemPwd },
++		{ u"makeBig"_q, &st::menuIconEnlarge },
++		{ u"makeSmall"_q, &st::menuIconShrink },
++	};
++	return map;
++}
++
+ [[nodiscard]] const style::icon *BuiltinIcon(const QString &name) {
+-	const auto &map = BuiltinIcons();
+-	const auto i = map.find(name);
+-	return (i != end(map)) ? i->second : nullptr;
++	for (const auto map : { &BuiltinIcons(), &IconAliases() }) {
++		const auto i = map->find(name);
++		if (i != end(*map)) {
++			return i->second;
++		}
++	}
++	return nullptr;
+ }
+ 
+ [[nodiscard]] bool LooksLikeSvg(const QByteArray &bytes) {
+@@ -354,10 +380,16 @@ std::optional<ScriptIcon> ReadScriptIcon(
+ 		} else if (const auto icon = MakeEmojiMenuIcon(text)) {
+ 			return ScriptIcon{ .custom = icon };
+ 		}
+-		return fail(u"icon '"_q
+-			+ Preview(text)
+-			+ u"' isn't a tele icon name, one emoji, an <svg> or an image "
+-			"file"_q);
++		if (const auto engine = EngineOf(ctx)) {
++			engine->log(
++				LogLevel::Warning,
++				QString::fromUtf8(api)
++					+ u": icon '"_q
++					+ Preview(text)
++					+ u"' isn't a tele icon name, one emoji, an <svg> or an "
++					"image file, showing the experimental icon"_q);
++		}
++		return ScriptIcon{ .builtin = &st::menuIconExperimental };
+ 	} else if (const auto bytes = BytesFrom(ctx, value)) {
+ 		if (bytes->size() > kMaxIconBytes) {
+ 			return fail(u"the icon is over 1 MB"_q);
+@@ -489,6 +521,9 @@ declare module 'tele' {
+     | 'phone'
+     | 'channel'
+     | 'storiesSavedSection'
++    | 'storyPost'
++    | 'storiesArchived'
++    | 'storiesPosted'
+     | 'storiesArchiveSection'
+     | 'storiesSave'
+     | 'storiesArchive'
+@@ -518,6 +553,8 @@ declare module 'tele' {
+     | 'antispam'
+     | 'chatDiscuss'
+     | 'chats'
++    | 'chatsAdd'
++    | 'news'
+     | 'bot'
+     | 'botCommands'
+     | 'premium'
+@@ -551,18 +588,21 @@ declare module 'tele' {
+     | 'starRefLink'
+     | 'transparent'
+     | 'like'
++    | 'dislike'
+     | 'tradable'
+     | 'unique'
+     | 'uniqueProfile'
+     | 'nftWear'
+     | 'nftTakeOff'
+     | 'shortcut'
++    | 'keysLegend'
+     | 'hourglass'
+     | 'payment'
+     | 'orderPrice'
+     | 'orderDate'
+     | 'orderNumber'
+     | 'add'
++    | 'stickerCreateActive'
+     | 'stickerCreate'
+     | 'stickerAdd'
+     | 'ratingGifts'
+@@ -586,11 +626,15 @@ declare module 'tele' {
+     | 'removedUsers'
+     | 'welcomeMessage'
+     | 'star'
++    | 'grams'
++    | 'fragment'
+     | 'tTL'
+     | 'muteForAny'
+     | 'deleteAttention'
+     | 'leaveAttention'
+     | 'communityRemoveAttention'
++    | 'chatsRemoveAttention'
++    | 'newsRemoveAttention'
+     | 'disableAttention'
+     | 'reportAttention'
+     | 'restoreAttention'
+@@ -601,6 +645,10 @@ declare module 'tele' {
+     | 'blockSettings'
+     | 'inviteSettings'
+     | 'changeOrder'
++    | 'tableSubmenuDelete'
++    | 'systemPwd'
++    | 'makeBig'
++    | 'makeSmall'
+ 
+   export type MenuIcon = MenuIconName | (string & {}) | bigint | Uint8Array
+ }
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_inline.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_inline.cpp
+index f5d35fc9c77bc2588ec34bad3fe30d38a492889c..ff02ab9a963aac69321c986c02dcca3ba7a7c069 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_inline.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_inline.cpp
+@@ -12,6 +12,7 @@
+ #include "data/data_peer.h"
+ #include "data/data_photo.h"
+ #include "data/data_session.h"
++#include "history/history_item_helpers.h"
+ #include "inline_bots/inline_bot_result.h"
+ #include "inline_bots/inline_results_inner.h"
+ #include "inline_bots/inline_results_widget.h"
+@@ -752,7 +753,7 @@ void Surface::choose(
+ 		? std::int64_t(reply.messageId.msg.bare)
+ 		: std::int64_t();
+ 	const auto topicId = std::int64_t(reply.topicRootId.bare);
+-	const auto silent = options.silent;
++	const auto silent = ShouldSendSilent(not_null(_chat), options);
+ 	const auto scheduled = std::int64_t(options.scheduled);
+ 	CallKept(i->second.instance, i->second.function, [=](JSContext *ctx) {
+ 		auto payload = CallPayload(ctx, "choose", callId);
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_instance.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_instance.cpp
+index f0852d71f207ff8fb59e622659a85f40bce7441f..7fd88cee1a1e8398fa42d7806c851ca51d4509f9 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_instance.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_instance.cpp
+@@ -84,6 +84,7 @@
+ #include "settings/settings_tele.h"
+ #include "tele/scripting/tele_script_buttons.h"
+ #include "tele/scripting/tele_script_compose.h"
++#include "tele/scripting/tele_script_fs.h"
+ #include "tele/tele_notices.h"
+ #include "ui/toast/toast.h"
+ #include "window/window_session_controller.h"
+@@ -3402,13 +3403,14 @@ JSValue Instance::NativeSend(
+ 			u"tg.interceptSendMessage"_q,
+ 			GrantText(Capability::InterceptSendMessage, {}));
+ 	}
+-	static const auto known = std::array<std::string_view, 6>{
++	static const auto known = std::array<std::string_view, 7>{
+ 		"text",
+ 		"files",
+ 		"document",
+ 		"photo",
+ 		"forward",
+ 		"inline",
++		"rich",
+ 	};
+ 	auto kinds = std::vector<std::string>();
+ 	auto length = std::int64_t();
+@@ -3423,7 +3425,8 @@ JSValue Instance::NativeSend(
+ 				return JS_ThrowTypeError(
+ 					ctx,
+ 					"tg.interceptSendMessage: kinds are 'text', 'files', "
+-					"'document', 'photo', 'forward', 'inline' or 'all'");
++					"'document', 'photo', 'forward', 'inline', 'rich' "
++					"or 'all'");
+ 			}
+ 			kinds.push_back(std::move(name));
+ 		}
+@@ -3573,6 +3576,14 @@ void Instance::interceptSend(
+ 		JS_SetPropertyStr(ctx, forward, "messages", messages);
+ 		JS_SetPropertyStr(ctx, message, "forward", forward);
+ 	}
++	if (!data.rich.isEmpty()) {
++		auto rich = DecodeTl(ctx, Bytes(data.rich), "InputRichMessage");
++		JS_SetPropertyStr(
++			ctx,
++			message,
++			"rich",
++			rich.error.empty() ? rich.value : JS_NULL);
++	}
+ 	auto handlers = JS_NewArray(ctx);
+ 	auto count = std::uint32_t();
+ 	for (const auto &[id, registration] : _registrations) {
+@@ -3672,8 +3683,12 @@ std::optional<SendData> Instance::readSend(
+ 	}
+ 	JS_FreeValue(ctx, text);
+ 	auto silent = JS_GetPropertyStr(ctx, message, "silent");
+-	data.silent = JS_ToBool(ctx, silent);
++	const auto silentValue = (JS_ToBool(ctx, silent) > 0);
+ 	JS_FreeValue(ctx, silent);
++	if (silentValue != data.silent) {
++		data.silent = silentValue || data.silentForced;
++		data.silentOption = silentValue;
++	}
+ 	auto reply = JS_GetPropertyStr(ctx, message, "replyTo");
+ 	auto replyTo = 0;
+ 	data.replyTo = (JS_IsNumber(reply) && !JS_ToInt32(ctx, &replyTo, reply))
+@@ -4009,19 +4024,12 @@ JSValue Instance::NativeDownload(
+ 		? FromStd(ToStd(ctx, argv[3]))
+ 		: QString();
+ 	const auto toDownloads = (saveTo == u"downloads"_q);
+-	if (!saveTo.isEmpty() && !toDownloads) {
+-		if (!QFileInfo(saveTo).isAbsolute()) {
+-			return JS_ThrowTypeError(
+-				ctx,
+-				"tg.downloadMedia: saveTo is 'downloads' or an absolute path");
+-		} else if (!instance->_permissions.allows(
+-				Capability::FilesWrite,
+-				{})) {
+-			return ThrowNotGranted(
+-				ctx,
+-				u"tg.downloadMedia({ saveTo })"_q,
+-				GrantText(Capability::FilesWrite, {}));
+-		}
++	if (!saveTo.isEmpty()
++		&& !toDownloads
++		&& !QFileInfo(saveTo).isAbsolute()) {
++		return JS_ThrowTypeError(
++			ctx,
++			"tg.downloadMedia: saveTo is 'downloads' or an absolute path");
+ 	}
+ 	const auto session = instance->_session;
+ 	auto &owner = session->data();
+@@ -4092,6 +4100,16 @@ JSValue Instance::NativeDownload(
+ 			u"tg.downloadMedia: the file is over 10 MB, pass { saveTo } "
+ 			"to save it to disk"_q);
+ 	}
++	const auto checked = (saveTo.isEmpty() || toDownloads)
++		? std::make_optional(saveTo)
++		: CheckSaveTarget(
++			ctx,
++			saveTo,
++			document ? document->size : qint64(),
++			u"tg.downloadMedia"_q);
++	if (!checked) {
++		return JS_EXCEPTION;
++	}
+ 	auto origin = Data::FileOrigin();
+ 	const auto peer = (argc > 1)
+ 		? PeerFromValue(ctx, argv[1], session->userPeerId())
+@@ -4107,7 +4125,7 @@ JSValue Instance::NativeDownload(
+ 		if (saveTo.isEmpty()) {
+ 			return QString();
+ 		}
+-		auto folder = saveTo;
++		auto folder = *checked;
+ 		if (toDownloads) {
+ 			const auto path = Core::App().settings().downloadPath();
+ 			folder = (path.isEmpty() || path == u"tmp"_q)
+@@ -4116,9 +4134,9 @@ JSValue Instance::NativeDownload(
+ 			if (peer) {
+ 				folder = ChatDownloadPath(session, *peer, folder);
+ 			}
+-		} else if (!QFileInfo(saveTo).isDir()) {
+-			QDir().mkpath(QFileInfo(saveTo).absolutePath());
+-			return saveTo;
++		} else if (!QFileInfo(*checked).isDir()) {
++			QDir().mkpath(QFileInfo(*checked).absolutePath());
++			return *checked;
+ 		}
+ 		QDir().mkpath(folder);
+ 		return document
+@@ -5608,6 +5626,8 @@ void Instance::syncSurfaces() {
+ 						strong->clickRegistration(id, nullptr, u"menu item"_q);
+ 					}
+ 				},
++				.script = _file.id,
++				.session = session.get(),
+ 			};
+ 			((registration.key == u"tray"_q) ? tray : main).push_back(
+ 				std::move(item));
+@@ -5632,6 +5652,7 @@ void Instance::syncSurfaces() {
+ 							u"settings entry"_q);
+ 					}
+ 				},
++				.session = session.get(),
+ 			});
+ 		} else if (registration.kind == Kind::QuickAction) {
+ 			const auto chats = registration.key;
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_instance.h b/Telegram/SourceFiles/tele/scripting/tele_script_instance.h
+index 12e56eb6a7e73c4ccaadbb1ff716a5adb49ce58d..26deddf9207df728beeeabc6d0d40264377dfef2 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_instance.h
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_instance.h
+@@ -109,11 +109,14 @@ struct SendData {
+ 	MsgId replyTo = 0;
+ 	TimeId scheduled = 0;
+ 	bool silent = false;
++	std::optional<bool> silentOption;
++	bool silentForced = false;
+ 	std::vector<SendFileInfo> files;
+ 	DocumentData *document = nullptr;
+ 	PhotoData *photo = nullptr;
+ 	std::vector<FullMsgId> forwards;
+ 	std::optional<InlineSendInfo> inlineResult;
++	mtpBuffer rich;
+ };
+ 
+ struct DropFile {
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_menus.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_menus.cpp
+index 767c8b854216c98dbdd95284af6d93cc6ce1355c..7aca5027206ec0db6b183c46ee4839a37ef1b9e9 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_menus.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_menus.cpp
+@@ -3,12 +3,15 @@
+ #include "tele/scripting/tele_script_icons.h"
+ 
+ #include "core/application.h"
++#include "main/main_account.h"
++#include "main/main_domain.h"
+ #include "platform/platform_tray.h"
+ #include "settings/settings_common.h"
+ #include "tele/tele_side_menu.h"
+ #include "ui/widgets/buttons.h"
+ #include "ui/widgets/shadow.h"
+ #include "ui/wrap/vertical_layout.h"
++#include "window/window_session_controller.h"
+ #include "styles/style_window.h"
+ #include "styles/style_window_main_menu.h"
+ 
+@@ -55,10 +58,38 @@ void SetItems(
+ }
+ 
+ [[nodiscard]] std::vector<AppMenuItem> CollectItems(
+-		const Registry &registry) {
++		const Registry &registry,
++		Main::Session *session) {
+ 	auto result = std::vector<AppMenuItem>();
+ 	for (const auto &entry : registry.owners) {
+-		result.insert(end(result), begin(entry.items), end(entry.items));
++		if (entry.items.front().session == session) {
++			result.insert(end(result), begin(entry.items), end(entry.items));
++		}
++	}
++	return result;
++}
++
++[[nodiscard]] std::vector<AppMenuItem> CollectTrayItems() {
++	const auto &owners = TrayRegistry().owners;
++	if (owners.empty() || !Core::App().domain().started()) {
++		return {};
++	}
++	const auto &account = Core::App().activeAccount();
++	const auto active = account.sessionExists()
++		? &account.session()
++		: nullptr;
++	auto chosen = base::flat_map<QString, const OwnerItems*>();
++	for (const auto &entry : owners) {
++		auto &already = chosen[entry.items.front().script];
++		if (!already || entry.items.front().session == active) {
++			already = &entry;
++		}
++	}
++	auto result = std::vector<AppMenuItem>();
++	for (const auto &entry : owners) {
++		if (chosen[entry.items.front().script] == &entry) {
++			result.insert(end(result), begin(entry.items), end(entry.items));
++		}
+ 	}
+ 	return result;
+ }
+@@ -83,22 +114,24 @@ void SetScriptTrayMenuItems(
+ 	SetItems(TrayRegistry(), owner, std::move(items));
+ }
+ 
+-std::vector<AppMenuItem> ScriptMainMenuItems() {
+-	return CollectItems(MainMenuRegistry());
++std::vector<AppMenuItem> ScriptMainMenuItems(Main::Session *session) {
++	return CollectItems(MainMenuRegistry(), session);
+ }
+ 
+ std::vector<AppMenuItem> ScriptTrayMenuItems() {
+-	return CollectItems(TrayRegistry());
++	return CollectTrayItems();
+ }
+ 
+ void AddScriptMainMenuItems(
+ 		not_null<Ui::VerticalLayout*> menu,
++		not_null<Window::SessionController*> controller,
+ 		Fn<void()> close) {
+ 	MarkSideMenuItem(menu, u"scripts"_q);
+ 	const auto wrap = menu->add(object_ptr<Ui::VerticalLayout>(menu));
++	const auto session = &controller->session();
+ 	const auto fill = [=] {
+ 		wrap->clear();
+-		const auto items = CollectItems(MainMenuRegistry());
++		const auto items = CollectItems(MainMenuRegistry(), session);
+ 		if (items.empty()) {
+ 			return;
+ 		} else if (!SideMenuArranged(menu)) {
+@@ -139,14 +172,19 @@ void AddScriptMainMenuItems(
+ }
+ 
+ rpl::producer<> ScriptTrayMenuChanges() {
+-	return TrayRegistry().changes.events();
++	return rpl::merge(
++		TrayRegistry().changes.events(),
++		Core::App().domain().activeSessionChanges(
++		) | rpl::filter([] {
++			return !TrayRegistry().owners.empty();
++		}) | rpl::to_empty);
+ }
+ 
+ void FillScriptTrayMenu(Platform::Tray &tray) {
+ 	if (Core::App().passcodeLocked()) {
+ 		return;
+ 	}
+-	for (const auto &item : CollectItems(TrayRegistry())) {
++	for (const auto &item : CollectTrayItems()) {
+ 		const auto callback = item.callback;
+ 		tray.addAction(rpl::single(ItemText(item)), [=] {
+ 			if (callback) {
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_menus.h b/Telegram/SourceFiles/tele/scripting/tele_script_menus.h
+index 0ddc93ee1043460d07d559d720cca75c955f92e8..7156ec7520ad4339b4bdbbed86f66cb7c9e7cb8d 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_menus.h
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_menus.h
+@@ -1,5 +1,9 @@
+ #pragma once
+ 
++namespace Main {
++class Session;
++} // namespace Main
++
+ namespace Tele::Scripting {
+ 
+ struct ScriptIcon;
+@@ -10,11 +14,14 @@ struct AppMenuItem {
+ 	QString emoji;
+ 	std::shared_ptr<const ScriptIcon> icon;
+ 	Fn<void()> callback;
++	QString script;
++	Main::Session *session = nullptr;
+ };
+ 
+ void SetScriptMainMenuItems(const void *owner, std::vector<AppMenuItem> items);
+ void SetScriptTrayMenuItems(const void *owner, std::vector<AppMenuItem> items);
+-[[nodiscard]] std::vector<AppMenuItem> ScriptMainMenuItems();
++[[nodiscard]] std::vector<AppMenuItem> ScriptMainMenuItems(
++	Main::Session *session);
+ [[nodiscard]] std::vector<AppMenuItem> ScriptTrayMenuItems();
+ 
+ } // namespace Tele::Scripting
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_menus_ui.h b/Telegram/SourceFiles/tele/scripting/tele_script_menus_ui.h
+index 35bc5f3b40c3839411563511f06cd1fb007a303c..903fc2db4d5bd2f9ca04be63f199cca35ebc82ad 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_menus_ui.h
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_menus_ui.h
+@@ -8,10 +8,15 @@ namespace Platform {
+ class Tray;
+ } // namespace Platform
+ 
++namespace Window {
++class SessionController;
++} // namespace Window
++
+ namespace Tele::Scripting {
+ 
+ void AddScriptMainMenuItems(
+ 	not_null<Ui::VerticalLayout*> menu,
++	not_null<Window::SessionController*> controller,
+ 	Fn<void()> close);
+ 
+ [[nodiscard]] rpl::producer<> ScriptTrayMenuChanges();
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_section.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_section.cpp
+index 3cf71ba2034db5a3df6c710442e0d8eae2df0577..695104ed099d4b98e97361bafabb16dc7dc983fb 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_section.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_section.cpp
+@@ -53,9 +53,12 @@ void FillEntries(
+ 		not_null<Window::SessionController*> controller) {
+ 	container->clear();
+ 	auto any = false;
++	const auto session = &controller->session();
+ 	for (const auto &group : Groups()) {
+ 		for (const auto &entry : group.entries) {
+-			if (!std::exchange(any, true)) {
++			if (entry.session != session) {
++				continue;
++			} else if (!std::exchange(any, true)) {
+ 				Ui::AddSkip(container);
+ 				Ui::AddDivider(container);
+ 				Ui::AddSkip(container);
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_section.h b/Telegram/SourceFiles/tele/scripting/tele_script_section.h
+index bf11ec502dc461fb7bb25e7e83f9146afb462c93..4713418e75051b489a7dd6b25c7f660d17a64a75 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_section.h
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_section.h
+@@ -2,6 +2,10 @@
+ 
+ #include "tele/scripting/tele_script_ui.h"
+ 
++namespace Main {
++class Session;
++} // namespace Main
++
+ namespace Window {
+ class SessionController;
+ } // namespace Window
+@@ -16,6 +20,7 @@ struct ScriptSettingsEntry {
+ 	QString emoji;
+ 	std::shared_ptr<const ScriptIcon> icon;
+ 	Fn<void(not_null<Window::SessionController*>)> open;
++	Main::Session *session = nullptr;
+ };
+ 
+ void ShowScriptSection(
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_tl.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_tl.cpp
+index bbc3528da099f07a8cac8719bd5d8866fc9d3d15..b49e859867a9a55fe0bbdea356d823ea6fdc9f64 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_tl.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_tl.cpp
+@@ -257,7 +257,8 @@ JSValue Reader::object(const Combinator &combinator, int depth) {
+ 	const auto message = _filter.sensitive && (combinator.name == "message");
+ 	const auto config = _filter.sensitive && (combinator.name == "config");
+ 	const auto draft = _filter.drafts
+-		&& (combinator.name == "draftMessage");
++		&& (combinator.name == "draftMessage"
++			|| combinator.name == "draftMessageEmpty");
+ 	auto service = false;
+ 	for (const auto &param : combinator.params) {
+ 		const auto name = CamelCase(param.name);
+@@ -308,7 +309,11 @@ JSValue Reader::object(const Combinator &combinator, int depth) {
+ 			_filtered = _filtered || (masked != text);
+ 			field = JS_NewStringLen(_ctx, masked.data(), masked.size());
+ 		} else if ((config && name == "autologinToken")
+-			|| (draft && name == "entities")) {
++			|| (draft
++				&& (name == "entities"
++					|| name == "media"
++					|| name == "richMessage"
++					|| name == "aiStyle"))) {
+ 			JS_FreeValue(_ctx, field);
+ 			_filtered = true;
+ 			continue;
+@@ -993,6 +998,10 @@ bool ForEachObject(
+ 	return walker.value(type, 0);
+ }
+ 
++std::string MaskLoginCodes(std::string_view text) {
++	return MaskCodes(text);
++}
++
+ Decoded DecodeTl(
+ 		JSContext *ctx,
+ 		std::string_view bytes,
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_tl.h b/Telegram/SourceFiles/tele/scripting/tele_script_tl.h
+index fd0237335dd5c1f9e11109125b20b7a16bfc96d0..d51a746fb3cf1c8535b28706b307a48e7f336e70 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_tl.h
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_tl.h
+@@ -31,6 +31,8 @@ bool ForEachObject(
+ 	std::string_view type,
+ 	const ObjectFound &found);
+ 
++[[nodiscard]] std::string MaskLoginCodes(std::string_view text);
++
+ struct DecodeFilter {
+ 	bool sensitive = false;
+ 	bool drafts = false;
+diff --git a/Telegram/SourceFiles/tele/scripting/tele_script_typings.cpp b/Telegram/SourceFiles/tele/scripting/tele_script_typings.cpp
+index bbad9c116b3e075bae562782d2eaa6c92c798ee2..4f112afd9289694bbd94b9cda09b1c44be883a28 100644
+--- a/Telegram/SourceFiles/tele/scripting/tele_script_typings.cpp
++++ b/Telegram/SourceFiles/tele/scripting/tele_script_typings.cpp
+@@ -257,6 +257,9 @@ declare module 'tele' {
+     | 'webpage'
+     | 'game'
+     | 'paidMedia'
++    | 'todo'
++    | 'videoStream'
++    | 'widget'
+     | 'other'
+ 
+   export type TypingAction =
+@@ -328,7 +331,7 @@ declare module 'tele' {
+ )ts";
+ 
+ constexpr auto kModuleMore = R"ts(
+-  export type SendKind = 'text' | 'files' | 'document' | 'photo' | 'forward' | 'inline'
++  export type SendKind = 'text' | 'files' | 'document' | 'photo' | 'forward' | 'inline' | 'rich'
+ 
+   export interface OutgoingMessage {
+     readonly kind: SendKind
+@@ -344,6 +347,7 @@ constexpr auto kModuleMore = R"ts(
+     readonly photo?: { id: bigint }
+     readonly forward?: { messages: readonly { chatId: bigint, id: number }[] }
+     readonly inline?: { botId: bigint, queryId: bigint, id: string, title: string, description: string }
++    readonly rich?: tl.TypeInputRichMessage | null
+   }
+ 
+   export type SendPeerFilter = bigint | 'user' | 'group' | 'channel'
+@@ -660,6 +664,7 @@ constexpr auto kModuleMore = R"ts(
+     readonly text: string
+     readonly entities: tl.TypeMessageEntity[]
+     readonly textWithEntities: Required<TextWithEntities>
++    readonly richMessage: tl.TypeRichMessage | null
+     readonly media: tl.TypeMessageMedia | null
+     readonly mediaType: MediaType | null
+     readonly document: tl.RawDocument | null
+diff --git a/Telegram/SourceFiles/tele/tele_side_menu.cpp b/Telegram/SourceFiles/tele/tele_side_menu.cpp
+index 3fbed4dcba90bf6181d5af1ec580df62de1ab9c6..591f048e647170ed53b5c1baf87721af4f396d61 100644
+--- a/Telegram/SourceFiles/tele/tele_side_menu.cpp
++++ b/Telegram/SourceFiles/tele/tele_side_menu.cpp
+@@ -739,7 +739,7 @@ void AddBuiltinPreview(
+ 		}
+ 		return;
+ 	} else if (item.key == u"scripts"_q) {
+-		const auto items = Scripting::ScriptMainMenuItems();
++		const auto items = Scripting::ScriptMainMenuItems(session);
+ 		for (const auto &script : items) {
+ 			AddRow(
+ 				container,
+diff --git a/Telegram/SourceFiles/tele/tele_tray_menu.cpp b/Telegram/SourceFiles/tele/tele_tray_menu.cpp
+index 3e58728c2165c0f37cfc63f451dddee19d9fb4b1..501a479a46cea80b80a91b3ca9737904c87d66c3 100644
+--- a/Telegram/SourceFiles/tele/tele_tray_menu.cpp
++++ b/Telegram/SourceFiles/tele/tele_tray_menu.cpp
+@@ -275,14 +275,18 @@ void AddItem(
+ }
+ 
+ bool FillTrayMenu(Platform::Tray &tray, const TrayMenuHooks &hooks) {
+-	if (!MenuLayoutCustom(MenuKind::Tray)) {
+-		return false;
+-	}
+-	const auto layout = CurrentMenuLayout(MenuKind::Tray);
+ 	const auto locked = Core::App().passcodeLocked();
+ 	const auto scripts = locked
+ 		? std::vector<Scripting::AppMenuItem>()
+ 		: Scripting::ScriptTrayMenuItems();
++	const auto scriptIcons = TrayMenuIcons()
++		&& ranges::any_of(scripts, [](const Scripting::AppMenuItem &item) {
++			return item.icon && !item.icon->empty();
++		});
++	if (!MenuLayoutCustom(MenuKind::Tray) && !scriptIcons) {
++		return false;
++	}
++	const auto layout = CurrentMenuLayout(MenuKind::Tray);
+ 	const auto shown = Arrange(layout, [&](const MenuEntry &entry) {
+ 		const auto &key = entry.key;
+ 		if (key == u"show_hide"_q || key == u"quit"_q) {
+@@ -304,7 +308,9 @@ bool FillTrayMenu(Platform::Tray &tray, const TrayMenuHooks &hooks) {
+ 			icons.emplace(entry, std::move(icon));
+ 		}
+ 	}
+-	const auto withIcons = !icons.empty();
++	const auto withIcons = !icons.empty()
++		|| (scriptIcons
++			&& ranges::contains(shown, u"scripts"_q, &MenuEntry::key));
+ 	const auto iconFor = [&](const MenuEntry *entry) {
+ 		const auto i = icons.find(entry);
+ 		return (i != end(icons))
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index cfcbd3399229aa17032cbc70b5b83e1ef4ce96c6..0428f6db1da3581159ed60e9fe6031ac3b771a53 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -902,7 +902,9 @@ void MainMenu::setupMenu() {
+ 	}, _nightThemeToggle->lifetime());
+ 
+ 	Tele::AddMainMenuItems(_menu, controller);
+-	Tele::Scripting::AddScriptMainMenuItems(_menu, [=] { closeLayer(); });
++	Tele::Scripting::AddScriptMainMenuItems(_menu, controller, [=] {
++		closeLayer();
++	});
+ 	Tele::MarkSideMenuItem(_menu, u"agent"_q);
+ 	Tele::Agent::AddAgentMenuEntry(_menu, controller);
+ 	Tele::MarkSideMenuItem(_menu, u"mad_settings"_q);

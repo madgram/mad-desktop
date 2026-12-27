@@ -8,10 +8,10 @@ Subject: [PATCH] feat: hide typing, replied text and userpics of ignored users
  Telegram/SourceFiles/api/api_updates.cpp      |  3 ++
  .../history/history_inner_widget.cpp          |  7 +++--
  .../history/view/history_view_list_widget.cpp |  7 +++--
- .../history/view/history_view_reply.cpp       | 12 ++++++--
+ .../history/view/history_view_reply.cpp       | 10 +++++--
  Telegram/SourceFiles/tele/tele_ignored.cpp    | 28 ++++++++++++++++---
  Telegram/SourceFiles/tele/tele_ignored.h      |  1 +
- 7 files changed, 48 insertions(+), 11 deletions(-)
+ 7 files changed, 47 insertions(+), 10 deletions(-)
 
 diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
 index 492537c60a1b3640fd828d4acd65f279db8c2fef..00ae363a0d7981092a817712e9d8fea4beafeafd 100644
@@ -26,10 +26,10 @@ index 492537c60a1b3640fd828d4acd65f279db8c2fef..00ae363a0d7981092a817712e9d8fea4
    "Shot copied to clipboard.": "Снимок скопирован в буфер обмена.",
    "Shot in the message menu": "Снимок в меню сообщения",
 diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
-index eb827eeec095270dc0ad8813db778eacc622eb5a..d072531ee695e7ab69d61b622228bb36ed5ec47d 100644
+index e32a67b9077c0f9f4efff370f7f03e56a91b9c35..36b9581ede987448e3bfa4d0b1871ec733ccf6a6 100644
 --- a/Telegram/SourceFiles/api/api_updates.cpp
 +++ b/Telegram/SourceFiles/api/api_updates.cpp
-@@ -73,6 +73,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/scripting/tele_script_messages.h"
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_ghost.h"
@@ -37,7 +37,7 @@ index eb827eeec095270dc0ad8813db778eacc622eb5a..d072531ee695e7ab69d61b622228bb36
  #include "tele/tele_send_order.h"
  #include "tgw/tgw_state.h"
  #include "tgw/tgw_storage.h"
-@@ -1215,6 +1216,8 @@ void Updates::handleSendActionUpdate(
+@@ -1265,6 +1266,8 @@ void Updates::handleSendActionUpdate(
  	}
  	if (!from || !from->isUser() || from->isSelf()) {
  		return;
@@ -47,10 +47,10 @@ index eb827eeec095270dc0ad8813db778eacc622eb5a..d072531ee695e7ab69d61b622228bb36
  		handleEmojiInteraction(peer, action.c_sendMessageEmojiInteraction());
  		return;
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index bc367af95f6427551c28f28cea727da5023f9a24..65a910a5c21681b203fd680b1f80a42df6f1b8c7 100644
+index ce5483544706c1990fc19ce1bbf58ea3b8f0881e..91545207ca35de6000807535a62cde66bcb5ec4c 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
-@@ -1912,7 +1912,8 @@ void HistoryInner::paintChatOverlay(
+@@ -1911,7 +1911,8 @@ void HistoryInner::paintChatOverlay(
  		}
  
  		// paint the userpic if it intersects the painted rect
@@ -60,7 +60,7 @@ index bc367af95f6427551c28f28cea727da5023f9a24..65a910a5c21681b203fd680b1f80a42d
  			const auto item = view->data();
  			const auto fade = Tele::IgnoredFade(p, view);
  			const auto shift = context.gestureHorizontal.visualTranslationFor(
-@@ -5970,7 +5971,9 @@ void HistoryInner::mouseActionUpdate() {
+@@ -5994,7 +5995,9 @@ void HistoryInner::mouseActionUpdate() {
  						}
  
  						// stop enumeration if we've found a userpic under the cursor
@@ -72,10 +72,10 @@ index bc367af95f6427551c28f28cea727da5023f9a24..65a910a5c21681b203fd680b1f80a42d
  							dragState.cursor = CursorState::FromPhoto;
  							dragStateUserpic = true;
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index 4dad680a9e101cd7baab8f84ff2fc4aaa86ffdee..b1dc87fbbd460a63e25ba614478868bd49e6a0bc 100644
+index 34f70863fc610eaa79aa105980cbcbbb02fd2aeb..1d579372a22bf486a891b4ac62e63236613ff6f9 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-@@ -3808,7 +3808,8 @@ void ListWidget::paintUserpics(
+@@ -3828,7 +3828,8 @@ void ListWidget::paintUserpics(
  		}
  
  		// paint the userpic if it intersects the painted rect
@@ -85,7 +85,7 @@ index 4dad680a9e101cd7baab8f84ff2fc4aaa86ffdee..b1dc87fbbd460a63e25ba614478868bd
  			const auto item = view->data();
  			const auto fade = Tele::IgnoredFade(p, view);
  			const auto shift = context.gestureHorizontal.visualTranslationFor(
-@@ -5953,7 +5954,9 @@ void ListWidget::mouseActionUpdate() {
+@@ -6047,7 +6048,9 @@ void ListWidget::mouseActionUpdate() {
  						}
  
  						// stop enumeration if we've found a userpic under the cursor
@@ -97,7 +97,7 @@ index 4dad680a9e101cd7baab8f84ff2fc4aaa86ffdee..b1dc87fbbd460a63e25ba614478868bd
  							dragState.cursor = CursorState::FromPhoto;
  							dragStateUserpicItemId = view->data()->fullId();
 diff --git a/Telegram/SourceFiles/history/view/history_view_reply.cpp b/Telegram/SourceFiles/history/view/history_view_reply.cpp
-index 49ee9ac3e51273390a795532dd9e01977e1bbd22..6571d7337fc31b2fab3a86c9444626d53a2081fd 100644
+index 66db14fd7dca8d6b786ef7da46a2e9d805ace2b2..01364c90031e06e6dd40358d48f33d1f805662af 100644
 --- a/Telegram/SourceFiles/history/view/history_view_reply.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_reply.cpp
 @@ -28,6 +28,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -109,28 +109,26 @@ index 49ee9ac3e51273390a795532dd9e01977e1bbd22..6571d7337fc31b2fab3a86c9444626d5
  #include "tele/tele_mad_badges.h"
  #include "tele/tele_shot_sharp.h"
  #include "tele/tele_spoilers.h"
-@@ -390,6 +392,7 @@ void Reply::update(
- 		: nullptr;
- 	const auto story = data->resolvedStory.get();
- 	const auto externalMedia = fields.externalMedia.get();
+@@ -365,7 +367,8 @@ void Reply::update(
+ 	const auto message = data->resolvedMessage.get();
+ 	const auto restricted = message
+ 		&& !message->computeUnavailableReason().isEmpty();
+-	const auto media = (message && !restricted)
 +	const auto ignored = ::Tele::IgnoredItem(message);
- 	if (!_externalSender) {
- 		if (const auto id = fields.externalSenderId) {
- 			_externalSender = view->history()->owner().peer(id);
-@@ -411,17 +414,18 @@ void Reply::update(
++	const auto media = (message && !restricted && !ignored)
+ 		? message->media()
+ 		: nullptr;
+ 	const auto messageMedia = (fields.todoItemId
+@@ -412,7 +415,7 @@ void Reply::update(
  		: (messagePoll && fields.pollOption.isEmpty())
  		? &messagePoll->attachedMedia
  		: nullptr;
--	const auto hasPreview = (story && story->hasReplyPreview())
-+	const auto hasPreview = !ignored && ((story && story->hasReplyPreview())
- 		|| (message
- 			&& message->media()
- 			&& message->media()->hasReplyPreview())
- 		|| (externalMedia && externalMedia->hasReplyPreview())
- 		|| (pollMediaPtr
--			&& (pollMediaPtr->photo || pollMediaPtr->document));
-+			&& (pollMediaPtr->photo || pollMediaPtr->document)));
- 	_hasPreview = hasPreview ? 1 : 0;
+-	const auto hasPreview = !restricted
++	const auto hasPreview = !restricted && !ignored
+ 		&& ((story && story->hasReplyPreview())
+ 			|| (media && media->hasReplyPreview())
+ 			|| (externalMedia && externalMedia->hasReplyPreview())
+@@ -422,6 +425,7 @@ void Reply::update(
  	_displaying = data->displaying() ? 1 : 0;
  	_multiline = data->multiline() ? 1 : 0;
  	const auto hasQuoteIcon = _displaying
@@ -147,15 +145,6 @@ index 49ee9ac3e51273390a795532dd9e01977e1bbd22..6571d7337fc31b2fab3a86c9444626d5
  		: task
  		? Ui::Text::Colorized(task->completionDate
  			? helper.image({
-@@ -484,7 +490,7 @@ void Reply::update(
- 
- 	if (_displaying) {
- 		setLinkFrom(view, data);
--		const auto media = message ? message->media() : nullptr;
-+		const auto media = (message && !ignored) ? message->media() : nullptr;
- 		if (!media
- 			|| !media->hasReplyPreview()
- 			|| !media->hasSpoilerForPreview()) {
 diff --git a/Telegram/SourceFiles/tele/tele_ignored.cpp b/Telegram/SourceFiles/tele/tele_ignored.cpp
 index aea4c18b4ca8e3e630240922361907e6ba5506fc..e0955e6ded4258252aac22e96e58a29cb1180fdd 100644
 --- a/Telegram/SourceFiles/tele/tele_ignored.cpp

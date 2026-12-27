@@ -19,10 +19,10 @@ Subject: [PATCH] feat: crossfade when switching chats and folders
  create mode 100644 Telegram/SourceFiles/tele/tele_crossfade.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index caecb64b32fa270b513705c20fd226ff0988c114..7633df37587ecdc0ae205d916419b5bbd889cd4a 100644
+index 4513d497c46b4b7c027bbfe5b2e91f7a656971f9..2942be397fdc0e7f78aaa029fbb1c33def5c250d 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2942,6 +2942,8 @@ PRIVATE
+@@ -3034,6 +3034,8 @@ PRIVATE
      tele/tele_jump_plan.h
      tele/tele_incoming_fade.cpp
      tele/tele_incoming_fade.h
@@ -45,7 +45,7 @@ index c937bf196dd9c980238a2271a80f442124a8b7c1..7bd4b20f2d77f06eb741e1aa6f2bbf00
 +  "Opening another chat or folder fades from the old one instead of changing at once.": "Другой чат или папка плавно проявляются поверх старых, а не меняются резко."
  }
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
-index 93519c212412381be5f8a6c5d857ea6370221b30..a1c4401b0b16d80ee2bc588407f0496aad82915a 100644
+index 7cdfe95651314da95ee46e0795a8ee0c72a4e1fa..56042134f67834d6c563b675b2208d2f9848c92e 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_widget.cpp
 @@ -73,7 +73,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -58,7 +58,7 @@ index 93519c212412381be5f8a6c5d857ea6370221b30..a1c4401b0b16d80ee2bc588407f0496a
  #include "tele/tele_regex_search.h"
  #include "tele/tele_search_types.h"
  #include "tele/scripting/tele_script_dialogs.h"
-@@ -2596,6 +2598,12 @@ void Widget::switchToChatsFilter(FilterId id) {
+@@ -2648,6 +2650,12 @@ void Widget::switchToChatsFilter(FilterId id) {
  		&& (_chatsFilterSwipeSwitch
  			|| (_chatFilters && !_chatFilters->isHidden()));
  	if (!animated) {
@@ -72,19 +72,19 @@ index 93519c212412381be5f8a6c5d857ea6370221b30..a1c4401b0b16d80ee2bc588407f0496a
  		return;
  	}
 diff --git a/Telegram/SourceFiles/mainwidget.cpp b/Telegram/SourceFiles/mainwidget.cpp
-index ecc520361322be64cacfcf5ed401eeac534138d4..753738930c3085f4354ddbeef87ef0de3d643b03 100644
+index 358feb9bfe25f8cb61288baa9d42fe2ede5fa5fc..6221a1bfa7c25eb7a33253ef75bc408a26c31ef0 100644
 --- a/Telegram/SourceFiles/mainwidget.cpp
 +++ b/Telegram/SourceFiles/mainwidget.cpp
-@@ -79,6 +79,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "storage/storage_user_photos.h"
- #include "tele/secret/secret_chats.h"
- #include "tele/tele_changelog_chat.h"
+@@ -69,6 +69,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/player/media_player_widget.h"
+ #include "settings/sections/settings_premium.h"
+ #include "storage/storage_account.h"
 +#include "tele/tele_crossfade.h"
 +#include "tele/tele_options.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/chat_theme.h"
- #include "ui/text/text_utilities.h"
-@@ -1718,6 +1720,16 @@ void MainWidget::showHistory(
+ #include "ui/toast/toast.h"
+@@ -1753,6 +1755,16 @@ void MainWidget::showHistory(
  		? prepareHistoryAnimation(peerId)
  		: Window::SectionSlideParams();
  
@@ -186,7 +186,7 @@ index 0000000000000000000000000000000000000000..547eae42e2203660388c1ca6fae4b5a4
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index d11c2dd5fbb5abc803c7b56565293871c868b278..0301c663a6851a9d67faa205cd86965a311bac72 100644
+index fad4315063f8814de387698466d9e65cdfd586c4..ca3013a52d01c4f6b56343327cb258e7fd1b7d96 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -78,6 +78,7 @@ const char kOptionListKeys[] = "tele-list-keys";
@@ -211,7 +211,7 @@ index d11c2dd5fbb5abc803c7b56565293871c868b278..0301c663a6851a9d67faa205cd86965a
  base::options::toggle SmoothScrollOption({
  	.id = kOptionSmoothScroll,
  	.name = "Smooth wheel scrolling",
-@@ -2643,6 +2651,12 @@ bool AnimateIncoming() {
+@@ -2642,6 +2650,12 @@ bool AnimateIncoming() {
  		&& !anim::Disabled();
  }
  

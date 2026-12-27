@@ -25,10 +25,10 @@ Subject: [PATCH] feat: recover deleted channel posts from forwards
  create mode 100644 Telegram/SourceFiles/tele/tele_recover_forwarded.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 707dec0f54a1f559bface2d6b0b92a06553f6eac..79363d75d2aebde427b4c698a35c7e42916ab421 100644
+index ebea66a5eba3cf64f22b4ebb491b21e9e9d1c3cf..4c71964ec93f9eb8b46b71cb94b4232e02bba128 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3333,6 +3333,8 @@ PRIVATE
+@@ -3425,6 +3425,8 @@ PRIVATE
      tele/tele_read_log.h
      tele/tele_recent_emoji.cpp
      tele/tele_recent_emoji.h
@@ -38,18 +38,18 @@ index 707dec0f54a1f559bface2d6b0b92a06553f6eac..79363d75d2aebde427b4c698a35c7e42
      tele/tele_reduce_motion.h
      tele/tele_regex_search.cpp
 diff --git a/Telegram/SourceFiles/history/history.cpp b/Telegram/SourceFiles/history/history.cpp
-index eba1132dedd69c0c90ffcf731a681597464a7c22..33db3da502d5f98d8f97360930e5ceb9662e03d8 100644
+index 84e5989f5c8c5fce5e20bc9e066d01fbd725a3e2..ec34c859810e0ea163cfbcb4883b09a20cefee33 100644
 --- a/Telegram/SourceFiles/history/history.cpp
 +++ b/Telegram/SourceFiles/history/history.cpp
-@@ -85,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_local_drafts.h"
  #include "tele/tele_options.h"
  #include "tele/tele_read_log.h"
 +#include "tele/tele_recover_forwarded.h"
  #include "tgw/tgw_storage.h"
- #include "ui/image/image.h"
- #include "ui/text/text_options.h"
-@@ -635,6 +636,7 @@ not_null<HistoryItem*> History::createItem(
+ #include "ui/text/text_utilities.h"
+ #include "ui/toast/toast.h"
+@@ -636,6 +637,7 @@ not_null<HistoryItem*> History::createItem(
  		bool detachExistingItem,
  		bool newMessage) {
  	owner().fillMessagePeers(peer->id, message);
@@ -58,7 +58,7 @@ index eba1132dedd69c0c90ffcf731a681597464a7c22..33db3da502d5f98d8f97360930e5ceb9
  		if (detachExistingItem) {
  			result->removeMainView(Data::ViewRemovalReason::Detached);
 diff --git a/Telegram/SourceFiles/history/history_item_components.cpp b/Telegram/SourceFiles/history/history_item_components.cpp
-index e53685e5dcefb5c57f7b68eb2140dbc8b27ac188..a330da680b048d61b9ed8309e498d6b888ba87de 100644
+index d308ff438bd11fce8c8a284e8864d463842792d9..ab4bcd1fa6a773ed75be84ba2c330b79619e09ba 100644
 --- a/Telegram/SourceFiles/history/history_item_components.cpp
 +++ b/Telegram/SourceFiles/history/history_item_components.cpp
 @@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -69,7 +69,7 @@ index e53685e5dcefb5c57f7b68eb2140dbc8b27ac188..a330da680b048d61b9ed8309e498d6b8
  #include "tele/tele_rich_timestamps.h"
  #include "tele/tele_shot_sharp.h"
  
-@@ -423,8 +424,9 @@ void HistoryMessageForwarded::create(
+@@ -417,8 +418,9 @@ void HistoryMessageForwarded::create(
  	text.setLink(
  		1,
  		IsForwardedFromChannel(originalSender)
@@ -82,10 +82,10 @@ index e53685e5dcefb5c57f7b68eb2140dbc8b27ac188..a330da680b048d61b9ed8309e498d6b8
  			? originalSender->openLink()
  			: HiddenSenderInfo::ForwardClickHandler());
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index f43ecbcb472db2decf1951f087ee975aadbed770..36b4cefe089db631799245e521b6418a9055ac91 100644
+index 41dc1542303e8b5a11c0ff6ddf88ee47ddb0058e..5907ef2bfc9238e120297d70a1e4a6672f27dc97 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -193,6 +193,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -198,6 +198,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_link_previews.h"
  #include "tele/tele_live_markdown.h"
  #include "tele/tele_options.h"
@@ -93,7 +93,7 @@ index f43ecbcb472db2decf1951f087ee975aadbed770..36b4cefe089db631799245e521b6418a
  #include "tele/tele_rich_quote.h"
  #include "tele/tele_send_order.h"
  #include "tele/tele_shortcuts.h"
-@@ -9010,11 +9011,18 @@ int HistoryWidget::countInitialScrollTop() {
+@@ -9330,11 +9331,18 @@ int HistoryWidget::countInitialScrollTop() {
  				if (const auto view = closestLoadedView(id)) {
  					return itemTopForHighlight(view);
  				}
@@ -116,7 +116,7 @@ index f43ecbcb472db2decf1951f087ee975aadbed770..36b4cefe089db631799245e521b6418a
  		} else {
  			const auto view = item->mainView();
 diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
-index bde0cafe2e5325284883a50c915877026ea563ee..0bbdba3b9b175d66ee01c58fd78a066bbba37625 100644
+index b59af25f357aa521278a081245cbc8be88e30bc9..36e7b5216f72de1cd197150a5cabd140bb938a2e 100644
 --- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
 @@ -216,10 +216,13 @@ TextState BottomInfo::textState(
@@ -136,7 +136,7 @@ index bde0cafe2e5325284883a50c915877026ea563ee..0bbdba3b9b175d66ee01c58fd78a066b
  	).contains(position);
  	if (inTime) {
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 9b456b82e4af74f27c8636db7ae3ca8b23401e80..61cf93c5d7608410037c0ccce2e360334653838e 100644
+index 862632ab5f7bf692ca52f73681cd06948f9b54b7..70ae62c193dc48ce2073415d376ef0b7dd7e20f5 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
 @@ -68,6 +68,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -147,7 +147,7 @@ index 9b456b82e4af74f27c8636db7ae3ca8b23401e80..61cf93c5d7608410037c0ccce2e36033
  #include "tele/tele_send_order.h"
  #include "tele/tele_shot.h"
  #include "tele/tele_shot_sharp.h"
-@@ -791,6 +792,9 @@ QString DateTooltipText(not_null<Element*> view) {
+@@ -796,6 +797,9 @@ QString DateTooltipText(not_null<Element*> view) {
  	if (const auto held = Tele::HeldBehindMediaText(item); !held.isEmpty()) {
  		dateText += '\n' + held;
  	}
@@ -158,18 +158,18 @@ index 9b456b82e4af74f27c8636db7ae3ca8b23401e80..61cf93c5d7608410037c0ccce2e36033
  }
  
 diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
-index 5d963d4af92db8ad7dd442e07bcd40babe4f16a9..82feabd9b4a52431eec8fa163762a317f3d0dc00 100644
+index 290a894bd9628c56cff065c0718eb69f0d926ab6..d1f3b91610cfc6d22bb28f6f4642b49a833f999e 100644
 --- a/Telegram/SourceFiles/history/view/history_view_message.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
-@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_ignored.h"
  #include "tele/tele_options.h"
  #include "tele/tele_protected.h"
 +#include "tele/tele_recover_forwarded.h"
  #include "tele/tele_shot.h"
  #include "tele/tele_shot_sharp.h"
- #include "ui/chat/torn_edge.h"
-@@ -6470,6 +6471,7 @@ ClickHandlerPtr Message::prepareRightActionLink() const {
+ 
+@@ -6560,6 +6561,7 @@ ClickHandlerPtr Message::prepareRightActionLink() const {
  			if (*showByThread) {
  				(*showByThread)(controller);
  			} else if (savedFromPeer && savedFromMsgId) {
@@ -326,7 +326,7 @@ index 60f9ad67c63d540b683c880eb897adc4cd7b20cf..01b39db88c5bf23570ce44905502f57f
  
  [[nodiscard]] QByteArray SerializeEdits(const KeptEditRecord &record) {
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 8166a529050b60776863ea16239bf146fc03ab07..2a7913ccf9dc5f2d526df2245b8cb2148aace144 100644
+index fec169c1e4ae2e666bca67a06c19393b7ece7d8c..79fbda393714e8f2683c2e21dc4ee7efd63666b6 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -113,6 +113,7 @@ const char kOptionKeepDeletedBots[] = "tele-keep-deleted-bots";
@@ -351,7 +351,7 @@ index 8166a529050b60776863ea16239bf146fc03ab07..2a7913ccf9dc5f2d526df2245b8cb214
  base::options::toggle KeepDeletedPersistOption({
  	.id = kOptionKeepDeletedPersist,
  	.name = "Keep after restart",
-@@ -2665,6 +2673,10 @@ bool KeepDeletedChats() {
+@@ -2664,6 +2672,10 @@ bool KeepDeletedChats() {
  	return KeepDeletedOption.value() && KeepDeletedChatsOption.value();
  }
  

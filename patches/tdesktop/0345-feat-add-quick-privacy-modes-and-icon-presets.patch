@@ -27,10 +27,10 @@ Subject: [PATCH] feat: add quick privacy modes and icon presets
  create mode 100644 Telegram/SourceFiles/tele/tele_quick_modes.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index d580b08aa200d5c2caf1d4821ea1116990a96ef8..2c631cbe5103cb66d1f6e854e9d7ced1cdefc2a8 100644
+index 3d91294d4e62ca44eb654509568de261fbd76e25..89ac6f9dbdb4b092b5e158d2cb787eabb167abde 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3437,6 +3437,8 @@ PRIVATE
+@@ -3529,6 +3529,8 @@ PRIVATE
      tele/tele_table_selection.h
      tele/tele_tgs_rules.cpp
      tele/tele_tgs_rules.h
@@ -222,7 +222,7 @@ index 0d2f5783f58ba048f3313e46c698fc02d7372eed..7cbb0181d8c6c289729b03db34cc98ff
      <file alias="art/logo_256_no_margin.png">../../art/logo_256_no_margin.png</file>
      <file alias="art/themeimage.jpg">../../art/themeimage.jpg</file>
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index f37e27481bee17586bf5290fe00cd6033d09d1cd..142e623d267354368addd7d8854ec80fdbe5f785 100644
+index 48258db91a0d6e6bc2bffea8a5f1f63c2e18973f..a2fdd0b637bb2c90b031f3de09349aa1941cb649 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
 @@ -6,6 +6,7 @@ For license and copyright information please follow this link:
@@ -233,7 +233,7 @@ index f37e27481bee17586bf5290fe00cd6033d09d1cd..142e623d267354368addd7d8854ec80f
  #include "tele/tele_mad_badges.h"
  
  #include "data/data_abstract_structure.h"
-@@ -337,6 +338,7 @@ void Application::run() {
+@@ -339,6 +340,7 @@ void Application::run() {
  	_notifications = std::make_unique<Window::Notifications::System>();
  
  	startLocalStorage();
@@ -531,7 +531,7 @@ index 0317da0946a0a2d649533f04209f51f8c9f77199..2ef4df5aff73981143484700738ea22a
  		Settings::AddButtonWithIcon(
  			menu,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 6f60e46911e26acdf76b5ef12250e342a5648ead..d9ead71da69200b3a38e41d9751fd8bb48407d53 100644
+index b64e107180ca6e7e095f5446355e193869a5ce80..2dd99dbb273eefdcf13f34fb5051264a75e7e299 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -16,6 +16,8 @@ const char kOptionHideStories[] = "tele-hide-stories";
@@ -571,7 +571,7 @@ index 6f60e46911e26acdf76b5ef12250e342a5648ead..d9ead71da69200b3a38e41d9751fd8bb
  });
  
  base::options::toggle ViewAsTlOption({
-@@ -1595,7 +1611,7 @@ base::options::option<QString> AppIconOption({
+@@ -1594,7 +1610,7 @@ base::options::option<QString> AppIconOption({
  base::options::option<QString> TrayIconOption({
  	.id = kOptionTrayIcon,
  	.name = "Tray icon",
@@ -580,7 +580,7 @@ index 6f60e46911e26acdf76b5ef12250e342a5648ead..d9ead71da69200b3a38e41d9751fd8bb
  });
  
  base::options::toggle LocalDraftsOption({
-@@ -2362,6 +2378,14 @@ bool JumpToFirst() {
+@@ -2361,6 +2377,14 @@ bool JumpToFirst() {
  	return JumpToFirstOption.value();
  }
  

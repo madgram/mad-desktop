@@ -17,18 +17,18 @@ Subject: [PATCH] feat: copy custom emoji ids from the message menu
  10 files changed, 138 insertions(+), 7 deletions(-)
 
 diff --git a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
-index 0563ae6c5e7e8e73b905ca43c62c25324db22b93..b057435186642c7e2a41ca56a5dcc157152667d7 100644
+index 7e3b480dc8fdd81b71671d88921ed3f170d3727a..5c306d0e5520aacb2f2cbe4e02a283ed757073ec 100644
 --- a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
-@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "mainwidget.h"
- #include "menu/menu_emoji_status.h"
- #include "settings/sections/settings_premium.h"
+@@ -56,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/ui_utility.h"
+ #include "window/window_media_preview.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_message_menu.h"
  #include "tele/tele_view_tl.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/controls/tabbed_search.h"
-@@ -2038,6 +2039,10 @@ base::unique_qptr<Ui::PopupMenu> EmojiListWidget::fillContextMenu(
+ 
+ #include "styles/style_chat_helpers.h"
+@@ -2070,6 +2071,10 @@ base::unique_qptr<Ui::PopupMenu> EmojiListWidget::fillContextMenu(
  		fillEmojiStatusMenu(menu, section, index);
  	}
  	Tele::AddViewTlAction(menu.get(), _show, lookupCustomEmoji(over).document);
@@ -40,10 +40,10 @@ index 0563ae6c5e7e8e73b905ca43c62c25324db22b93..b057435186642c7e2a41ca56a5dcc157
  		return nullptr;
  	}
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 310e60518e83b179e98b17b58b437ea54b11a6a1..eae1a26fd5497b3f2ee42c875f17518f1a9fc6ec 100644
+index f4b437ffc543f7231c8e8359a7bf6218358719a1..163b39335a28b47d573c90a0359978072a4ab54f 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
-@@ -3956,7 +3956,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3986,7 +3986,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  	Tele::InsertMessageTools(
  		_menu.get(),
  		controller->uiShow(),
@@ -55,10 +55,10 @@ index 310e60518e83b179e98b17b58b437ea54b11a6a1..eae1a26fd5497b3f2ee42c875f17518f
  	if (!pollOptionLink.isEmpty() && leaderOrSelf && !_menu->empty()) {
  		const auto pollItemId = leaderOrSelf->fullId();
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-index 656d7f2050d499d8f706e6c42c3f8ffb36db7eea..f1242e9b549c29f5df11d4d3071536be89c165c7 100644
+index 37d764fba0870d8709165f989c3152e8c0043619..893e6db56fd2012185672c16fafc309269d950a0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -2022,7 +2022,9 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
+@@ -2100,7 +2100,9 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
  	Tele::InsertMessageTools(
  		result.get(),
  		list->controller()->uiShow(),
@@ -70,7 +70,7 @@ index 656d7f2050d499d8f706e6c42c3f8ffb36db7eea..f1242e9b549c29f5df11d4d3071536be
  	if (hasPollOption) {
  		const auto raw = result.get();
 diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.h b/Telegram/SourceFiles/history/view/history_view_context_menu.h
-index c88ffe3ef6c01a42b4172d1b024cb0eac96f223d..5a1d20490d7fe9e4de5fa30abe00dc8e1bf8a8c5 100644
+index 4feeb9a1be29edb708c0e40af4c9175270af6987..fe91063f0f4b5c5a42cfbd0e4401acd8cae8b713 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.h
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.h
 @@ -53,6 +53,7 @@ struct ContextMenuRequest {
@@ -82,17 +82,17 @@ index c88ffe3ef6c01a42b4172d1b024cb0eac96f223d..5a1d20490d7fe9e4de5fa30abe00dc8e
  
  base::unique_qptr<Ui::PopupMenu> FillContextMenu(
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index f753b07b5c6445b871abaea8c7488fec49f72b11..a7f9b3c4574469c683399e39e6576bd7394a6c69 100644
+index d0562e44cd58ab9df5e6447f56b76bf2f6dbf784..768671e994a418bae48787fceca4ddcdffe37973 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-@@ -4691,6 +4691,7 @@ void ListWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
- 	request.view = _overElement;
- 	request.item = overItem;
- 	request.pointState = _overState.pointState;
-+	request.point = _overState.point;
- 	request.quote = (_overElement
- 		&& _selectedTextItem == _overElement->data())
- 		? _overElement->selectedReplyQuote(_selectedTextSelection)
+@@ -4767,6 +4767,7 @@ void ListWidget::showContextMenu(
+ 		request.view = _overElement;
+ 		request.item = overItem;
+ 		request.pointState = _overState.pointState;
++		request.point = _overState.point;
+ 		request.quote = (_overElement
+ 			&& _selectedTextItem == _overElement->data())
+ 			? _overElement->selectedReplyQuote(_selectedTextSelection)
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index 1da08b725841e34f7a6ab87f4a4a0de0e5ee4848..d7d80f4d6d03131f6d7631639443f4bbf23f7bb4 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp

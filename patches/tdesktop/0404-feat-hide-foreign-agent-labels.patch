@@ -25,10 +25,10 @@ Subject: [PATCH] feat: hide foreign agent labels
  create mode 100644 Telegram/SourceFiles/tele/tele_foreign_agent_ranges.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b502ff9df19ac9ba6d2d25b0dbe4032002b28e64..3033d7a2d17dd720d64df7fda40def2988c37fd3 100644
+index 3778a18a879b3d7a1b1f3ddd15214fea8eaa4ca8..dd529d601d840591061a3d22c6a8746f3a0dc8a0 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2934,6 +2934,10 @@ PRIVATE
+@@ -3026,6 +3026,10 @@ PRIVATE
      tele/tele_wav_music.h
      tele/tele_pinned_bar_rules.cpp
      tele/tele_pinned_bar_rules.h
@@ -53,10 +53,10 @@ index 94a4f08cca08bf56f53e89ab5d1f53cfb9ce08e4..873ac51ad48fbcd0d55dd52532c156c9
 +  "Removes the foreign agent disclaimers, Ministry of Justice footnotes and 18+ marks from messages and chat previews. Copying and forwarding keep the original text.": "Убирает «НАСТОЯЩИЙ МАТЕРИАЛ… ИНОСТРАННЫМ АГЕНТОМ», сноски про Минюст и «18+» из сообщений и превью в списке чатов. При копировании и пересылке текст остаётся как был."
  }
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
-index 615969fd03f1546542f363937883026f42ca96d7..35998217ceca4c7dd328d1e4569e7f2b02f55e35 100644
+index 77e3a7c59b4c772abcd061d9675c5b8082622090..0b33b1c00cc4b7017ba0991e72aeb2e582be82e6 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp
-@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "lang/lang_keys.h"
  #include "lang/lang_text_entity.h"
  #include "main/main_session.h"
@@ -64,7 +64,7 @@ index 615969fd03f1546542f363937883026f42ca96d7..35998217ceca4c7dd328d1e4569e7f2b
  #include "tele/tele_options.h"
  #include "tele/tele_spoilers.h"
  #include "ui/effects/spoiler_mess.h"
-@@ -216,6 +217,7 @@ void MessageView::prepare(
+@@ -224,6 +225,7 @@ void MessageView::prepare(
  	} else {
  		_senderCache = { st::dialogsTextWidthMin };
  	}
@@ -73,7 +73,7 @@ index 615969fd03f1546542f363937883026f42ca96d7..35998217ceca4c7dd328d1e4569e7f2b
  	auto textToCache = DialogsPreviewText(std::move(preview.text));
  
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 7fa349e7db9b1e40d524e59728cbd8458577922b..191ae5c5c3ccb7ff4d1ff0a8a700bb83014c3707 100644
+index 83fbc605ab720dd8eb1f13b097685a77793eeb77..0adfc6b097d0dd4559da8882e437e71cb4b6e0ac 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
 @@ -64,6 +64,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -84,20 +84,20 @@ index 7fa349e7db9b1e40d524e59728cbd8458577922b..191ae5c5c3ccb7ff4d1ff0a8a700bb83
  #include "tele/tele_html_card.h"
  #include "tele/tele_ignored.h"
  #include "tele/tele_invisible.h"
-@@ -2343,9 +2344,10 @@ void Element::validateText() {
- 		if (!unavailable.isEmpty()) {
- 			setTextWithLinks(tr::italic(unavailable));
- 		} else {
--			setTextWithLinks(Tele::Scripting::DecoratedText(
--				_textItem,
--				_textItem->translatedTextWithLocalEntities()));
-+			setTextWithLinks(Tele::WithoutForeignAgentLabel(
-+				Tele::Scripting::DecoratedText(
-+					_textItem,
-+					_textItem->translatedTextWithLocalEntities())));
- 			richPage = _textItem->translatedRichPage();
+@@ -2351,9 +2352,10 @@ void Element::validateText() {
+ 			}
  		}
+ 	} else {
+-		setTextWithLinks(Tele::Scripting::DecoratedText(
+-			_textItem,
+-			_textItem->translatedTextWithLocalEntities()));
++		setTextWithLinks(Tele::WithoutForeignAgentLabel(
++			Tele::Scripting::DecoratedText(
++				_textItem,
++				_textItem->translatedTextWithLocalEntities())));
  	}
+ 	ensureRichPage((_flags & Flag::ServiceMessage)
+ 		? nullptr
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index d30ba7bf03817ae1e3821f66a08d9b3f90a83ac6..87e462fa0fa4ec3b1eb03826b0479030ca3c86f4 100644
 --- a/Telegram/SourceFiles/settings/settings_tele.cpp
@@ -342,7 +342,7 @@ index 0000000000000000000000000000000000000000..5a8f2d90c4963b7396d86f9dc08f4704
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index e4c490ccba708e6c99249a7dbcb8437ff6bf7da5..38da570933cd32cff83d1ac1f2f9c22e215bfefd 100644
+index e487fe185f24e29a6f4334b0dce516ee6a34b944..cfe1dd48fb4c211ccba9c3e84e188fa38e5f4907 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -206,6 +206,7 @@ const char kOptionIndentSelectedLines[] = "tele-indent-selected-lines";
@@ -368,7 +368,7 @@ index e4c490ccba708e6c99249a7dbcb8437ff6bf7da5..38da570933cd32cff83d1ac1f2f9c22e
  base::options::toggle HideRecordButtonOption({
  	.id = kOptionHideRecordButton,
  	.name = "Hide the voice message button",
-@@ -3638,6 +3647,14 @@ rpl::producer<> HideGiftButtonChanges() {
+@@ -3637,6 +3646,14 @@ rpl::producer<> HideGiftButtonChanges() {
  	return HideGiftButtonOption.changes();
  }
  

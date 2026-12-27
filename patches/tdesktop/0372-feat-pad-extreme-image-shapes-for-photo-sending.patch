@@ -22,10 +22,10 @@ Subject: [PATCH] feat: pad extreme image shapes for photo sending
  create mode 100644 Telegram/SourceFiles/tele/tele_photo_padding.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 46111e2b3530ccb8b11d11adac669195d481f6c2..a92160334c41c0f1061f8ab51f4cc9caec7cd89c 100644
+index 9dc092dd79e78d7648f682e2c42aee3a0325551a..ad63b12b28efb057a9b8d3e2f6669e63a8253c62 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3341,6 +3341,8 @@ PRIVATE
+@@ -3433,6 +3433,8 @@ PRIVATE
      tele/tele_name_badges.h
      tele/tele_options.cpp
      tele/tele_options.h
@@ -63,10 +63,10 @@ index 62ff994aae7ef026286338dfac4171284faac09e..58db909687c519984f33a7b3e6878383
  		builder,
  		::Tele::kOptionPhotoQuality,
 diff --git a/Telegram/SourceFiles/storage/localimageloader.cpp b/Telegram/SourceFiles/storage/localimageloader.cpp
-index a8689a62d2b723bfd6f4258ae9781470d1d3a316..66bc88d5f62c8f6a852f1bf11ee48e06ff589c67 100644
+index 93f6bb10773b368a81495e51e1a5bcb147702042..e333c734f5434b2ba5129e4d20c7ab50e9e7920c 100644
 --- a/Telegram/SourceFiles/storage/localimageloader.cpp
 +++ b/Telegram/SourceFiles/storage/localimageloader.cpp
-@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_folder_archive.h"
  #include "storage/storage_media_prepare.h"
  #include "tele/tele_gif_video.h"
@@ -74,7 +74,7 @@ index a8689a62d2b723bfd6f4258ae9781470d1d3a316..66bc88d5f62c8f6a852f1bf11ee48e06
  #include "tele/tele_send_files.h"
  #include "tele/tele_sticker_truth.h"
  #include "ui/boxes/confirm_box.h"
-@@ -886,6 +887,7 @@ void FileLoadTask::process(ProcessArgs &&args) {
+@@ -887,6 +888,7 @@ void FileLoadTask::process(ProcessArgs &&args) {
  					fullimage = base::take(image->data);
  					fullimagebytes = base::take(image->bytes);
  					fullimageformat = base::take(image->format);
@@ -82,7 +82,7 @@ index a8689a62d2b723bfd6f4258ae9781470d1d3a316..66bc88d5f62c8f6a852f1bf11ee48e06
  				}
  			}
  			const auto mimeType = Core::MimeTypeForData(_content);
-@@ -915,11 +917,15 @@ void FileLoadTask::process(ProcessArgs &&args) {
+@@ -916,11 +918,15 @@ void FileLoadTask::process(ProcessArgs &&args) {
  				fullimage = base::take(image->data);
  				fullimagebytes = base::take(image->bytes);
  				fullimageformat = base::take(image->format);
@@ -99,7 +99,7 @@ index a8689a62d2b723bfd6f4258ae9781470d1d3a316..66bc88d5f62c8f6a852f1bf11ee48e06
  					filesize = -1; // Fill later.
  					filemime = Core::MimeTypeForName("image/jpeg").name();
  					filename = filedialogDefaultName(u"image"_q, u".jpg"_q, QString(), true);
-@@ -940,6 +946,12 @@ void FileLoadTask::process(ProcessArgs &&args) {
+@@ -941,6 +947,12 @@ void FileLoadTask::process(ProcessArgs &&args) {
  			fullimagebytes = fullimageformat = QByteArray();
  		}
  	}
@@ -109,11 +109,11 @@ index a8689a62d2b723bfd6f4258ae9781470d1d3a316..66bc88d5f62c8f6a852f1bf11ee48e06
 +		&& Tele::PadPhoto(fullimage, PhotoSideLimit(_sendLargePhotos))) {
 +		fullimagebytes = fullimageformat = QByteArray();
 +	}
- 	_result->filesize = std::min(filesize, qint64(UINT_MAX));
- 
- 	if (!filesize || filesize > kFileSizePremiumLimit) {
+ 	_result->filesize = std::min(
+ 		filesize,
+ 		qint64(std::numeric_limits<uint32>::max()));
 diff --git a/Telegram/SourceFiles/storage/storage_media_prepare.cpp b/Telegram/SourceFiles/storage/storage_media_prepare.cpp
-index 78508f55a091bb88e344fde726d2796e9c0d52f8..7c66d7215cda358d7338af23861140a9840eace1 100644
+index 4e4fa1aae6c41b1b6a03d0402649297750d72442..23f308b3793223eda27887fb6bf4807109c96e61 100644
 --- a/Telegram/SourceFiles/storage/storage_media_prepare.cpp
 +++ b/Telegram/SourceFiles/storage/storage_media_prepare.cpp
 @@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -136,7 +136,7 @@ index 78508f55a091bb88e344fde726d2796e9c0d52f8..7c66d7215cda358d7338af23861140a9
  }
  
  bool ValidVideoForAlbum(const PreparedFileInformation::Video &video) {
-@@ -590,6 +590,9 @@ void UpdateImageDetails(
+@@ -592,6 +592,9 @@ void UpdateImageDetails(
  		: image->data;
  	Assert(!preview.isNull());
  	file.originalDimensions = preview.size();
@@ -147,7 +147,7 @@ index 78508f55a091bb88e344fde726d2796e9c0d52f8..7c66d7215cda358d7338af23861140a9
  	const auto toWidth = std::min(
  		previewWidth,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 895faa50e194645ffcb91a0aebc1d12b15fb0295..368460df234a3f59ad1b8d1b8af2bf0e7a24ea7f 100644
+index 7f85a910c97eefaffaabfd6e9c4f639765a03941..c598e0db2d9d80c51f2e8487bf5ea1aac8672bb0 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -214,6 +214,7 @@ const char kOptionConfirmGifs[] = "tele-confirm-gifs";
@@ -158,7 +158,7 @@ index 895faa50e194645ffcb91a0aebc1d12b15fb0295..368460df234a3f59ad1b8d1b8af2bf0e
  const char kOptionPhotoQuality[] = "tele-photo-quality";
  const char kOptionThinBrush[] = "tele-thin-brush";
  const char kOptionGifVideo[] = "tele-gif-video";
-@@ -1548,6 +1549,12 @@ base::options::toggle HdPhotosOption({
+@@ -1547,6 +1548,12 @@ base::options::toggle HdPhotosOption({
  	.defaultValue = true,
  });
  
@@ -171,7 +171,7 @@ index 895faa50e194645ffcb91a0aebc1d12b15fb0295..368460df234a3f59ad1b8d1b8af2bf0e
  base::options::toggle PhotoQualityOption({
  	.id = kOptionPhotoQuality,
  	.name = "Compress photos less",
-@@ -3525,6 +3532,10 @@ bool HdPhotos() {
+@@ -3524,6 +3531,10 @@ bool HdPhotos() {
  	return HdPhotosOption.value();
  }
  
@@ -342,7 +342,7 @@ index cc2c551d2631d4e4b16e2b635c44c7ab15603296..efc816e6b6693d8314d47cba5ea17e8d
  		Toggle(kOptionThinBrush),
  		Toggle(kOptionGifVideo),
 diff --git a/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp b/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp
-index 07f514a03a9e26785b716a48fb2302568da17016..bc1a3fc4a83793818f13a0776324e93bbbe2892e 100644
+index a92d4b9b7d8f5f09ff56a4f38b9a973e92e72a60..c8397dcacfe390390b25516efb6ffa7b77448174 100644
 --- a/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp
 +++ b/Telegram/SourceFiles/ui/chat/attach/attach_album_thumbnail.cpp
 @@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -353,7 +353,7 @@ index 07f514a03a9e26785b716a48fb2302568da17016..bc1a3fc4a83793818f13a0776324e93b
  #include "ui/chat/attach/attach_prepare.h"
  #include "ui/effects/spoiler_mess.h"
  #include "ui/image/image_prepare.h"
-@@ -83,12 +84,15 @@ AlbumThumbnail::AlbumThumbnail(
+@@ -82,12 +83,15 @@ AlbumThumbnail::AlbumThumbnail(
  		}));
  
  	const auto &layoutSt = st::attachPreviewThumbLayout;
@@ -395,7 +395,7 @@ index be28b01795c97e63f99c9a979c265e6d1b99188a..3fbb96ae0cfdf0c4e93fdeec69a1f808
  		&file.information->media)) {
  		preview = video->thumbnail;
 diff --git a/Telegram/SourceFiles/ui/chat/attach/attach_single_media_preview.cpp b/Telegram/SourceFiles/ui/chat/attach/attach_single_media_preview.cpp
-index f9a0f3cc816b3d4b4a7700c34a1a043c572c7a79..18566c9930eac9f8a94e4bd0a20ff8becf167d27 100644
+index 5fefc7ebdc83a4d75f3dfdfa17fa28c020794c4e..df05d5a4b07995a159d0ca1a274c68a3ea18b691 100644
 --- a/Telegram/SourceFiles/ui/chat/attach/attach_single_media_preview.cpp
 +++ b/Telegram/SourceFiles/ui/chat/attach/attach_single_media_preview.cpp
 @@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL

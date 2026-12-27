@@ -16,10 +16,10 @@ Subject: [PATCH] feat: choose how silent videos are sent
  9 files changed, 70 insertions(+), 2 deletions(-)
 
 diff --git a/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp b/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
-index 2d983480cdccf80a5a5d1f3fbd7a356525108f5d..b28e11c6ebf31f021f26a328e90e145b06a6cbc8 100644
+index 4d750fb72bd5e440ef795c36f7afa872e1f2430e..19e552bacfd0c321bebd0a01aeaba92379f3426b 100644
 --- a/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
 +++ b/Telegram/SourceFiles/boxes/send_gif_with_caption_box.cpp
-@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_send.h"
  #include "storage/localimageloader.h"
  #include "storage/storage_media_prepare.h"
@@ -27,7 +27,7 @@ index 2d983480cdccf80a5a5d1f3fbd7a356525108f5d..b28e11c6ebf31f021f26a328e90e145b
  #include "tele/tele_sticker_captions.h"
  #include "ui/chat/attach/attach_controls.h"
  #include "ui/chat/attach/attach_prepare.h"
-@@ -314,6 +315,7 @@ struct State final {
+@@ -316,6 +317,7 @@ struct State final {
  			file.size = content.size();
  			file.content = std::move(content);
  			Storage::PrepareDetails(file, previewWidth, sideLimit);
@@ -64,7 +64,7 @@ index 66ca3bdbbc53116559e820737e8d68550b40ea9f..7d372e17b7831c1c45159cef46dc7da6
  		builder,
  		::Tele::kOptionAudioVoice,
 diff --git a/Telegram/SourceFiles/storage/storage_media_prepare.cpp b/Telegram/SourceFiles/storage/storage_media_prepare.cpp
-index 519a437b39c7ded5fbcb1993429765732bd54d09..78508f55a091bb88e344fde726d2796e9c0d52f8 100644
+index 0f33e980dc7f6488849a211eb8c15bf70aaa923c..4e4fa1aae6c41b1b6a03d0402649297750d72442 100644
 --- a/Telegram/SourceFiles/storage/storage_media_prepare.cpp
 +++ b/Telegram/SourceFiles/storage/storage_media_prepare.cpp
 @@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -75,7 +75,7 @@ index 519a437b39c7ded5fbcb1993429765732bd54d09..78508f55a091bb88e344fde726d2796e
  #include "ui/chat/attach/attach_prepare.h"
  #include "ui/image/image_prepare.h"
  
-@@ -505,7 +506,7 @@ void PrepareDetails(PreparedFile &file, int previewWidth, int sideLimit) {
+@@ -507,7 +508,7 @@ void PrepareDetails(PreparedFile &file, int previewWidth, int sideLimit) {
  	} else if (const auto video = std::get_if<Video>(
  			&file.information->media)) {
  		if (ValidVideoForAlbum(*video)) {
@@ -123,7 +123,7 @@ index 46178d68f5ccd2e5b8084f0f81f47c93d59eef53..9cbf967cf834d9efccf285040a2a52db
  	not_null<Ui::PopupMenu*> menu,
  	const Ui::PreparedFile &file,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 37be2ff92e0cd777ac49e3492de450b5d7fbe113..c1fb2ce7a2244d49ba451ab5156562313aa8edc3 100644
+index c6b0145c2610a2a3f22d789b5f44112bf38c7bae..449fcd5dbada636bb9e20dbb06f92a24575c1304 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -156,6 +156,7 @@ const char kOptionConfirmVoice[] = "tele-confirm-voice";
@@ -134,7 +134,7 @@ index 37be2ff92e0cd777ac49e3492de450b5d7fbe113..c1fb2ce7a2244d49ba451ab515656231
  const char kOptionAudioVoice[] = "tele-audio-voice";
  const char kOptionDownloadsPerChat[] = "tele-downloads-per-chat";
  const char kOptionChatBackgrounds[] = "tele-chat-backgrounds";
-@@ -1143,6 +1144,12 @@ base::options::toggle GifVideoOption({
+@@ -1142,6 +1143,12 @@ base::options::toggle GifVideoOption({
  	.defaultValue = true,
  });
  
@@ -147,7 +147,7 @@ index 37be2ff92e0cd777ac49e3492de450b5d7fbe113..c1fb2ce7a2244d49ba451ab515656231
  base::options::toggle AudioVoiceOption({
  	.id = kOptionAudioVoice,
  	.name = "Send audio files as voice",
-@@ -2634,6 +2641,24 @@ bool GifVideo() {
+@@ -2633,6 +2640,24 @@ bool GifVideo() {
  	return GifVideoOption.value();
  }
  

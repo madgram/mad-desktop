@@ -12,18 +12,18 @@ Subject: [PATCH] feat: use aliases for inline bots
  5 files changed, 22 insertions(+), 3 deletions(-)
 
 diff --git a/Telegram/SourceFiles/chat_helpers/message_field.cpp b/Telegram/SourceFiles/chat_helpers/message_field.cpp
-index 9693efc18a5e1466d359ce9a0bb07221149c8510..502a46d8ec68f5a056e5a76a3bad0f3f7f0de9d4 100644
+index 23188dc093a78554369286e8ab81499adac1c427..6fcb57652f7639b6e130ac175e5445da539067f6 100644
 --- a/Telegram/SourceFiles/chat_helpers/message_field.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/message_field.cpp
-@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_common.h"
  #include "tele/tele_link_rewrites.h"
 +#include "tele/tele_username_aliases.h"
  #include "ui/boxes/calendar_box.h"
  #include "ui/boxes/choose_date_time.h"
- #include "ui/chat/chat_style.h"
-@@ -899,7 +900,8 @@ InlineBotQuery ParseInlineBotQuery(
+ #include "ui/chat/attach/attach_prepare.h"
+@@ -928,7 +929,8 @@ InlineBotQuery ParseInlineBotQuery(
  			auto username = base::StringViewMid(text, inlineUsernameStart, inlineUsernameLength);
  			if (username != result.username) {
  				result.username = username.toString();
@@ -34,10 +34,10 @@ index 9693efc18a5e1466d359ce9a0bb07221149c8510..502a46d8ec68f5a056e5a76a3bad0f3f
  						result.bot = user;
  					} else {
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index d2f0a3dbdeb1224de948c6048883df8c76fd4dde..ac1b97dd95f8bc592b28b6fedf231a49069b941a 100644
+index abaf340224949fa81acb70c5aade2626d7ce436a..0c6e1fd2444493352b3f33d47333e8afd0e541ba 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -182,6 +182,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -187,6 +187,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_link_previews.h"
  #include "tele/tele_send_order.h"
  #include "tele/tele_shortcuts.h"
@@ -45,7 +45,7 @@ index d2f0a3dbdeb1224de948c6048883df8c76fd4dde..ac1b97dd95f8bc592b28b6fedf231a49
  #include "tgw/tgw_scroll.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/report_box_graphics.h"
-@@ -2300,7 +2301,7 @@ void HistoryWidget::updateInlineBotQuery() {
+@@ -2334,7 +2335,7 @@ void HistoryWidget::updateInlineBotQuery() {
  			_inlineBotResolveRequestId = _api.request(
  				MTPcontacts_ResolveUsername(
  					MTP_flags(0),
@@ -55,10 +55,10 @@ index d2f0a3dbdeb1224de948c6048883df8c76fd4dde..ac1b97dd95f8bc592b28b6fedf231a49
  			).done([=](const MTPcontacts_ResolvedPeer &result) {
  				const auto &data = result.data();
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 36a0633ff2736765fee57a39ed7b95f76e1d0622..10f587c6b49e5767dcb4abe9fc150922242047a5 100644
+index 208711bfbad7956a9bdea3a1e82917818f5c377e..f0576ffa4a14af654d63181439aa3e7b0513bc29 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -119,6 +119,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_emoji_panel.h"
  #include "tele/tele_inline_text.h"
  #include "tele/tele_send_order.h"
@@ -66,7 +66,7 @@ index 36a0633ff2736765fee57a39ed7b95f76e1d0622..10f587c6b49e5767dcb4abe9fc150922
  #include "support/support_helper.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/choose_send_as.h"
-@@ -6743,7 +6744,7 @@ void ComposeControls::updateInlineBotQuery() {
+@@ -7118,7 +7119,7 @@ void ComposeControls::updateInlineBotQuery() {
  			_inlineBotResolveRequestId = api.request(
  				MTPcontacts_ResolveUsername(
  					MTP_flags(0),

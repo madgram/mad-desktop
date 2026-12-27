@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Fri, 4 Dec 2026 16:19:24 +0300
+Subject: [PATCH] feat: turn off widgets also turns off bot profile pages
+
+---
+ .../SourceFiles/info/profile/info_profile_bot_widget_page.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_bot_widget_page.cpp b/Telegram/SourceFiles/info/profile/info_profile_bot_widget_page.cpp
+index 4b43e65a1cc4bc0671546ed80b16f11254e49e90..46acc1be3ff64f9b3f56d792122d34088dbb0ef0 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_bot_widget_page.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_bot_widget_page.cpp
+@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/session/session_show.h"
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
++#include "tele/tele_options.h"
+ #include "tgw/tgw_renderer.h"
+ #include "tgw/tgw_runtime.h"
+ #include "tgw/tgw_stopped_badge.h"
+@@ -80,7 +81,8 @@ constexpr auto kMaxOpenHold = crl::time(950);
+ }
+ 
+ [[nodiscard]] bool PageAllowed(not_null<UserData*> bot) {
+-	return bot->computeUnavailableReason().isEmpty();
++	return !Tele::NoWidgets()
++		&& bot->computeUnavailableReason().isEmpty();
+ }
+ 
+ [[nodiscard]] bool WalletAvailable(

@@ -1,0 +1,203 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Fri, 11 Dec 2026 14:41:55 +0300
+Subject: [PATCH] feat: show when forwarded messages were first sent
+
+---
+ .../history/history_item_components.cpp       | 20 ++++++++++++++++++-
+ .../SourceFiles/settings/settings_tele.cpp    |  4 ++++
+ Telegram/SourceFiles/tele/tele_ignored.cpp    | 10 ++++++++++
+ Telegram/SourceFiles/tele/tele_options.cpp    | 20 +++++++++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h      |  3 +++
+ .../SourceFiles/tele/tele_settings_io.cpp     |  1 +
+ Telegram/SourceFiles/tele/tele_time.cpp       | 10 ++++++++++
+ Telegram/SourceFiles/tele/tele_time.h         |  1 +
+ 8 files changed, 68 insertions(+), 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/history/history_item_components.cpp b/Telegram/SourceFiles/history/history_item_components.cpp
+index ab4bcd1fa6a773ed75be84ba2c330b79619e09ba..e4d550e3a59dd15b574fa2e0da1bb31aff26cfaa 100644
+--- a/Telegram/SourceFiles/history/history_item_components.cpp
++++ b/Telegram/SourceFiles/history/history_item_components.cpp
+@@ -8,6 +8,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history_item_components.h"
+ #include "tele/tele_bubble_badges.h"
+ #include "tele/tele_button_payload.h"
++#include "tele/tele_options.h"
++#include "tele/tele_time.h"
+ #include "tele/tele_recover_forwarded.h"
+ #include "tele/tele_rich_timestamps.h"
+ #include "tele/tele_shot_sharp.h"
+@@ -409,9 +411,25 @@ void HistoryMessageForwarded::create(
+ 				copy,
+ 				st::fwdTextUserpicPadding));
+ 	}
++	auto header = phrase(via, std::move(userpic), true);
++	if (Tele::ForwardOriginalDate()
++		&& originalDate
++		&& !story
++		&& psaType.isEmpty()
++		&& !item->history()->peer->isSelf()
++		&& !(savedFromMsgId && savedFromDate)
++		&& !item->savedSublist()) {
++		header.append(
++			QString(QChar(0x00A0))
++			+ QChar(0x00B7)
++			+ QChar(0x00A0)
++			+ Tele::FormatForwardOriginalDate(originalDate).replace(
++				QChar(' '),
++				QChar(0x00A0)));
++	}
+ 	text.setMarkedText(
+ 		st::fwdTextStyle,
+-		phrase(via, std::move(userpic), true),
++		std::move(header),
+ 		kMarkupTextOptions,
+ 		Tele::WithBadgeObjects(std::move(context), st::fwdTextStyle));
+ 
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index f6ad13fa5ca5faf7751d45e07d60b87bc7e53fb2..412730fc15c2ec2b707f436bf416c8b44510591b 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3627,6 +3627,10 @@ void FillMessages(SectionBuilder &builder) {
+ 		::Tele::kOptionSenderOnline,
+ 		{ u"online"_q, u"status"_q, u"avatar"_q, u"green"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionEditTime, { u"edited"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionForwardOriginalDate,
++		{ u"forward"_q, u"original"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionEditHistory);
+ 	AddOptionToggle(
+ 		builder,
+diff --git a/Telegram/SourceFiles/tele/tele_ignored.cpp b/Telegram/SourceFiles/tele/tele_ignored.cpp
+index 183cdab00838de6b78d3d52a9919e37a48c3dfaf..1d75054c51a1303bdc32c3d33ce81d138c5f3b31 100644
+--- a/Telegram/SourceFiles/tele/tele_ignored.cpp
++++ b/Telegram/SourceFiles/tele/tele_ignored.cpp
+@@ -190,6 +190,16 @@ State::State() {
+ 		RefreshData(*this);
+ 	}, lifetime);
+ 
++	EditTimeValue(
++	) | rpl::skip(1) | rpl::on_next([=] {
++		RefreshData(*this);
++	}, lifetime);
++
++	ForwardOriginalDateValue(
++	) | rpl::skip(1) | rpl::on_next([=] {
++		RefreshSizes(*this);
++	}, lifetime);
++
+ 	HideBubbleTailsChanges(
+ 	) | rpl::on_next([=] {
+ 		RefreshSizes(*this);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index f71395d5025014b161f669133769e5baf662bd7a..3c9a35cfa70af4eb800daef2cb569f47f6b60200 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -182,6 +182,7 @@ const char kOptionMessageReminders[] = "tele-message-reminders";
+ const char kOptionSelectAuthor[] = "tele-select-author";
+ const char kOptionShortMediaPosition[] = "tele-short-media-position";
+ const char kOptionEditTime[] = "tele-edit-time";
++const char kOptionForwardOriginalDate[] = "tele-forward-original-date";
+ const char kOptionHideIgnored[] = "tele-hide-ignored";
+ const char kOptionMuteIgnored[] = "tele-mute-ignored";
+ const char kOptionIgnoreInMenu[] = "tele-ignore-in-menu";
+@@ -1583,6 +1584,11 @@ base::options::toggle EditTimeOption({
+ 	.name = "Show the edit time on edited messages",
+ });
+ 
++base::options::toggle ForwardOriginalDateOption({
++	.id = kOptionForwardOriginalDate,
++	.name = "Show when forwarded posts were first sent",
++});
++
+ base::options::option<QString> SnippetsOption({
+ 	.id = kOptionSnippets,
+ 	.name = "Snippets",
+@@ -4392,6 +4398,20 @@ rpl::producer<bool> EditTimeValue() {
+ 	});
+ }
+ 
++bool ForwardOriginalDate() {
++	return ForwardOriginalDateOption.value();
++}
++
++rpl::producer<bool> ForwardOriginalDateValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		ForwardOriginalDateOption.changes()
++	) | rpl::map([] {
++		return ForwardOriginalDateOption.value();
++	});
++}
++
+ QString SnippetsText() {
+ 	return SnippetsOption.value();
+ }
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index e3a0239d568162ec070bc5afd8806809092e6225..040843e7d0d66fcb1c36a8a78f450e99b3e8cae3 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -188,6 +188,7 @@ extern const char kOptionSenderOnline[];
+ extern const char kOptionLastSeenSeconds[];
+ extern const char kOptionShortMediaPosition[];
+ extern const char kOptionEditTime[];
++extern const char kOptionForwardOriginalDate[];
+ extern const char kOptionEditHistory[];
+ extern const char kOptionEditHistoryPersist[];
+ extern const char kOptionReadLog[];
+@@ -669,6 +670,8 @@ void SetSnippetsText(const QString &value);
+ [[nodiscard]] bool ShortMediaPosition();
+ [[nodiscard]] bool EditTime();
+ [[nodiscard]] rpl::producer<bool> EditTimeValue();
++[[nodiscard]] bool ForwardOriginalDate();
++[[nodiscard]] rpl::producer<bool> ForwardOriginalDateValue();
+ [[nodiscard]] bool MessageSeconds();
+ [[nodiscard]] bool ExactViews();
+ [[nodiscard]] bool SenderOnline();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index a0c41cb6f69eab8cf74bba0756eb2fa22bfd24cf..f7fdd8d7a3f0effd68bcca4a9c78a58ef2837183 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -271,6 +271,7 @@ struct Spec {
+ 		Toggle(kOptionLastSeenSeconds),
+ 		Toggle(kOptionShortMediaPosition),
+ 		Toggle(kOptionEditTime),
++		Toggle(kOptionForwardOriginalDate),
+ 		Toggle(kOptionEditHistory),
+ 		Toggle(kOptionEditHistoryPersist),
+ 		Toggle(kOptionReadLog),
+diff --git a/Telegram/SourceFiles/tele/tele_time.cpp b/Telegram/SourceFiles/tele/tele_time.cpp
+index 873ff0bea0624a55c2a4e479ff60d5bade9d0cc5..9b2515b3a8723f879980ad1e5c42f01f2a1f02c2 100644
+--- a/Telegram/SourceFiles/tele/tele_time.cpp
++++ b/Telegram/SourceFiles/tele/tele_time.cpp
+@@ -94,6 +94,16 @@ QString FormatMessageSavedFromDate(const QDateTime &dateTime) {
+ 		time);
+ }
+ 
++QString FormatForwardOriginalDate(TimeId date) {
++	const auto parsed = base::unixtime::parse(date);
++	const auto day = parsed.date();
++	auto result = langDayOfMonthFull(day);
++	if (day == QDate::currentDate()) {
++		result += u", "_q + FormatMessageTime(parsed.time());
++	}
++	return result;
++}
++
+ TextWithEntities WithServiceTime(
+ 		not_null<const HistoryItem*> item,
+ 		const TextWithEntities &text) {
+diff --git a/Telegram/SourceFiles/tele/tele_time.h b/Telegram/SourceFiles/tele/tele_time.h
+index cf8992ae1cca65940fbb73d089fb7c71c87c39e2..c62c57fc4413ea7f5ef104bcee69b6cc32fb0786 100644
+--- a/Telegram/SourceFiles/tele/tele_time.h
++++ b/Telegram/SourceFiles/tele/tele_time.h
+@@ -8,6 +8,7 @@ namespace Tele {
+ 
+ [[nodiscard]] QString FormatMessageTime(const QTime &time);
+ [[nodiscard]] QString FormatMessageSavedFromDate(const QDateTime &dateTime);
++[[nodiscard]] QString FormatForwardOriginalDate(TimeId date);
+ [[nodiscard]] TextWithEntities WithServiceTime(
+ 	not_null<const HistoryItem*> item,
+ 	const TextWithEntities &text);

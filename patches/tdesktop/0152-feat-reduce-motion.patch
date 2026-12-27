@@ -19,10 +19,10 @@ Subject: [PATCH] feat: reduce motion
  create mode 100644 Telegram/SourceFiles/tele/tele_reduce_motion.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 1824ed0f7c2fbedbc603a82cf33eab4a32d58c47..630c534d8219d85c26ad05cef56454bac805eb43 100644
+index 5e653b6eaf5b2de7615c504146291f4f971a4c99..fc63e4f098f33cee37a24ef02340cf375350bb32 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3059,6 +3059,8 @@ PRIVATE
+@@ -3151,6 +3151,8 @@ PRIVATE
      tele/tele_read_log.h
      tele/tele_recent_emoji.cpp
      tele/tele_recent_emoji.h
@@ -32,7 +32,7 @@ index 1824ed0f7c2fbedbc603a82cf33eab4a32d58c47..630c534d8219d85c26ad05cef56454ba
      tele/tele_rich_timestamps.h
      tele/tele_rmb_beside_bubble.cpp
 diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
-index f0fb8c3aee51f5c9f2d9f763f458d51c1c997c27..105889352be0de0ace9517dc3a736c57efb1db04 100644
+index 180d7afd1a63cab74b0b4a22a8fe18201f915157..2b6bc3f6a7b83e3f4ceec2b1f125881509abb79f 100644
 --- a/Telegram/SourceFiles/core/application.cpp
 +++ b/Telegram/SourceFiles/core/application.cpp
 @@ -114,6 +114,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -43,7 +43,7 @@ index f0fb8c3aee51f5c9f2d9f763f458d51c1c997c27..105889352be0de0ace9517dc3a736c57
  #include "tele/tele_counters.h"
  
  #include <QtCore/QStandardPaths>
-@@ -374,6 +375,7 @@ void Application::run() {
+@@ -379,6 +380,7 @@ void Application::run() {
  	Tele::StartUpdater();
  	Tele::StartChangelog();
  	Tele::StartBadges();
@@ -74,7 +74,7 @@ index 5983a1321a24cf6fdbc29b60470d6d58ccbbafb8..a025562c8c6766e19bf4e91ac44ff76a
  		playEffect(view, resolved);
  	} else if (view->data()->effectId()) {
 diff --git a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
-index 98a1b2dd44e96c0ea98658e3990ab3fc78b82ed1..8e9b37b1eb5a0fdaa0fe46ebb37167a019db6c78 100644
+index 493219989124a5a8528179031249fffa6c75ff0f..1ca589219c036b5af0ed683df74263c146cdee28 100644
 --- a/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
 +++ b/Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp
 @@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -85,7 +85,7 @@ index 98a1b2dd44e96c0ea98658e3990ab3fc78b82ed1..8e9b37b1eb5a0fdaa0fe46ebb37167a0
  #include "tele/tele_shot_sharp.h"
  #include "ui/chat/chat_style.h"
  #include "ui/effects/reaction_fly_animation.h"
-@@ -824,6 +825,9 @@ void InlineList::clickHandlerPressedChanged(
+@@ -821,6 +822,9 @@ void InlineList::clickHandlerPressedChanged(
  void InlineList::animate(
  		Ui::ReactionFlyAnimationArgs &&args,
  		Fn<void()> repaint) {
@@ -113,7 +113,7 @@ index 427ca5e96442cf6ba0741b9f1e864e599cc8d343..6630f1ba86a6ddfb53ed75daff0d7fb6
  	AddOptionToggle(builder, ::Tele::kOptionLowercase);
  	AddSkip(builder);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 610dcdb5d6a117df40ad9fe56b42b80cce9e127c..e58bf781388677f795218d44e17fbc1f0edea66b 100644
+index 4edca38d74050be4b87b6d9e48cb1a40205efbb0..2b39103cbeb389dd5f876c58f95e0210d1186e23 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -46,6 +46,8 @@ const char kOptionJumpToFirst[] = "tele-jump-to-first";
@@ -146,7 +146,7 @@ index 610dcdb5d6a117df40ad9fe56b42b80cce9e127c..e58bf781388677f795218d44e17fbc1f
  base::options::toggle StaticUserpicsChatsOption({
  	.id = kOptionStaticUserpicsChats,
  	.name = "Static userpics in chats and profiles",
-@@ -1233,6 +1249,22 @@ bool ChatListNoReorderAnimation() {
+@@ -1232,6 +1248,22 @@ bool ChatListNoReorderAnimation() {
  	return ChatListNoReorderAnimationOption.value();
  }
  

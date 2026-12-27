@@ -1,0 +1,157 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Wed, 9 Dec 2026 14:27:45 +0300
+Subject: [PATCH] feat: settings links can open settings instead of a card
+
+---
+ .../history/view/history_view_link_preview.cpp    |  3 ++-
+ Telegram/SourceFiles/settings/settings_tele.cpp   | 15 +++++++++++----
+ Telegram/SourceFiles/tele/tele_options.cpp        | 12 ++++++++++++
+ Telegram/SourceFiles/tele/tele_options.h          |  2 ++
+ Telegram/SourceFiles/tele/tele_settings_io.cpp    |  1 +
+ 5 files changed, 28 insertions(+), 5 deletions(-)
+
+diff --git a/Telegram/SourceFiles/history/view/history_view_link_preview.cpp b/Telegram/SourceFiles/history/view/history_view_link_preview.cpp
+index a0d42f0075c43771ca6adffe25e5044949657786..3d84410f2d963befe74e4b262caccb13985a208c 100644
+--- a/Telegram/SourceFiles/history/view/history_view_link_preview.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_link_preview.cpp
+@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_thread.h"
+ #include "history/view/history_view_preview_tooltip.h"
+ #include "settings/settings_common_session.h"
++#include "tele/tele_options.h"
+ #include "ui/widgets/elastic_scroll.h"
+ #include "window/window_session_controller.h"
+ 
+@@ -63,7 +64,7 @@ Core::DeepLinks::PreviewHandlers LinkPreview::handlers(
+ 		Window::SessionController *controller,
+ 		PreviewDestination destination,
+ 		QPoint globalPoint) {
+-	if (!scroll || !controller) {
++	if (!scroll || !controller || !Tele::SettingsLinkPreviews()) {
+ 		return {};
+ 	}
+ 	const auto weak = base::make_weak(controller);
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index 52e84742ad6ced3a3d806e9fea0eb0e1300ab507..930f768315b799c1fda28c2c72dc3650b13fd63a 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -219,7 +219,7 @@ private:
+ 	void rebuild();
+ 
+ 	const NewPages _pages;
+-	HighlightRegistry _highlights;
++	std::unique_ptr<HighlightRegistry> _highlights;
+ 	Ui::VerticalLayout *_content = nullptr;
+ 	Ui::SlideWrap<Ui::SubTabs> *_tabsWrap = nullptr;
+ 	Ui::SubTabs *_tabs = nullptr;
+@@ -3901,6 +3901,10 @@ void FillMessages(SectionBuilder &builder) {
+ 		builder,
+ 		::Tele::kOptionLinkPreviewMenu,
+ 		{ u"webpage"_q, u"right click"_q });
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionSettingsLinkPreviews,
++		{ u"tg://settings"_q, u"card"_q, u"highlight"_q, u"version"_q });
+ 	AddAppLinks(builder);
+ 	AddLinkRewrites(builder);
+ 	AddSkip(builder);
+@@ -6508,7 +6512,10 @@ rpl::producer<QString> NewSection::title() {
+ void NewSection::showFinished() {
+ 	Section<NewSection>::showFinished();
+ 	::Tele::MarkNewSettingsSeen();
+-	for (const auto &[id, entry] : _highlights) {
++	if (!_highlights) {
++		return;
++	}
++	for (const auto &[id, entry] : *_highlights) {
+ 		if (entry.widget) {
+ 			controller()->checkHighlightControl(
+ 				id,
+@@ -6655,7 +6662,7 @@ void NewSection::setQuery(const QString &query) {
+ }
+ 
+ void NewSection::rebuild() {
+-	_highlights.clear();
++	_highlights = std::make_unique<HighlightRegistry>();
+ 	_content->clear();
+ 	auto builder = SectionBuilder(WidgetContext{
+ 		.container = _content,
+@@ -6664,7 +6671,7 @@ void NewSection::rebuild() {
+ 		.isPaused = Window::PausedIn(
+ 			controller(),
+ 			Window::GifPauseReason::Layer),
+-		.highlights = &_highlights,
++		.highlights = _highlights.get(),
+ 	});
+ 	FillNew(builder, _pages, _version, _query);
+ 	_content->resizeToWidth(width());
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 88f99c98e5fc65de471fbb191868867c281d12a5..6e293c44dbb7a7912ac02adfd82fda4edeb0796e 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -116,6 +116,7 @@ const char kOptionChatListNoReorderAnimation[] = "tele-chat-list-no-reorder-anim
+ const char kOptionReduceMotion[] = "tele-reduce-motion";
+ const char kOptionReduceMotionSaved[] = "tele-reduce-motion-saved";
+ const char kOptionSnow[] = "tele-snow";
++const char kOptionSettingsLinkPreviews[] = "tele-settings-link-previews";
+ const char kOptionChatListPlaceholder[] = "tele-placeholder-chats";
+ const char kOptionFoldersPlaceholder[] = "tele-placeholder-folders";
+ const char kOptionPackPlaceholders[] = "tele-placeholder-packs";
+@@ -966,6 +967,13 @@ base::options::toggle SnowOption({
+ 	.name = "Snow",
+ });
+ 
++base::options::toggle SettingsLinkPreviewsOption({
++	.id = kOptionSettingsLinkPreviews,
++	.name = "Settings link previews",
++	.description = "A link to a setting shows it in a card instead of opening Settings.",
++	.defaultValue = true,
++});
++
+ base::options::toggle ChatListPlaceholderOption({
+ 	.id = kOptionChatListPlaceholder,
+ 	.name = "Chat list at startup",
+@@ -3861,6 +3869,10 @@ bool LoadingPlaceholders() {
+ 	return LoadingPlaceholdersOption.value();
+ }
+ 
++bool SettingsLinkPreviews() {
++	return SettingsLinkPreviewsOption.value();
++}
++
+ rpl::producer<bool> SnowValue() {
+ 	return rpl::single(
+ 		rpl::empty
+diff --git a/Telegram/SourceFiles/tele/tele_options.h b/Telegram/SourceFiles/tele/tele_options.h
+index 5bc949af0280b7529240ecb07f857b84cb5502f5..1cf7599693749d61dee4b506f643da8b2fe4d689 100644
+--- a/Telegram/SourceFiles/tele/tele_options.h
++++ b/Telegram/SourceFiles/tele/tele_options.h
+@@ -113,6 +113,7 @@ extern const char kOptionChatCrossfade[];
+ extern const char kOptionViewerAnimations[];
+ extern const char kOptionReduceMotionSaved[];
+ extern const char kOptionSnow[];
++extern const char kOptionSettingsLinkPreviews[];
+ extern const char kOptionChatListPlaceholder[];
+ extern const char kOptionFoldersPlaceholder[];
+ extern const char kOptionPackPlaceholders[];
+@@ -564,6 +565,7 @@ void SetAgentNavigation(const QString &value);
+ [[nodiscard]] QString ReduceMotionSaved();
+ void SetReduceMotionSaved(const QString &value);
+ [[nodiscard]] rpl::producer<bool> SnowValue();
++[[nodiscard]] bool SettingsLinkPreviews();
+ [[nodiscard]] bool ChatListPlaceholder();
+ [[nodiscard]] bool FoldersPlaceholder();
+ [[nodiscard]] bool PackPlaceholders();
+diff --git a/Telegram/SourceFiles/tele/tele_settings_io.cpp b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+index 4f27c10341233005b7ef6e7b329fbcd5b9e98d30..23e0392271c58166867dcbd7a41644063f31aa6b 100644
+--- a/Telegram/SourceFiles/tele/tele_settings_io.cpp
++++ b/Telegram/SourceFiles/tele/tele_settings_io.cpp
+@@ -193,6 +193,7 @@ struct Spec {
+ 		Toggle(kOptionChatListNoReorderAnimation),
+ 		Toggle(kOptionReduceMotion),
+ 		Toggle(kOptionSnow),
++		Toggle(kOptionSettingsLinkPreviews),
+ 		Toggle(kOptionChatListPlaceholder),
+ 		Toggle(kOptionFoldersPlaceholder),
+ 		Toggle(kOptionPackPlaceholders),

@@ -11,10 +11,10 @@ Subject: [PATCH] fix: double-click selects words in service messages and
  3 files changed, 34 insertions(+), 5 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index 7966bac239d5dffd17f7ba91c6a06f1a8d08f6ce..818a8124e72584e831e2ab7f55d9d11a23b040d6 100644
+index 7992537818f096740ea22aeda1a515c55a76be13..dabc749d3c394294f412a76cb7d574ef5a2728a2 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
-@@ -3311,11 +3311,15 @@ MessageSelection Element::selectionFromStates(
+@@ -3315,11 +3315,15 @@ MessageSelection Element::selectionFromStates(
  		|| current.selectionCursor.isRichPage()) {
  		return {};
  	}
@@ -36,7 +36,7 @@ index 7966bac239d5dffd17f7ba91c6a06f1a8d08f6ce..818a8124e72584e831e2ab7f55d9d11a
  
  TextForMimeData Element::selectedText(
 diff --git a/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp b/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
-index a8d17822008f71b34e2028b064b4b9c6879abf20..4b624f72edab52b1efb2bd59df02a10fea9d38d9 100644
+index 356720ac0f83a48567700acd60730d3bdb60d09e..8932ca6cc3a4fb1b0bc4ab62c4b2d840b0417183 100644
 --- a/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
 +++ b/Telegram/SourceFiles/history/view/media/history_view_media_generic.cpp
 @@ -297,6 +297,28 @@ TextSelection MediaGeneric::adjustSelection(
@@ -69,7 +69,7 @@ index a8d17822008f71b34e2028b064b4b9c6879abf20..4b624f72edab52b1efb2bd59df02a10f
  	auto offset = uint16(0);
  	auto firstFrom = std::optional<uint16>();
 diff --git a/Telegram/SourceFiles/wallet/wallet_content.cpp b/Telegram/SourceFiles/wallet/wallet_content.cpp
-index 4413cd6352e143c2d725e80e28efc164ad9d81eb..624c15fd024b8f01345dd46844a2675f47808d5a 100644
+index 1dd4ba54f0af923544395dbd080c0b354a306cee..529693a3b9b5bca780642dfcfc3d75c0ea42f472 100644
 --- a/Telegram/SourceFiles/wallet/wallet_content.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_content.cpp
 @@ -3830,6 +3830,9 @@ void AddDetailsComment(

@@ -15,10 +15,10 @@ Subject: [PATCH] feat: hide similar channels
  8 files changed, 62 insertions(+), 4 deletions(-)
 
 diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
-index f0f5cd834708f698f838b04072a8b13e87fb59d0..a3977b47bc0d3a94eeea574b0b6118729af12036 100644
+index 17776050e428a704b090ccb8e32281ddefa237de..3be424027cfdd1f5a0a2a7ada021d0b724af7222 100644
 --- a/Telegram/SourceFiles/apiwrap.cpp
 +++ b/Telegram/SourceFiles/apiwrap.cpp
-@@ -2057,7 +2057,9 @@ void ApiWrap::joinChannel(
+@@ -2151,7 +2151,9 @@ void ApiWrap::joinChannel(
  
  		if (!news) {
  			using Flag = ChannelDataFlag;
@@ -30,7 +30,7 @@ index f0f5cd834708f698f838b04072a8b13e87fb59d0..a3977b47bc0d3a94eeea574b0b611872
  		}
  	}
 diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
-index f6f39b31339e9e8fb8b1c4577bc4013bb1133634..42f0de26e92ea78931dae2332076a741d4c09865 100644
+index 803fc83b1fb655aaf0999195d2fea09d7b1bf8e6..481306d1babcdffaf07e07652c71f75ed1c265c0 100644
 --- a/Telegram/SourceFiles/history/view/history_view_element.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
 @@ -63,6 +63,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -41,7 +41,7 @@ index f6f39b31339e9e8fb8b1c4577bc4013bb1133634..42f0de26e92ea78931dae2332076a741
  #include "tele/tele_shot.h"
  #include "tele/tele_shot_sharp.h"
  #include "tele/tele_time.h"
-@@ -1778,7 +1779,8 @@ void Element::refreshMedia(Element *replacing) {
+@@ -1776,7 +1777,8 @@ void Element::refreshMedia(Element *replacing) {
  			: media->createView(this, replacing);
  	} else if (item->Has<HistoryServiceGramTransfer>()) {
  		_media = CreateGramTransferMedia(this, replacing);
@@ -52,18 +52,18 @@ index f6f39b31339e9e8fb8b1c4577bc4013bb1133634..42f0de26e92ea78931dae2332076a741
  	} else if (isOnlyCustomEmoji()
  		&& Core::App().settings().largeEmoji()
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
-index 862dbf3ce071c1df6ead24e610d0a6d389d13c78..2df4d0c9ab1939e637d7d59e58e98d284a1faeb3 100644
+index 994c3bb1a83c2f5075ace774db7dba9e6265028a..8b649e8d6afba0eabf49d24a6e9290539910b7c1 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
-@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "info_profile_actions.h"
  #include "lang/lang_keys.h"
  #include "main/main_session.h"
 +#include "tele/tele_options.h"
  #include "ui/text/custom_emoji_helper.h"
- #include "ui/widgets/buttons.h"
- #include "ui/widgets/checkbox.h"
-@@ -285,7 +286,9 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
+ #include "ui/widgets/labels.h"
+ #include "ui/widgets/scroll_area.h"
+@@ -288,7 +289,9 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
  			if (const auto user = _peer->asUser()) {
  				tabs.push_back(MakeCommonGroupsTabDescriptor(user));
  			}

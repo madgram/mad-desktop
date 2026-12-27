@@ -15,16 +15,16 @@ Subject: [PATCH] feat: remove all your messages from a chat
  .../SourceFiles/tele/tele_remove_mine.cpp     | 593 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_remove_mine.h  |  30 +
  .../SourceFiles/tele/tele_settings_io.cpp     |   1 +
- .../SourceFiles/window/window_peer_menu.cpp   |   6 +
- 12 files changed, 684 insertions(+), 14 deletions(-)
+ .../SourceFiles/window/window_peer_menu.cpp   |   4 +
+ 12 files changed, 682 insertions(+), 14 deletions(-)
  create mode 100644 Telegram/SourceFiles/tele/tele_remove_mine.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_remove_mine.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index a07027f20d8a86fad75b64c72ae8b5912d6fd270..1c9644fae549dd63e2fcf2ed246a68ee6b020af9 100644
+index 228b650597e9497cd48ea803657e7134a0dc23d2..18cf9b8c3ee1bf0a9f36df1662680e179ea84dd1 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3233,6 +3233,8 @@ PRIVATE
+@@ -3325,6 +3325,8 @@ PRIVATE
      tele/tele_reduce_motion.h
      tele/tele_regex_search.cpp
      tele/tele_regex_search.h
@@ -216,7 +216,7 @@ index 3447aa28b268b50aa814116a08fea535cc2c5283..779b045c7f0daf1973d6abe21812308c
  	return result;
  }
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 4154a16d46740db9addd2bf5f037ace176b1e967..3bbac10a575886f31b7070379270c39cdf1cd0bf 100644
+index ac55d528ae0006ff8afc3dc46cbd6bef94c7dbfc..f55a0e2c7d6cdd1267e3a3945a4cfb603d58ccb4 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -249,6 +249,7 @@ const char kOptionInvisibleNamesPhrase[] = "tele-invisible-names-phrase";
@@ -227,7 +227,7 @@ index 4154a16d46740db9addd2bf5f037ace176b1e967..3bbac10a575886f31b7070379270c39c
  
  namespace {
  
-@@ -1743,6 +1744,12 @@ base::options::toggle ProfilePhotoBgOption({
+@@ -1742,6 +1743,12 @@ base::options::toggle ProfilePhotoBgOption({
  	.name = "Blurred photo as profile background",
  });
  
@@ -240,7 +240,7 @@ index 4154a16d46740db9addd2bf5f037ace176b1e967..3bbac10a575886f31b7070379270c39c
  void MigrateHideCalls() {
  	if (!HideCallsOption.value()) {
  		return;
-@@ -3585,4 +3592,8 @@ rpl::producer<> ProfilePhotoBackgroundChanges() {
+@@ -3584,4 +3591,8 @@ rpl::producer<> ProfilePhotoBackgroundChanges() {
  	return ProfilePhotoBgOption.changes();
  }
  
@@ -916,10 +916,10 @@ index 421e7f8e6d237549c23e6ccd2a470b50a95f3aa0..fc019b841c05e26547b7c0d3192c0c02
  		Toggle(kOptionStickerCaptionsSend),
  		Toggle(kOptionChainMentions),
 diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
-index 022c4fae65497430bd64ef20206da46d50b608f6..be119be9b11070ac5ad92e747fe6e87fdfa07fa7 100644
+index 855ca74988add39b94ccb7065e4102e94c85f5ac..68459741b6aa356060379d66c8848a592132588d 100644
 --- a/Telegram/SourceFiles/window/window_peer_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
-@@ -124,6 +124,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -123,6 +123,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_mtp_inspector.h"
  #include "tele/tele_online_notify.h"
  #include "tele/tele_peek.h"
@@ -927,15 +927,15 @@ index 022c4fae65497430bd64ef20206da46d50b608f6..be119be9b11070ac5ad92e747fe6e87f
  #include "tele/tele_show_pinned.h"
  #include "tele/tele_silent.h"
  #include "tele/tele_unsorted_folder.h"
-@@ -2001,6 +2002,7 @@ void Filler::fillContextMenuActions() {
+@@ -2003,6 +2004,7 @@ void Filler::fillContextMenuActions(Fn<void()> selectChat) {
  		}
  	}
  	addBanFromChannel();
 +	Tele::AddRemoveMyMessagesAction(_controller, _thread, _addAction);
  	addClearHistory();
- 	addDeleteChat();
- 	addLeaveChat();
-@@ -2057,6 +2059,7 @@ void Filler::fillHistoryActions() {
+ 	if (selectChat) {
+ 		_addAction(
+@@ -2065,6 +2067,7 @@ void Filler::fillHistoryActions() {
  	Tele::AddDeletedActions(_controller, _thread, _addAction);
  	addTranslate();
  	addReport();
@@ -943,13 +943,11 @@ index 022c4fae65497430bd64ef20206da46d50b608f6..be119be9b11070ac5ad92e747fe6e87f
  	addClearHistory();
  	addDeleteChat();
  	addLeaveChat();
-@@ -2116,6 +2119,9 @@ void Filler::fillRepliesActions() {
- 	addBoostChat();
- 	addCreatePoll();
+@@ -2126,6 +2129,7 @@ void Filler::fillRepliesActions() {
  	addCreateTodoList();
-+	if (_topic) {
+ 	if (_topic) {
+ 		addExportChat();
 +		Tele::AddRemoveMyMessagesAction(_controller, _topic, _addAction);
-+	}
+ 	}
  	addToggleTopicClosed();
  	addDeleteTopic();
- 	Tele::AddKeptChatActions(_controller, _thread, _addAction);

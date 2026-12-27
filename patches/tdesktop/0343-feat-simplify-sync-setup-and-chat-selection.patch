@@ -5,16 +5,16 @@ Subject: [PATCH] feat: simplify sync setup and chat selection
 
 ---
  Telegram/Resources/langs/mad_ru.json          |  25 ++++-
- .../dialogs/dialogs_inner_widget.cpp          |   2 +
+ .../dialogs/dialogs_inner_widget.cpp          |   6 +-
  .../view/history_view_top_bar_widget.cpp      |   1 +
- .../SourceFiles/tele/tele_chats_selection.cpp |  22 +++-
+ .../SourceFiles/tele/tele_chats_selection.cpp |  23 +++-
  .../SourceFiles/tele/tele_chats_selection.h   |   7 ++
  .../SourceFiles/tele/tele_history_sync.cpp    | 105 +++++++++++++++---
  .../SourceFiles/tele/tele_menu_registry.cpp   |  12 +-
  Telegram/SourceFiles/tele/tele_options.cpp    |   3 +-
  .../SourceFiles/tele/tele_selection_shot.cpp  |  12 +-
  .../SourceFiles/tele/tele_selection_shot.h    |   1 +
- 10 files changed, 162 insertions(+), 28 deletions(-)
+ 10 files changed, 166 insertions(+), 29 deletions(-)
 
 diff --git a/Telegram/Resources/langs/mad_ru.json b/Telegram/Resources/langs/mad_ru.json
 index eca464f7e3fe2287a1f3541aedf01d3281ee54fa..06fe90150f11fa792a91d843d9c32568961cec68 100644
@@ -65,23 +65,27 @@ index eca464f7e3fe2287a1f3541aedf01d3281ee54fa..06fe90150f11fa792a91d843d9c32568
 +  "Right-click a chat to start selecting; click more chats to add them, or Shift+click for a range.": "Нажми пкм на чат → «Выбрать чат». Добавляй другие чаты кликом, а целый диапазон — shift + клик."
  }
 diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-index e37cd41fcaaba21117eb9a73423a3999bfe58c5a..951feb00a2ca213e6dc740344b29d821e3b58211 100644
+index 330e1c21adbbcd016556ab40f12babea08c5adae..7a409b7ca019cf648628cb9c2a740ab793f1959b 100644
 --- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
 +++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
-@@ -4465,6 +4465,8 @@ void InnerWidget::contextMenuEvent(QContextMenuEvent *e) {
- 		fillFoundMessageMenu(_menu.get(), row.fullId);
+@@ -4731,7 +4731,11 @@ void InnerWidget::contextMenuEvent(QContextMenuEvent *e) {
  	} else {
- 		const auto addAction = Ui::Menu::CreateAddActionCallback(_menu);
-+		::Tele::AddChatsSelectionAction(this, _menu,
-+			(_state == WidgetState::Default) ? row.key.history() : nullptr);
- 		Window::FillDialogsEntryMenu(
- 			_controller,
- 			Dialogs::EntryState{
+ 		const auto history = row.key.history();
+ 		auto select = Fn<void()>();
+-		if (canSelectChat(history)) {
++		const auto custom = !selecting() && ::Tele::AddChatsSelectionAction(
++				this,
++				_menu,
++				(_state == WidgetState::Default) ? history : nullptr);
++		if (!custom && canSelectChat(history)) {
+ 			select = [=] {
+ 				if (canSelectChat(history)) {
+ 					_selection->toggle(_shownList, history);
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 7163356247555f4ec857d9d4a1a2decc7793b1ac..679715ad0bb278b299d8371fcd46e67f4052b17e 100644
+index 3219bf4ed737bdeb8d88237c463df56421be06c5..2f7765637d811dd027c2e6fd5acef1c774117dab 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-@@ -1582,6 +1582,7 @@ void TopBarWidget::showSelected(SelectedState state) {
+@@ -1594,6 +1594,7 @@ void TopBarWidget::showSelected(SelectedState state) {
  	_canSendNow = canSendNow;
  	const auto nowSelectedState = showSelectedState();
  	if (nowSelectedState) {
@@ -90,7 +94,7 @@ index 7163356247555f4ec857d9d4a1a2decc7793b1ac..679715ad0bb278b299d8371fcd46e67f
  		_sendNow->setNumbersText(_selectedCount);
  		_delete->setNumbersText(_selectedCount);
 diff --git a/Telegram/SourceFiles/tele/tele_chats_selection.cpp b/Telegram/SourceFiles/tele/tele_chats_selection.cpp
-index 162c232aaa474f3511c0f576e0c9b1d4616aa826..d4d440cfde421e8c3c1689113cf4e6033716e2a6 100644
+index 162c232aaa474f3511c0f576e0c9b1d4616aa826..ddd23707869bcdd6ae200a789030785c65bd4bdb 100644
 --- a/Telegram/SourceFiles/tele/tele_chats_selection.cpp
 +++ b/Telegram/SourceFiles/tele/tele_chats_selection.cpp
 @@ -21,6 +21,7 @@
@@ -101,17 +105,17 @@ index 162c232aaa474f3511c0f576e0c9b1d4616aa826..d4d440cfde421e8c3c1689113cf4e603
  #include "tele/tele_notices.h"
  #include "tele/tele_options.h"
  #include "ui/boxes/confirm_box.h"
-@@ -597,6 +598,25 @@ void SetupChatsSelection(
+@@ -597,6 +598,26 @@ void SetupChatsSelection(
  	}, raw->lifetime());
  }
  
-+void AddChatsSelectionAction(
++bool AddChatsSelectionAction(
 +		not_null<Ui::RpWidget*> list,
 +		not_null<Ui::PopupMenu*> menu,
 +		History *history) {
 +	const auto state = Find(list);
 +	if (!state || !history || !SelectChats()) {
-+		return;
++		return false;
 +	}
 +	const auto selected = ranges::contains(state->chats, not_null(history));
 +	TagMenuAction(menu->addAction(selected
@@ -122,12 +126,13 @@ index 162c232aaa474f3511c0f576e0c9b1d4616aa826..d4d440cfde421e8c3c1689113cf4e603
 +			Changed(current);
 +		}
 +	}), &st::menuIconSelect), u"select_chat"_q, &st::menuIconSelect);
++	return true;
 +}
 +
  bool ChatsSelectionClick(
  		not_null<Ui::RpWidget*> list,
  		not_null<Dialogs::IndexedList*> rows,
-@@ -613,7 +633,7 @@ bool ChatsSelectionClick(
+@@ -613,7 +634,7 @@ bool ChatsSelectionClick(
  		return false;
  	}
  	const auto range = modifiers.testFlag(Qt::ShiftModifier);
@@ -137,7 +142,7 @@ index 162c232aaa474f3511c0f576e0c9b1d4616aa826..d4d440cfde421e8c3c1689113cf4e603
  	}
  	if (range) {
 diff --git a/Telegram/SourceFiles/tele/tele_chats_selection.h b/Telegram/SourceFiles/tele/tele_chats_selection.h
-index 8ba86ea1916aa40e9e247b7f392d43a58fa3af64..6ee4de5c5fb11a9196ce3ac9dc35f9f68d132754 100644
+index 8ba86ea1916aa40e9e247b7f392d43a58fa3af64..4502b0c677b3f60136af75fff7c4bed16037ad15 100644
 --- a/Telegram/SourceFiles/tele/tele_chats_selection.h
 +++ b/Telegram/SourceFiles/tele/tele_chats_selection.h
 @@ -1,5 +1,7 @@
@@ -160,7 +165,7 @@ index 8ba86ea1916aa40e9e247b7f392d43a58fa3af64..6ee4de5c5fb11a9196ce3ac9dc35f9f6
  	not_null<Window::SessionController*> controller,
  	not_null<Ui::RpWidget*> list,
  	not_null<Ui::RpWidget*> area);
-+void AddChatsSelectionAction(
++bool AddChatsSelectionAction(
 +	not_null<Ui::RpWidget*> list,
 +	not_null<Ui::PopupMenu*> menu,
 +	History *history);
@@ -378,7 +383,7 @@ index cd4d74bcc4e330a2826acc4b4725b5d92540ced4..a6c3d7bafb438e656210adc2896ffe17
  		"ungroup,hide_promotion,close_topic,|,"
  		"block,ban,remove_mine,clear_history,delete_chat,leave,"
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 4b27e1e7a48dea8fd185cd216db1c38dc2df2611..6f623b820a54b10f1c71e67ff0a4cb4faa6d7962 100644
+index 858cfb0851a58e5322fbdb7a58c5f30d6c0b7ba1..c41467e3dc8fc46b7a5fbd5b0aa4804c137302be 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -1189,7 +1189,7 @@ base::options::option<QString> ServerUrlOption({
@@ -390,7 +395,7 @@ index 4b27e1e7a48dea8fd185cd216db1c38dc2df2611..6f623b820a54b10f1c71e67ff0a4cb4f
  });
  
  base::options::toggle ServerUsernamesOption({
-@@ -1664,6 +1664,7 @@ base::options::toggle CompactFoldersOption({
+@@ -1663,6 +1663,7 @@ base::options::toggle CompactFoldersOption({
  base::options::toggle SelectChatsOption({
  	.id = kOptionSelectChats,
  	.name = "Select several chats",

@@ -18,10 +18,10 @@ Subject: [PATCH] feat: exact view counts on posts
  create mode 100644 Telegram/SourceFiles/tele/tele_exact_views.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index e46a704234416fa0f9df87771df3f44d25f857b3..d86838d6652e179e81c63940a46757b24fa74bd1 100644
+index 8c5c262d66686803472d2edc40f01d81d31423a1..82aa3efe8b1674433c049abfbe78d5e48bb8092d 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3207,6 +3207,8 @@ PRIVATE
+@@ -3299,6 +3299,8 @@ PRIVATE
      tele/tele_emoji_outline.h
      tele/tele_emoji_panel.cpp
      tele/tele_emoji_panel.h
@@ -43,10 +43,10 @@ index 35054c10ffbe92dc6dee2d2e695785ccb8068ff9..2c9ead769e8acbaec94610dc4626dbdc
 +  "Exact view counts on posts": "Точное число просмотров у постов"
  }
 diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
-index 0bbdba3b9b175d66ee01c58fd78a066bbba37625..0f55bc48077b5b4a7d48d4125f6e1c3487ff89d8 100644
+index 36e7b5216f72de1cd197150a5cabd140bb938a2e..76d170bc38c1b6cae221cd8cfa85708e7290f976 100644
 --- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
-@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_bookmarks.h"
  #include "tele/tele_deleted.h"
@@ -54,7 +54,7 @@ index 0bbdba3b9b175d66ee01c58fd78a066bbba37625..0f55bc48077b5b4a7d48d4125f6e1c34
  #include "tele/tele_failed_sends.h"
  #include "tele/tele_time.h"
  #include "ui/chat/chat_style.h"
-@@ -601,7 +602,7 @@ void BottomInfo::layoutViewsText() {
+@@ -626,7 +627,7 @@ void BottomInfo::layoutViewsText() {
  	}
  	_views.setText(
  		st::msgDateTextStyle,
@@ -112,7 +112,7 @@ index 0000000000000000000000000000000000000000..9dbc295ebc3f3dd67008b500129f8cdf
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index fe0bb2f66bdce9e0e548938a5cff1de93ad7baca..74d68c0c270def301bf0db1ceb2c1e21c5fad0bc 100644
+index e3a0d6611b22d07763d2fd45d29378a18e5a0df2..ff5c39e3a9b5aa106f89b743aecd8abf5987a1ed 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -158,6 +158,7 @@ const char kOptionIgnoredUsers[] = "tele-ignored-users";
@@ -135,7 +135,7 @@ index fe0bb2f66bdce9e0e548938a5cff1de93ad7baca..74d68c0c270def301bf0db1ceb2c1e21
  base::options::toggle LastSeenSecondsOption({
  	.id = kOptionLastSeenSeconds,
  	.name = "In last seen in profiles",
-@@ -3500,6 +3506,10 @@ bool MessageSeconds() {
+@@ -3499,6 +3505,10 @@ bool MessageSeconds() {
  	return MessageSecondsOption.value();
  }
  

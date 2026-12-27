@@ -9,10 +9,10 @@ Subject: [PATCH] fix: comments full of hidden messages stop jumping between
  1 file changed, 25 insertions(+), 1 deletion(-)
 
 diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-index b1dc87fbbd460a63e25ba614478868bd49e6a0bc..df49293ed4e0e893fb39002f59638f99350a1dc5 100644
+index 1d579372a22bf486a891b4ac62e63236613ff6f9..35cfe1b8fab28c08b418bea6ff83bbf540f43461 100644
 --- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
-@@ -132,6 +132,7 @@ constexpr auto kPreloadIfLessThanScreens = 2;
+@@ -130,6 +130,7 @@ constexpr auto kPreloadIfLessThanScreens = 2;
  constexpr auto kPreloadedScreensCountFull
  	= kPreloadedScreensCount + 1 + kPreloadedScreensCount;
  constexpr auto kClearUserpicsAfter = 50;
@@ -20,7 +20,7 @@ index b1dc87fbbd460a63e25ba614478868bd49e6a0bc..df49293ed4e0e893fb39002f59638f99
  constexpr auto kScrollDateHideOnDayCrossingTimeout = crl::time(3000);
  constexpr auto kSendingLandingArmTimeout = crl::time(1000);
  constexpr auto kSendingLandingSettleTimeout = crl::time(600);
-@@ -2683,6 +2684,22 @@ void ListWidget::checkMoveToOtherViewer() {
+@@ -2697,6 +2698,22 @@ void ListWidget::checkMoveToOtherViewer() {
  		- kPreloadIfLessThanScreens;
  	auto minUniversalIdDelta = (minScreenDelta * visibleHeight)
  		/ _itemAverageHeight;
@@ -43,7 +43,7 @@ index b1dc87fbbd460a63e25ba614478868bd49e6a0bc..df49293ed4e0e893fb39002f59638f99
  	const auto preloadAroundMessage = [&](int index) {
  		Expects(index >= 0 && index < _items.size());
  
-@@ -2694,7 +2711,7 @@ void ListWidget::checkMoveToOtherViewer() {
+@@ -2708,7 +2725,7 @@ void ListWidget::checkMoveToOtherViewer() {
  		}
  		if (!preloadRequired) {
  			Assert(_aroundIndex >= 0);
@@ -52,7 +52,7 @@ index b1dc87fbbd460a63e25ba614478868bd49e6a0bc..df49293ed4e0e893fb39002f59638f99
  			preloadRequired = (delta >= minUniversalIdDelta);
  		}
  		if (preloadRequired) {
-@@ -2702,6 +2719,13 @@ void ListWidget::checkMoveToOtherViewer() {
+@@ -2716,6 +2733,13 @@ void ListWidget::checkMoveToOtherViewer() {
  			_aroundPosition = itemPosition;
  			_aroundIndex = index;
  			refreshViewer();

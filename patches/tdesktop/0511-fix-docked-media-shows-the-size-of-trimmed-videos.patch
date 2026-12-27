@@ -1,0 +1,120 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sun, 6 Dec 2026 02:37:10 +0300
+Subject: [PATCH] fix: docked media shows the size of trimmed videos
+
+---
+ .../SourceFiles/tele/tele_docked_media.cpp    | 65 ++++++++++++++++++-
+ 1 file changed, 63 insertions(+), 2 deletions(-)
+
+diff --git a/Telegram/SourceFiles/tele/tele_docked_media.cpp b/Telegram/SourceFiles/tele/tele_docked_media.cpp
+index 624e5833b9a19caf408d22f7338414a98f95b3fc..faa4c800dbf644ba8d3ef953377902802953301f 100644
+--- a/Telegram/SourceFiles/tele/tele_docked_media.cpp
++++ b/Telegram/SourceFiles/tele/tele_docked_media.cpp
+@@ -131,6 +131,8 @@ struct Item {
+ 	bool baked = false;
+ 	bool stale = false;
+ 	bool coverDirty = false;
++	int64 estimatedSize = 0;
++	int estimateRevision = 0;
+ };
+ 
+ struct DockedSticker {
+@@ -583,6 +585,7 @@ public:
+ 		uint64 id,
+ 		Ui::PreparedFile &&file,
+ 		bool photo);
++	void estimateSize(DockedKey key, uint64 id);
+ 	void setCover(
+ 		DockedKey key,
+ 		uint64 id,
+@@ -1434,6 +1437,56 @@ void DockedStore::applyEdited(
+ 	importItems(key);
+ 	persist(key);
+ 	notify(key);
++	if (!photo) {
++		estimateSize(key, id);
++	}
++}
++
++void DockedStore::estimateSize(DockedKey key, uint64 id) {
++	const auto index = readyIndex(key, id);
++	if (index < 0) {
++		return;
++	}
++	const auto tray = lookup(key);
++	const auto &file = tray->list.files[index];
++	auto &item = tray->items[index];
++	item.estimatedSize = 0;
++	const auto marker = ++item.estimateRevision;
++	const auto video = LookupVideo(file);
++	if (!video || file.path.isEmpty()) {
++		return;
++	}
++	const auto path = file.path;
++	const auto mods = video->modifications;
++	crl::async([=, weak = base::make_weak(this)] {
++		const auto info = Media::Encode::ProbeSource(path);
++		const auto dimensions = info.display.isEmpty()
++			? info.coded
++			: info.display;
++		const auto bytes = (!info.empty()
++			&& Editor::VideoEdited(
++				mods,
++				dimensions,
++				std::max(info.duration, crl::time(1)),
++				info.hasAudio))
++			? Media::Encode::EstimateTranscodedSize(
++				Editor::ComposeVideoSource(path, mods, {}, false),
++				info)
++			: int64(0);
++		crl::on_main(weak, [=] {
++			const auto index = readyIndex(key, id);
++			if (index < 0) {
++				return;
++			}
++			const auto tray = lookup(key);
++			auto &item = tray->items[index];
++			if (item.estimateRevision != marker) {
++				return;
++			}
++			item.estimatedSize = bytes;
++			notify(key);
++		});
++	});
+ }
+ 
+ void DockedStore::setCover(
+@@ -2395,6 +2448,7 @@ struct DockedCallbacks {
+ 	auto result = DockedContent();
+ 	const auto compress = tray.way.sendImagesAsPhotos();
+ 	auto size = int64();
++	auto estimated = false;
+ 	if (const auto &sticker = tray.sticker) {
+ 		result.tiles.push_back({
+ 			.id = sticker->id,
+@@ -2412,7 +2466,12 @@ struct DockedCallbacks {
+ 	for (auto i = 0; i != int(tray.items.size()); ++i) {
+ 		const auto &file = tray.list.files[i];
+ 		const auto &item = tray.items[i];
+-		size += file.size ? file.size : int64(file.content.size());
++		if (item.estimatedSize > 0) {
++			size += item.estimatedSize;
++			estimated = true;
++		} else {
++			size += file.size ? file.size : int64(file.content.size());
++		}
+ 		result.tiles.push_back({
+ 			.id = item.id,
+ 			.type = file.type,
+@@ -2440,7 +2499,9 @@ struct DockedCallbacks {
+ 	}
+ 	result.title = TitleText(tray);
+ 	result.price = tray.price;
+-	result.size = (size > 0) ? Ui::FormatSizeText(size) : QString();
++	result.size = (size > 0)
++		? ((estimated ? u"~"_q : QString()) + Ui::FormatSizeText(size))
++		: QString();
+ 	result.group = tray.way.groupFiles();
+ 	if (Prepared(tray.list)) {
+ 		result.groupShown = tray.list.hasGroupOption(slowmode);

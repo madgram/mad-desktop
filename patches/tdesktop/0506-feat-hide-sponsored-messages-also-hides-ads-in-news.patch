@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 5 Dec 2026 18:27:46 +0300
+Subject: [PATCH] feat: hide sponsored messages also hides ads in news
+
+---
+ Telegram/SourceFiles/api/api_news_feed.cpp      | 3 +++
+ Telegram/SourceFiles/settings/settings_tele.cpp | 7 +++++--
+ Telegram/SourceFiles/tele/tele_options.cpp      | 3 ++-
+ 3 files changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/Telegram/SourceFiles/api/api_news_feed.cpp b/Telegram/SourceFiles/api/api_news_feed.cpp
+index 07be3d4d4c1d04fc2b7a69dd043a3c3c0f79bebd..c66423776e46dfc53f1714dbf1b999836f9ed478 100644
+--- a/Telegram/SourceFiles/api/api_news_feed.cpp
++++ b/Telegram/SourceFiles/api/api_news_feed.cpp
+@@ -358,6 +358,9 @@ void NewsFeed::requestForYou(int limit) {
+ void NewsFeed::requestAds(Fn<void(Data::SponsoredForNews&&)> done) {
+ 	if (_adsRequestId || _adsFinished || !_query.isEmpty()) {
+ 		return;
++	} else if (Tele::HideSponsored()) {
++		_adsFinished = true;
++		return;
+ 	}
+ 	using Flag = MTPfeed_getSponsoredMessages::Flag;
+ 	_adsRequestId = _api.request(MTPfeed_GetSponsoredMessages(
+diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
+index a72af9dda95082b0703104dbb6d1dc5d83fd7ec6..a3a41d04c3d1a98acae9eac586ad1b0a32999e36 100644
+--- a/Telegram/SourceFiles/settings/settings_tele.cpp
++++ b/Telegram/SourceFiles/settings/settings_tele.cpp
+@@ -3340,8 +3340,11 @@ void FillChats(SectionBuilder &builder) {
+ 		::Tele::kOptionWavMusic,
+ 		{ u"audio"_q, u"track"_q, u"player"_q });
+ 	AddGroupDivider(builder);
+-	AddGroupTitle(builder, u"Sponsored"_q);
+-	AddOptionToggle(builder, ::Tele::kOptionHideSponsored);
++	AddGroupTitle(builder, u"Ads"_q);
++	AddOptionToggle(
++		builder,
++		::Tele::kOptionHideSponsored,
++		{ u"ads"_q, u"news"_q, u"sponsored"_q });
+ 	AddOptionToggle(builder, ::Tele::kOptionHideProxySponsor);
+ 	AddGroupDivider(builder);
+ 	AddGroupTitle(builder, u"Chat backgrounds"_q);
+diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
+index 582537e1a236ea65552f8807d1ae115bab3edf81..fc76e1fc1e4dfad03d97eb0b651a05814ac3019a 100644
+--- a/Telegram/SourceFiles/tele/tele_options.cpp
++++ b/Telegram/SourceFiles/tele/tele_options.cpp
+@@ -775,7 +775,8 @@ base::options::toggle OnlineInBigGroupsOption({
+ base::options::toggle HideSponsoredOption({
+ 	.id = kOptionHideSponsored,
+ 	.name = "Hide sponsored messages",
+-	.description = "Also ads in channel videos and sponsored search results.",
++	.description = "Also ads in channel videos, News and sponsored search "
++		"results.",
+ });
+ 
+ base::options::toggle HideProxySponsorOption({

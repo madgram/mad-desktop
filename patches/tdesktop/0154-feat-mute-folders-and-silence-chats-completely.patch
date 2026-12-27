@@ -12,17 +12,17 @@ Subject: [PATCH] feat: mute folders and silence chats completely
  Telegram/SourceFiles/tele/tele_mute.cpp       | 400 ++++++++++++++++++
  Telegram/SourceFiles/tele/tele_mute.h         |  32 ++
  .../ui/widgets/chat_filters_tabs_strip.cpp    |   2 +
- .../window/notifications_manager.cpp          |   2 +
+ .../window/notifications_manager.cpp          |   4 +
  .../window/window_filters_menu.cpp            |   2 +
- 10 files changed, 453 insertions(+)
+ 10 files changed, 455 insertions(+)
  create mode 100644 Telegram/SourceFiles/tele/tele_mute.cpp
  create mode 100644 Telegram/SourceFiles/tele/tele_mute.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b51779a30a1a0a7e7a9e64e3d84bd5d1246975f6..ee4487505d05860d6fd059bbed0e3b632d7462f9 100644
+index 5c12730233332ce9796343d21fe215ef6d0c9e02..515b4c18e11840bdcfc7e324a548992880a2b188 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3023,6 +3023,8 @@ PRIVATE
+@@ -3115,6 +3115,8 @@ PRIVATE
      tele/tele_mtp_inspector.h
      tele/tele_mtp_log.cpp
      tele/tele_mtp_log.h
@@ -84,7 +84,7 @@ index 96819ed60023c8eae56dd77360d245b531eb95a5..289d936ab6f2e6c4f1151a9e6654d50d
  
  void Session::appConfigRefreshed() {
 diff --git a/Telegram/SourceFiles/menu/menu_mute.cpp b/Telegram/SourceFiles/menu/menu_mute.cpp
-index 3458293bf8165bcda498ce488165fb3a2cb4bc19..d3b35a22aefa444ad1802a847880da545997fab6 100644
+index cc482fed32129c4f17634310f64f546f29cf47aa..2121eed6ed20fbafa352a61e31e051d27fed6cb0 100644
 --- a/Telegram/SourceFiles/menu/menu_mute.cpp
 +++ b/Telegram/SourceFiles/menu/menu_mute.cpp
 @@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -95,7 +95,7 @@ index 3458293bf8165bcda498ce488165fb3a2cb4bc19..d3b35a22aefa444ad1802a847880da54
  #include "ui/boxes/choose_time.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/boxes/time_picker_box.h"
-@@ -254,6 +255,7 @@ Descriptor ThreadDescriptor(not_null<Data::Thread*> thread) {
+@@ -255,6 +256,7 @@ Descriptor ThreadDescriptor(not_null<Data::Thread*> thread) {
  		.updateSound = updateSound,
  		.updateMutePeriod = updateMutePeriod,
  		.volumeController = Data::ThreadRingtonesVolumeController(thread),
@@ -103,7 +103,7 @@ index 3458293bf8165bcda498ce488165fb3a2cb4bc19..d3b35a22aefa444ad1802a847880da54
  	};
  }
  
-@@ -372,6 +374,7 @@ void FillMuteMenu(
+@@ -373,6 +375,7 @@ void FillMuteMenu(
  			menu->menu(),
  			menu->st().menu,
  			descriptor));
@@ -568,7 +568,7 @@ index 0000000000000000000000000000000000000000..1906d2e8d4da7df1302536160d230c71
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
-index 3194f682f21940587ad511d0863605508f0965a8..ce695cb30ef072431331499544cb65db342dd2db 100644
+index c8fc4e3a852f8713044ae74636d89164f0c56f96..32886e1c14071bfbc6cf37db7dc0edc2b0b523b1 100644
 --- a/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
 +++ b/Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp
 @@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -579,7 +579,7 @@ index 3194f682f21940587ad511d0863605508f0965a8..ce695cb30ef072431331499544cb65db
  #include "tele/tele_view_tl.h"
  #include "ui/widgets/menu/menu_action.h"
  #include "ui/widgets/menu/menu_add_action_callback_factory.h"
-@@ -98,6 +99,7 @@ void ShowMenu(
+@@ -99,6 +100,7 @@ void ShowMenu(
  			MarkAsReadMenu::ChatListKind::Folder,
  			[=] { return session->data().chatsFilters().chatsList(id); },
  			addAction);
@@ -588,18 +588,21 @@ index 3194f682f21940587ad511d0863605508f0965a8..ce695cb30ef072431331499544cb65db
  		auto showRemoveBox = [=] {
  			state->removeApi.request(base::make_weak(parent), controller, id);
 diff --git a/Telegram/SourceFiles/window/notifications_manager.cpp b/Telegram/SourceFiles/window/notifications_manager.cpp
-index 8ea256877f22965a22a7dc54c089d0154cd716e4..a80508ec3d9afccc4adb43e232ea61211ce1f84f 100644
+index 16642c0c30fe1a4cdebac82d1a96d7ae3553cba4..852b9a6007d5002fed099f5b2fee28b9fdc87435 100644
 --- a/Telegram/SourceFiles/window/notifications_manager.cpp
 +++ b/Telegram/SourceFiles/window/notifications_manager.cpp
-@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -41,7 +41,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "media/audio/media_audio_track.h"
  #include "mtproto/mtproto_config.h"
  #include "platform/platform_notifications_manager.h"
- #include "platform/platform_specific.h"
++#include "platform/platform_specific.h"
+ #include "storage/storage_account.h"
 +#include "tele/tele_mute.h"
- #include "ui/text/text_utilities.h"
++#include "ui/text/text_utilities.h"
  #include "window/notifications_manager_default.h"
  #include "window/window_controller.h"
-@@ -368,6 +369,7 @@ System::SkipState System::skipNotification(
+ #include "window/window_session_controller.h"
+@@ -351,6 +354,7 @@ System::SkipState System::skipNotification(
  	const auto thread = item->maybeNotificationThread();
  	if (!thread
  		|| !thread->currentNotification()
@@ -608,18 +611,18 @@ index 8ea256877f22965a22a7dc54c089d0154cd716e4..a80508ec3d9afccc4adb43e232ea6121
  		|| (type == Data::ItemNotificationType::Reaction
  			&& skipSentNotification(item, _sentReactionNotifications))
 diff --git a/Telegram/SourceFiles/window/window_filters_menu.cpp b/Telegram/SourceFiles/window/window_filters_menu.cpp
-index 4d705e28b31d4ed20b6ddd117f1b5f9fb81d38e9..a9fa0493ea992ef65eb26dbf0bd13b9560e07a1b 100644
+index dc24c847cf6fa964102efd5ceed6c5c8c38cb1e5..38c9403673d3d0909322d70ea6a889f59e0c2003 100644
 --- a/Telegram/SourceFiles/window/window_filters_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_filters_menu.cpp
-@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_media_prepare.h"
  #include "tele/tele_folders.h"
  #include "tele/tele_local_folders.h"
 +#include "tele/tele_mute.h"
  #include "tele/tele_view_tl.h"
- #include "ui/boxes/confirm_box.h"
  #include "ui/widgets/menu/menu_add_action_callback_factory.h"
-@@ -796,6 +797,7 @@ void FiltersMenu::showMenu(QPoint position, FilterId id) {
+ #include "ui/widgets/popup_menu.h"
+@@ -819,6 +820,7 @@ void FiltersMenu::showMenu(QPoint position, FilterId id) {
  			MarkAsReadMenu::ChatListKind::Folder,
  			std::move(filteredChats),
  			addAction);

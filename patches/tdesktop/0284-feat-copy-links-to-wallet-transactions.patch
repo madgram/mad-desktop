@@ -13,10 +13,10 @@ Subject: [PATCH] feat: copy links to wallet transactions
  create mode 100644 Telegram/SourceFiles/tele/tele_wallet_links.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 417b46fc3f5cf2fa9c6b5501c0095c2d689df1d9..5aea76712d859a76f7303c1087ce05c722538447 100644
+index 1a344011bd6b4dbb0a24a389fe853d007e9eb1ac..fa446242bd100840298c4bfa6c05da98c84cfef3 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3318,6 +3318,8 @@ PRIVATE
+@@ -3410,6 +3410,8 @@ PRIVATE
      tele/tele_voice_fade.h
      tele/tele_voice_quality.cpp
      tele/tele_voice_quality.h
@@ -140,10 +140,10 @@ index 0000000000000000000000000000000000000000..8a2c4e498fe8fc53f0a2db87dde15576
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/wallet/wallet_content.cpp b/Telegram/SourceFiles/wallet/wallet_content.cpp
-index 204d46af0f32931184ded515cf423148c0add25d..5765c57ed7812fb74363fd0ead74faf6b53fff9e 100644
+index 4b447350f0eafe25c6f14f38a0b0118e4d4d23b0..00f266dd09fad1fd642f82540c4a3b540c186611 100644
 --- a/Telegram/SourceFiles/wallet/wallet_content.cpp
 +++ b/Telegram/SourceFiles/wallet/wallet_content.cpp
-@@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_domain.h"
  #include "tele/tele_lowercase.h"
  #include "tele/tele_options.h"
@@ -190,7 +190,7 @@ index 204d46af0f32931184ded515cf423148c0add25d..5765c57ed7812fb74363fd0ead74faf6
  			raw->addAction(
  				Ui::Text::FixAmpersandInAction(
  					tr::lng_channel_earn_history_out_button(tr::now)),
-@@ -14663,7 +14657,12 @@ void Content::setupContent() {
+@@ -14643,7 +14637,12 @@ void Content::setupContent() {
  					media,
  					click);
  			} else {
@@ -204,7 +204,7 @@ index 204d46af0f32931184ded515cf423148c0add25d..5765c57ed7812fb74363fd0ead74faf6
  			}
  			_sendingRow->content = std::move(content);
  		}
-@@ -14692,11 +14691,16 @@ void Content::setupContent() {
+@@ -14672,11 +14671,16 @@ void Content::setupContent() {
  		});
  		const auto addItem = [=](const TransferItem &item, ListRowKey key) {
  			const auto content = RowContentFromItem(item, &_show->session());

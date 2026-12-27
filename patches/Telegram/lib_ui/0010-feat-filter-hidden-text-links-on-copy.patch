@@ -52,10 +52,10 @@ index 07b8779a3e7f1f2b31d8e56a114035a688832d45..432001f7957ada3ce95c518052d3acf6
  		const Emoji::One *emoji);
  	// [[nodiscard]] virtual bool allowClickHandlerActivation(
 diff --git a/ui/text/text.cpp b/ui/text/text.cpp
-index 7db1a96c55fc644ab4d7ac0f097540400d4f855e..ea57df6bac29771a85352de28cc49f99a3b77859 100644
+index 081a529e13eb62f7784a70e285724b0f39c7bc05..6e3630603552081a03ed4894ad568099300da9cb 100644
 --- a/ui/text/text.cpp
 +++ b/ui/text/text.cpp
-@@ -2136,6 +2136,14 @@ TextForMimeData String::toText(
+@@ -1945,6 +1945,14 @@ TextForMimeData String::toText(
  			? QStringView(entity.data).mid(0, entity.data.size())
  			: inText;
  		const auto customTextLink = (entity.type == EntityType::CustomUrl);
@@ -71,10 +71,10 @@ index 7db1a96c55fc644ab4d7ac0f097540400d4f855e..ea57df6bac29771a85352de28cc49f99
  		if (customTextLink) {
  			if (const auto external = UrlClickHandler::ExternalUrlFromInternalUrl(
 diff --git a/ui/text/text_entity.cpp b/ui/text/text_entity.cpp
-index 60210e00aa381f4719238166023d4714ab51832d..63eaaaf616136da70691f854579061530271abf4 100644
+index 9bda155ffec900e86a45c844fa351bc6eaf0fe89..61c434a083afe272e34acf65077412969bfc78ba 100644
 --- a/ui/text/text_entity.cpp
 +++ b/ui/text/text_entity.cpp
-@@ -2566,12 +2566,21 @@ TextForMimeData TextForMimeData::WithExpandedLinks(
+@@ -2651,12 +2651,21 @@ TextForMimeData TextForMimeData::WithExpandedLinks(
  		result.expanded = text.text;
  	} else {
  		auto from = 0;
@@ -96,7 +96,7 @@ index 60210e00aa381f4719238166023d4714ab51832d..63eaaaf616136da70691f85457906153
  			// This logic is duplicated in Ui::Text::String::toText.
  			const auto external = UrlClickHandler::ExternalUrlFromInternalUrl(
  				entity.data());
-@@ -2592,6 +2601,19 @@ TextForMimeData TextForMimeData::WithExpandedLinks(
+@@ -2677,6 +2686,19 @@ TextForMimeData TextForMimeData::WithExpandedLinks(
  			result.expanded.append(text.text.data() + from, add);
  			from = till;
  		}

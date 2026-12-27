@@ -14,10 +14,10 @@ Subject: [PATCH] fix: who reacted list matches the reaction count
  create mode 100644 Telegram/SourceFiles/tele/tele_who_reacted.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 6e7e143a02c3409ec8c763f861e24018ee822053..5e815711bb72ba52e005865d192c64b1943b7623 100644
+index 6a5be60f8415e54e3a642051b5753d2a1cbaf354..840ff7fd3998804c0929875759852b37c5db7671 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3154,6 +3154,8 @@ PRIVATE
+@@ -3246,6 +3246,8 @@ PRIVATE
      tele/tele_view_tl_window.h
      tele/tele_voice_fade.cpp
      tele/tele_voice_fade.h
@@ -97,10 +97,10 @@ index 967f8a5d84c0da40a34f709497265fdc767bcecc..4011e0f90c5b523a76fe845b7f273270
  			}
  		}, lifetime);
 diff --git a/Telegram/SourceFiles/data/data_message_reactions.cpp b/Telegram/SourceFiles/data/data_message_reactions.cpp
-index 96d86e8be2d4fb09d5a7ace14b7b4283e4dfa8ed..24fe0787c58112abfc9c0b917a9d41b53df8dcd3 100644
+index 5bc635fd69ff91bb65da6cef5c5ff747c7c76d9b..496ccf326eaf8fac37069930e266d920bae22f84 100644
 --- a/Telegram/SourceFiles/data/data_message_reactions.cpp
 +++ b/Telegram/SourceFiles/data/data_message_reactions.cpp
-@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "mtproto/mtproto_config.h"
  #include "storage/localimageloader.h"
  #include "tele/tele_ghost.h"
@@ -108,7 +108,7 @@ index 96d86e8be2d4fb09d5a7ace14b7b4283e4dfa8ed..24fe0787c58112abfc9c0b917a9d41b5
  #include "ui/image/image_location_factory.h"
  #include "ui/animated_icon.h"
  
-@@ -1505,8 +1506,10 @@ void Reactions::send(not_null<HistoryItem*> item, bool addToRecent) {
+@@ -1503,8 +1504,10 @@ void Reactions::send(not_null<HistoryItem*> item, bool addToRecent) {
  	)).done([=](const MTPUpdates &result) {
  		_sentRequests.remove(id);
  		_owner->session().api().applyUpdates(result);

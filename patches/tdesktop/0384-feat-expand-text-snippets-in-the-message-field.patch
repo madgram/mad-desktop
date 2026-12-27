@@ -18,10 +18,10 @@ Subject: [PATCH] feat: expand text snippets in the message field
  create mode 100644 Telegram/SourceFiles/tele/tele_snippets.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f6eb285472479cc98cd8e8d7ec094e40a40f9e92..03520c4ef8a890e03396737693714fd0b24faf69 100644
+index ce77c64b288d7c12590a7afd958c38099b8048d5..481f84c3a472144ecf49eadad49b5ade05f45ebe 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2928,6 +2928,8 @@ PRIVATE
+@@ -3020,6 +3020,8 @@ PRIVATE
      tele/tele_mad_badges.h
      tele/tele_mad_badge_card.cpp
      tele/tele_mad_badge_card.h
@@ -46,10 +46,10 @@ index 85746e107a7f7c0403ab829189380dcf714315e5..785fdeb8ae58e737645c105bd7590e2e
 +  "Line %1 needs to look like shortcut = text.": "Строка %1 должна выглядеть так: сокращение = текст."
  }
 diff --git a/Telegram/SourceFiles/chat_helpers/message_field.cpp b/Telegram/SourceFiles/chat_helpers/message_field.cpp
-index 5cad1b9137451c388af21327e19232300af88d00..374e504dbc81f80519a375281386cc890c019f30 100644
+index c67cdee6907d05b7677b7f91273436e5149e1a40..89c8359fdd330d2245f3cf743496345c62786cab 100644
 --- a/Telegram/SourceFiles/chat_helpers/message_field.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/message_field.cpp
-@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_common.h"
  #include "tele/tele_composer_editing.h"
@@ -57,7 +57,7 @@ index 5cad1b9137451c388af21327e19232300af88d00..374e504dbc81f80519a375281386cc89
  #include "tele/tele_link_rewrites.h"
  #include "tele/tele_live_markdown.h"
  #include "tele/tele_username_aliases.h"
-@@ -734,6 +735,7 @@ std::shared_ptr<Ui::ChatStyle> InitMessageField(
+@@ -763,6 +764,7 @@ std::shared_ptr<Ui::ChatStyle> InitMessageField(
  	});
  	InitMessageFieldGeometry(field);
  	Tele::SetupComposerEditing(field);
@@ -118,7 +118,7 @@ index 8ac878c646b2fd75757248a607a39e315e2b72a5..80655c855b9b6101c1338be889f17681
  	AddGroupTitle(builder, u"Confirmations"_q);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index b7571121b636e96b1cd8c874374746ca943490ec..5c7ee3b6d291c6b0ede167f93f9482e568c685f2 100644
+index e25b6b5d35f317755011c2667766f581a27f2cce..ff227cd08003e00e64510faf2df8ca7b9302fb69 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -124,6 +124,7 @@ const char kOptionMuteIgnored[] = "tele-mute-ignored";
@@ -141,7 +141,7 @@ index b7571121b636e96b1cd8c874374746ca943490ec..5c7ee3b6d291c6b0ede167f93f9482e5
  base::options::toggle MessageSecondsOption({
  	.id = kOptionMessageSeconds,
  	.name = "Show seconds in message times",
-@@ -2919,6 +2925,24 @@ rpl::producer<QString> HiddenWordsValue() {
+@@ -2918,6 +2924,24 @@ rpl::producer<QString> HiddenWordsValue() {
  	});
  }
  

@@ -19,10 +19,10 @@ Subject: [PATCH] feat: show online members in big groups
  create mode 100644 Telegram/SourceFiles/tele/tele_onlines.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 226bd0951fbc40eba677023d6d3dcc17e1f670e0..4577ab94831afc806418fdabe5623c734bf9efc8 100644
+index 65fad8fa75735b519db0b882973af6a4d9257330..5ad13c5e46036c5f1b7ac4149efabc71ba4cac08 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3146,6 +3146,8 @@ PRIVATE
+@@ -3238,6 +3238,8 @@ PRIVATE
      tele/tele_notices_section.h
      tele/tele_online_notify.cpp
      tele/tele_online_notify.h
@@ -32,18 +32,18 @@ index 226bd0951fbc40eba677023d6d3dcc17e1f670e0..4577ab94831afc806418fdabe5623c73
      tele/tele_jump_to_first.h
      tele/tele_link_previews.cpp
 diff --git a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-index 5aa8bbd47cf5f7f553fe8de9527c3d648eae2e26..d6142b498aadd76acab281eac7ef25ecd7b7a4a9 100644
+index 054b69fcf5628486ce6eb1ae4c2aa885a6268ca8..3cc4cac1e509a397fde771663cb4595ac99a3056 100644
 --- a/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp
-@@ -48,6 +48,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "support/support_helper.h"
+@@ -68,6 +68,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_session_controller.h"
  #include "tele/tele_calls.h"
  #include "tele/tele_invisible.h"
 +#include "tele/tele_onlines.h"
  #include "tele/tele_phones.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/boxes/report_box_graphics.h" // Ui::ReportReason
-@@ -963,6 +964,13 @@ void TopBarWidget::setActiveChat(
+ 
+ #include "styles/style_chat.h"
+@@ -975,6 +976,13 @@ void TopBarWidget::setActiveChat(
  						Data::kStoriesAlbumIdArchive);
  				}
  			}
@@ -57,7 +57,7 @@ index 5aa8bbd47cf5f7f553fe8de9527c3d648eae2e26..d6142b498aadd76acab281eac7ef25ec
  		}
  
  		if (const auto history = _activeChat.key.history()) {
-@@ -2032,6 +2040,10 @@ void TopBarWidget::updateOnlineDisplay() {
+@@ -2044,6 +2052,10 @@ void TopBarWidget::updateOnlineDisplay() {
  			} else {
  				text = tr::lng_group_status(tr::now);
  			}
@@ -69,18 +69,18 @@ index 5aa8bbd47cf5f7f553fe8de9527c3d648eae2e26..d6142b498aadd76acab281eac7ef25ec
  			text = channel->isMegagroup()
  				? tr::lng_chat_status_members(tr::now, lt_count_decimal, channel->membersCount())
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
-index a397dceb6933985b52a0002b441e44a525ca6e0f..b85e4a8ddf2ce7ef7d491c474ad62d0af573ab25 100644
+index 8c94c1750025f9bca43fbedd2661a3d0e511f15a..d0ebd4e333c8aadc187c1a80277c4203f409b74d 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
-@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "lang/lang_keys.h"
  #include "main/main_session.h"
  #include "tele/tele_communities.h"
 +#include "tele/tele_onlines.h"
  #include "ui/text/text_utilities.h"
  #include "ui/widgets/labels.h"
- #include "ui/basic_click_handlers.h"
-@@ -185,7 +186,9 @@ void StatusLabel::refresh() {
+ 
+@@ -183,7 +184,9 @@ void StatusLabel::refresh() {
  						: TextWithEntities{ .text = result },
  					hidden);
  			}
@@ -92,7 +92,7 @@ index a397dceb6933985b52a0002b441e44a525ca6e0f..b85e4a8ddf2ce7ef7d491c474ad62d0a
  			auto result = ChatStatusText(
  				fullCount,
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
-index 2ab79b9d7c8a9d5b502048b50adf6d5600feb16c..bc7d9b58334479d651f9dfe99166b1899ac94691 100644
+index c0dec5b8c816baa1b0b621c60caed8cc1a0755dd..c1815763dad8187f86821510a6d11bdd5961f591 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp
 @@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -103,7 +103,7 @@ index 2ab79b9d7c8a9d5b502048b50adf6d5600feb16c..bc7d9b58334479d651f9dfe99166b189
  #include "tele/tele_options.h"
  #include "tele/tele_verify_details.h"
  #include "ui/boxes/show_or_premium_box.h"
-@@ -4145,6 +4146,11 @@ void TopBar::bindStatus() {
+@@ -4151,6 +4152,11 @@ void TopBar::bindStatus() {
  	) | rpl::on_next([=] {
  		_statusLabel->refresh();
  	}, lifetime());
@@ -308,7 +308,7 @@ index 0000000000000000000000000000000000000000..89ab64e1c7fbcff41cf704ede6e0a081
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 8f4ada7ba8df64396f2983747e4eb7960ed8eb98..94e38fc63c48dceae74b5aa3d10092cff5c30c37 100644
+index 3c96de90294445d2980d7447ad50fa700235daa2..f3dc21143490139089cbef79195c97bf04277a8b 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -28,6 +28,7 @@ const char kOptionGroupQuickReplies[] = "tele-group-quick-replies";
@@ -331,7 +331,7 @@ index 8f4ada7ba8df64396f2983747e4eb7960ed8eb98..94e38fc63c48dceae74b5aa3d10092cf
  base::options::toggle HideSponsoredOption({
  	.id = kOptionHideSponsored,
  	.name = "Hide sponsored messages",
-@@ -1855,6 +1861,20 @@ bool BubbleBadges() {
+@@ -1854,6 +1860,20 @@ bool BubbleBadges() {
  	return BubbleBadgesOption.value();
  }
  

@@ -16,10 +16,10 @@ Subject: [PATCH] feat: multiple quotes in one reply
  9 files changed, 224 insertions(+), 19 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 8cbaefe937b671eb26a876d35cd4ea37f8bb93cb..05278d700db2585ea5724cde4706d1681528786a 100644
+index 0c9b09fcac469d78416328954b9195a32710e8a1..141848545a6a0ec8ac35d078f4489b9263842589 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -10999,6 +10999,16 @@ void HistoryWidget::replyToMessage(FullReplyTo id) {
+@@ -11368,6 +11368,16 @@ void HistoryWidget::replyToMessage(FullReplyTo id) {
  	if (const auto item = session().data().message(id.messageId)) {
  		if (Tele::SkipReplyTo(item)) {
  			return;
@@ -37,10 +37,10 @@ index 8cbaefe937b671eb26a876d35cd4ea37f8bb93cb..05278d700db2585ea5724cde4706d168
  			replyToMessage(item, id);
  		} else if (item->allowsForward()) {
 diff --git a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-index 23b1ec6105b2ebb845e4b87dda38726bc4db441f..8628a781f40e7f1de3688a4876df64509b6716b3 100644
+index c7655b70179a33916d7784a62acbe303c3fe8a66..1fad65fe10a441cfa2598a292de02de4d43faff3 100644
 --- a/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
 +++ b/Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp
-@@ -6375,6 +6375,16 @@ void ComposeControls::replyToMessage(FullReplyTo id) {
+@@ -6740,6 +6740,16 @@ void ComposeControls::replyToMessage(FullReplyTo id) {
  	} else if (const auto item = _history->owner().message(id.messageId)
  		; item && Tele::SkipReplyTo(item)) {
  		return;
@@ -58,10 +58,10 @@ index 23b1ec6105b2ebb845e4b87dda38726bc4db441f..8628a781f40e7f1de3688a4876df6450
  	id.topicRootId = _topicRootId;
  	id.monoforumPeerId = _monoforumPeerId;
 diff --git a/Telegram/SourceFiles/iv/editor/iv_editor_session.cpp b/Telegram/SourceFiles/iv/editor/iv_editor_session.cpp
-index b8432f842f492505fdf6d9da865324655c812e50..90191329f7cde16ba8e6f5b6f45b5d1a3404b5cf 100644
+index d8ed6f416a1c6426085b87e42bee1b752a98035a..822d0c7e86c3dc0b9572f8888cacd2bd711119d1 100644
 --- a/Telegram/SourceFiles/iv/editor/iv_editor_session.cpp
 +++ b/Telegram/SourceFiles/iv/editor/iv_editor_session.cpp
-@@ -71,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "storage/storage_account.h"
  #include "storage/storage_media_prepare.h"
  #include "tele/tele_drafts_compose.h"
@@ -69,7 +69,7 @@ index b8432f842f492505fdf6d9da865324655c812e50..90191329f7cde16ba8e6f5b6f45b5d1a
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/attach/attach_prepare.h"
  #include "ui/controls/location_picker.h"
-@@ -607,6 +608,14 @@ public:
+@@ -612,6 +613,14 @@ public:
  				monoforumPeerId);
  			if (const auto entry = LookupComposeThreadEntry(composeKey)) {
  				if (const auto existing = entry->articleSession.lock()) {
@@ -82,7 +82,7 @@ index b8432f842f492505fdf6d9da865324655c812e50..90191329f7cde16ba8e6f5b6f45b5d1a
 +						existing->applyInitialPaste();
 +					}
  					existing->focusWindow();
- 					return;
+ 					return existing->_editorShow;
  				}
 diff --git a/Telegram/SourceFiles/settings/settings_tele.cpp b/Telegram/SourceFiles/settings/settings_tele.cpp
 index e045c69b107bbd35c7bc3a9fb78b5dee8a6ce250..c7284505cc3f35b2269ce22369d5b02ad97656ec 100644
@@ -100,7 +100,7 @@ index e045c69b107bbd35c7bc3a9fb78b5dee8a6ce250..c7284505cc3f35b2269ce22369d5b02a
  	AddGroupTitle(builder, u"Bookmarks"_q);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 3ffa0c68f4a8a99f907800394c26fc2b23bda921..01ab97025d3edb399815c0f018149e1e4de6181e 100644
+index f19036d48661874a1e6dc4549c488086ef0ae02b..7ec4c0e3255d9f0d8a544b8419d358722ecafd7f 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -98,6 +98,7 @@ const char kOptionRevealSpoilers[] = "tele-reveal-spoilers";
@@ -126,7 +126,7 @@ index 3ffa0c68f4a8a99f907800394c26fc2b23bda921..01ab97025d3edb399815c0f018149e1e
  base::options::toggle KeepSecretMediaOption({
  	.id = kOptionKeepSecretMedia,
  	.name = "Open disappearing media without burning it",
-@@ -2145,6 +2154,10 @@ bool RichQuote() {
+@@ -2144,6 +2153,10 @@ bool RichQuote() {
  	return RichQuoteOption.value();
  }
  

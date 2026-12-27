@@ -24,10 +24,10 @@ Subject: [PATCH] fix: improve mad settings layout and rendering
  create mode 100644 Telegram/SourceFiles/tele/tele_settings_widgets.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 325e92cf37169a765f1a5d176d7b1aa32bbcc30f..f7ab609b9275aeff55cf1dcfccd77cd70b58b973 100644
+index 51a6b027e61a98c656dd8c3373469050754fa312..a66d1b996247e057d85bd6172973a49f9d275b0b 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2917,6 +2917,8 @@ PRIVATE
+@@ -3009,6 +3009,8 @@ PRIVATE
      tele/tele_history_records.h
      tele/tele_history_crypto.cpp
      tele/tele_history_crypto.h
@@ -61,10 +61,10 @@ index 2960f9a0443603faa8710ce006234f3da5ef2134..71f44ea6b1f5376a5bfee1927ea94a82
 +  "Side menu": "боковое меню"
  }
 diff --git a/Telegram/SourceFiles/lang/lang_instance.cpp b/Telegram/SourceFiles/lang/lang_instance.cpp
-index 5fc6b43a0bde46fb56b7483f1cc44588da86bb90..ce9547d934c6ba73c0778bb3df3a7e3827999e7e 100644
+index 340b3bdc175070221307ed8f8829fbb428908f74..7b7bed360555545e2f727d9e40f625dd18af9b45 100644
 --- a/Telegram/SourceFiles/lang/lang_instance.cpp
 +++ b/Telegram/SourceFiles/lang/lang_instance.cpp
-@@ -812,7 +812,7 @@ namespace details {
+@@ -811,7 +811,7 @@ namespace details {
  
  QString Current(ushort key) {
  	Test::NoteLangRead(key);
@@ -376,7 +376,7 @@ index 3cf63fa574ab42d48b96550101289ac8858e069d..88290a599fa9b7e0517dd32840453001
  	auto result = QString();
  	result.reserve(size);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 80d020ca7f71cf6eacb1aede141fd4460835d325..4b27e1e7a48dea8fd185cd216db1c38dc2df2611 100644
+index 6c94b4caa3679423a786e7805fe233b51c93aa79..858cfb0851a58e5322fbdb7a58c5f30d6c0b7ba1 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -7,6 +7,8 @@ namespace Tele {
@@ -401,7 +401,7 @@ index 80d020ca7f71cf6eacb1aede141fd4460835d325..4b27e1e7a48dea8fd185cd216db1c38d
  base::options::toggle MadBadgesOption({
  	.id = kOptionMadBadges,
  	.name = "mad badges",
-@@ -2093,6 +2101,10 @@ rpl::producer<bool> SearchTypesValue() {
+@@ -2092,6 +2100,10 @@ rpl::producer<bool> SearchTypesValue() {
  	});
  }
  
@@ -758,18 +758,18 @@ index 19984408b64de3ec364d8d01fa877c66f339d1f1..88e76037d358053599ba78cc840f69dc
  
  QByteArray WebTranslationsScript() {
 diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
-index cec467a5ca91559704d3eda10023bb0c8e537574..601019ea8ec771952741e81189705e3792c6ac63 100644
+index 24645e56bef477d9174e64d92a62ecd5d0541147..5ed25d616f67068d238f017e9adeb856bf1c3bb8 100644
 --- a/Telegram/SourceFiles/window/window_main_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_main_menu.cpp
-@@ -57,6 +57,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "tele/tele_gift_studio_menu.h"
+@@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "support/support_templates.h"
  #include "tele/tele_lowercase.h"
- #include "tele/tele_new_settings.h"
 +#include "tele/tele_settings_widgets.h"
- #include "tele/tele_streamer_mode.h"
  #include "ui/boxes/confirm_box.h"
- #include "ui/chat/chat_theme.h"
-@@ -715,10 +716,6 @@ void MainMenu::setupMenu() {
+ #include "ui/controls/button_context_menu.h"
+ #include "ui/controls/swipe_handler.h"
+@@ -709,10 +710,6 @@ void MainMenu::setupMenu() {
  		result->finishAnimating();
  		return result->entity();
  	};
@@ -780,7 +780,7 @@ index cec467a5ca91559704d3eda10023bb0c8e537574..601019ea8ec771952741e81189705e37
  	if (!_controller->session().supportMode()) {
  		_menu->add(
  			CreateButtonWithIcon(
-@@ -869,6 +866,7 @@ void MainMenu::setupMenu() {
+@@ -882,6 +879,7 @@ void MainMenu::setupMenu() {
  
  	Tele::AddMainMenuItems(_menu, controller);
  	Tele::Scripting::AddScriptMainMenuItems(_menu, [=] { closeLayer(); });

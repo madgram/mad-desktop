@@ -70,7 +70,7 @@ index e8701cda69df1040ea2f62bfc9a51e4d3d5fe6fb..76d4f02df265dbc34bc550baa186708c
  void AddOpenUncleanedAction(
  	not_null<Ui::PopupMenu*> menu,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index ca0d0019963a6853d994ce7dc3c40e20ea5b0d31..cee373a50065bbad6ad04b9eea2a324ac2ff0efe 100644
+index d816a187ba77cfd2417b215eb0ec9a8ef2e549cc..7d0bd9d95794180afdfeb956ab70f66699384c4a 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -136,6 +136,7 @@ const char kOptionInlineAsText[] = "tele-inline-as-text";
@@ -94,7 +94,7 @@ index ca0d0019963a6853d994ce7dc3c40e20ea5b0d31..cee373a50065bbad6ad04b9eea2a324a
  base::options::toggle HideBotEditedOption({
  	.id = kOptionHideBotEdited,
  	.name = "No edited mark on bot messages",
-@@ -2549,6 +2556,10 @@ bool TrustedAppLinks() {
+@@ -2548,6 +2555,10 @@ bool TrustedAppLinks() {
  	return TrustedAppLinksOption.value();
  }
  
@@ -138,7 +138,7 @@ index ad6174320296be87de16f90cbbedcf3e61422289..a57f7c1b25fbda359f060f4e3f9543e1
  		Toggle(kOptionShowChangelog),
  		Toggle(kOptionGroupQuickReplies),
 diff --git a/Telegram/SourceFiles/ui/chat/attach/attach_bot_webview.cpp b/Telegram/SourceFiles/ui/chat/attach/attach_bot_webview.cpp
-index 2b925d81bb326e6515dfd05713941d46cf15f1f1..c8b02632ccbc1bfad768e418fb51ce8e24705171 100644
+index fcf795b4034fb26542615ead89d138d84d9c69a0..0b6bf2f3e9321d9de078e874abe0ad398070d235 100644
 --- a/Telegram/SourceFiles/ui/chat/attach/attach_bot_webview.cpp
 +++ b/Telegram/SourceFiles/ui/chat/attach/attach_bot_webview.cpp
 @@ -15,6 +15,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -150,16 +150,16 @@ index 2b925d81bb326e6515dfd05713941d46cf15f1f1..c8b02632ccbc1bfad768e418fb51ce8e
  #include "ui/boxes/confirm_box.h"
  #include "ui/chat/attach/attach_bot_downloads.h"
  #include "ui/chat/attach/attach_bot_webview_linux_shell.h"
-@@ -1242,7 +1244,7 @@ Panel::Panel(Args &&args)
+@@ -1243,7 +1245,7 @@ Panel::Panel(Args &&args)
  , _externalLayer(_externalShell
- 	? std::make_unique<StandaloneLayerStack>()
+ 	? std::make_unique<StandaloneLayerStack>(_widget.get())
  	: nullptr)
 -, _fullscreen(args.fullscreen)
 +, _fullscreen(args.fullscreen && !::Tele::WebAppsNoFullscreen())
  , _allowClipboardRead(args.allowClipboardRead)
  , _sameOrigin(args.sameOrigin) {
  	if (_externalShell) {
-@@ -1662,6 +1664,9 @@ void Panel::hideWebviewProgress() {
+@@ -1663,6 +1665,9 @@ void Panel::hideWebviewProgress() {
  }
  
  bool Panel::showWebview(Args &&args, const Webview::ThemeParams &params) {
@@ -169,7 +169,7 @@ index 2b925d81bb326e6515dfd05713941d46cf15f1f1..c8b02632ccbc1bfad768e418fb51ce8e
  	_bottomText = std::move(args.bottom);
  	_externalUrl = args.url;
  	_sameOrigin = args.sameOrigin;
-@@ -2432,7 +2437,11 @@ bool Panel::createWebview(const Webview::ThemeParams &params) {
+@@ -2442,7 +2447,11 @@ bool Panel::createWebview(const Webview::ThemeParams &params) {
  		} else if (command == "web_app_request_content_safe_area") {
  			sendContentSafeArea();
  		} else if (command == "web_app_request_fullscreen") {

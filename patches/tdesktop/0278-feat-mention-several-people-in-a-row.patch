@@ -17,10 +17,10 @@ Subject: [PATCH] feat: mention several people in a row
  create mode 100644 Telegram/SourceFiles/tele/tele_chain_mentions.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index b2da0d4468e0804df0868bb06dcdd4d71bd438b4..06e91a010d37cab1e34b3e079316f2da9f2e6872 100644
+index ce63c21abb5a4ea280e7e571e3df3d5e2a10d70a..408e6da4d13da625fdb5a008db85659aac1dd8ea 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2943,6 +2943,8 @@ PRIVATE
+@@ -3035,6 +3035,8 @@ PRIVATE
      tele/tele_calcmula_preview.h
      tele/tele_calls.cpp
      tele/tele_calls.h
@@ -30,10 +30,10 @@ index b2da0d4468e0804df0868bb06dcdd4d71bd438b4..06e91a010d37cab1e34b3e079316f2da
      tele/tele_changelog.h
      tele/tele_changelog_chat.cpp
 diff --git a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
-index 81fa5642d91ee2f75e88a9ebfab3d0e3fa7dc2f4..2459bdd4ad697eac651c17ff713a304334f66b24 100644
+index 3420d96e672bdc86228c70b890b4528b046db49b..9e1c110861f885df00538fb0624ede0278df3ca4 100644
 --- a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
-@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "media/clip/media_clip_reader.h"
  #include "menu/menu_send.h" // SendMenu::FillSendMenu
  #include "storage/storage_account.h"
@@ -41,7 +41,7 @@ index 81fa5642d91ee2f75e88a9ebfab3d0e3fa7dc2f4..2459bdd4ad697eac651c17ff713a3043
  #include "tele/tele_confirm_send.h"
  #include "tele/tele_mention_search.h"
  #include "tele/tele_shortcuts.h"
-@@ -1689,6 +1690,15 @@ bool FieldAutocomplete::Inner::isRemovableMentionRow(int index) const {
+@@ -1690,6 +1691,15 @@ bool FieldAutocomplete::Inner::isRemovableMentionRow(int index) const {
  
  void FieldAutocomplete::Inner::mousePressEvent(QMouseEvent *e) {
  	selectByMouse(e->globalPos());
@@ -57,7 +57,7 @@ index 81fa5642d91ee2f75e88a9ebfab3d0e3fa7dc2f4..2459bdd4ad697eac651c17ff713a3043
  	if (e->button() == Qt::LeftButton) {
  		if (_overDelete
  			&& (_mrows->empty()
-@@ -2087,8 +2097,11 @@ void InitFieldAutocomplete(
+@@ -2088,8 +2098,11 @@ void InitFieldAutocomplete(
  	raw->mentionChosen(
  	) | rpl::on_next([=](FieldAutocomplete::MentionChosen data) {
  		const auto user = data.user;
@@ -70,7 +70,7 @@ index 81fa5642d91ee2f75e88a9ebfab3d0e3fa7dc2f4..2459bdd4ad697eac651c17ff713a3043
  		if (data.mention.isEmpty() || ctrlClick) {
  			field->insertTag(
  				user->firstName.isEmpty() ? user->name() : user->firstName,
-@@ -2096,6 +2109,9 @@ void InitFieldAutocomplete(
+@@ -2097,6 +2110,9 @@ void InitFieldAutocomplete(
  		} else {
  			field->insertTag('@' + data.mention);
  		}
@@ -153,7 +153,7 @@ index 0000000000000000000000000000000000000000..c4a2149de130f9d32e8bb451d2aa9fb1
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 0ddc744ad89869868a86ee14348c7d4ae4a64b38..df868a06d1ea2b3b4a84e395c03f11e0ad3d85dd 100644
+index 0e2db44fdc0821dc2ca980e81e2ad69365ce1e4f..4d9c7bbbfbacdefea0821403f85cf17a7de73650 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -222,6 +222,7 @@ const char kOptionTranslateOutTo[] = "tele-translate-out-to";
@@ -164,7 +164,7 @@ index 0ddc744ad89869868a86ee14348c7d4ae4a64b38..df868a06d1ea2b3b4a84e395c03f11e0
  const char kOptionLocalPassword[] = "tele-local-password";
  const char kOptionLocalPasswordTransfer[] = "tele-local-password-transfer";
  const char kOptionLocalPasswordConvert[] = "tele-local-password-convert";
-@@ -1569,6 +1570,13 @@ base::options::toggle StickerCaptionsSendOption({
+@@ -1568,6 +1569,13 @@ base::options::toggle StickerCaptionsSendOption({
  		"as a caption, and captions of your stickers can be edited.",
  });
  
@@ -178,7 +178,7 @@ index 0ddc744ad89869868a86ee14348c7d4ae4a64b38..df868a06d1ea2b3b4a84e395c03f11e0
  base::options::option<QString> LocalPasswordOption({
  	.id = kOptionLocalPassword,
  	.name = "Local password",
-@@ -3345,6 +3353,10 @@ bool StickerCaptionsSend() {
+@@ -3344,6 +3352,10 @@ bool StickerCaptionsSend() {
  	return StickerCaptionsSendOption.value();
  }
  

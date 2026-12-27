@@ -16,18 +16,18 @@ Subject: [PATCH] feat: ignored users and hidden words can stay silent
  9 files changed, 123 insertions(+), 22 deletions(-)
 
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-index fcb04d0c1d97c568b1469b34526bcca23c191e7a..8b033e4310feb51d143ea13a200126d2da0b3227 100644
+index 0d7f01808d80b41305771cf5d9b166300f5bbfea..4fd4e898f254c1c2fbed528ae9e3e4a5be872b10 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "tele/tele_docked_media.h"
  #include "tele/tele_failed_sends.h"
  #include "tele/tele_hidden_words.h"
 +#include "tele/tele_ignored.h"
  #include "tele/tele_list_previews.h"
  #include "tele/tele_local_pins.h"
- #include "ui/text/format_values.h"
-@@ -1312,7 +1313,10 @@ void RowPainter::Paint(
+ #include "ui/text/text_options.h"
+@@ -1316,7 +1317,10 @@ void RowPainter::Paint(
  			: thread
  			? &thread->lastItemDialogsView()
  			: nullptr;
@@ -39,7 +39,7 @@ index fcb04d0c1d97c568b1469b34526bcca23c191e7a..8b033e4310feb51d143ea13a200126d2
  			const auto forum = (peer && context.st->topicsHeight)
  				? peer->forum()
  				: nullptr;
-@@ -1321,12 +1325,12 @@ void RowPainter::Paint(
+@@ -1325,12 +1329,12 @@ void RowPainter::Paint(
  				: nullptr;
  			const auto plain = (forum || monoforum)
  				&& !PreviewInCanonicalTopic(
@@ -56,7 +56,7 @@ index fcb04d0c1d97c568b1469b34526bcca23c191e7a..8b033e4310feb51d143ea13a200126d2
  					plain ? nullptr : monoforum,
  					[=] { entry->updateChatListEntry(); },
 diff --git a/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp b/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
-index 1d8df7d6f2053df6f8d4ee61feb27eed822bb92a..b956a8942ba93f2756d6e42982decfb48900effe 100644
+index 08d6ad57e0256428845b3aef79b4818168745a9f..a6babd34ff7997fae505b424ed69e0c8a9521dac 100644
 --- a/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_corner_buttons.cpp
 @@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -67,7 +67,7 @@ index 1d8df7d6f2053df6f8d4ee61feb27eed822bb92a..b956a8942ba93f2756d6e42982decfb4
  #include "ui/chat/chat_style.h"
  #include "ui/controls/jump_down_button.h"
  #include "ui/toast/toast.h"
-@@ -325,7 +326,9 @@ void CornerButtons::mentionsClick() {
+@@ -331,7 +332,9 @@ void CornerButtons::mentionsClick() {
  		return;
  	}
  	const auto thread = _delegate->cornerButtonsThread();
@@ -78,7 +78,7 @@ index 1d8df7d6f2053df6f8d4ee61feb27eed822bb92a..b956a8942ba93f2756d6e42982decfb4
  	const auto already = (_delegate->cornerButtonsCurrentId().msg == msgId);
  
  	// Mark mention voice/video message as read.
-@@ -352,7 +355,7 @@ void CornerButtons::reactionsClick() {
+@@ -358,7 +361,7 @@ void CornerButtons::reactionsClick() {
  		return;
  	}
  	const auto thread = _delegate->cornerButtonsThread();
@@ -263,7 +263,7 @@ index e8052ed34d877e8a380f44a03cc88bd65c91f92b..0ba27ec963cb1fd33cf09caa5b9de273
  class IgnoredFade final {
  public:
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index f8986ab041e48e0c20151d72c69389d43ff8f52f..b0f3315f9a68e44d2ff220a197fa7e2779c429bf 100644
+index 83bd2934b19f3ab2f549095f6f9f11af392f404d..261603a80373aafc0e63a7d07e71cf39e03cac0c 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -79,6 +79,7 @@ const char kOptionShowDc[] = "tele-show-dc";
@@ -286,7 +286,7 @@ index f8986ab041e48e0c20151d72c69389d43ff8f52f..b0f3315f9a68e44d2ff220a197fa7e27
  base::options::toggle IgnoreInMenuOption({
  	.id = kOptionIgnoreInMenu,
  	.name = "Ignore from the userpic menu",
-@@ -1986,6 +1992,10 @@ rpl::producer<bool> HideIgnoredValue() {
+@@ -1985,6 +1991,10 @@ rpl::producer<bool> HideIgnoredValue() {
  	});
  }
  
@@ -330,18 +330,18 @@ index 40218942bc854a8ff5a7b617ebb16732ab09f556..86319e81023e19e1d2b82b6de8696a1c
  		Toggle(kOptionMessageSeconds),
  		Toggle(kOptionEditHistory),
 diff --git a/Telegram/SourceFiles/window/notifications_manager.cpp b/Telegram/SourceFiles/window/notifications_manager.cpp
-index 5e3ed02149ba2ed2cd0edb4855c34dc1e782b95d..22175efa5603891cc46d9894d119ab8d42a65205 100644
+index 138ef0f1d6612e34b1e746db470e392eda9120c8..0caf3b247f784f69225448043312154a9bb6586a 100644
 --- a/Telegram/SourceFiles/window/notifications_manager.cpp
 +++ b/Telegram/SourceFiles/window/notifications_manager.cpp
 @@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "mtproto/mtproto_config.h"
  #include "platform/platform_notifications_manager.h"
  #include "platform/platform_specific.h"
+ #include "storage/storage_account.h"
 +#include "tele/tele_ignored.h"
  #include "tele/tele_mute.h"
  #include "tele/tele_options.h"
  #include "ui/text/text_utilities.h"
-@@ -372,6 +373,7 @@ System::SkipState System::skipNotification(
+@@ -357,6 +358,7 @@ System::SkipState System::skipNotification(
  		|| !thread->currentNotification()
  		|| Tele::SilencedCompletely(thread)
  		|| (messageType && item->skipNotification())

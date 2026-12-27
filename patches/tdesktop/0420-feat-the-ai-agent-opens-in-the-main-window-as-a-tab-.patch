@@ -47,10 +47,10 @@ Subject: [PATCH] feat: the ai agent opens in the main window as a tab or a
  create mode 100644 Telegram/SourceFiles/tele/agent/agent_section.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f0eb040a851aadb4b82a232c31bf517105f8fdf0..65ed2ef2606ad01c0efd43826100e882ca2fe69e 100644
+index a8f3a037b2b566f22581381b159a7eb18edf9bb9..94a9dd4609c4bfb2d84d88376267969c31c8e53e 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2959,8 +2959,16 @@ PRIVATE
+@@ -3051,8 +3051,16 @@ PRIVATE
      tele/tele_card_widgets.h
      tele/agent/agent_auto_reply.cpp
      tele/agent/agent_auto_reply.h
@@ -115,10 +115,10 @@ index 492fa726672fd47035fd2bf12644ad915b74418a..3af185f0699c8d5f00d9434401bf4935
 +  "Works with your own API key": "Работает на твоём API-ключе"
  }
 diff --git a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-index 457c6ecc3716845450c48c7bae427a5ede676b83..10cd055eeb20d2b790feba8c6e675925b12228df 100644
+index 8ef9a912007d6f4d382ac66efba763d10ddb9c37..775e2c00465f0e74609da028c7e9edb5e8887de5 100644
 --- a/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
 +++ b/Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp
-@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "main/main_session.h"
  #include "storage/localstorage.h"
  #include "support/support_helper.h"
@@ -126,7 +126,7 @@ index 457c6ecc3716845450c48c7bae427a5ede676b83..10cd055eeb20d2b790feba8c6e675925
  #include "tele/scripting/tele_script_peers.h"
  #include "tele/secret/secret_chats.h"
  #include "tele/tele_corner_buttons.h"
-@@ -1367,16 +1368,21 @@ void RowPainter::Paint(
+@@ -1372,16 +1373,21 @@ void RowPainter::Paint(
  			texttop,
  			availableWidth,
  			st::dialogsTextFont->height);
@@ -4079,7 +4079,7 @@ index 55703a421be16f2a54019e1f4f7347f789b243a8..e6c9624f5ebe19c908d132599277bb15
  		u"interface"_s, u"chats"_s, u"messages"_s, u"sending"_s,
  		u"notifications"_s, u"menus"_s, u"privacy"_s,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 382208b8b497190c88730338d0e4273fc50a428e..6be4bf2f089fd465875d3906d5796ccb65ddc0ec 100644
+index aa7c20e311bbc965ab0eb795b81574550067b5c4..97307296fbb30f7486d7441d4b70cb7e3dd944c6 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -27,6 +27,8 @@ const char kOptionAgentChatActions[] = "tele-agent-chat-actions";
@@ -4123,7 +4123,7 @@ index 382208b8b497190c88730338d0e4273fc50a428e..6be4bf2f089fd465875d3906d5796ccb
  base::options::toggle ChatCompanionOption({
  	.id = kOptionChatCompanion,
  	.name = "Companion in private chats",
-@@ -2932,6 +2950,28 @@ rpl::producer<QString> AgentProviderValue() {
+@@ -2931,6 +2949,28 @@ rpl::producer<QString> AgentProviderValue() {
  	});
  }
  
@@ -4190,10 +4190,10 @@ index 3f78961bf75144627c40afc8984aa7db43656261..544549981e1b3813390c28906009768d
  		Internal(kOptionCompanionPlacement),
  		Toggle(kOptionHideForeignAgent),
 diff --git a/Telegram/SourceFiles/window/window_filters_menu.cpp b/Telegram/SourceFiles/window/window_filters_menu.cpp
-index 5f8120f5da38ab77452a677fe49a8f67155b2399..35d04f3371587cc1ea7cafbb0c858c3b2c46abaa 100644
+index 9aaed52c1e88141c4f277024868a57af42a9dac2..4874740d9e588f57282355c0dc21dfe986063d52 100644
 --- a/Telegram/SourceFiles/window/window_filters_menu.cpp
 +++ b/Telegram/SourceFiles/window/window_filters_menu.cpp
-@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_mark_as_read.h"
  #include "settings/sections/settings_folders.h"
  #include "storage/storage_media_prepare.h"
@@ -4201,7 +4201,7 @@ index 5f8120f5da38ab77452a677fe49a8f67155b2399..35d04f3371587cc1ea7cafbb0c858c3b
  #include "tele/tele_compact_folders.h"
  #include "tele/tele_folders.h"
  #include "tele/tele_local_folders.h"
-@@ -474,6 +475,7 @@ void FiltersMenu::setupList() {
+@@ -498,6 +499,7 @@ void FiltersMenu::setupList() {
  		-1,
  		{ TextWithEntities{ tr::lng_filters_setup(tr::now) } },
  		Ui::FilterIcon::Edit);

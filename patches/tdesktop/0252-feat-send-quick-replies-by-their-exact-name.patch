@@ -16,10 +16,10 @@ Subject: [PATCH] feat: send quick replies by their exact name
  9 files changed, 147 insertions(+), 3 deletions(-)
 
 diff --git a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
-index c8eedc31c5d0aa4a8771edc83ee3bb989e7b5940..81fa5642d91ee2f75e88a9ebfab3d0e3fa7dc2f4 100644
+index a131f95cc20047604e0c3f56e5600898b3d3f707..3420d96e672bdc86228c70b890b4528b046db49b 100644
 --- a/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp
-@@ -831,6 +831,7 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
+@@ -832,6 +832,7 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
  			}
  			if (int(brows.size()) > from) {
  				brows.insert(begin(brows) + from, { .user = self }); // Edit.
@@ -27,7 +27,7 @@ index c8eedc31c5d0aa4a8771edc83ee3bb989e7b5940..81fa5642d91ee2f75e88a9ebfab3d0e3
  			}
  		}
  	}
-@@ -2112,7 +2113,7 @@ void InitFieldAutocomplete(
+@@ -2113,7 +2114,7 @@ void InitFieldAutocomplete(
  		? &peer->owner().shortcutMessages()
  		: nullptr;
  	if (processShortcut) {
@@ -37,10 +37,10 @@ index c8eedc31c5d0aa4a8771edc83ee3bb989e7b5940..81fa5642d91ee2f75e88a9ebfab3d0e3
  	raw->botCommandChosen(
  	) | rpl::on_next([=](FieldAutocomplete::BotCommandChosen data) {
 diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
-index 44cad6ab1cd8126d9b7644929b5f1d867d0f8e2d..0b1133f11667602a70ef9e8d3721531347e4ac0b 100644
+index 4806a4626d1ad931a6003d94599d83f03f67300a..f9bc5b0badfe03941ec8113d1fafd2fa5bcd75db 100644
 --- a/Telegram/SourceFiles/history/history_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_widget.cpp
-@@ -6219,6 +6219,8 @@ void HistoryWidget::send(Api::SendOptions options) {
+@@ -6427,6 +6427,8 @@ void HistoryWidget::send(Api::SendOptions options, bool withAiStyle) {
  	} else if (const auto page = shownRichMessage()) {
  		sendRichDraft(page, options);
  		return;
@@ -50,10 +50,10 @@ index 44cad6ab1cd8126d9b7644929b5f1d867d0f8e2d..0b1133f11667602a70ef9e8d37215313
  	if (!options.scheduled) {
  		auto action = Api::SendAction(_history, options);
 diff --git a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-index ff784c19ad4d739af1a8f75cf9e9b5a229766d66..3c3b80250c20d87e88513859ac056d3d61d362bc 100644
+index d67caccb19837dc3da05c0eb3908c886a9d0e501..cccbd379308a71e00f846700db996f90ef73497f 100644
 --- a/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_chat_section.cpp
-@@ -2525,6 +2525,11 @@ void ChatWidget::send(Api::SendOptions options) {
+@@ -2593,6 +2593,11 @@ void ChatWidget::send(Api::SendOptions options) {
  	} else if (const auto page = _composeControls->shownRichMessage()) {
  		sendRichDraft(page, options);
  		return;
@@ -81,7 +81,7 @@ index 583a4fee3cd70da8e8b2897e5fa9492b5662bd2b..3f64f9ca81182deedfd415ef3f8017bc
  		builder,
  		::Tele::kOptionRegexSearch,
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index cee373a50065bbad6ad04b9eea2a324ac2ff0efe..b724d7610c922dec9fd2a03501ad6eff5a137baa 100644
+index 7d0bd9d95794180afdfeb956ab70f66699384c4a..a55e8e3cb7ea37f5c805b15ae75d19c3a83d8b60 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -25,6 +25,7 @@ const char kOptionChangelogShown[] = "tele-changelog-shown";
@@ -105,7 +105,7 @@ index cee373a50065bbad6ad04b9eea2a324ac2ff0efe..b724d7610c922dec9fd2a03501ad6eff
  base::options::toggle RegexSearchOption({
  	.id = kOptionRegexSearch,
  	.name = "Regex search in chats",
-@@ -1695,6 +1702,10 @@ bool GroupQuickReplies() {
+@@ -1694,6 +1701,10 @@ bool GroupQuickReplies() {
  	return GroupQuickRepliesOption.value();
  }
  

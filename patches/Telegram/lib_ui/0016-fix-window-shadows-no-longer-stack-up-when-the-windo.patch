@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nitreojs <hello@starkow.dev>
+Date: Sat, 5 Dec 2026 23:45:01 +0300
+Subject: [PATCH] fix: window shadows no longer stack up when the window is
+ recreated
+
+---
+ ui/platform/win/ui_window_shadow_win.cpp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/ui/platform/win/ui_window_shadow_win.cpp b/ui/platform/win/ui_window_shadow_win.cpp
+index fe561f71135620677c2ae209eec5c329fbc7c48e..6f30887cae48d164d8b9284c3b5a872dc2fe38a7 100644
+--- a/ui/platform/win/ui_window_shadow_win.cpp
++++ b/ui/platform/win/ui_window_shadow_win.cpp
+@@ -142,6 +142,8 @@ void WindowShadow::create() {
+ 	};
+ 
+ 	_metaSize = _fullsize + 2 * _shift;
++	_alphas.clear();
++	_colors.clear();
+ 	_alphas.reserve(_metaSize);
+ 	_colors.reserve(_metaSize * _metaSize);
+ 	for (auto j = 0; j != _metaSize; ++j) {

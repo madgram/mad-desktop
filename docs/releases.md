@@ -2,7 +2,7 @@
 
 every tele patch, grouped by the release that brought it, newest first. [features](features.md) has the same rows grouped by settings page. release notes and the in-app what's new are made from these rows, so their format is strict: see [the patch row](development.md#the-patch-row).
 
-all 500 patches, newest release first.
+all 586 patches, newest release first.
 
 ### [mad dev](mad.md)
 
@@ -168,6 +168,91 @@ all 500 patches, newest release first.
 | [1008](../patches/Telegram/lib_ui/0008-feat-recognize-mad-links-in-message-text.patch) | recognizes mad:// links in message text | with 349 |
 | [1009](../patches/Telegram/lib_rpl/0001-fix-topic-tabs-no-longer-crash-after-you-move-them.patch) | topic and direct message tabs no longer crash after you move them to the top, bottom or side and then scroll them. the cause was in the library that passes events around, so anything else that lost updates the same way is fixed too | always on |
 | [1011](../patches/Telegram/lib_ui/0009-feat-let-labels-pick-their-text-pen-per-paint.patch) | the part of animated profile names that lives in the ui library | with 389 |
+| [489](../patches/tdesktop/0489-feat-turn-off-bot-widgets.patch) | disable bot widgets after a restart. captions stay visible and inline bot results skip widgets | settings → mad → chats, off, needs a restart |
+| [490](../patches/tdesktop/0490-feat-cycle-code-formatting-with-ctrl-shift-m.patch) | ctrl+shift+m cycles selected lines through monospace, a code block and plain text | settings → mad → messages → composer, off |
+| [491](../patches/tdesktop/0491-feat-merge-consecutive-messages.patch) | merge consecutive text messages in private chats and groups by editing the last message. choose the interval and separator or send a separate message from the send menu | settings → mad → messages → composer, off |
+| [492](../patches/tdesktop/0492-feat-export-a-whole-forum-with-a-folder-per-topic.patch) | export every topic of a forum to its own folder, including a separate folder for messages sent before topics were enabled | always on |
+| [493](../patches/tdesktop/0493-feat-limit-the-total-media-size-of-an-export.patch) | set a total size limit for exported media. the same file type and size filters can also apply to stories | always on |
+| [494](../patches/tdesktop/0494-feat-bring-back-the-classic-open-sans.patch) | restore the Open Sans typeface and font sizing from before Telegram Desktop 7.4.6 | settings → mad → debug, off, needs a restart |
+| [495](../patches/tdesktop/0495-feat-calcmula-reuses-the-answer-you-reply-to.patch) | calcmula can reuse an answer from @calcmulabot or quoted text in a calculation and its preview | with 43 |
+| [496](../patches/tdesktop/0496-fix-deleting-the-message-you-edit-closes-the-edit-ba.patch) | deleting the message you are editing closes the edit bar even if the deleted message stays in the chat | with 19 |
+| [497](../patches/tdesktop/0497-fix-reply-headers-say-via-before-the-bot.patch) | reply headers show “via” before the name of the inline bot that sent the message | always on |
+| [498](../patches/tdesktop/0498-feat-turn-off-widgets-also-turns-off-bot-profile-pag.patch) | disabling widgets also hides HTML pages on bot profiles | with 489 |
+| [499](../patches/tdesktop/0499-feat-choosing-silent-sending-per-chat-builds-on-tele.patch) | per-chat silent sending follows Telegram’s default. mad transfers your previous default to Telegram’s chat settings once | with 126 |
+| [500](../patches/tdesktop/0500-feat-turn-off-news.patch) | hide Telegram’s news feed and recommendations. channels already moved to news stay out of the chat list | settings → mad → chats, off, needs a restart |
+| [501](../patches/tdesktop/0501-feat-the-local-password-guards-gram-staking.patch) | require the local password to stake grams | settings → mad → privacy → local password, off |
+| [502](../patches/tdesktop/0502-feat-the-local-password-guards-sending-grams.patch) | require the local password to send grams from the wallet | settings → mad → privacy → local password, off |
+| [503](../patches/tdesktop/0503-fix-private-chats-and-channels-only-suggest-aliases-.patch) | in private chats and channels, @ suggestions include only bot aliases. groups still suggest people too | with 69 |
+| [504](../patches/tdesktop/0504-fix-ghost-mode-goes-offline-right-after-every-read-a.patch) | ghost mode restores hidden online status immediately after reading, replying, voting or sending a scheduled message | with 62 |
+| [505](../patches/tdesktop/0505-feat-turn-off-post-reading-statistics.patch) | stop reporting how long you read channel posts, including forwarded posts. hiding read receipts in ghost mode also stops these reports | settings → mad → privacy, off |
+| [506](../patches/tdesktop/0506-feat-hide-sponsored-messages-also-hides-ads-in-news.patch) | hiding sponsored messages also hides ads in the news feed | with 23 |
+| [507](../patches/tdesktop/0507-fix-people-and-channels-seen-in-comments-and-news-lo.patch) | people and channels seen only in comments or news open with the correct profile details | always on |
+| [508](../patches/tdesktop/0508-feat-customize-the-side-menu.patch) | reorder, hide or rename side menu items, choose their icons and badges, and add shortcuts to settings, chats, messages and links | settings → mad → menus |
+| [509](../patches/tdesktop/0509-fix-deleting-one-photo-of-an-album-marks-only-that-p.patch) | deleting one photo from an album marks only that photo as deleted | with 19 |
+| [510](../patches/tdesktop/0510-feat-customize-the-tray-menu.patch) | customize the tray menu and add switches, settings pages, chats, messages and links | settings → mad → menus |
+| [511](../patches/tdesktop/0511-fix-docked-media-shows-the-size-of-trimmed-videos.patch) | media attached above the message field shows the estimated size of a trimmed video | with 105 |
+| [512](../patches/tdesktop/0512-fix-settings-that-need-a-restart-apply-on-the-first-.patch) | settings that need a restart take effect after the first restart | always on |
+| [513](../patches/tdesktop/0513-feat-round-window-corners-on-windows-10.patch) | round the main window and its shadow on Windows 10 | settings → mad → interface, off |
+| [514](../patches/tdesktop/0514-fix-picking-a-custom-tray-icon-turns-off-the-monochr.patch) | choosing a custom tray icon turns off Telegram’s monochrome icon | with 82 |
+| [515](../patches/tdesktop/0515-fix-tele-settings-search-results-no-longer-overlap-l.patch) | long titles in settings search results no longer overlap their descriptions | with 40 |
+| [516](../patches/tdesktop/0516-fix-explain-alt-click-for-selecting-several-chats.patch) | the chat selection setting explains how it changes alt+click | with 163 |
+| [517](../patches/tdesktop/0517-feat-edit-the-caption-of-an-uploading-message-in-the.patch) | edit the caption of a file still uploading in the message field when attachments appear above it | with 105 |
+| [518](../patches/tdesktop/0518-feat-scripting-follows-telegram-7.5.patch) | scripts can handle rich messages, checklists, video streams and widgets. script menus stay in the right account and per-chat silent sending works with scripts | with 300 |
+| [519](../patches/tdesktop/0519-fix-tighten-script-permissions-and-file-access.patch) | script permissions are grouped by risk. mad warns when a script can both read and share data, restricts access to private files and accepts only HTTPS install links | with 300 |
+| [520](../patches/tdesktop/0520-feat-scripts-can-provide-ai-read-money-and-use-topic.patch) | scripts can handle translation, summaries, rewriting and transcription, read wallet balances and incoming transfers, work with topics, polls and checklists and post video stories | with 300 |
+| [521](../patches/tdesktop/0521-feat-app-wide-scripts-version-checks-and-localized-s.patch) | scripts can run once across accounts, require a minimum version and show localized names and descriptions | with 300 |
+| [522](../patches/tdesktop/0522-feat-zip-script-packages-and-hook-timing.patch) | install and update scripts with their resources from ZIP archives. the script manager shows how long each handler takes | with 300 |
+| [523](../patches/tdesktop/0523-feat-streaming-fetch-and-abort-signals-for-scripts.patch) | scripts support streaming fetch, request cancellation and fetch in workers | with 300 |
+| [524](../patches/tdesktop/0524-feat-choose-the-avatar-shape.patch) | choose circular, rounded square or square avatars, including story rings and online indicators | settings → mad → interface, circle, needs a restart |
+| [525](../patches/tdesktop/0525-fix-ghost-reading-counts-read-messages-locally-and-t.patch) | with read receipts hidden, the local unread counter drops as you scroll and the down button jumps to the latest message | with 31 |
+| [526](../patches/tdesktop/0526-feat-back-up-telegram-s-own-settings-too.patch) | include Telegram settings in a backup. audio devices, camera, download folder, proxy and window positions stay local | settings → mad → backup, on, needs a restart to import |
+| [527](../patches/tdesktop/0527-feat-the-update-button-in-tele-settings-checks-and-i.patch) | check for updates, follow download progress and restart mad from its update settings | settings → mad → updates |
+| [528](../patches/tdesktop/0528-fix-files-saved-as-a-draft-in-a-topic-stay-in-that-t.patch) | file drafts in a topic stay in that topic | with 97 |
+| [529](../patches/tdesktop/0529-fix-editing-a-message-shows-its-link-preview-right-a.patch) | editing a message immediately shows its existing link preview | always on |
+| [530](../patches/tdesktop/0530-fix-kept-deleted-messages-survive-busy-groups-reload.patch) | saved deleted messages survive history reloads in busy groups and channels | with 19 |
+| [531](../patches/tdesktop/0531-fix-topics-comments-and-saved-chats-show-kept-delete.patch) | saved deleted messages appear in topics, comments and saved chats | with 19 |
+| [532](../patches/tdesktop/0532-fix-deleted-messages-are-kept-in-auto-delete-chats.patch) | chats with auto-delete keep messages deleted before their timer is about to expire | with 19 |
+| [533](../patches/tdesktop/0533-fix-server-history-cleanup-keeps-deleted-messages.patch) | server cleanup preserves saved deleted messages. clearing the chat yourself removes them | with 19 |
+| [534](../patches/tdesktop/0534-fix-chat-names-can-t-make-kept-deleted-messages-expi.patch) | looking up a chat name or opening a profile no longer makes saved deleted messages expire | with 19 |
+| [535](../patches/tdesktop/0535-fix-messages-that-only-looked-deleted-come-back-on-t.patch) | messages temporarily marked as deleted during a history reload return to normal once Telegram shows them again | with 19 |
+| [536](../patches/tdesktop/0536-fix-clearing-history-also-clears-kept-deleted-messag.patch) | clearing history on any device also clears saved deleted messages in that chat | with 19 |
+| [537](../patches/tdesktop/0537-fix-open-threads-show-newly-kept-deleted-messages-ri.patch) | open topics, comments and saved chats show newly deleted messages immediately | with 19 |
+| [538](../patches/tdesktop/0538-feat-let-it-snow-in-chats.patch) | let snow fall over chats | settings → mad → interface, off |
+| [539](../patches/tdesktop/0539-feat-find-people-across-cyrillic-and-latin-spellings.patch) | find people by typing their names in Cyrillic or Latin letters. optionally search Telegram globally with a Latin spelling too | local search always on, global search in settings → mad → chats, off |
+| [540](../patches/tdesktop/0540-feat-turn-off-loading-placeholders-one-by-one.patch) | hide loading placeholders separately for the chat list, folders, sticker packs, link previews, people lists, search and translation | settings → mad → interface, off |
+| [541](../patches/tdesktop/0541-feat-settings-links-can-open-settings-instead-of-a-c.patch) | open settings links directly without a preview card | settings → mad → messages, off |
+| [542](../patches/tdesktop/0542-feat-choose-how-much-of-a-rich-message-shows-before-.patch) | choose how many blocks a rich message shows before “show more” and expand it inside the chat | settings → mad → messages → rich messages |
+| [543](../patches/tdesktop/0543-feat-show-hidden-characters-inside-messages.patch) | show invisible characters inside message text while leaving ordinary spaces and line breaks intact | with 207 |
+| [544](../patches/tdesktop/0544-fix-channels-no-longer-leave-empty-space-below-new-p.patch) | remove the gap below new channel posts | always on |
+| [545](../patches/tdesktop/0545-feat-remember-where-shorter-media-stopped.patch) | resume videos, music and voice messages longer than ten seconds where you left off | settings → mad → interface, off |
+| [546](../patches/tdesktop/0546-feat-show-the-edit-time-on-edited-messages.patch) | show the time of the last edit on a message | settings → mad → messages, off |
+| [547](../patches/tdesktop/0547-feat-show-when-forwarded-messages-were-first-sent.patch) | show the original sending time on forwarded messages | settings → mad → messages, off |
+| [548](../patches/tdesktop/0548-feat-edit-history-shows-what-changed.patch) | compare edits word by word, see when each version was saved, copy a version or restore it in your own message | with 59 |
+| [549](../patches/tdesktop/0549-feat-return-after-jumping-to-pinned-messages-search-.patch) | return to where you were with the down button after opening a pinned message, a search result or a date | settings → mad → messages, off |
+| [550](../patches/tdesktop/0550-feat-go-to-the-first-message-from-the-calendar.patch) | jump to the first message from the chat calendar | settings → mad → chats, off |
+| [551](../patches/tdesktop/0551-feat-name-saved-files-with-a-template.patch) | name downloaded files and organize them into folders with a custom template | settings → mad → chats → file name template |
+| [552](../patches/tdesktop/0552-feat-download-sticker-and-emoji-sets-as-zip.patch) | download sticker and emoji sets as ZIP archives in your preferred formats and sizes | settings → mad → chats, off |
+| [553](../patches/tdesktop/0553-feat-open-ton-sites-and-wallet-addresses-outside-tel.patch) | open .ton sites through ton.run in a browser and wallet addresses in Tonviewer or Tonscan | settings → mad → messages, off |
+| [554](../patches/tdesktop/0554-feat-translate-a-selection-in-the-composer.patch) | translate selected text from the message field’s context menu | always on |
+| [555](../patches/tdesktop/0555-fix-unread-count-changes-no-longer-flicker-rounded-w.patch) | rounded windows stop flickering when the unread count changes | with 513 |
+| [556](../patches/tdesktop/0556-feat-save-single-stickers-as-png-or-gif.patch) | save a sticker or emoji in its original format, as PNG, GIF or Lottie JSON | with 552 |
+| [557](../patches/tdesktop/0557-feat-hide-the-staking-offer-in-money.patch) | hide the staking offer in Money when you have no active stake | settings → mad → chats, off |
+| [558](../patches/tdesktop/0558-fix-bot-commands-picked-with-docked-media-keep-the-m.patch) | selecting a bot command keeps media attached above the message field | with 105 |
+| [559](../patches/tdesktop/0559-feat-pick-the-download-folder-and-delete-old-downloa.patch) | choose a download folder and limit downloads by age or size. cleanup only removes unchanged files saved by mad | settings → mad → chats, off |
+| [560](../patches/tdesktop/0560-feat-save-selected-media-to-a-folder-or-a-zip.patch) | save selected media from a chat or profile to a folder or ZIP archive | settings → mad → chats, off |
+| [561](../patches/tdesktop/0561-feat-edit-side-menu-items-with-right-click.patch) | right-click a side menu item to rename it, change its icon, hide it or open the menu editor | settings → mad → menus, off |
+| [562](../patches/tdesktop/0562-fix-kept-one-time-video-messages-show-their-video.patch) | saved view-once video messages play correctly again | with 25 |
+| [563](../patches/tdesktop/0563-fix-adapt-mad-and-tele-to-telegram-desktop-7.5.4.patch) | adapt mad and tele to Telegram Desktop 7.5.4, including chat selection, file uploads, rich messages and drawing | always on |
+| [564](../patches/tdesktop/0564-fix-translate-the-new-settings-and-script-controls-i.patch) | add Russian translations for the new settings, menu actions and scripting tools | always on |
+| [1015](../patches/Telegram/lib_ui/0012-fix-links-keep-their-hover-between-their-lines.patch) | wrapped links and monospace text stay highlighted when the pointer crosses the gap between lines | always on |
+| [1016](../patches/Telegram/lib_ui/0013-feat-let-ctrl-shift-m-cycle-code-formatting.patch) | the text field supports cycling code formatting with ctrl+shift+m | with 490 |
+| [1017](../patches/Telegram/lib_ui/0014-feat-let-the-app-swap-the-bundled-open-sans.patch) | the UI library can switch to the classic Open Sans font | with 494 |
+| [1018](../patches/Telegram/lib_ui/0015-feat-let-settings-buttons-override-their-text.patch) | the UI library supports renaming side menu buttons | with 508 |
+| [1019](../patches/Telegram/lib_ui/0016-fix-window-shadows-no-longer-stack-up-when-the-windo.patch) | Windows 10 no longer draws multiple shadows around a window when its handle changes | always on |
+| [1020](../patches/Telegram/lib_ui/0017-feat-let-windows-round-their-corners-on-windows-10.patch) | the UI library supports rounded window corners on Windows 10 | with 513 |
+| [1021](../patches/Telegram/lib_base/0001-feat-let-the-app-write-pending-options-right-away.patch) | the settings library can save pending changes before restarting | with 512 |
+| [1022](../patches/Telegram/lib_ui/0018-fix-checkboxes-and-radios-keep-their-hover-state.patch) | checkboxes and radio buttons with formatted labels highlight on hover again | always on |
+| [1023](../patches/Telegram/lib_ui/0019-fix-rounded-window-corners-no-longer-flicker.patch) | the UI library prevents flicker around rounded corners | with 513 |
 
 ### [tele 23](https://github.com/nitreojs/tele/releases/tag/v7.3.3-tele.23)
 
@@ -402,7 +487,7 @@ all 500 patches, newest release first.
 | [130](../patches/tdesktop/0130-feat-hide-similar-channels.patch) | hide similar channels after joining and in profiles, each switchable | tele → chats, off |
 | [131](../patches/tdesktop/0131-feat-hide-unread-counters.patch) | hide unread counters on folder tabs and the taskbar or tray, leave out the archive, and leave out accounts from their right-click menu | tele → notifications, off |
 | [132](../patches/tdesktop/0132-feat-hide-and-show-the-pinned-bar-from-the-chat-menu.patch) | hide or show the pinned bar from the chat menu in chats where you can't unpin | tele → chats, on |
-| [133](../patches/tdesktop/0133-feat-record-voice-without-fading.patch) | voice messages record without the fade-in at the start and keep their first 0.4 seconds, which telegram desktop cuts | tele → sending, off |
+| [133](../patches/tdesktop/0133-feat-record-voice-without-fading.patch) | disable the short fade-in at the start of a voice message | tele → sending, off |
 | [134](../patches/tdesktop/0134-fix-close-the-tele-chat-profile-card-after-a-resize.patch) | the tele chat's profile card closes after a window resize on macos | always on |
 | [135](../patches/tdesktop/0135-feat-turn-off-ai-features.patch) | turn off telegram's ai features with one switch | tele → chats, off |
 | [136](../patches/tdesktop/0136-feat-choose-the-map-service-for-locations.patch) | choose the map service that opens locations | tele → messages → open links in apps |

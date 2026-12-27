@@ -18,10 +18,10 @@ Subject: [PATCH] feat: show when you joined a chat in its profile
  create mode 100644 Telegram/SourceFiles/tele/tele_chat_dates.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index f608a30e71a3c03eaa07dd451128428f8e37acbd..d1605694251b3efc41da3998fb73bfe4798f3846 100644
+index 0ff151394df75c0a665651d892530c7f68639b9c..08741992d54ed8cbc4bfc4e1ca145e120b6bcef1 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3082,6 +3082,8 @@ PRIVATE
+@@ -3174,6 +3174,8 @@ PRIVATE
      tele/tele_changelog_section.h
      tele/tele_chat_backgrounds.cpp
      tele/tele_chat_backgrounds.h
@@ -46,7 +46,7 @@ index 456f34697298fe28c6f234c3c39fcb535698ee2e..78520093a0560ab85b361eff351fe306
    "Accounts left out of the app's unread count.": "Непрочитанные сообщения этих аккаунтов не учитываются на значке приложения.",
    "Accounts, sessions, drafts and cached tele server data are never exported.": "Аккаунты, сеансы, черновики и кеш данных сервера mad не экспортируются.",
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-index 5d2d5eeac79194a6ce388fad58c1434ba8ca1c59..f7fa4fa5c763041e822bf5f9ac7e34907fde0aa8 100644
+index cfc1871d7690070b97862c0f54d70f1a0a6f04cf..5ff8112a98f5f692b83fd2e36028a8e2e3812ade 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
 @@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -57,7 +57,7 @@ index 5d2d5eeac79194a6ce388fad58c1434ba8ca1c59..f7fa4fa5c763041e822bf5f9ac7e3490
  #include "tele/tele_communities.h"
  #include "tele/tele_local_names.h"
  #include "tele/tele_lowercase.h"
-@@ -1907,6 +1908,10 @@ BlockPart DetailsFiller::makeInfo() {
+@@ -1906,6 +1907,10 @@ BlockPart DetailsFiller::makeInfo() {
  			Tele::Tr(u"Account created"_q),
  			Tele::AccountAgeTextValue(_peer),
  			QString());
@@ -147,7 +147,7 @@ index 0000000000000000000000000000000000000000..c4649f329ad8d653fefecccb992697df
 +
 +} // namespace Tele
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 2c4a18def67c6eb16eda30570c2b7b439b2082e7..3649be6ca99d491a40e58bc2f65b057f087f3cd2 100644
+index d8efbf3e26d55a4baa35f454ffe198928e0ecd02..9227ada51220758b4473d663e0db6e78567bebca 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -110,6 +110,7 @@ const char kOptionBotApiPeerIds[] = "tele-bot-api-peer-ids";
@@ -171,7 +171,7 @@ index 2c4a18def67c6eb16eda30570c2b7b439b2082e7..3649be6ca99d491a40e58bc2f65b057f
  base::options::toggle MergeIdDcOption({
  	.id = kOptionMergeIdDc,
  	.name = "ID and DC in one row",
-@@ -2731,6 +2738,16 @@ rpl::producer<bool> AccountAgeValue() {
+@@ -2730,6 +2737,16 @@ rpl::producer<bool> AccountAgeValue() {
  	});
  }
  

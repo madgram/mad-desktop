@@ -16,10 +16,10 @@ Subject: [PATCH] fix: hide the upgraded gift's number and model until the spin
  create mode 100644 Telegram/SourceFiles/tele/tele_gift_roll_number.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index da55a3fa904e8032f0c405d38c2ef155f6e058ff..23d51704ed1c5e8531c3fa6c176d822f7f118f84 100644
+index 2a883b1fa8981d8a2523e5063391d8742b09fa72..31fce8fbd8dd5dada2915d1200f5f5072ec7e4ca 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3009,6 +3009,8 @@ PRIVATE
+@@ -3101,6 +3101,8 @@ PRIVATE
      tele/tele_gift_fake_upgrade.h
      tele/tele_gift_quantity.cpp
      tele/tele_gift_quantity.h
@@ -29,10 +29,10 @@ index da55a3fa904e8032f0c405d38c2ef155f6e058ff..23d51704ed1c5e8531c3fa6c176d822f
      tele/tele_gift_studio.h
      tele/tele_gift_studio_data.cpp
 diff --git a/Telegram/SourceFiles/boxes/gift_premium_box.cpp b/Telegram/SourceFiles/boxes/gift_premium_box.cpp
-index e7170ae5ddd01eba66f900a8da1251e6997d8316..e2673dcdf044cd7a146b131948a39315e2f159d2 100644
+index ccce37ecc65bb98ab9e8b99bfa432aec7e5c5e6d..e5f2c8376500b4bc6de2d7a21a6c5b73cccf487d 100644
 --- a/Telegram/SourceFiles/boxes/gift_premium_box.cpp
 +++ b/Telegram/SourceFiles/boxes/gift_premium_box.cpp
-@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "payments/payments_form.h"
  #include "settings/sections/settings_premium.h"
  #include "settings/settings_credits_graphics.h"
@@ -40,7 +40,7 @@ index e7170ae5ddd01eba66f900a8da1251e6997d8316..e2673dcdf044cd7a146b131948a39315
  #include "tele/tele_gifts.h"
  #include "ui/boxes/boost_box.h" // StartFireworks.
  #include "ui/boxes/confirm_box.h"
-@@ -1720,7 +1721,7 @@ void AddStarGiftTable(
+@@ -1717,7 +1718,7 @@ void AddStarGiftTable(
  					? tr::lng_gift_unique_availability
  					: tr::lng_gift_availability_left)(
  						lt_count_decimal,
@@ -50,10 +50,10 @@ index e7170ae5ddd01eba66f900a8da1251e6997d8316..e2673dcdf044cd7a146b131948a39315
  						std::move(amount),
  						tr::marked)));
 diff --git a/Telegram/SourceFiles/boxes/star_gift_box.cpp b/Telegram/SourceFiles/boxes/star_gift_box.cpp
-index 6de4bdc1260abee87566f2ec706af10696540be5..d89dca80557f76ed41ca8e93c1008826526e0a47 100644
+index 102331cccf1533f7593d1152d1eb0d709270098e..8ebb2c404a91ee7c094d819de53f0b9598e9ff0d 100644
 --- a/Telegram/SourceFiles/boxes/star_gift_box.cpp
 +++ b/Telegram/SourceFiles/boxes/star_gift_box.cpp
-@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "settings/settings_credits_graphics.h"
  #include "tele/tele_gift_fake_upgrade.h"
  #include "tele/tele_gift_quantity.h"
@@ -61,7 +61,7 @@ index 6de4bdc1260abee87566f2ec706af10696540be5..d89dca80557f76ed41ca8e93c1008826
  #include "tele/tele_local_password.h"
  #include "ui/boxes/about_cocoon_box.h" // Ui::AddUniqueCloseButton
  #include "ui/boxes/boost_box.h"
-@@ -3712,7 +3713,10 @@ void AddUpgradeGiftCover(
+@@ -3652,7 +3653,10 @@ void AddUpgradeGiftCover(
  			: QString();
  	});
  	AddUniqueGiftCover(container, std::move(gifts), {
@@ -74,7 +74,7 @@ index 6de4bdc1260abee87566f2ec706af10696540be5..d89dca80557f76ed41ca8e93c1008826
  		.subtitleClick = hasAll ? showAll : Fn<void()>(),
  		.subtitleLinkColored = hasAll,
 diff --git a/Telegram/SourceFiles/boxes/star_gift_cover_box.cpp b/Telegram/SourceFiles/boxes/star_gift_cover_box.cpp
-index d48cd512567d333effc596e8ebdae7d7e0d484bf..c35b52fb345052de4a1fc3510d2d753d9cd580cc 100644
+index 84d028b2287aca7c5307910b698eebd9cb18e0c5..ad28baac74092b90181ef576b7f825706fafa364 100644
 --- a/Telegram/SourceFiles/boxes/star_gift_cover_box.cpp
 +++ b/Telegram/SourceFiles/boxes/star_gift_cover_box.cpp
 @@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -85,7 +85,7 @@ index d48cd512567d333effc596e8ebdae7d7e0d484bf..c35b52fb345052de4a1fc3510d2d753d
  #include "ui/effects/premium_stars_colored.h"
  #include "ui/effects/ripple_animation.h"
  #include "ui/effects/unique_gift_message_bubble.h"
-@@ -467,6 +468,7 @@ struct UniqueGiftCoverWidget::State {
+@@ -466,6 +467,7 @@ struct UniqueGiftCoverWidget::State {
  	AttributeSpin patternSpin = kPatternSpinDuration;
  	AttributeSpin modelSpin = kModelSpinDuration;
  	crl::time spinStarted = 0;
@@ -93,7 +93,7 @@ index d48cd512567d333effc596e8ebdae7d7e0d484bf..c35b52fb345052de4a1fc3510d2d753d
  	uint64 modelSetupId = 0;
  	int heightFinal = 0;
  	bool crossfading = false;
-@@ -867,7 +869,9 @@ UniqueGiftCoverWidget::UniqueGiftCoverWidget(
+@@ -866,7 +868,9 @@ UniqueGiftCoverWidget::UniqueGiftCoverWidget(
  		std::move(
  			numberTextDup
  		) | rpl::on_next([this](const QString &text) {
@@ -104,7 +104,7 @@ index d48cd512567d333effc596e8ebdae7d7e0d484bf..c35b52fb345052de4a1fc3510d2d753d
  		}, lifetime());
  	}
  
-@@ -879,7 +883,10 @@ UniqueGiftCoverWidget::UniqueGiftCoverWidget(
+@@ -878,7 +882,10 @@ UniqueGiftCoverWidget::UniqueGiftCoverWidget(
  	_state->released.subtitleText = rpl::combine(
  		std::move(subtitleCustomText),
  		_state->resaleAmount.value(),
@@ -116,7 +116,7 @@ index d48cd512567d333effc596e8ebdae7d7e0d484bf..c35b52fb345052de4a1fc3510d2d753d
  	) | rpl::map([](
  			TextWithEntities custom,
  			CreditsAmount resalePrice,
-@@ -1679,6 +1686,15 @@ void UniqueGiftCoverWidget::paintSpinnerAnimation(
+@@ -1678,6 +1685,15 @@ void UniqueGiftCoverWidget::paintSpinnerAnimation(
  	}
  	paintOneModel(modelNow, nowProgress);
  	paintOneModel(modelWill, willProgress);

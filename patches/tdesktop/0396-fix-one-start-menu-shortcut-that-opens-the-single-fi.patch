@@ -22,10 +22,10 @@ Subject: [PATCH] fix: one start menu shortcut that opens the single-file
  create mode 100644 Telegram/SourceFiles/tele/tests/mad_logic_tests.cpp
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 03e9e204d2e42555bd2991871acdbbbd0d615616..1a3f6eaa93791ef4c434d5dbb119810b83a55bf9 100644
+index cab94c09a4a1ae5fe89de2530623c8678074730a..38e25d0e6918da2afb51651a349c605d73f6a7ae 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -2928,6 +2928,8 @@ PRIVATE
+@@ -3020,6 +3020,8 @@ PRIVATE
      tele/tele_mad_badges.h
      tele/tele_mad_badge_card.cpp
      tele/tele_mad_badge_card.h
@@ -47,7 +47,7 @@ index b9254be514facf3269f554dd04093782b1eff93c..c7e3a4c92d53ce13a3e78bd96abb9a50
    "Resolving ": "Поиск пользователей: ",
    "Restart to update": "Перезапустить для обновления",
 diff --git a/Telegram/SourceFiles/core/launcher.cpp b/Telegram/SourceFiles/core/launcher.cpp
-index 5c4dd736650f0ca82f50e2b0480111dfb74efd19..715a075055adffecb4a8ea43660e17fab08da6a0 100644
+index 58e1f1905b6ea25259555c514648d989fa9ae039..e9c6d908a1a1499f751a8c7d1e39a4d0dbb08d55 100644
 --- a/Telegram/SourceFiles/core/launcher.cpp
 +++ b/Telegram/SourceFiles/core/launcher.cpp
 @@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -56,9 +56,9 @@ index 5c4dd736650f0ca82f50e2b0480111dfb74efd19..715a075055adffecb4a8ea43660e17fa
  #include "tele/tele_launch_flags.h"
 +#include "tele/tele_single_paths.h"
  #include "base/concurrent_timer.h"
- #include "base/options.h"
  
-@@ -660,6 +661,8 @@ void Launcher::processArguments() {
+ #include <QtCore/QLoggingCategory>
+@@ -664,6 +665,8 @@ void Launcher::processArguments() {
  	_customWorkingDir = parseResult.value("-workdir", {}).join(QString());
  	if (!_customWorkingDir.isEmpty()) {
  		_customWorkingDir = QDir(_customWorkingDir).absolutePath() + '/';

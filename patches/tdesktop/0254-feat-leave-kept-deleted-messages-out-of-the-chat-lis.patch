@@ -14,10 +14,10 @@ Subject: [PATCH] feat: leave kept deleted messages out of the chat list
  7 files changed, 158 insertions(+), 4 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/history.cpp b/Telegram/SourceFiles/history/history.cpp
-index 697764b616f42782b5c15718a340a0a8cb81a2a6..86659f3d6e7a997d3e95e6940b1e4a76f1037b6c 100644
+index a2d67acd1abc8be01b11ec31ddd07094bab195db..7c2efa89b48dd0287bf111b6efe5784c416494a1 100644
 --- a/Telegram/SourceFiles/history/history.cpp
 +++ b/Telegram/SourceFiles/history/history.cpp
-@@ -285,7 +285,8 @@ void History::itemVanished(not_null<HistoryItem*> item) {
+@@ -286,7 +286,8 @@ void History::itemVanished(not_null<HistoryItem*> item) {
  	}
  	if ((!item->out() || item->isPost())
  		&& item->unread(this)
@@ -27,7 +27,7 @@ index 697764b616f42782b5c15718a340a0a8cb81a2a6..86659f3d6e7a997d3e95e6940b1e4a76
  		setUnreadCount(unreadCount() - 1);
  	}
  	if (const auto media = item->media()) {
-@@ -2225,7 +2226,8 @@ std::optional<int> History::countStillUnreadLocal(MsgId readTillId) const {
+@@ -2237,7 +2238,8 @@ std::optional<int> History::countStillUnreadLocal(MsgId readTillId) const {
  				for (const auto &message : block->messages) {
  					const auto item = message->data();
  					if (!item->isRegular()
@@ -37,7 +37,7 @@ index 697764b616f42782b5c15718a340a0a8cb81a2a6..86659f3d6e7a997d3e95e6940b1e4a76
  						continue;
  					} else if (item->id > readTillId) {
  						break;
-@@ -2259,7 +2261,7 @@ std::optional<int> History::countStillUnreadLocal(MsgId readTillId) const {
+@@ -2271,7 +2273,7 @@ std::optional<int> History::countStillUnreadLocal(MsgId readTillId) const {
  			if (item->isRegular()) {
  				if (item->id <= readTillId) {
  					return result;
@@ -46,7 +46,7 @@ index 697764b616f42782b5c15718a340a0a8cb81a2a6..86659f3d6e7a997d3e95e6940b1e4a76
  					++result;
  				}
  			}
-@@ -2280,7 +2282,8 @@ std::optional<int> History::countStillUnreadLocalFromMessages(
+@@ -2292,7 +2294,8 @@ std::optional<int> History::countStillUnreadLocalFromMessages(
  		const auto item = owner().message(peer->id, id);
  		return item
  			&& item->isRegular()
@@ -56,7 +56,7 @@ index 697764b616f42782b5c15718a340a0a8cb81a2a6..86659f3d6e7a997d3e95e6940b1e4a76
  	});
  }
  
-@@ -2369,6 +2372,9 @@ MsgId History::outboxReadTillId() const {
+@@ -2381,6 +2384,9 @@ MsgId History::outboxReadTillId() const {
  }
  
  HistoryItem *History::lastAvailableMessage() const {
@@ -257,7 +257,7 @@ index 90f6cb74c6370486ab7cef787ba6fd1410af4c31..8701794e5529bf2de9bc90f0b139521b
  [[nodiscard]] int DeletedIconWidth();
  int PaintDeletedIcon(QPainter &p, int right, int top);
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 687e00b8acf640564fa1db98a172607fb9c8e822..010120df532da26d2d8a9c5220b9fecfa83c2232 100644
+index 32de5c9ce1b11527f23b503f16e10d5c67acdf81..c4632d5a03e73bde736dbe790d629820703a94b1 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -96,6 +96,7 @@ const char kOptionKeepDeletedSaved[] = "tele-keep-deleted-saved";
@@ -281,7 +281,7 @@ index 687e00b8acf640564fa1db98a172607fb9c8e822..010120df532da26d2d8a9c5220b9fecf
  base::options::option<QString> DeletedReplyOption({
  	.id = kOptionDeletedReply,
  	.name = "Replies to deleted messages",
-@@ -2266,6 +2273,21 @@ rpl::producer<bool> DeletedTrashIconValue() {
+@@ -2265,6 +2272,21 @@ rpl::producer<bool> DeletedTrashIconValue() {
  	}) | rpl::distinct_until_changed();
  }
  

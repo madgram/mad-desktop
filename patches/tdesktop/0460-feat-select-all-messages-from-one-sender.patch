@@ -18,10 +18,10 @@ Subject: [PATCH] feat: select all messages from one sender
  create mode 100644 Telegram/SourceFiles/tele/tele_select_author.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index cc3ed8f3b92a547dc78f95e2631cae29aa888b40..61e1361f85fa2912c37873903112c00896cee823 100644
+index 4a7d62cc68b542b0cb24e094ae492316a965fc32..33e82c1238f79f036dd60871ebc9f4fb77d7c95e 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3490,6 +3490,8 @@ PRIVATE
+@@ -3582,6 +3582,8 @@ PRIVATE
      tele/tele_secret_media.h
      tele/tele_select_many.cpp
      tele/tele_select_many.h
@@ -45,7 +45,7 @@ index c8e0c98114d3f12454d24d026963d8a9c51e624c..a0dfd3867061ab656ac6c3e4e04ce410
 +  "Select all from %1": "Выделить все от %1"
  }
 diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
-index 72617a12900e064ed4684e1c5c342385448fd4ae..9c8863a42bd40b6952d360ee1a1f877cb0fccff2 100644
+index 8c288302e6f76b6d913c0b95d1fe648debecfb0b..779bc000a77ba3fdefbfe7c1a968aaa142bde068 100644
 --- a/Telegram/SourceFiles/history/history_inner_widget.cpp
 +++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
 @@ -126,6 +126,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -56,7 +56,7 @@ index 72617a12900e064ed4684e1c5c342385448fd4ae..9c8863a42bd40b6952d360ee1a1f877c
  #include "tele/tele_send_order.h"
  #include "tele/tele_sender_online.h"
  #include "tele/tele_shot.h"
-@@ -3461,6 +3462,13 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+@@ -3476,6 +3477,13 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
  					}
  				}
  			}, &st::menuIconSelect);
@@ -86,7 +86,7 @@ index 150192a18607081b8a626766262812e6b3e41ceb..cb0b8983c43002290740e889a29ce3f9
  	AddOptionToggle(builder, ::Tele::kOptionCopyEmojiId);
  	AddOptionToggle(
 diff --git a/Telegram/SourceFiles/tele/tele_options.cpp b/Telegram/SourceFiles/tele/tele_options.cpp
-index 45a6de29929f0dd1322d39eb580f925b7c4ffe71..41df215b55fe1a6fb860ab89ce839987e936c2de 100644
+index 23454db52c9d4ee90fd8f72804749412d5455dac..4c7018af52f0022ade5fbc685d580729e29e3879 100644
 --- a/Telegram/SourceFiles/tele/tele_options.cpp
 +++ b/Telegram/SourceFiles/tele/tele_options.cpp
 @@ -152,6 +152,7 @@ const char kOptionMediaUploadDate[] = "tele-media-upload-date";
@@ -110,7 +110,7 @@ index 45a6de29929f0dd1322d39eb580f925b7c4ffe71..41df215b55fe1a6fb860ab89ce839987
  base::options::toggle MessageRemindersOption({
  	.id = kOptionMessageReminders,
  	.name = "Remind me in the message menu",
-@@ -3544,6 +3551,10 @@ bool MessageDetailsMenu() {
+@@ -3543,6 +3550,10 @@ bool MessageDetailsMenu() {
  	return MessageDetailsOption.value();
  }
  

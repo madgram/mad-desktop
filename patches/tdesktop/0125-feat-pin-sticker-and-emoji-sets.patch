@@ -20,10 +20,10 @@ Subject: [PATCH] feat: pin sticker and emoji sets
  create mode 100644 Telegram/SourceFiles/tele/tele_pin_sets.h
 
 diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
-index 679430880c22e5d7ca95c6ac16486a5c2d17c5b4..068acad3d2d48bf66b4a7c372fc802ccba988f66 100644
+index 21034ca308aa4b92e408f573ff5623454d2be04c..69e4b99c3dbc71304b7f912dc94c8bb2374324b7 100644
 --- a/Telegram/CMakeLists.txt
 +++ b/Telegram/CMakeLists.txt
-@@ -3035,6 +3035,8 @@ PRIVATE
+@@ -3127,6 +3127,8 @@ PRIVATE
      tele/tele_peer_id.h
      tele/tele_phones.cpp
      tele/tele_phones.h
@@ -33,18 +33,18 @@ index 679430880c22e5d7ca95c6ac16486a5c2d17c5b4..068acad3d2d48bf66b4a7c372fc802cc
      tele/tele_protected.h
      tele/tele_punctual_scheduled.cpp
 diff --git a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
-index b057435186642c7e2a41ca56a5dcc157152667d7..eca2de9ed0ebed6cc3d705ff0976e64e96d34f99 100644
+index 5c306d0e5520aacb2f2cbe4e02a283ed757073ec..bb4250e0fc96521086f2276d47e9730372a9041f 100644
 --- a/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp
-@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "menu/menu_emoji_status.h"
- #include "settings/sections/settings_premium.h"
+@@ -57,6 +57,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/window_media_preview.h"
+ #include "window/window_session_controller.h"
  #include "tele/tele_message_menu.h"
 +#include "tele/tele_pin_sets.h"
  #include "tele/tele_view_tl.h"
- #include "ui/boxes/confirm_box.h"
- #include "ui/controls/tabbed_search.h"
-@@ -3680,7 +3681,9 @@ void EmojiListWidget::refreshCustom() {
+ 
+ #include "styles/style_chat_helpers.h"
+@@ -3737,7 +3738,9 @@ void EmojiListWidget::refreshCustom() {
  	};
  	refreshEmojiStatusCollectibles();
  	refreshMegagroupStickers(push, GroupStickersPlace::Visible);
@@ -56,10 +56,10 @@ index b057435186642c7e2a41ca56a5dcc157152667d7..eca2de9ed0ebed6cc3d705ff0976e64e
  	}
  	for (const auto setId : owner->stickers().featuredEmojiSetsOrder()) {
 diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_footer.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_footer.cpp
-index 6a99c5bfe7f67fb0248bb67c784678c9a3f8e1fe..b825cdd5b13d4706d5f6ce73c2f8aadf831d2e5f 100644
+index cf0eac7221da8c172aa459992141682c7336ae32..39fff51db34643c4c61357ca84f5c989188aacdb 100644
 --- a/Telegram/SourceFiles/chat_helpers/stickers_list_footer.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/stickers_list_footer.cpp
-@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "lottie/lottie_single_player.h"
  #include "main/main_app_config.h"
  #include "main/main_session.h"
@@ -83,18 +83,18 @@ index 6a99c5bfe7f67fb0248bb67c784678c9a3f8e1fe..b825cdd5b13d4706d5f6ce73c2f8aadf
  	return InnerFooter::eventHook(e);
  }
 diff --git a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-index 118950a5f7790f300b863763a55b9d029e1cea30..17e8e4e818f3bacfc09525cf12c57f99697636c3 100644
+index 08277833ab26095d7a5d8fd4f9367c6170d32807..669b89094ea59d187e96833211edcbe91a6a18fe 100644
 --- a/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/stickers_list_widget.cpp
-@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "media/clip/media_clip_reader.h"
+@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "menu/menu_send.h" // SendMenu::FillSendMenu
+ #include "settings/sections/settings_stickers.h"
  #include "storage/storage_account.h"
 +#include "tele/tele_pin_sets.h"
  #include "tele/tele_view_tl.h"
  #include "ui/boxes/confirm_box.h"
  #include "ui/controls/tabbed_search.h"
-@@ -3588,7 +3589,9 @@ void StickersListWidget::refreshMySets() {
+@@ -3608,7 +3609,9 @@ void StickersListWidget::refreshMySets() {
  	refreshRecentStickers(false);
  	refreshMegagroupStickers(GroupStickersPlace::Visible);
  
@@ -106,18 +106,18 @@ index 118950a5f7790f300b863763a55b9d029e1cea30..17e8e4e818f3bacfc09525cf12c57f99
  		appendSet(_mySets, setId, externalLayout, AppendSkip::Archived);
  	}
 diff --git a/Telegram/SourceFiles/chat_helpers/tabbed_selector.cpp b/Telegram/SourceFiles/chat_helpers/tabbed_selector.cpp
-index 765d3834bca30e156c24dd78d964becf4e36d984..a278740d231301935ce25b86d062cac09a197e02 100644
+index dfdf7df4d14bb2dcad0ec161d21e1f8ba80b5edb..0b48e1417498c7a54b7ff5c6061165fa5b9d0432 100644
 --- a/Telegram/SourceFiles/chat_helpers/tabbed_selector.cpp
 +++ b/Telegram/SourceFiles/chat_helpers/tabbed_selector.cpp
-@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "mainwindow.h"
- #include "menu/menu_send.h"
- #include "storage/localstorage.h"
+@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/painter.h"
+ #include "ui/ui_utility.h"
+ #include "window/window_session_controller.h"
 +#include "tele/tele_pin_sets.h"
- #include "ui/controls/swipe_handler.h"
- #include "ui/controls/tabbed_search.h"
- #include "ui/image/image_prepare.h"
-@@ -1078,7 +1079,8 @@ bool TabbedSelector::preventAutoHide() const {
+ 
+ #include "styles/style_chat_helpers.h"
+ 
+@@ -1075,7 +1076,8 @@ bool TabbedSelector::preventAutoHide() const {
  	return (hasStickersTab() && stickers()->preventAutoHide())
  		|| (hasMasksTab() && masks()->preventAutoHide())
  		|| (hasEmojiTab() && emoji()->preventAutoHide())
