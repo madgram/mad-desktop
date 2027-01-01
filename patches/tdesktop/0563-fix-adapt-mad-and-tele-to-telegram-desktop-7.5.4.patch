@@ -59,7 +59,7 @@ Subject: [PATCH] fix: adapt mad and tele to telegram desktop 7.5.4
  .../SourceFiles/tele/tele_settings_io.cpp     | 14 ++--
  Telegram/SourceFiles/tele/tele_shortcuts.cpp  |  6 +-
  Telegram/SourceFiles/tele/tele_shot.cpp       | 30 +++----
- Telegram/SourceFiles/tele/tele_shot_sharp.cpp |  4 +-
+ Telegram/SourceFiles/tele/tele_shot_sharp.cpp | 13 +--
  Telegram/SourceFiles/tele/tele_shot_sharp.h   |  3 -
  .../tele/tele_sticker_captions.cpp            |  7 +-
  .../SourceFiles/tele/tele_sticker_captions.h  |  4 +-
@@ -69,7 +69,7 @@ Subject: [PATCH] fix: adapt mad and tele to telegram desktop 7.5.4
  .../ui/widgets/chat_filters_tabs_slider.cpp   | 12 ++-
  .../window/window_filters_menu.cpp            |  3 +-
  .../SourceFiles/window/window_main_menu.cpp   |  1 +
- 65 files changed, 338 insertions(+), 203 deletions(-)
+ 65 files changed, 338 insertions(+), 212 deletions(-)
 
 diff --git a/Telegram/SourceFiles/boxes/star_gift_onchain_buy_box.cpp b/Telegram/SourceFiles/boxes/star_gift_onchain_buy_box.cpp
 index fc65efb51212771c9f03f7011b401e3f4ebbe7c0..a44d894f047fbfa7c0588503766599b466516b31 100644
@@ -1750,7 +1750,7 @@ index d2ba3e692854a6b19d68609e44df59c9d1ccf589..b0b0ec6b6efa6672a87150ef4c191397
  		if (k < 1.) {
  			p.scale(k, k);
 diff --git a/Telegram/SourceFiles/tele/tele_shot_sharp.cpp b/Telegram/SourceFiles/tele/tele_shot_sharp.cpp
-index fffd670449a14723c4488c1fb243cf1b2eac4a9f..034d41f79a303f0c8bb877114910d1bd81e35a44 100644
+index fffd670449a14723c4488c1fb243cf1b2eac4a9f..4da44fbedb6479502060c05c444b56f912b83181 100644
 --- a/Telegram/SourceFiles/tele/tele_shot_sharp.cpp
 +++ b/Telegram/SourceFiles/tele/tele_shot_sharp.cpp
 @@ -5,7 +5,6 @@
@@ -1769,7 +1769,23 @@ index fffd670449a14723c4488c1fb243cf1b2eac4a9f..034d41f79a303f0c8bb877114910d1bd
  	base::flat_map<std::pair<uint64, int>, QImage> frames;
  	base::flat_map<std::tuple<const IconMask*, int, int>, QImage> masks;
  	base::flat_map<MonoIcon*, SavedIcon> swapped;
-@@ -528,7 +526,7 @@ const std::array<QImage, 4> &ShotRadiusMask(int radius, int ratio) {
+@@ -445,15 +443,6 @@ int ShotPixelRatio() {
+ 	return std::max(Current().ratio, style::DevicePixelRatio());
+ }
+ 
+-Images::CornersMaskRef ScreenRoundingMask(
+-		std::optional<Ui::BubbleRounding> rounding) {
+-	auto &current = Current();
+-	const auto was = std::exchange(current.screenMasks, true);
+-	auto result = HistoryView::MediaRoundingMask(rounding);
+-	current.screenMasks = was;
+-	return result;
+-}
+-
+ ShotSharpScope::ShotSharpScope(
+ 	int ratio,
+ 	not_null<const Ui::ChatStyle*> st)
+@@ -528,7 +517,7 @@ const std::array<QImage, 4> &ShotRadiusMask(int radius, int ratio) {
  
  const std::array<QImage, 4> &ShotCachedCornersMasks(
  		Ui::CachedCornerRadius radius) {
