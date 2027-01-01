@@ -105,7 +105,7 @@ def message(args):
         f'telegram desktop [{escape(upstream)}]({tdesktop}{upstream}) с {with_patches(patch_count())}.',
     ]
     if args.macos:
-        platforms = 'сборки для windows и macos в релизе. запущенный mad на windows обновится сам в течение 3 часов.'
+        platforms = 'сборки для windows и macos в релизе. запущенный mad обновится сам в течение 3 часов. если mad на macos не обновляется сам, один раз поставь новую версию из dmg.'
     else:
         platforms = 'сборка для windows в релизе. запущенный mad обновится сам в течение 3 часов.'
     tail = [

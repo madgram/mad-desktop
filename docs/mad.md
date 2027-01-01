@@ -12,7 +12,7 @@
 4. для debug выполни `python build-mad.py`. для оптимизированной сборки сначала выполни `python prepare-mad-release.py --jobs 4`, затем `python build-mad.py --config Release`. подготовка сохраняет debug: qt получает отдельные исходники и установку; остальные библиотеки собираются в имеющихся release-конфигурациях. результаты: `../tdesktop/out/Debug/mad.exe` и `../tdesktop/out/release-build/Release/mad.exe`. число потоков можно изменить через `--jobs 4`.
 5. тесты адаптера, шифрования и слияния правок: `python build-mad.py --config Release --tests` (для debug убери `--config Release`). перевод: `python ci/check-translations.py`.
 
-локальная сборка собирается с `DESKTOP_APP_DISABLE_AUTOUPDATE=ON` и `TELE_BUILD=0`, поэтому сама не обновляется. релизы из actions получают номер из тега и обновляются по подписанному фиду `mad-update-win64.json` из релизов этого репо. однофайловый `mad.exe` не откатывает обновлённый клиент: апдейтер оставляет рядом с exe файл `mad.exe.updated` с его хешем.
+локальная сборка собирается с `DESKTOP_APP_DISABLE_AUTOUPDATE=ON` и `TELE_BUILD=0`, поэтому сама не обновляется. релизы из actions получают номер из тега и обновляются по подписанным фидам из релизов этого репо: `mad-update-win64.json` на windows и `mad-update-macos-app.json` на macos. однофайловый `mad.exe` не откатывает обновлённый клиент: апдейтер оставляет рядом с exe файл `mad.exe.updated` с его хешем.
 
 ## изменения текущей сборки
 

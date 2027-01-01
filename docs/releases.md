@@ -2,7 +2,7 @@
 
 every tele patch, grouped by the release that brought it, newest first. [features](features.md) has the same rows grouped by settings page. release notes and the in-app what's new are made from these rows, so their format is strict: see [the patch row](development.md#the-patch-row).
 
-all 586 patches, newest release first.
+all 587 patches, newest release first.
 
 ### [mad dev](mad.md)
 
@@ -244,6 +244,7 @@ all 586 patches, newest release first.
 | [562](../patches/tdesktop/0562-fix-kept-one-time-video-messages-show-their-video.patch) | saved view-once video messages play correctly again | with 25 |
 | [563](../patches/tdesktop/0563-fix-adapt-mad-and-tele-to-telegram-desktop-7.5.4.patch) | adapt mad and tele to Telegram Desktop 7.5.4, including chat selection, file uploads, rich messages and drawing | always on |
 | [564](../patches/tdesktop/0564-fix-translate-the-new-settings-and-script-controls-i.patch) | add Russian translations for the new settings, menu actions and scripting tools | always on |
+| [565](../patches/tdesktop/0565-feat-macos-builds-update-themselves.patch) | mad on macos updates itself from the signed releases, like on windows. a version from before this one has to be installed from the dmg once | settings → mad → updates, on |
 | [1015](../patches/Telegram/lib_ui/0012-fix-links-keep-their-hover-between-their-lines.patch) | wrapped links and monospace text stay highlighted when the pointer crosses the gap between lines | always on |
 | [1016](../patches/Telegram/lib_ui/0013-feat-let-ctrl-shift-m-cycle-code-formatting.patch) | the text field supports cycling code formatting with ctrl+shift+m | with 490 |
 | [1017](../patches/Telegram/lib_ui/0014-feat-let-the-app-swap-the-bundled-open-sans.patch) | the UI library can switch to the classic Open Sans font | with 494 |

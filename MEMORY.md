@@ -7,7 +7,7 @@
 - mad это форк [tele](https://github.com/nitreojs/tele): очередь патчей поверх telegram desktop. репо [yar2slav/madgram-desktop](https://github.com/yar2slav/madgram-desktop) это гитхаб-форк tele, `upstream` у локального клона смотрит на nitreojs/tele
 - тег telegram desktop лежит в `UPSTREAM`, патчи в `patches/tdesktop` и `patches/Telegram/<сабмодуль>`
 - свои патчи mad идут в конце очереди, у каждого строка в таблице [docs/releases.md](docs/releases.md) в секции `mad dev`
-- windows x64 и macos (один `mad.app` под arm64 и x86_64, собирается только в ci, без автообновления)
+- windows x64 и macos (один `mad.app` под arm64 и x86_64, собирается только в ci)
 
 ## локальная сборка
 
@@ -46,7 +46,11 @@
 
 ## автообновления
 
-- апдейтер tele переведён на релизы этого репо: клиент раз в 3 часа читает `releases/latest/download/mad-update-win64.json`
+- апдейтер tele переведён на релизы этого репо: клиент раз в 3 часа читает `releases/latest/download/mad-update-win64.json`, на macos `mad-update-macos-app.json`
+- репо переехало с `yar2slav/madgram-desktop` на `madgram/mad-desktop`, а клиенты берут из фида только ссылки, которые начинаются с `https://github.com/yar2slav/madgram-desktop/releases/download/`. поэтому ci пишет в фиды старый адрес (`FEED_DOWNLOAD_URL` в задании publish), гитхаб его переадресует. с новым адресом в фиде клиенты отвечают `malformed feed`, так вышло с mad 23
+- переадресация со старого имени живёт, пока под `yar2slav` нет репо `madgram-desktop`. не заводи такое и не переименовывай в него форки: тогда установленные клиенты перестанут находить фид и обновятся только вручную. перейти на новый адрес можно, только когда клиенты, которые принимают оба адреса (с патча 485), вытеснят старые
+- клиенты на macos, собранные до патча 565, ждут в архиве `tele.app` и читают `mad-update-macos.json`. такого файла в релизах быть не должно: по нему они скачают архив с `mad.app` и не смогут его поставить. новые читают `mad-update-macos-app.json`, старые один раз ставятся из dmg
+- если в релизе нет сборки под macos, publish переносит в него `mad-update-macos-app.json` из предыдущего релиза, чтобы клиенты на macos видели «последняя версия», а не 404
 - фид подписан ed25519. открытый ключ в `ci/update-public-key.pem` и в `tele_updater.cpp`, закрытый только в секрете `MAD_UPDATE_KEY` и в бэкапе у ярослава. потеря закрытого ключа значит, что установленные клиенты больше не примут обновлений
 - однофайловый `mad.exe` распаковывает клиент в `%localappdata%/mad-single/app/<сборка>`. апдейтер кладёт рядом `mad.exe.updated` с хешем, чтобы лаунчер не откатил обновлённый exe
 - локальные сборки (`TELE_BUILD=0`) сами не обновляются

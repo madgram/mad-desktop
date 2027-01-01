@@ -633,6 +633,7 @@ jobs:
       TAG: ${{ needs.windows.outputs.tag }}
       BASE: ${{ needs.windows.outputs.base }}
       COUNTER: ${{ needs.windows.outputs.counter }}
+      FEED_DOWNLOAD_URL: https://github.com/yar2slav/madgram-desktop/releases/download
     steps:
       - name: checkout mad
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -654,7 +655,7 @@ jobs:
           name: release-macos
           path: dist
 
-      - name: sign the update feed
+      - name: sign the update feeds
         env:
           UPDATE_KEY: ${{ secrets.MAD_UPDATE_KEY }}
         working-directory: dist
@@ -663,20 +664,29 @@ jobs:
             echo "::error::set the repository secret MAD_UPDATE_KEY"
             exit 1
           fi
-          zip="mad-$TAG-win64.zip"
-          [ -n "$(unzip -Z1 "$zip" mad.exe)" ]
-          helper=modules/x64/TelegramWidgetHelper.exe
-          [ -n "$(unzip -Z1 "$zip" "$helper")" ]
-          printf '{"tag":"%s","base":%s,"counter":%s,"url":"%s","zip_sha256":"%s","exe_sha256":"%s","helper_sha256":"%s"}' \
-            "$TAG" "$BASE" "$COUNTER" \
-            "https://github.com/yar2slav/madgram-desktop/releases/download/$TAG/$zip" \
-            "$(sha256sum < "$zip" | cut -c1-64)" \
-            "$(unzip -p "$zip" mad.exe | sha256sum | cut -c1-64)" \
-            "$(unzip -p "$zip" "$helper" | sha256sum | cut -c1-64)" > feed.json
-          openssl pkeyutl -sign -rawin -inkey <(printf '%s\n' "$UPDATE_KEY") -in feed.json -out feed.sig
-          openssl pkeyutl -verify -rawin -pubin -inkey ../mad/ci/update-public-key.pem -in feed.json -sigfile feed.sig
-          printf '{"feed":"%s","signature":"%s"}\n' "$(base64 -w0 feed.json)" "$(base64 -w0 feed.sig)" > mad-update-win64.json
-          rm feed.json feed.sig
+          sign() {
+            zip="mad-$TAG-$1.zip"
+            [ -n "$(unzip -Z1 "$zip" "$2")" ]
+            helper=
+            if [ -n "${4:-}" ]; then
+              [ -n "$(unzip -Z1 "$zip" "$4")" ]
+              helper=",\"helper_sha256\":\"$(unzip -p "$zip" "$4" | sha256sum | cut -c1-64)\""
+            fi
+            printf '{"tag":"%s","base":%s,"counter":%s,"url":"%s","zip_sha256":"%s","exe_sha256":"%s"%s}' \
+              "$TAG" "$BASE" "$COUNTER" \
+              "$FEED_DOWNLOAD_URL/$TAG/$zip" \
+              "$(sha256sum < "$zip" | cut -c1-64)" \
+              "$(unzip -p "$zip" "$2" | sha256sum | cut -c1-64)" \
+              "$helper" > feed.json
+            openssl pkeyutl -sign -rawin -inkey <(printf '%s\n' "$UPDATE_KEY") -in feed.json -out feed.sig
+            openssl pkeyutl -verify -rawin -pubin -inkey ../mad/ci/update-public-key.pem -in feed.json -sigfile feed.sig
+            printf '{"feed":"%s","signature":"%s"}\n' "$(base64 -w0 feed.json)" "$(base64 -w0 feed.sig)" > "$3"
+            rm feed.json feed.sig
+          }
+          sign win64 mad.exe mad-update-win64.json modules/x64/TelegramWidgetHelper.exe
+          if [ -f "mad-$TAG-macos.zip" ]; then
+            sign macos mad.app/Contents/MacOS/mad mad-update-macos-app.json
+          fi
 
       - name: write what's new
         env:
@@ -700,9 +710,12 @@ jobs:
           files=(mad.exe "mad-$TAG-win64.zip" mad-update-win64.json mad-changelog.json SHA256SUMS source-manifest.json)
           if [ -f "mad-$TAG-macos.dmg" ]; then
             sha256sum "mad-$TAG-macos.dmg" "mad-$TAG-macos.zip" >> SHA256SUMS
-            files+=("mad-$TAG-macos.dmg" "mad-$TAG-macos.zip")
+            files+=("mad-$TAG-macos.dmg" "mad-$TAG-macos.zip" mad-update-macos-app.json)
           else
             sed -i '/macos/d' release-notes.md
+            if [ -n "$PREVIOUS" ] && gh release download "$PREVIOUS" --pattern mad-update-macos-app.json; then
+              files+=(mad-update-macos-app.json)
+            fi
           fi
           gh release create "$TAG" "${files[@]}" \
             --target "$GITHUB_SHA" --title "mad $COUNTER · ${TAG%-mad.*}" --notes-file release-notes.md --latest
